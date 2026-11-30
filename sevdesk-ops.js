@@ -88,7 +88,7 @@ module.exports = function (D) {
   function mailDefaults0(inv, kind, ref) {
     const nr = (kind === "reminder" && ref ? String(ref).slice(0, 40) : inv.nr) || "", name = inv.contact && inv.contact.name || "";
     const sum = (inv.gross || 0).toFixed(2).replace(".", ",") + " €";
-    if (kind === "reminder") return { subject: "Zahlungserinnerung zu Rechnung " + nr, text: "Guten Tag " + name + ",\n\nleider ist die Rechnung " + nr + " über " + sum + " noch offen. Die Zahlungserinnerung finden Sie im Anhang.\n\nFalls Sie bereits bezahlt haben, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\nFreundliche Grüße\nSimon Felder\nFS Creative" };
+    if (kind === "reminder") return { subject: "Zahlungserinnerung zu Rechnung " + nr, text: "Guten Tag " + name + ",\n\nleider ist die Rechnung " + nr + " über " + sum + " noch offen. Die Zahlungserinnerung finden Sie im Anhang." + ((inv.reminderHistory || []).length ? "\n\nBisher " + (inv.reminderHistory.length === 1 ? "einmal" : inv.reminderHistory.length + "-mal") + " erinnert: " + inv.reminderHistory.map(x => x.title + " vom " + x.de).join(", ") + "." : "") + "\n\nFalls Sie bereits bezahlt haben, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\nFreundliche Grüße\nSimon Felder\nFS Creative" };
     return { subject: (inv.type === "MA" ? "Zahlungserinnerung " : "Rechnung ") + nr + " · FS Creative", text: "Guten Tag " + name + ",\n\nanbei erhalten Sie die Rechnung " + nr + " über " + sum + ".\n\nVielen Dank für Ihren Auftrag!\n\nFreundliche Grüße\nSimon Felder\nFS Creative" };
   }
   async function invoiceOp(pl) {

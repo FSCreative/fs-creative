@@ -592,6 +592,14 @@ module.exports = function (D) {
   // nicht umsatzsteuerbar (0 %, nicht in der UVA), aber Betriebseinnahme. Die Gebühr wird an der Rechnung vermerkt und beim
   // Zahlungseingang als eigener Einnahme-Beleg verbucht (siehe bookAmount).
   const DUN_TITLE = l => l <= 1 ? "Zahlungserinnerung" : l === 2 ? "1. Mahnung" : l === 3 ? "2. Mahnung" : "Letzte Mahnung";
+  // Bisherige Erinnerungen/Mahnungen zu einer Rechnung (Simon 30.11.2026: in jeder Mahnung steht, wie oft und wann schon gemahnt wurde)
+  function reminderHistory(id) {
+    const de = d => String(dayOf(d) || "").split("-").reverse().join(".");
+    return all("Invoice").filter(m => String(m.invoiceType) === "MA" && m.origin && String(m.origin.id) === String(id) && (m.sendDate || String(m.status) !== "100"))   // nur verschickte (bzw. abgeschlossene) Mahnungen
+      .map(m => ({ nr: m.invoiceNumber || "", level: +m.dunningLevel || 1, title: DUN_TITLE(+m.dunningLevel || 1), date: dayOf(m.sendDate) || dayOf(m.invoiceDate) || "" }))
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.level - b.level).map(x => Object.assign(x, { de: de(x.date) }));
+  }
+  const historyLine = h => !h.length ? "" : "Bisher " + (h.length === 1 ? "einmal" : h.length + "-mal") + " erinnert: " + h.map(x => x.title + " vom " + x.de + (x.nr ? " (" + x.nr + ")" : "")).join(", ") + ".";
   async function createReminder(id, opt) {
     opt = opt || {};
     const o = need("Invoice", id);
@@ -599,10 +607,10 @@ module.exports = function (D) {
     if (!(+o.status === 200 || +o.status === 750)) throw err(400, "Rechnung ist nicht offen");
     const lvl = (+o.dunningLevel || 0) + 1, open = r2((+o.sumGross || 0) - (+o.paidAmount || 0));
     const fee = Math.max(0, r2(+opt.dunningFee || 0)), prevFees = r2(+o.dunningFeeOpen || 0), days = Math.max(1, parseInt(opt.timeToPay, 10) || 7);
-    const title = DUN_TITLE(lvl);
+    const title = DUN_TITLE(lvl), hist = historyLine(reminderHistory(o.id));
     const ma = { id: newId("Invoice"), invoiceType: "MA", status: "100", invoiceNumber: await nextNumber("Invoice", "MA", "invoiceNumber", "MA-"), invoiceDate: iso(today()), contact: o.contact, address: o.address, addressCountry: o.addressCountry, contactPerson: o.contactPerson,
       header: title + " zu Rechnung " + (o.invoiceNumber || ""), headText: lvl <= 1 ? "Sicher haben Sie es nur übersehen: Zu der unten genannten Rechnung konnten wir noch keinen Zahlungseingang feststellen. Wir bitten Sie, den offenen Betrag innerhalb von " + days + " Tagen zu überweisen." : "Leider konnten wir zu der unten genannten Rechnung trotz Zahlungserinnerung noch keinen Zahlungseingang feststellen. Wir bitten Sie, den offenen Betrag" + (fee + prevFees > 0 ? " zuzüglich Mahngebühr" : "") + " innerhalb von " + days + " Tagen zu überweisen.",
-      footText: "Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos." + (fee + prevFees > 0 ? " Mahngebühren sind als Schadenersatz nicht umsatzsteuerbar." : ""), timeToPay: String(days), origin: ref("Invoice", o.id), dunningLevel: String(lvl), dunningFee: s2(fee), taxRate: "0", taxType: o.taxType, currency: "EUR", paidAmount: "0", taxText: "Mahngebühr nicht umsatzsteuerbar (Schadenersatz)" };
+      footText: (hist ? hist + "\n" : "") + "Sollten Sie die Zahlung bereits veranlasst haben, betrachten Sie dieses Schreiben bitte als gegenstandslos." + (fee + prevFees > 0 ? " Mahngebühren sind als Schadenersatz nicht umsatzsteuerbar." : ""), timeToPay: String(days), origin: ref("Invoice", o.id), dunningLevel: String(lvl), dunningFee: s2(fee), taxRate: "0", taxType: o.taxType, currency: "EUR", paidAmount: "0", taxText: "Mahngebühr nicht umsatzsteuerbar (Schadenersatz)" };
     const ps = [{ id: newId("InvoicePos"), invoice: ref("Invoice", ma.id), positionNumber: "0", name: "Offener Betrag Rechnung " + (o.invoiceNumber || ""), text: "vom " + (dayOf(o.invoiceDate) || "").split("-").reverse().join("."), quantity: "1", price: s2(open), taxRate: "0", unity: ref("Unity", 1) }];
     if (prevFees > 0) ps.push({ id: newId("InvoicePos"), invoice: ref("Invoice", ma.id), positionNumber: "1", name: "Mahngebühren aus früheren Mahnungen", text: "nicht umsatzsteuerbar (Schadenersatz)", quantity: "1", price: s2(prevFees), taxRate: "0", unity: ref("Unity", 1) });
     if (fee > 0) ps.push({ id: newId("InvoicePos"), invoice: ref("Invoice", ma.id), positionNumber: "2", name: "Mahngebühr (" + title + ")", text: "nicht umsatzsteuerbar (Schadenersatz)", quantity: "1", price: s2(fee), taxRate: "0", unity: ref("Unity", 1) });
@@ -1182,7 +1190,7 @@ module.exports = function (D) {
     if (!dry) await refundScan().catch(e => console.error("Doppelzahlung erkennen:", e.message));
     return { total: items.length, added, dup, paired, sample: fresh.slice(0, 5) };
   }
-  return { version: () => VER, request, load, get, all, positionsOf, save, del, attachDoc, isLocked, addIso, importBank, recurringRun, recurringVoucherRun, cashBalance, isCash, setProposer, pairApply, pairTransfers,
+  return { reminderHistory, historyLine, version: () => VER, request, load, get, all, positionsOf, save, del, attachDoc, isLocked, addIso, importBank, recurringRun, recurringVoucherRun, cashBalance, isCash, setProposer, pairApply, pairTransfers,
     reclassOver: serial(reclassOver), unbook: serial(unbook), creditRefund: serial(creditRefund), creditRefundUndo: serial(creditRefundUndo), refundPairApply: serial(refundPairApply), refundUndo: serial(refundUndo), refundValid, refundScan, refundCandidates, tipTax };
   // Zahlungszuordnungs-Operationen nacheinander (Doppelklick, zweites Gerät, „Rückgängig“ und „Lösen“ gleichzeitig): sonst rechnen zwei Läufe mit
   // demselben Ausgangsstand – z. B. paidAmount −100 nach zweimal „Lösen“ oder Überzahlung doppelt abgebaut (Review 28.10.2026)

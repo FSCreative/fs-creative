@@ -2383,11 +2383,12 @@ async function dunSend(st, list) {
   for (const p of list) {
     try {
       if (!p.email) throw new Error("Keine E-Mail-Adresse beim Kontakt");
+      const hist = FIN_STATE.local && FIN_LOCAL.reminderHistory ? FIN_LOCAL.historyLine(FIN_LOCAL.reminderHistory(p.id)) : "";   // vor dem Anlegen der neuen Mahnung
       const r = await SEV_OPS.invoiceOp({ confirm: true, op: "reminder", id: p.id, fee: p.fee, days: p.ttp });
       const fees = Math.round(((+p.feeOpen || 0) + (+p.fee || 0)) * 100) / 100;
       const subject = p.title + " zu Rechnung " + p.nr + " · FS Creative";
       const text = "Guten Tag " + (p.contact || "") + ",\n\n" + (p.level === 1 ? "sicher haben Sie es nur übersehen: Die Rechnung " + p.nr + " ist noch offen (" + eur(p.open) + ")." : "leider ist die Rechnung " + p.nr + " trotz unserer Erinnerung noch offen (" + eur(p.open) + (fees > 0 ? " zzgl. " + eur(fees) + " Mahnspesen" : "") + ").") +
-        " Die " + p.title + " finden Sie im Anhang – bitte überweisen Sie den Betrag innerhalb von " + p.ttp + " Tagen.\n\nFalls Sie bereits bezahlt haben, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\nFreundliche Grüße\nSimon Felder\nFS Creative";
+        " Die " + p.title + " finden Sie im Anhang – bitte überweisen Sie den Betrag innerhalb von " + p.ttp + " Tagen." + (hist ? "\n\n" + hist : "") + "\n\nFalls Sie bereits bezahlt haben, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\nFreundliche Grüße\nSimon Felder\nFS Creative";
       await SEV_OPS.invoiceOp({ confirm: true, op: "send", id: r.reminder.id, toEmail: p.email, subject, text });
       res.push({ id: p.id, ok: true, nr: r.reminder.nr });
       st.log.unshift({ at: new Date().toISOString(), id: p.id, nr: p.nr, ma: r.reminder.nr, level: p.level, fee: p.fee, to: p.email.replace(/^[^@]+/, "…") });
@@ -4876,6 +4877,7 @@ async function handleAdmin(req, res, u, p) {
     const force = u.searchParams.get("force") === "1";
     try {
       if (p === "/admin/api/sev/invoice" && req.method === "GET") { const d = await SEV_OPS.invoiceDetail(u.searchParams.get("id")); const b2b = await contactB2B(d.contact && d.contact.id);
+        if (u.searchParams.get("kind") === "reminder" && FIN_STATE.local && FIN_LOCAL.reminderHistory) { await FIN_LOCAL.load(); const rf = String(u.searchParams.get("ref") || ""); d.reminderHistory = FIN_LOCAL.reminderHistory(d.id).filter(x => !rf || x.nr !== rf); }
         return J(200, Object.assign({ ok: true, mail: SEV_OPS.mailDefaults(d, u.searchParams.get("kind") || "", u.searchParams.get("ref") || "") }, d, { b2b })); }
       if (p === "/admin/api/sev/invoice-op" && req.method === "POST") { const pl = await sevBody(req), r = await SEV_OPS.invoiceOp(pl);
         if (pl.op === "cancel") kochduFreshSoon();   // kochdu-Monatsrechnung storniert → Statistik frisch laden, Monat wieder abrechenbar

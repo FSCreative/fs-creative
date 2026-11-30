@@ -570,6 +570,22 @@ const uva = L => { const r = S.computeUva(rawOf(L), stIst(), Q4); const k = z =>
     });
   }
 
+  {
+    const E = setup([contact(90, "Muster GmbH"), acc(5263605, "Bank")].concat(AT, inv(501, "RE-5001", 90, 120)));
+    await E.L.load();
+    await t("Mahnung nennt, wie oft und wann schon erinnert wurde (nur verschickte)", async () => {
+      const m1 = (await E.L.request("POST", "/Invoice/Factory/createInvoiceReminder", { body: { invoice: { id: "501" }, timeToPay: 7 } })).objects;
+      assert.ok(!/Bisher/.test(m1.footText), "erste Erinnerung ohne Verlauf");
+      const m2 = (await E.L.request("POST", "/Invoice/Factory/createInvoiceReminder", { body: { invoice: { id: "501" }, timeToPay: 7 } })).objects;
+      assert.ok(!/Bisher/.test(m2.footText), "Entwurf zählt nicht als verschickt");
+      const x1 = E.L.get("Invoice", m1.id); x1.sendDate = iso("2026-11-03"); x1.status = "1000"; await E.L.save("Invoice", x1);
+      const x2 = E.L.get("Invoice", m2.id); x2.sendDate = iso("2026-11-17"); x2.status = "1000"; await E.L.save("Invoice", x2);
+      const m3 = (await E.L.request("POST", "/Invoice/Factory/createInvoiceReminder", { body: { invoice: { id: "501" }, timeToPay: 7 } })).objects;
+      assert.ok(/Bisher 2-mal erinnert: Zahlungserinnerung vom 03\.11\.2026 \(MA-\d+\), 1\. Mahnung vom 17\.11\.2026/.test(m3.footText), m3.footText);
+      assert.strictEqual(E.L.historyLine(E.L.reminderHistory("501")).indexOf("Bisher 2-mal"), 0);
+    });
+  }
+
   console.log(fails.join("\n"));
   console.log("Überzahlung/Auto-Buchung: " + pass + " bestanden, " + fail + " fehlgeschlagen");
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}
