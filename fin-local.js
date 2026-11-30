@@ -1139,6 +1139,92 @@ module.exports = function (D) {
     }
     return out;
   }
+  // ── Mollie-Zahlung mit Erstattung (Simon 30.11.2026: abgelehnte Druckbestellung erstattet; Warenkorb, von dem eine Position erstattet wurde) ──
+  // Zahlung (netto nach Gebühr) und Erstattung (inkl. Erstattungsgebühr) gehören über die Mollie-Zahlungs-ID zusammen.
+  // full: alles erstattet, keine offene Rechnung → Paar ohne Umsatz, Gebühren als Aufwand. part: Rest = offene Rechnung(en) mit dieser ID →
+  // Rechnung bezahlt (Gebühr als Zahlungsgebühr), erstatteter Teil als Guthaben, Erstattung gleicht das Guthaben aus, Erstattungsgebühr als Aufwand.
+  // Nur Vorschlag (Klick), mit „Lösen“ rückgängig.
+  const lowS = v => String(v || "").toLowerCase();
+  function mollieRefundCandidates() {
+    const out = [], txs = all("CheckAccountTransaction"), acc = x => String((x.checkAccount || {}).id || "");
+    for (const R of txs.filter(x => String(x.status) === "100" && !x.transitWith && /^(refund|chargeback)$/.test(String(x.mollieType || "")) && lowS(x.molliePayment).length >= 8)) {
+      const pid = lowS(R.molliePayment), P = txs.find(x => x.mollieType === "payment" && lowS(x.molliePayment) === pid && String(x.status) === "100" && !x.transitWith && acc(x) === acc(R));
+      if (!P) continue;
+      const pG = r2(+P.mollieGross || +P.amount), rG = r2(+R.mollieGross || Math.abs(+R.amount)), rest = r2(pG - rG);
+      const rx = new RegExp("(^|[^a-z0-9_])" + pid.replace(/[^a-z0-9_]/g, "\\$&") + "(?![a-z0-9_])");
+      const invs = all("Invoice").filter(i => ["200", "750"].indexOf(String(i.status)) > -1 && !i.cancelled && ["RE", "AR", "ER", "TR"].indexOf(String(i.invoiceType || "RE")) > -1 && rx.test(lowS([i.invoiceNumber, i.header, i.headText, i.footText, i.customerInternalNote, i.address].join(" "))));
+      if (rest <= 0.005 && !invs.length) out.push({ mode: "full", P, R, pG, rG });
+      else if (rest > 0.005 && invs.length === 1 && Math.abs(r2((+invs[0].sumGross || 0) - (+invs[0].paidAmount || 0)) - rest) <= 0.011) out.push({ mode: "part", P, R, pG, rG, inv: invs[0] });
+    }
+    return out;
+  }
+  async function feeVoucher(tx, amt, day, desc, inv) {
+    const ats = all("AccountingType"), at = ats.find(x => String(x.id) === "74") || ats.find(x => /kartengeb|kontof(ü|ue)hrung|bankspesen|bankgeb|geldverkehr/i.test(String(x.name || "")));
+    const v = { id: newId("Voucher"), status: "1000", creditDebit: "C", voucherType: "VOU", currency: "EUR", taxType: "default", voucherDate: iso(day), payDate: iso(day), paidAmount: s2(amt), sumNet: s2(amt), sumGross: s2(amt), sumTax: "0.00",
+      supplierName: "Mollie B.V.", description: desc + " – ohne Vorsteuer", taxText: "keine Vorsteuer", mollieRefundFee: true };
+    if (inv) v.origin = ref("Invoice", inv.id);
+    const pp = { id: newId("VoucherPos"), voucher: ref("Voucher", v.id), taxRate: "0", sumNet: s2(amt), sumGross: s2(amt), sumTax: "0.00", sumNetAccounting: s2(amt), sumGrossAccounting: s2(amt), sumTaxAccounting: "0.00", net: "false", comment: "Nebenkosten des Geldverkehrs" };
+    if (at) pp.accountingType = ref("AccountingType", at.id);
+    await save("VoucherPos", pp); await save("Voucher", v);
+    await save("CheckAccountTransactionLog", { id: newId("CheckAccountTransactionLog"), object: ref("Voucher", v.id), checkAccountTransaction: ref("CheckAccountTransaction", tx.id), amountPaid: s2(-amt), bookingDate: iso(day), fromStatus: "100", toStatus: "1000" });
+    return v;
+  }
+  function mollieRefundValid(pId, rId) { return mollieRefundCandidates().some(x => String(x.P.id) === String(pId) && String(x.R.id) === String(rId)); }
+  async function mollieRefundApply(pId, rId) {
+    await load(); const c = mollieRefundCandidates().find(x => String(x.P.id) === String(pId) && String(x.R.id) === String(rId));
+    if (!c) throw err(400, "Zahlung oder Erstattung ist inzwischen anders verbucht – bitte neu prüfen");
+    if (c.P.enshrined || c.R.enshrined) throw err(400, "Festgeschrieben – Korrektur nur per Gegenbuchung");
+    const P = c.P, R = c.R, dR = dayOf(R.valueDate) || today(), dP = dayOf(P.valueDate) || today(), at = nowIso(), ref0 = String(P.molliePayment);
+    if (c.mode === "full") {
+      const fee = r2(-(+P.amount + +R.amount)), v = fee > 0.004 ? await feeVoucher(R, fee, dR, "Mollie-Gebühren zu erstatteter Zahlung " + ref0, null) : null;
+      P.status = "400"; P.transitWith = String(R.id); P.transitNote = "Zahlung vollständig erstattet am " + dR.split("-").reverse().join("."); P.mollieRefund = { mode: "full", with: String(R.id), at };
+      R.status = "400"; R.transitWith = String(P.id); R.transitNote = "Erstattung der Zahlung vom " + dP.split("-").reverse().join(".") + (v ? " · Gebühren " + s2(fee).replace(".", ",") + " € als Aufwand" : ""); R.mollieRefund = { mode: "full", with: String(P.id), voucherId: v ? String(v.id) : null, at };
+      await save("CheckAccountTransaction", P); await save("CheckAccountTransaction", R);
+      return { objects: { mode: "full", fee } };
+    }
+    await bookAmount("Invoice", c.inv.id, { amount: Math.abs(+P.amount), date: dP, checkAccountTransaction: { id: String(P.id) }, extra: { kind: "credit" } });
+    const cr = all("CustomerCredit").filter(x => x.invoice && String(x.invoice.id) === String(c.inv.id) && String(x.txId) === String(P.id)).pop();
+    if (!cr || Math.abs(r2(+cr.open) - c.rG) > 0.011) throw err(500, "Guthaben aus der Erstattung nicht gefunden");
+    const l = { id: newId("CheckAccountTransactionLog"), object: ref("CustomerCredit", cr.id), checkAccountTransaction: ref("CheckAccountTransaction", R.id), amountPaid: s2(-c.rG), bookingDate: iso(dR), fromStatus: "200", toStatus: "1000" };
+    await save("CheckAccountTransactionLog", l);
+    cr.open = s2(r2(+cr.open - c.rG)); cr.status = +cr.open <= 0.004 ? "refunded" : "open"; cr.refunds = (cr.refunds || []).concat([{ txId: String(R.id), amount: s2(c.rG), date: iso(dR), logId: String(l.id) }]); await save("CustomerCredit", cr);
+    const inv = get("Invoice", c.inv.id); inv.creditOpen = s2(Math.max(0, r2((+inv.creditOpen || 0) - c.rG))); await save("Invoice", inv);
+    const fee = r2(Math.abs(+R.amount) - c.rG), v = fee > 0.004 ? await feeVoucher(R, fee, dR, "Mollie-Erstattungsgebühr zu Rechnung " + (inv.invoiceNumber || ""), inv) : null;
+    R.status = "200"; R.mollieRefund = { mode: "part", with: String(P.id), invoiceId: String(inv.id), creditId: String(cr.id), logId: String(l.id), voucherId: v ? String(v.id) : null, at }; await save("CheckAccountTransaction", R);
+    P.mollieRefund = { mode: "part", with: String(R.id), invoiceId: String(inv.id), at }; await save("CheckAccountTransaction", P);
+    return { objects: { mode: "part", invoice: inv.invoiceNumber || "", credit: c.rG, fee } };
+  }
+  async function mollieRefundUndo(txId) {
+    await load(); const x = need("CheckAccountTransaction", txId), m = x.mollieRefund; if (!m) throw err(400, "Keine Mollie-Erstattung verbucht");
+    const o = get("CheckAccountTransaction", m.with), R = x.mollieType === "payment" ? o : x, P = x.mollieType === "payment" ? x : o;
+    if ((P && P.enshrined) || (R && R.enshrined)) throw err(400, "Festgeschrieben – kann nicht gelöst werden");
+    const rm = R && R.mollieRefund || {}, dropV = async id => { const v = id && get("Voucher", id); if (!v) return; for (const l of txLogs(R.id).filter(l => l.object && l.object.objectName === "Voucher" && String(l.object.id) === String(v.id))) await del("CheckAccountTransactionLog", l.id); for (const pp of positionsOf("Voucher", v.id)) await del("VoucherPos", pp.id); await del("Voucher", v.id); };
+    if (rm.mode === "part") {
+      await dropV(rm.voucherId);
+      const l = get("CheckAccountTransactionLog", rm.logId), cr = get("CustomerCredit", rm.creditId), amt = l ? Math.abs(+l.amountPaid || 0) : 0;
+      if (l) await del("CheckAccountTransactionLog", l.id);
+      if (cr) { cr.open = s2(r2(+cr.open + amt)); cr.status = "open"; cr.refunds = (cr.refunds || []).filter(y => String(y.logId) !== String(rm.logId)); await save("CustomerCredit", cr); const inv = get("Invoice", rm.invoiceId); if (inv) { inv.creditOpen = s2(r2((+inv.creditOpen || 0) + amt)); await save("Invoice", inv); } }
+      delete R.mollieRefund; R.status = "100"; await save("CheckAccountTransaction", R);
+      if (P) { delete P.mollieRefund; await save("CheckAccountTransaction", P); await unbook(rm.invoiceId, P.id); }
+      return { objects: { mode: "part" } };
+    }
+    await dropV(rm.voucherId);
+    for (const t of [P, R].filter(Boolean)) { t.status = "100"; delete t.transitWith; delete t.transitNote; delete t.mollieRefund; await save("CheckAccountTransaction", t); }
+    return { objects: { mode: "full" } };
+  }
+  async function mollieRefundScan() {
+    if (!PROP) return 0; await load(); const busy = await PROP.busyTx(), eu = n => s2(n).replace(".", ",") + " €"; let n = 0;
+    for (const c of mollieRefundCandidates()) {
+      if (busy.has(String(c.P.id)) || busy.has(String(c.R.id))) continue;
+      const who = c.P.payeePayerName || c.R.payeePayerName || "Kunde", ord = (String(c.P.paymtPurpose || "").match(/D-\d{6}-[A-Z0-9]{4}/g) || []).join(", ");
+      if (await PROP.add({ kind: "mollie-refund", key: "mrefund:" + c.P.id + ":" + c.R.id, txIds: [String(c.P.id), String(c.R.id)], txId: String(c.P.id), invoiceId: c.inv ? String(c.inv.id) : null, amount: r2(+c.P.amount), date: dayOf(c.P.valueDate),
+        title: c.mode === "full" ? "Mollie-Zahlung vollständig erstattet: " + who + (ord ? " (" + ord + ")" : "") + " – als Paar verbuchen" : "Mollie-Zahlung mit Teil-Erstattung: " + who + " → Rechnung " + (c.inv.invoiceNumber || c.inv.id),
+        detail: c.mode === "full" ? "Zahlung " + eu(c.pG) + " (netto " + eu(+c.P.amount) + ") ↔ Erstattung " + eu(Math.abs(+c.R.amount)) + " · kein Umsatz, Gebühren " + eu(-(+c.P.amount + +c.R.amount)) + " als Aufwand"
+          : "Zahlung " + eu(c.pG) + " = Rechnung " + eu(r2(c.pG - c.rG)) + " + erstattet " + eu(c.rG) + " · Mollie-Gebühr " + eu(r2(c.pG - +c.P.amount)) + " und Erstattungsgebühr " + eu(r2(Math.abs(+c.R.amount) - c.rG)) + " als Aufwand",
+        source: "Abgleich", payload: { pId: String(c.P.id), rId: String(c.R.id), mode: c.mode } })) n++;
+    }
+    return n;
+  }
   function refundValid(aId, bId) { const a = get("CheckAccountTransaction", aId), b = get("CheckAccountTransaction", bId); return !!(a && b && String(b.status) === "100" && !b.transitWith && Math.abs(r2(+a.amount + +b.amount)) <= 0.005 && refundMode(a)); }
   async function refundScan() {
     if (!PROP) return 0; await load();
@@ -1190,7 +1276,7 @@ module.exports = function (D) {
     if (!dry) await refundScan().catch(e => console.error("Doppelzahlung erkennen:", e.message));
     return { total: items.length, added, dup, paired, sample: fresh.slice(0, 5) };
   }
-  return { reminderHistory, historyLine, version: () => VER, request, load, get, all, positionsOf, save, del, attachDoc, isLocked, addIso, importBank, recurringRun, recurringVoucherRun, cashBalance, isCash, setProposer, pairApply, pairTransfers,
+  return { reminderHistory, historyLine, mollieRefundCandidates, mollieRefundApply: serial(mollieRefundApply), mollieRefundUndo: serial(mollieRefundUndo), mollieRefundValid, mollieRefundScan: serial(mollieRefundScan), version: () => VER, request, load, get, all, positionsOf, save, del, attachDoc, isLocked, addIso, importBank, recurringRun, recurringVoucherRun, cashBalance, isCash, setProposer, pairApply, pairTransfers,
     reclassOver: serial(reclassOver), unbook: serial(unbook), creditRefund: serial(creditRefund), creditRefundUndo: serial(creditRefundUndo), refundPairApply: serial(refundPairApply), refundUndo: serial(refundUndo), refundValid, refundScan, refundCandidates, tipTax };
   // Zahlungszuordnungs-Operationen nacheinander (Doppelklick, zweites Gerät, „Rückgängig“ und „Lösen“ gleichzeitig): sonst rechnen zwei Läufe mit
   // demselben Ausgangsstand – z. B. paidAmount −100 nach zweimal „Lösen“ oder Überzahlung doppelt abgebaut (Review 28.10.2026)

@@ -58,6 +58,7 @@ function setup(seed, opt) {
   ["mollie-match", "mollie-fee", "mollie-payout", "mollie-income", "mollie-credit"].forEach(k => P.register(k, { exec: it => M.accept(k, it.payload) }));
   P.register("transfer", { exec: it => L.pairApply(it.payload.aId, it.payload.bId) });
   // wie server.js
+  P.register("mollie-refund", { exec: it => L.mollieRefundApply(it.payload.pId, it.payload.rId), valid: it => L.mollieRefundValid(it.payload.pId, it.payload.rId) });
   P.register("refund-pair", { exec: it => L.refundPairApply(it.payload.aId, it.payload.bId), valid: it => L.refundValid(it.payload.aId, it.payload.bId) });
   P.register("credit-refund", { exec: it => L.creditRefund(it.payload.creditId, it.payload.txId), valid: it => { const c = L.get("CustomerCredit", it.payload.creditId); return !!c && +c.open > 0.004; } });
   return { fin, L, P, M, R, notified };
@@ -585,6 +586,29 @@ const uva = L => { const r = S.computeUva(rawOf(L), stIst(), Q4); const k = z =>
       const m3 = (await E.L.request("POST", "/Invoice/Factory/createInvoiceReminder", { body: { invoice: { id: "501" }, timeToPay: 7 } })).objects;
       assert.ok(/Bisher 2-mal erinnert: Zahlungserinnerung vom 03\.11\.2026 \(MA-\d+\), 1\. Mahnung vom 17\.11\.2026/.test(m3.footText), m3.footText);
       assert.strictEqual(E.L.historyLine(E.L.reminderHistory("501")).indexOf("Bisher 2-mal"), 0);
+    });
+  }
+
+  {
+    const mt = (id, amt, d, type, pid, gross, fee, pur) => ["CheckAccountTransaction", { id: String(id), checkAccount: ref("CheckAccount", 900000003), amount: s2t(amt), valueDate: iso(d), entryDate: iso(d), payeePayerName: "Hans Muster", paymtPurpose: pur, status: "100", mollieType: type, molliePayment: pid, mollieGross: s2t(gross), mollieFeeAmt: s2t(fee) }];
+    const s2t = n => (Math.round(n * 100) / 100).toFixed(2);
+    const re = inv(601, "RE-6001", 91, 162.24); re[0][1].customerInternalNote = "Mollie tr_cartPAY123";
+    const E = setup([contact(91, "Hans Muster"), acc(900000003, "Mollie – Print"), acc(5263605, "Bank")].concat(AT, re,
+      [mt(7701, 26.57, "2026-11-27", "payment", "tr_fullPAY99", 27.32, 0.75, "Druck D-261123-ZZZZ"), mt(7702, -27.57, "2026-11-23", "refund", "tr_fullPAY99", 27.32, 0.25, "Rückerstattung D-261123-ZZZZ"),
+       mt(7703, 212.17, "2026-11-26", "payment", "tr_cartPAY123", 216.32, 4.15, "Druck D-261121-AAAA, D-261121-BBBB"), mt(7704, -54.33, "2026-11-21", "refund", "tr_cartPAY123", 54.08, 0.25, "Rückerstattung D-261121-BBBB")]));
+    await E.L.load();
+    await t("Mollie-Zahlung mit Erstattung: voll erstattet → Paar + Gebühren-Aufwand; Teil-Erstattung → Rechnung bezahlt, Guthaben ausgeglichen; Lösen stellt alles wieder her", async () => {
+      assert.strictEqual(await E.L.mollieRefundScan(), 2);
+      const ps = (await E.P.list()).filter(x => x.kind === "mollie-refund"); assert.strictEqual(ps.length, 2, JSON.stringify(ps.map(x => x.title)));
+      for (const p0 of ps) await E.P.accept(p0.id);
+      assert.strictEqual(String(E.L.get("CheckAccountTransaction", "7701").status), "400"); assert.strictEqual(String(E.L.get("CheckAccountTransaction", "7702").status), "400");
+      const fv = E.L.all("Voucher").filter(v => v.mollieRefundFee); near(fv.reduce((a, v) => a + +v.sumGross, 0), 1.25, "Gebühren 1,00 + 0,25");
+      const i = E.L.get("Invoice", "601"); assert.strictEqual(String(i.status), "1000"); near(i.paidAmount, 162.24);
+      assert.strictEqual(String(E.L.get("CheckAccountTransaction", "7704").status), "200"); near(E.L.all("CustomerCredit")[0].open, 0, "Guthaben ausgeglichen");
+      near(txLogs(E.L, 7704).reduce((a, x) => a + (+x.amountPaid || 0), 0), -54.33, "Erstattung ganz zugeordnet");
+      await E.L.mollieRefundUndo("7704"); await E.L.mollieRefundUndo("7702");
+      ["7701", "7702", "7703", "7704"].forEach(id => assert.strictEqual(String(E.L.get("CheckAccountTransaction", id).status), "100", id));
+      assert.strictEqual(String(E.L.get("Invoice", "601").status), "200"); assert.strictEqual(E.L.all("Voucher").filter(v => v.mollieRefundFee).length, 0);
     });
   }
 

@@ -4705,9 +4705,11 @@ async function handleAdmin(req, res, u, p) {
       const op = String(pl.op || ""), inv = String(pl.invoiceId || "").replace(/\D/g, ""), tx = String(pl.txId || "").replace(/\D/g, "");
       let r;
       if (op === "reclass") r = (await FIN_LOCAL.reclassOver(inv, { kind: String(pl.kind || ""), amount: pl.amount, invoices: Array.isArray(pl.invoices) ? pl.invoices.slice(0, 20) : [] })).objects;
+      else if (op === "unbook" && (FIN_LOCAL.get("CheckAccountTransaction", tx) || {}).mollieRefund) r = (await FIN_LOCAL.mollieRefundUndo(tx)).objects;   /* Mollie-Zahlung mit Erstattung: beide Seiten zusammen lösen */
       else if (op === "unbook") { r = (await FIN_LOCAL.unbook(inv, tx, { reason: "Zahlung gelöst (Cockpit)" })).objects; await FIN_PROP.noteUnbook(tx, inv).catch(() => {}); }
       else if (op === "autoundo") r = await FIN_PROP.autoUndo(String(pl.id || ""));
       else if (op === "refundundo") r = (await FIN_LOCAL.refundUndo(tx)).objects;
+      else if (op === "creditrefundundo" && (FIN_LOCAL.get("CheckAccountTransaction", tx) || {}).mollieRefund) r = (await FIN_LOCAL.mollieRefundUndo(tx)).objects;
       else if (op === "creditrefundundo") r = (await FIN_LOCAL.creditRefundUndo(tx)).objects;
       else return J(400, { ok: false, error: "unbekannte Aktion" });
       SEV_CACHE.at = 0; STEUER_CACHE.at = 0; IM_CACHE.at = 0; VM_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches(); if (typeof COCKPIT_MEMO !== "undefined") COCKPIT_MEMO.stale();
@@ -4904,6 +4906,7 @@ async function handleAdmin(req, res, u, p) {
           if (pl.confirm !== true) return J(400, { ok: false, error: "Bestätigung fehlt" });
           if (pl.op === "transit-undo") {
             if (t.refundPair) { await FIN_LOCAL.refundUndo(t.id); return done(); }
+            if (t.mollieRefund) { await FIN_LOCAL.mollieRefundUndo(t.id); return done(); }
             const w = String(t.transitWith || ""), o = /^\d+$|^[\w-]{6,}$/.test(w) && FIN_LOCAL.get("CheckAccountTransaction", w);
             if (!w || ["erledigt", "durchlaufend", "korrektur", "opening"].indexOf(w) > -1) return J(200, { ok: false, error: "Kein Geldtransit" });
             t.status = "100"; delete t.transitWith; delete t.transitNote; await FIN_LOCAL.save("CheckAccountTransaction", t);
@@ -5686,6 +5689,7 @@ FIN_PROP.register("transfer", { exec: it => FIN_LOCAL.pairApply(it.payload.aId, 
 const FIN_CREDIT = require("./fin-credit.js")({ L: FIN_LOCAL, P: () => FIN_PROP, today: () => viennaToday(), reportedPeriods: () => steuerReportedPeriods(), billing: () => readBilling() });
 FIN_PROP.register("invoice-credit", { label: "Gutschrift zu Plattform-Rechnung", exec: it => FIN_CREDIT.exec(Object.assign({}, it.payload, { key: it.key })).then(r => { SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches(); return r; }), valid: it => FIN_CREDIT.valid(it) });
 // Doppelzahlung zurückbekommen / Guthaben zurückgezahlt: nie automatisch, nur per Klick (rückgängig über Bank › Umsatz bzw. /admin/api/fin/payment)
+FIN_PROP.register("mollie-refund", { label: "Mollie-Zahlung mit Erstattung", exec: it => FIN_LOCAL.mollieRefundApply(it.payload.pId, it.payload.rId), valid: it => FIN_LOCAL.mollieRefundValid(it.payload.pId, it.payload.rId) });
 FIN_PROP.register("refund-pair", { exec: it => FIN_LOCAL.refundPairApply(it.payload.aId, it.payload.bId), valid: it => FIN_LOCAL.refundValid(it.payload.aId, it.payload.bId) });
 FIN_PROP.register("credit-refund", { exec: it => FIN_LOCAL.creditRefund(it.payload.creditId, it.payload.txId), valid: it => { const c = FIN_LOCAL.get("CustomerCredit", it.payload.creditId); return !!c && +c.open > 0.004; } });
 FIN_PROP.register("docmatch", { exec: it => FIN_DOCMATCH.handle({ op: "attach", confirm: true, voucherId: it.payload.voucherId, mailRef: it.payload.key }), valid: it => FIN_DOCMATCH.stillValid(it.payload) });
@@ -5905,7 +5909,7 @@ setTimeout(function warmProposals() {
   if (WARM_FIRST) { WARM_FIRST = false; if (!jobDue("warmProposals", 30 * 60e3)) { const at0 = jobLast("warmProposals"); FIN_LOCAL.load().then(() => { WARM_PROP = { ver: FIN_LOCAL.version ? FIN_LOCAL.version() : -1, at: at0 }; }).catch(() => {}).finally(() => setTimeout(warmProposals, 4 * 60e3)); return; } }
   const due = () => !FIN_LOCAL.version || FIN_LOCAL.version() !== WARM_PROP.ver || Date.now() - WARM_PROP.at > 30 * 60e3;
   (FIN_STATE.local ? FIN_LOCAL.load().then(() => { if (!due()) return "skip";
-    return FIN_LOCAL.pairTransfers().then(() => FIN_LOCAL.refundScan().catch(e => console.error("Doppelzahlung erkennen:", e.message))).then(() => autoBook().catch(e => console.error("Automatisch verbuchen:", e.message))).then(() => FIN_PROP.view())
+    return FIN_LOCAL.pairTransfers().then(() => FIN_LOCAL.refundScan().catch(e => console.error("Doppelzahlung erkennen:", e.message))).then(() => FIN_LOCAL.mollieRefundScan().catch(e => console.error("Mollie-Erstattung erkennen:", e.message))).then(() => autoBook().catch(e => console.error("Automatisch verbuchen:", e.message))).then(() => FIN_PROP.view())
       .then(() => { WARM_PROP = { ver: FIN_LOCAL.version ? FIN_LOCAL.version() : -1, at: Date.now() }; jobDone("warmProposals"); }); }) : Promise.resolve()).catch(e => console.error("Vorschläge vorwärmen:", e.message)).finally(() => setTimeout(warmProposals, 4 * 60e3)); }, 20e3).unref();
 async function imCompute() {
   await FIN_LOCAL.load(); const best = {}; let n = 0;

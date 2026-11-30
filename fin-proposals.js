@@ -15,7 +15,7 @@ module.exports = function (D) {
   const TRN = { "8": "ig. Erwerb", "9": "Vorsteuer", "10": "keine Vorsteuer", "12": "Reverse Charge Drittland", "13": "Reverse Charge ohne Vorsteuer", "14": "Reverse Charge EU" };   // Steuerregel des letzten Belegs
   const KIND_LABEL = { rule: "Bankregeln", "mollie-match": "Mollie-Zahlung → Rechnung", "mollie-fee": "Mollie-Gebühren", "mollie-payout": "Mollie-Auszahlung (Geldtransit)", "mollie-income": "Mollie-Einnahmen ohne Rechnung",
     transfer: "Geldtransit zwischen Konten", docmatch: "Belegdateien aus Mails", "uva-payment": "USt-Zahlung ans Finanzamt", "recurring-voucher": "Wiederkehrende Belege", "recurring-invoice": "Wiederkehrende Rechnungen senden", dunning: "Mahnungen",
-    "refund-pair": "Doppelzahlung zurückbekommen", "credit-refund": "Guthaben zurückgezahlt" };
+    "refund-pair": "Doppelzahlung zurückbekommen", "mollie-refund": "Mollie-Zahlung mit Erstattung", "credit-refund": "Guthaben zurückgezahlt" };
 
   function register(kind, h) { H[kind] = h; }
   async function state() {
