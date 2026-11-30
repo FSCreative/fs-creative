@@ -550,6 +550,26 @@ const uva = L => { const r = S.computeUva(rawOf(L), stIst(), Q4); const k = z =>
     });
   }
 
+  {
+    const tx = (id, acc0, amt, d, name, pur, extra) => ["CheckAccountTransaction", Object.assign({ id: String(id), checkAccount: ref("CheckAccount", acc0), amount: String(amt), valueDate: iso(d), entryDate: iso(d), payeePayerName: name, paymtPurpose: pur, status: "100" }, extra || {})];
+    const E = setup([acc(5377251, "PayPal"), acc(900000003, "Mollie – Print"),
+      tx(8801, 5377251, 99.5, "2026-11-27", "", "FS Creative Druck D-261127-AAAA · tr_abcdefgh · X1"), tx(8802, 5377251, -99.5, "2026-11-27", "Eva Test", "Reversal through ReversePayment API · FS Creative Druck D-261127-AAAA · tr_abcdefgh"),
+      tx(8803, 5377251, 99.5, "2026-11-27", "", "FS Creative Druck D-261127-AAAA · tr_abcdefgh · X2"), tx(8804, 5377251, -99.5, "2026-11-27", "Eva Test", "Reversal through ReversePayment API · FS Creative Druck D-261127-AAAA · tr_abcdefgh"),
+      tx(8805, 5377251, 99.5, "2026-11-27", "Fremder", "Zahlung ohne Bezug"),
+      tx(8806, 900000003, -30, "2026-11-11", "", "balance-reserve", { mollieType: "balance-reserve" }), tx(8807, 900000003, 30, "2026-11-18", "", "balance-reserve-return", { mollieType: "balance-reserve-return" })]);
+    await E.L.load();
+    await t("Zahlung + Rückbuchung (PayPal-Reversal, gleiche Bestellnummer) und Mollie-Reserve → je ein Paar-Vorschlag, nichts doppelt, fremder Betrag bleibt offen", async () => {
+      await E.L.pairTransfers();
+      const ps = (await E.P.list()).filter(x => x.kind === "transfer");
+      assert.strictEqual(ps.length, 3, JSON.stringify(ps.map(x => x.title)));
+      const ids = ps.flatMap(x => [x.payload.aId, x.payload.bId]); assert.strictEqual(new Set(ids).size, 6, "jeder Umsatz nur einmal"); assert.ok(ids.indexOf("8805") < 0, "ohne Bezug kein Vorschlag");
+      assert.ok(ps.some(x => /Mollie-Reserve/.test(x.title)) && ps.some(x => /Zahlung \+ Rückbuchung: Eva Test/.test(x.title)));
+      for (const p0 of ps) await E.P.accept(p0.id);
+      ["8801", "8802", "8803", "8804", "8806", "8807"].forEach(id => assert.strictEqual(String(E.L.get("CheckAccountTransaction", id).status), "400"));
+      assert.strictEqual(String(E.L.get("CheckAccountTransaction", "8805").status), "100");
+    });
+  }
+
   console.log(fails.join("\n"));
   console.log("Überzahlung/Auto-Buchung: " + pass + " bestanden, " + fail + " fehlgeschlagen");
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}

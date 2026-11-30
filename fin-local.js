@@ -1071,6 +1071,33 @@ module.exports = function (D) {
       if (await PROP.add({ autoAccept: cnt === 1, kind: "transfer", key: "transfer:" + a.id + ":" + b.id, txIds: [String(a.id), String(b.id)], txId: String(a.id), amount: r2(amt), date: d, title: "Geldtransit " + an + " → " + bn, detail: an + " " + d + ": " + String(a.payeePayerName || a.paymtPurpose || "").slice(0, 60) + " · " + bn + " " + dayOf(b.valueDate) + ": " + String(b.payeePayerName || b.paymtPurpose || "").slice(0, 60), source: "Kontoauszug-Import", payload: { aId: String(a.id), bId: String(b.id) } })) n++;
       open.splice(open.indexOf(b), 1);
     }
+    n += await reversalPairs(open, busy);
+    return n;
+  }
+  // Zahlung + Rückbuchung auf demselben Konto (Simon 30.11.2026: PayPal-Zahlung 4× eingegangen und 4× per „Reversal“ zurück; Mollie-Reserve −30/+30):
+  // gleicher Betrag, gleiche Bestell-/Zahlungsnummer im Text und eine Seite ist Rückbuchung/Erstattung – bzw. Mollie balance-reserve ↔ balance-reserve-return.
+  // Nur Vorschlag (Klick), als Paar ohne Umsatz/Aufwand verbuchen (pairApply), je Umsatz höchstens ein Partner.
+  const REV_RX = /reversal|reversepayment|r(ü|ue)ckbuchung|r(ü|ue)ckerstattung|refund|storno|chargeback/i;
+  const refTok = s => (String(s || "").match(/\bD-\d{6}-[A-Z0-9]{4}\b|\btr_[A-Za-z0-9]{6,}/g) || []);
+  async function reversalPairs(open, busy) {
+    let n = 0; const used = new Set(), txt = x => String(x.paymtPurpose || "") + " " + String(x.payeePayerName || ""), acc = x => String((x.checkAccount || {}).id || "");
+    const free = open.filter(x => !busy.has(String(x.id)));
+    const ins = free.filter(x => +x.amount > 0).sort((x, y) => String(dayOf(x.valueDate)).localeCompare(String(dayOf(y.valueDate))));
+    for (const b of ins) {
+      if (used.has(b.id)) continue;
+      const A = r2(+b.amount), tb = refTok(txt(b)), dB = Date.parse(dayOf(b.valueDate));
+      const ok = a => !used.has(a.id) && +a.amount < 0 && Math.abs(r2(+a.amount + A)) <= 0.005 && acc(a) === acc(b) && (d => d >= -30 && d <= 60)((Date.parse(dayOf(a.valueDate)) - dB) / 864e5);
+      let a = null, why = "";
+      if (b.mollieType === "balance-reserve-return" || /balance-reserve-return/.test(txt(b))) { a = free.filter(x => ok(x) && (x.mollieType === "balance-reserve" || /^balance-reserve$/.test(String(x.paymtPurpose || "").trim())) && Date.parse(dayOf(x.valueDate)) <= dB).sort((x, y) => String(dayOf(y.valueDate)).localeCompare(String(dayOf(x.valueDate))))[0] || null; why = "Mollie-Reserve einbehalten und wieder freigegeben"; }
+      else if (tb.length) { a = free.find(x => ok(x) && (REV_RX.test(txt(x)) || REV_RX.test(txt(b))) && refTok(txt(x)).some(t => tb.indexOf(t) > -1)) || null; why = "Zahlung und Rückbuchung mit gleicher Bestell-/Zahlungsnummer"; }
+      if (!a) continue;
+      used.add(a.id); used.add(b.id);
+      const an = (get("CheckAccount", acc(b)) || {}).name || "Konto", who = a.payeePayerName || b.payeePayerName || an, de = d => String(dayOf(d) || "").split("-").reverse().join(".");
+      if (await PROP.add({ kind: "transfer", key: "reversal:" + a.id + ":" + b.id, txIds: [String(a.id), String(b.id)], txId: String(b.id), amount: A, date: dayOf(b.valueDate),
+        title: (why.indexOf("Mollie") === 0 ? "Mollie-Reserve " : "Zahlung + Rückbuchung: " + who + " ") + s2(A).replace(".", ",") + " € (" + an + ") als Paar verbuchen",
+        detail: why + " – Eingang " + de(b.valueDate) + " „" + String(b.paymtPurpose || "").slice(0, 60) + "“ ↔ Ausgang " + de(a.valueDate) + " „" + String(a.paymtPurpose || "").slice(0, 60) + "“ · kein Umsatz, keine Steuer, Saldo 0",
+        source: "Abgleich", payload: { aId: String(a.id), bId: String(b.id) } })) n++;
+    }
     return n;
   }
   // Doppelzahlung zurückbekommen (Rückzahlung einer früheren Ausgabe gleichen Betrags) und Guthaben zurückgezahlt (Ausgang an den Kunden):
