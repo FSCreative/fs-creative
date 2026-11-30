@@ -260,6 +260,7 @@ module.exports = function (D) {
       if (tx.mollieType === "payment" && !pidIdx) pidIdx = pidIndex();
       if (tx.mollieType === "payment" && draftHit(tx, pidIdx)) continue;   // Druckshop-Entwurf → Zuordnung folgt nach dem Fertigstellen (rematch), nie Einnahme-Beleg
       if (tx.mollieType === "payment" && invoiceHit(tx, pidIdx)) continue;   // Rechnung mit dieser Mollie-ID gibt es schon → kein zweiter Umsatz
+      if (tx.mollieType === "payment" && String(tx.molliePayment || "").length >= 8 && L.all("CheckAccountTransaction").some(x => /^(refund|chargeback)$/.test(String(x.mollieType || "")) && String(x.molliePayment || "").toLowerCase() === String(tx.molliePayment).toLowerCase())) continue;   /* (teilweise) erstattet → Vorschlag „Mollie-Zahlung mit Erstattung“, nie Einnahme-Beleg (Simon 30.11.2026) */
       // Connect-Provision: der Beleg ist die monatliche Sammelrechnung „kochdu Provisionen MM/JJJJ“ (aus fs-order) → als Teilzahlung dieser Rechnung vorschlagen, nie eigener Einnahme-Beleg (sonst doppelt)
       if (tx.mollieType === "application-fee") {
         const pf = feePlatform(tx);
