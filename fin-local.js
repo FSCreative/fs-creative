@@ -1097,7 +1097,7 @@ module.exports = function (D) {
       const ok = a => !used.has(a.id) && +a.amount < 0 && Math.abs(r2(+a.amount + A)) <= 0.005 && acc(a) === acc(b) && (d => d >= -30 && d <= 60)((Date.parse(dayOf(a.valueDate)) - dB) / 864e5);
       let a = null, why = "";
       if (b.mollieType === "balance-reserve-return" || /balance-reserve-return/.test(txt(b))) { a = free.filter(x => ok(x) && (x.mollieType === "balance-reserve" || /^balance-reserve$/.test(String(x.paymtPurpose || "").trim())) && Date.parse(dayOf(x.valueDate)) <= dB).sort((x, y) => String(dayOf(y.valueDate)).localeCompare(String(dayOf(x.valueDate))))[0] || null; why = "Mollie-Reserve einbehalten und wieder freigegeben"; }
-      else if (tb.length) { a = free.find(x => ok(x) && (REV_RX.test(txt(x)) || REV_RX.test(txt(b))) && refTok(txt(x)).some(t => tb.indexOf(t) > -1)) || null; why = "Zahlung und Rückbuchung mit gleicher Bestell-/Zahlungsnummer"; }
+      else if (tb.length) { a = free.find(x => { if (!ok(x)) return false; const same = refTok(txt(x)).filter(t => tb.indexOf(t) > -1); return same.length >= 2 || (same.length >= 1 && (REV_RX.test(txt(x)) || REV_RX.test(txt(b)))); }) || null; /* ≥2 gleiche Nummern (Bestellung + Zahlung) reichen auch ohne „Reversal“ im Text */ why = "Zahlung und Rückbuchung mit gleicher Bestell-/Zahlungsnummer"; }
       if (!a) continue;
       used.add(a.id); used.add(b.id);
       const an = (get("CheckAccount", acc(b)) || {}).name || "Konto", who = a.payeePayerName || b.payeePayerName || an, de = d => String(dayOf(d) || "").split("-").reverse().join(".");

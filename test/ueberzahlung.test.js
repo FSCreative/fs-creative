@@ -556,13 +556,15 @@ const uva = L => { const r = S.computeUva(rawOf(L), stIst(), Q4); const k = z =>
       tx(8801, 5377251, 99.5, "2026-11-27", "", "FS Creative Druck D-261127-AAAA · tr_abcdefgh · X1"), tx(8802, 5377251, -99.5, "2026-11-27", "Eva Test", "Reversal through ReversePayment API · FS Creative Druck D-261127-AAAA · tr_abcdefgh"),
       tx(8803, 5377251, 99.5, "2026-11-27", "", "FS Creative Druck D-261127-AAAA · tr_abcdefgh · X2"), tx(8804, 5377251, -99.5, "2026-11-27", "Eva Test", "Reversal through ReversePayment API · FS Creative Druck D-261127-AAAA · tr_abcdefgh"),
       tx(8805, 5377251, 99.5, "2026-11-27", "Fremder", "Zahlung ohne Bezug"),
+      tx(8808, 5377251, 77, "2026-11-27", "", "FS Creative Druck D-261127-BBBB · tr_zzzzzzzz · A"), tx(8809, 5377251, -77, "2026-11-27", "", "FS Creative Druck D-261127-BBBB · tr_zzzzzzzz · B"),
+      tx(8810, 5377251, 55, "2026-11-27", "", "Druck D-261127-CCCC"), tx(8811, 5377251, -55, "2026-11-27", "", "Druck D-261127-CCCC"),
       tx(8806, 900000003, -30, "2026-11-11", "", "balance-reserve", { mollieType: "balance-reserve" }), tx(8807, 900000003, 30, "2026-11-18", "", "balance-reserve-return", { mollieType: "balance-reserve-return" })]);
     await E.L.load();
     await t("Zahlung + Rückbuchung (PayPal-Reversal, gleiche Bestellnummer) und Mollie-Reserve → je ein Paar-Vorschlag, nichts doppelt, fremder Betrag bleibt offen", async () => {
       await E.L.pairTransfers();
       const ps = (await E.P.list()).filter(x => x.kind === "transfer");
-      assert.strictEqual(ps.length, 3, JSON.stringify(ps.map(x => x.title)));
-      const ids = ps.flatMap(x => [x.payload.aId, x.payload.bId]); assert.strictEqual(new Set(ids).size, 6, "jeder Umsatz nur einmal"); assert.ok(ids.indexOf("8805") < 0, "ohne Bezug kein Vorschlag");
+      assert.strictEqual(ps.length, 4, JSON.stringify(ps.map(x => x.title)));
+      const ids = ps.flatMap(x => [x.payload.aId, x.payload.bId]); assert.strictEqual(new Set(ids).size, 8, "jeder Umsatz nur einmal"); assert.ok(ids.indexOf("8805") < 0, "ohne Bezug kein Vorschlag"); assert.ok(ids.indexOf("8810") < 0, "nur eine gleiche Nummer ohne Rückbuchungs-Text: kein Vorschlag");
       assert.ok(ps.some(x => /Mollie-Reserve/.test(x.title)) && ps.some(x => /Zahlung \+ Rückbuchung: Eva Test/.test(x.title)));
       for (const p0 of ps) await E.P.accept(p0.id);
       ["8801", "8802", "8803", "8804", "8806", "8807"].forEach(id => assert.strictEqual(String(E.L.get("CheckAccountTransaction", id).status), "400"));
