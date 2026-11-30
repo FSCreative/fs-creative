@@ -6745,7 +6745,7 @@ module.exports = function (D) {
     return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : STATUS_DE[o.status] || o.status, review: needsReview(o), product: o.product.title, copies: o.copies,
       // Intern (ohne Bezahlung): kein Umsatz, keine Marge in Kennzahlen/Listen (Simon 17.11.2026) – Einkauf bleibt sichtbar
       customer: o.customer.company || (o.customer.firstName + " " + o.customer.lastName), country: o.customer.country, gross: isIntern(o) ? internRev(o).gross : o.price.gross, net: isIntern(o) ? internRev(o).net : o.price.net, margin: isIntern(o) ? internRev(o).margin : o.price.margin, intern: isIntern(o), internRevenue: isIntern(o) && o.internRevenue ? o.internRevenue : undefined, purchase: o.price.purchase && o.price.purchase.total,
-      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
+      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
       email: (o.customer && o.customer.email) || "", zip: shipOf(o).zip || "", city: shipOf(o).city || "", region: regionOf(shipOf(o).country, shipOf(o).zip), groupId: o.groupId || "", groupSize: o.groupSize || 1, check: o.check || "review", origin: o.origin || null, found: foundOf(o),
       invoice: o.invoice && o.invoice.id && !o.invoice.deleted ? { id: String(o.invoice.id), nr: o.invoice.nr || "", sentAt: o.invoice.sentAt || "", draft: !!o.invoice.draft, needsStorno: !!o.invoice.needsStorno } : null };
   }
@@ -7561,6 +7561,17 @@ module.exports = function (D) {
           stamp(o); await store.putOrder(o);
           if (pc) { try { await pollOrder(o); } catch (e) { hist(o, "Print.com-Status noch nicht abrufbar: " + clip(e.message, 120)); await store.putOrder(o); } }
           return J(res, 200, { ok: true, order: await store.getOrder(oid) }); }
+        // Fremdauftrag nachbearbeiten: mit anderem Auftrag zu einem Warenkorb verbinden (with = Bestellnummer/ID), Liefertermin, Lieferant bestellt ja/nein (nein = „Zur Prüfung“)
+        if (op === "adoptset") {
+          const o = await store.getOrder(id); if (!o || o.product.key !== "extern") return J(res, 400, { ok: false, error: "Nur für übernommene Fremdaufträge" });
+          const all = await store.listOrders(), w = String(b.with || "").trim(), other = w ? all.find(x => x.id === w || x.nr === w) : null;
+          if (w && !other) return J(res, 400, { ok: false, error: "Auftrag " + w + " nicht gefunden" });
+          if (other) { const gid = other.groupId || o.groupId || "G" + rnd(12).toUpperCase(), mem = all.filter(x => x.groupId && x.groupId === gid && x.id !== o.id && x.id !== other.id).concat([other, o]);
+            for (const x of mem) { const y = x.id === o.id ? o : await store.getOrder(x.id); y.groupId = gid; y.groupSize = mem.length; if (y.id !== o.id) { hist(y, "Mit " + o.nr + " zu einem Warenkorb verbunden"); stamp(y); await store.putOrder(y); } }
+            hist(o, "Mit " + other.nr + " zu einem Warenkorb verbunden"); }
+          if (/^\d{4}-\d\d-\d\d$/.test(String(b.deliveryDate || ""))) { o.price.deliveryDate = String(b.deliveryDate); hist(o, "Liefertermin voraussichtlich " + deDate(o.price.deliveryDate)); }
+          if (o.extern && (b.ordered === true || b.ordered === false)) { o.extern.ordered = b.ordered; hist(o, b.ordered ? "Beim Lieferanten bestellt – In Arbeit" : "Noch nicht beim Lieferanten bestellt – zur Prüfung"); }
+          stamp(o); await store.putOrder(o); return J(res, 200, { ok: true, order: o }); }
         if (op === "place") { const o0 = await store.getOrder(id);
           const grp = o0 && isGroup(o0) ? (await siblingsOf(o0)).filter(x => !(x.printcom && x.printcom.orderNumber) && x.status !== "rejected") : (o0 ? [o0] : []);
           const open = grp.filter(x => x.check === "graphic" && !(x.proof && x.proof.status === "approved"));
