@@ -1635,7 +1635,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     } finally { Object.keys(env0).forEach(k => { if (env0[k] === undefined) delete process.env[k]; else process.env[k] = env0[k]; }); try { fs.rmSync(ddir, { recursive: true, force: true }); } catch (e) {} }
   });
   // ── 4) Bestellstatus im Kundenbereich: Schrittdaten, Bewertungsmail nach der Zustellung, Texte der Bestellseite ──
-  await t("Bewertungsmail: 2 Tage nach der Zustellung (nicht früher), nur mit Zustimmung, nur einmal, nur tagsüber; ohne Zustellmeldung 5 Tage nach dem Versand", async () => {
+  await t("Bewertungsmail: 2 Tage nach der Zustellung (nicht früher), nur mit Zustimmung, nur einmal, nur tagsüber; ohne Zustellmeldung frühestens 8 Tage nach dem Versand und 3 Tage nach dem Liefertermin", async () => {
     const ddir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-fb-")), env0 = {};
     ["PRINT_ANCHORS_FILE", "DATABASE_URL", "PRINT_PUBLIC_URL"].forEach(k => { env0[k] = process.env[k]; });
     process.env.PRINT_ANCHORS_FILE = "off"; delete process.env.DATABASE_URL; delete process.env.PRINT_PUBLIC_URL;
@@ -1651,8 +1651,9 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       mk("PFB01", { statusAt: { delivered: iso(NOW - 2 * DAY - HR) } });   // zugestellt vor 2 Tagen + 1 h → Mail
       mk("PFB02", { statusAt: { delivered: iso(NOW - DAY) } });   // erst 1 Tag → noch nicht
       mk("PFB03", { statusAt: { delivered: iso(NOW - 3 * DAY) }, customer: noConsent });   // keine Zustimmung
-      mk("PFB04", { status: "shipped", mails: { shipped: iso(NOW - 5 * DAY - HR) } });   // nie zugestellt gemeldet → 5 Tage nach der Versandmail
-      mk("PFB05", { status: "shipped", mails: { shipped: iso(NOW - 3 * DAY) } });   // versendet vor 3 Tagen → noch nicht
+      mk("PFB04", { status: "shipped", mails: { shipped: iso(NOW - 8 * DAY - HR) } });   // nie zugestellt gemeldet → 8 Tage nach der Versandmail (Liefertermin lange vorbei)
+      mk("PFB05", { status: "shipped", mails: { shipped: iso(NOW - 6 * DAY) } });   // versendet vor 6 Tagen, keine Zustellmeldung → noch nicht (Mail kam sonst vor der Ware)
+      mk("PFB11", { status: "shipped", mails: { shipped: iso(NOW - 9 * DAY) }, price: { net: 41.67, vat: 8.33, gross: 50, rate: 20, deliveryDate: "2026-10-26" } });   // Liefertermin erst vor 2 Tagen → noch nicht
       mk("PFB06", { mails: { shipped: iso(NOW - 4 * DAY) }, history: [{ at: iso(NOW - 3 * DAY), what: "Zugestellt – Print.com-Status: DELIVERED" }] });   // ältere Bestellung: Zustellung aus dem Verlauf
       mk("PFB07", { statusAt: { delivered: iso(NOW - 3 * DAY) }, feedback: { product: { rating: 5, text: "", at: iso(NOW - DAY) } } });   // schon bewertet
       mk("PFB08", { statusAt: { delivered: iso(NOW - 3 * DAY) }, customer: { type: "private", firstName: "Otto", lastName: "Ohne", email: "ohne@example.com" } });   // Feld fehlt = keine Zustimmung
@@ -1671,8 +1672,8 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.ok(/sollte inzwischen bei dir angekommen sein/.test(sent.find(m => m.to === "pfb04@example.com").text), "Text ohne Zustellmeldung");
       const s1 = JSON.parse(fs.readFileSync(path.join(od, "PFB01.json"), "utf8")); assert.ok(s1.mails.feedback && s1.mails.feedback !== "skip"); assert.ok(s1.history.some(h => h.what === "Bewertungsmail gesendet"));
       // nur einmal je Bestellung – auch Tage später nicht erneut
-      assert.strictEqual(await PS._test.feedbackMails(NOW + HR), 0); assert.strictEqual(await PS._test.feedbackMails(NOW + 3 * DAY), 2, "PFB02 und PFB05 sind jetzt fällig");
-      assert.deepStrictEqual(sent.slice(3).map(m => m.to).sort(), ["pfb02@example.com", "pfb05@example.com"]);
+      assert.strictEqual(await PS._test.feedbackMails(NOW + HR), 0); assert.strictEqual(await PS._test.feedbackMails(NOW + 3 * DAY), 3, "PFB02, PFB05 und PFB11 sind jetzt fällig");
+      assert.deepStrictEqual(sent.slice(3).map(m => m.to).sort(), ["pfb02@example.com", "pfb05@example.com", "pfb11@example.com"]);
       assert.strictEqual(await PS._test.feedbackMails(NOW + 3 * DAY + HR), 0);
       assert.ok(!sent.some(m => /nein@|ohne@|pfb07|pfb09|pfb10/.test(m.to)), "ohne Zustimmung, schon bewertet, nicht versendet oder zu alt → keine Mail");
     } finally { Object.keys(env0).forEach(k => { if (env0[k] === undefined) delete process.env[k]; else process.env[k] = env0[k]; }); try { fs.rmSync(ddir, { recursive: true, force: true }); } catch (e) {} }

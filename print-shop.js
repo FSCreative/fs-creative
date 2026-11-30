@@ -3880,13 +3880,16 @@ module.exports = function (D) {
     return o;
   }
   // Bewertungsbitte nach der Lieferung – nur mit Zustimmung an der Kasse (customer.feedbackOk), einmal je Bestellung, nur tagsüber (8–20 Uhr Wien).
-  // Fällig 2 Tage nach „Zugestellt“; meldet der Paketdienst nie eine Zustellung, 5 Tage nach der Versandmail. Läuft stündlich (tick) → Mail 2–3 Tage nach der Zustellung.
+  // Fällig 2 Tage nach „Zugestellt“; meldet der Paketdienst nie eine Zustellung, frühestens 8 Tage nach der Versandmail und 3 Tage nach dem Liefertermin. Läuft stündlich (tick) → Mail 2–3 Tage nach der Zustellung.
   const viennaHour = t => { try { return +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hourCycle: "h23" }).format(new Date(t)); } catch (e) { return new Date(t).getUTCHours() + 1; } };
   function feedbackDue(o) {
     const dl = o.status === "delivered" && Date.parse(stepDates(o).delivered || "");
     if (dl) return dl + 2 * 864e5;
-    const sh = o.mails && typeof o.mails.shipped === "string" && Date.parse(o.mails.shipped);
-    return sh ? sh + 5 * 864e5 : 0;
+    // Ohne Zustellmeldung erst spät nachfragen (Simon 30.11.2026: Mail kam vor der Ware – D-261111-AUQQ: versendet 13.11., Mail 18.11., zugestellt 19.11.):
+    // frühestens 8 Tage nach der Versandmail UND 3 Tage nach dem voraussichtlichen Liefertermin. Print.com meldet die Zustellung meist, dann gilt oben „2 Tage nach Zustellung“.
+    const sh = o.mails && typeof o.mails.shipped === "string" && Date.parse(o.mails.shipped); if (!sh) return 0;
+    const dd = Date.parse(String((o.price && (o.price.wish || o.price.deliveryDate)) || "").slice(0, 10) + "T18:00:00Z");
+    return Math.max(sh + 8 * 864e5, dd > 0 ? dd + 3 * 864e5 : 0);
   }
   async function feedbackMails(now) {
     now = now == null ? Date.now() : +now;
