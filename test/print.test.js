@@ -1507,6 +1507,8 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.strictEqual(v.deliveryDate, "2026-12-07"); assert.strictEqual(v.pcDate, "2026-12-04"); assert.deepStrictEqual(v.days.map(x => [x.d, x.pc]), [["2026-12-04", "2026-12-03"], ["2026-12-07", "2026-12-04"]]);
       assert.strictEqual(T.pcWishDate({ price: { wish: "2026-12-07", purchase: { deliveryDate: "2026-12-07", pcDate: "2026-12-04" } } }), "2026-12-04");
       assert.strictEqual(T.pcWishDate({ price: { purchase: { deliveryDate: "2026-12-04" } } }), "2026-12-04", "alte Bestellung ohne Puffer unverändert");
+      assert.strictEqual(T.sidesOf({ printtype: "40", letterpress: "11" }), 2, "4/0 + Letterpress hinten = 2 Seiten"); assert.strictEqual(T.sidesOf({ printtype: "40", letterpress: "10" }), 1);
+      assert.strictEqual(T.sidesOf({ printtype: "40", spot_finish_back: "foil_gold" }), 2); assert.strictEqual(T.sidesOf({ printtype: "40", hotfoil: "none" }), 1); assert.strictEqual(T.sidesOf({ printtype: "44" }), 2);
       process.env.PRINT_DAY_BUFFER = "0"; assert.strictEqual(T.custShift({ deliveryDate: "2026-12-04" }).deliveryDate, "2026-12-04", "0 = aus");
     } finally { if (b0 === undefined) delete process.env.PRINT_DAY_BUFFER; else process.env.PRINT_DAY_BUFFER = b0; try { fs.rmSync(ddir, { recursive: true, force: true }); } catch (e) {} }
   });
