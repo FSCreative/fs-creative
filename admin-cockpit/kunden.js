@@ -9,7 +9,7 @@ var GL=':root[data-theme="glas"] ';
 F.icons.pdfdoc=F.icons.pdfdoc||'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>';
 /* Status einer Rechnung wie in Finanzen – Storno zuerst (ein storniertes Original ist nie „bezahlt“) */
 F.invState=function(i){ if(!i) return ["grey","—"]; if(i.cancelled) return ["grey","storniert"]; if(i.type==="SR") return ["grey","Storno"]; if(i.overdue) return ["bad","überfällig"];
-  return i.status===1000?["ok","bezahlt"]:i.status===100?["grey","Entwurf"]:i.status===750?["warn","teilbezahlt"]:["warn","offen"]; };
+  return i.writtenOff?["grey","ausgebucht"]:i.status===1000?["ok","bezahlt"]:i.status===100?["grey","Entwurf"]:i.status===750?["warn","teilbezahlt"]:["warn","offen"]; };
 function docA(url,title){ return F.docAttrs?F.docAttrs(url,title):' data-docview data-doctitle="'+esc(title)+'"'; }
 /* Rechnungszeile: Klick öffnet die Rechnung in Finanzen, das PDF bleibt als kleines Symbol */
 F.invLine=function(i){ var s=F.invState(i), nr=i.nr||"Entwurf", url="/admin/api/sevdesk/pdf?id="+encodeURIComponent(i.id);

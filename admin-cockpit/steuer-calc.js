@@ -801,7 +801,7 @@ function plausibility(raw,st,year){
   out.push({id:"pos",ok:!scaled.length,t:"Positionen weichen von der Belegsumme ab (Brutto/Netto, Rabatt)",a:scaled.length,docs:scaled.slice(0,30),hint:"Gerechnet wird mit der Kopfsumme des Belegs; Positionen nur für die Aufteilung nach Steuersatz."});
   var sr=(raw.invoices||[]).filter(function(i){ return i.type==="SR"&&String(i.date||"").slice(0,4)===y; });
   out.push({id:"sr",ok:true,t:"Stornorechnungen "+y,a:sr.length,hint:sr.filter(function(i){ return num(i.net)>0; }).length+" mit positiver Summe (werden negativ gerechnet), "+sr.filter(function(i){ return num(i.net)<0; }).length+" bereits negativ (bleiben so)."});
-  var zeroPaid=(raw.invoices||[]).filter(function(i){ return i.status===1000&&num(i.paid)<0.005&&num(i.gross)>0&&String(i.date||"").slice(0,4)===y&&!skipInv(i,st); });
+  var zeroPaid=(raw.invoices||[]).filter(function(i){ return i.status===1000&&!i.writtenOff&&num(i.paid)<0.005&&num(i.gross)>0&&String(i.date||"").slice(0,4)===y&&!skipInv(i,st); });
   out.push({id:"zeropaid",ok:!zeroPaid.length,t:"Als bezahlt markiert, aber ohne Zahlungsbetrag",a:zeroPaid.length,docs:zeroPaid.slice(0,30),hint:"Zählen in der E1a nicht als Einnahme (kein Zufluss). Falls doch bezahlt: Zahlung zuordnen."});
   var rv=(raw.vouchers||[]).filter(function(v){ return v.type==="RV"&&v.status>=100&&String(v.date||"").slice(0,4)===y; });
   out.push({id:"rv",ok:!rv.length,t:"Wiederkehrende Belege (Typ RV) – als Vorlage nicht mitgerechnet",a:rv.length+" · "+r2(rv.reduce(function(a,v){ return a+num(v.tax); },0)).toFixed(2).replace(".",",")+" € Steuer",docs:rv.slice(0,30),hint:"Falls das keine Vorlagen, sondern echte Buchungen sind (keine eigenen Einzelbelege je Monat), bitte melden."});

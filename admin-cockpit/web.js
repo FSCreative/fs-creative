@@ -172,7 +172,7 @@ function invTag(rec){
   var i=sevInv(rec.id); if(!i) return '<span class="tag grey">in der Buchhaltung</span>';
   if(i.cancelled) return '<span class="tag grey">storniert'+(i.stornoNr?" ("+esc(i.stornoNr)+")":"")+'</span>';   /* storniertes Original hat intern Status 1000 – nie „bezahlt“ zeigen */
   if(i.type==="SR") return '<span class="tag grey">Storno</span>';
-  var cls=i.overdue?"bad":i.status===1000?"ok":i.status===100?"grey":"warn", lbl=i.overdue?"überfällig":i.status===1000?"bezahlt":i.status===100?"Entwurf":i.status===750?"teilbezahlt":i.status===50?"deaktiviert":"offen";
+  var cls=i.overdue?"bad":i.status===1000?"ok":i.status===100?"grey":"warn", lbl=i.overdue?"überfällig":i.writtenOff?"ausgebucht":i.status===1000?"bezahlt":i.status===100?"Entwurf":i.status===750?"teilbezahlt":i.status===50?"deaktiviert":"offen";
   return '<span class="tag '+cls+'">'+lbl+'</span>';
 }
 function invInfo(rec){

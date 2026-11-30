@@ -76,7 +76,7 @@ F.action("fin",function(p){ var tx=String(p).split(":")[0]; if(/^(fa|steuer|uva|
 /* Druckshop-Entwurf (src/printId vom Server, fehlt bei altem Server → wie bisher normaler Entwurf) */
 function isPrintDraft(i){ return !!i&&i.status===100&&i.src==="print"; }
 /* bezahlt = wirklich bezahlt: stornierte Originale (intern Status 1000) und Stornorechnungen nicht */
-function isPaidInv(i){ return i.status===1000&&!i.cancelled&&i.type!=="SR"; }
+function isPaidInv(i){ return i.status===1000&&!i.cancelled&&!i.writtenOff&&i.type!=="SR"; }
 function pill(kind,label){ return '<span class="fsd-pill '+kind+'">'+esc(label)+'</span>'; }
 /* teilbezahlt: Status 750 oder schon ein Teil eingegangen (offen < brutto) */
 function isPart(i){ return !i.cancelled&&i.type!=="SR"&&i.status!==100&&i.status!==1000&&i.open>0.005&&(i.status===750||i.open<Math.abs(+i.gross||0)-0.005); }
@@ -84,6 +84,7 @@ function invPill(i){
   if(i.cancelled) return pill("grey","Storniert");
   if(i.type==="SR") return pill("grey","Storno");
   if(i.status===100) return pill("draft","Entwurf");
+  if(i.writtenOff) return pill("grey","Ausgebucht");
   if(i.status===1000) return pill("paid","Bezahlt");
   if(isPart(i)) return pill(i.overdue?"due":"part",i.overdue?"Teilbezahlt · fällig":"Teilbezahlt");
   if(i.sepa) return pill("open","Lastschrift");
@@ -204,7 +205,7 @@ function pageDash(){
     return '<svg viewBox="0 0 120 120" class="fsd-donut"><circle cx="60" cy="60" r="'+R+'" fill="none" stroke="var(--sunk)" stroke-width="16"/>'+parts.map(function(p,k){ var f=Math.max(0,p[1])/tot, s='<circle cx="60" cy="60" r="'+R+'" fill="none" stroke="'+colors[k%colors.length]+'" stroke-width="16" stroke-dasharray="'+(f*Cc)+' '+Cc+'" stroke-dashoffset="'+(-acc*Cc)+'" transform="rotate(-90 60 60)"><title>'+esc(p[0])+': '+eur(p[1])+'</title></circle>'; acc+=f; return s; }).join("")+'<text x="60" y="64" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">'+center+'</text></svg>'; };
   var cols=["var(--bad)","var(--warn)","var(--pink)","var(--glow)","var(--ok)","var(--ink-3)"];   /* Kategorien: klar unterscheidbare Themenfarben (hell, dunkel, Glas) */
   var invAll=sev.invoices.filter(function(i){ return i.type!=="MA"&&i.type!=="SR"&&!i.cancelled&&String(i.date||"").slice(0,4)===y&&i.status>=200; });
-  var paid=invAll.filter(function(i){return i.status===1000;}).reduce(function(a,i){return a+i.gross;},0), open=invAll.filter(function(i){return i.open>0.005&&!i.overdue;}).reduce(function(a,i){return a+i.open;},0), over=invAll.filter(function(i){return i.overdue;}).reduce(function(a,i){return a+i.open;},0);
+  var paid=invAll.filter(function(i){return i.status===1000&&!i.writtenOff;}).reduce(function(a,i){return a+i.gross;},0), open=invAll.filter(function(i){return i.open>0.005&&!i.overdue;}).reduce(function(a,i){return a+i.open;},0), over=invAll.filter(function(i){return i.overdue;}).reduce(function(a,i){return a+i.open;},0);
   var accs=sev.accounts||[], bal=accs.reduce(function(a,x){return a+(+x.balance||0);},0);
   var ab=F.D.abgleich.totals;
   var tasks=[];
@@ -286,8 +287,10 @@ function moreActs(id,d,i1){
   if(open||st===1000) acts.push(["Per E-Mail senden","sdsend"]);
   if(open&&(d.type==="RE"||d.type==="AR")){ acts.push(["Mahnen (sofort mit Vorschau)","sdremq"]); acts.push(["Mahnung erstellen (Gebühr/Frist wählen)","sdremind"]); }
   if(open&&d.type==="RE"&&st===200&&!(d.paid>0)&&!d.enshrined) acts.push(["Zurück auf Entwurf","sddraft"]);
-  if((st===750||st===1000)&&!canc&&d.type!=="SR"&&d.type!=="MA") acts.push(["Gutschrift (Minderleistung)","fincn"]);
+  if((st===750||st===1000)&&!canc&&!i1.writtenOff&&d.type!=="SR"&&d.type!=="MA") acts.push(["Gutschrift (Minderleistung)","fincn"]);
+  if(i1.writtenOff) acts.push(["Ausbuchen rückgängig","finwoundo"]);
   if(d.type==="RE"&&st>=200&&!canc) acts.push(["Als wiederkehrend anlegen","finwkr"]);
+  if(open&&!canc&&["RE","AR","ER","TR"].indexOf(d.type||"RE")>-1) acts.push(["Ausbuchen (uneinbringlich, z. B. Konkurs)","finwo",1]);
   if(st===200&&d.type==="RE"&&!canc) acts.push(["Stornieren","sdcancel",1]);
   return acts;
 }
@@ -425,6 +428,18 @@ function payCard(id,d,mobile,canc){
     return '<div class="fin-pay"><div><b class="money">'+(p.date?de(p.date)+' · ':'')+eur(p.amount)+'</b>'+(p.auto?' '+pill("grey","automatisch"):'')+(p.extra?' '+pill("grey",{fee:"+ Mahnspesen",interest:"+ Verzugszinsen",tip:"+ Trinkgeld",credit:"+ Guthaben",invoices:"+ weitere Rechnung"}[p.extra]||""):'')+(sub?'<small title="'+esc(sub)+'">'+esc(sub)+'</small>':'')+'</div>'+
       (loc&&p.txId?'<button type="button" class="btn sm" data-act="finunbook:'+esc(id)+'|'+esc(p.txId)+'" title="Nur die Zuordnung lösen – der Bankumsatz ist danach wieder offen">Lösen</button>':'')+'</div>'; }).join("")+'</section>';
 }
+/* Forderungsausfall: offene Rechnung ohne Zahlung als erledigt ausbuchen (z. B. Konkurs) – rückgängig über das Menü */
+F.action("finwo",function(id){
+  var i=(F.D.sev.invoices||[]).find(function(x){ return x.id===id; })||DET[id]||{};
+  F.confirm("Rechnung "+(i.nr||"")+(i.contact?" ("+(i.contact.name||i.contact)+")":"")+" mit offen "+F.eur(i.open!=null?i.open:(i.gross||0))+" als uneinbringlich ausbuchen? Sie gilt danach als erledigt (kein Mahnlauf, nicht mehr offen), es wird keine Zahlung gebucht. Wird später doch gezahlt: „Ausbuchen rückgängig“ und die Zahlung normal zuordnen.","Ausbuchen",function(){
+    F.api("/admin/api/fin/payment",{body:{confirm:true,op:"writeoff",invoiceId:id,reason:"uneinbringlich"}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } F.toast("Rechnung ausgebucht"); F.finInvReset(id); F.load(true); });
+  },true);
+});
+F.action("finwoundo",function(id){
+  F.confirm("Ausbuchen rückgängig machen? Die Rechnung ist danach wieder offen.","Wieder offen",function(){
+    F.api("/admin/api/fin/payment",{body:{confirm:true,op:"writeoffundo",invoiceId:id}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } F.toast("Rechnung wieder offen"); F.finInvReset(id); F.load(true); });
+  });
+});
 F.action("finunbook",function(v){
   var q=String(v).split("|"), id=q[0], txId=q[1], d=DET[id], p=d&&(d.payments||[]).find(function(x){ return x.txId===txId; });
   F.confirm("Zahlung"+(p?" vom "+de(p.date)+" ("+F.eur(p.amount)+")":"")+" von "+((d&&d.nr)||"dieser Rechnung")+" lösen? Die Rechnung ist danach wieder offen, der Bankumsatz unter „Bank“ wieder zuzuordnen. Zusatzbelege aus dieser Zahlung (Mahnspesen, Zinsen, Trinkgeld, Zahlungsgebühr, Guthaben) und eine Aufteilung auf weitere Rechnungen werden mit entfernt. Die Rechnung selbst bleibt unverändert.","Zahlung lösen",function(){
@@ -1114,6 +1129,8 @@ function mInvDetail(id){
   if(st===1000) b.push(["sdsend","Per E-Mail senden",ic("mail")]);
   if((st===750||st===1000)&&!canc&&d.type!=="SR"&&d.type!=="MA") s.push(["fincn","Gutschrift"]);
   if(d.type==="RE"&&st>=200&&!canc) s.push(["finwkr","Wiederkehrend"]);
+  if(i0.writtenOff) s.push(["finwoundo","Ausbuchen rückgängig"]);
+  if(open&&!canc&&["RE","AR","ER","TR"].indexOf(d.type||"RE")>-1) x.push(["finwo","Ausbuchen (uneinbringlich)"]);
   if(st===200&&d.type==="RE"&&!canc) x.push(["sdcancel","Stornieren"]);
   var pdf='/admin/api/sevdesk/pdf?id='+encodeURIComponent(id);
   var ids=(F.D.sev.invoices||[]).map(function(y){return y.id;}), k=ids.indexOf(id), prev=k>0?ids[k-1]:"", next=k>-1&&k<ids.length-1?ids[k+1]:"";

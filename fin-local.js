@@ -1277,8 +1277,31 @@ module.exports = function (D) {
     if (!dry) await refundScan().catch(e => console.error("Doppelzahlung erkennen:", e.message));
     return { total: items.length, added, dup, paired, sample: fresh.slice(0, 5) };
   }
+  // ── Forderungsausfall: offene Rechnung als uneinbringlich ausbuchen (z. B. Konkurs des Kunden) ──
+  // Keine Zahlung, kein Bankumsatz: die Rechnung gilt als erledigt (Status 1000, paidAmount bleibt), offene Mahnungen werden mit erledigt.
+  // writtenOff hält alles fest, was „Rückgängig“ braucht. Istbesteuerung: nie bezahlt = nie versteuert → keine USt-Berichtigung nötig.
+  async function writeOff(id, b) {
+    const o = need("Invoice", id); b = b || {};
+    if (["RE", "AR", "ER", "TR"].indexOf(String(o.invoiceType || "RE")) < 0 || o.cancelled) throw err(400, "Nur (nicht stornierte) Rechnungen können ausgebucht werden");
+    if (["200", "750"].indexOf(String(o.status)) < 0) throw err(400, "Die Rechnung ist nicht offen");
+    const open = openOfInv(o); if (!(open > 0.004)) throw err(400, "Die Rechnung hat keinen offenen Betrag");
+    const day = dayOf(b.date) || today(), reason = String(b.reason || "uneinbringlich").slice(0, 200);
+    const closed = [];
+    for (const m of all("Invoice").filter(x => String(x.invoiceType) === "MA" && x.origin && String(x.origin.id) === String(o.id) && String(x.status) !== "1000")) { closed.push({ id: String(m.id), status: String(m.status), payDate: m.payDate || null }); m.status = "1000"; m.payDate = iso(day); await save("Invoice", m); }
+    o.writtenOff = { date: day, amount: s2(open), reason, at: new Date().toISOString(), prevStatus: String(o.status), prevPayDate: o.payDate || null, prevNoDunning: !!o.noDunning, closedReminders: closed };
+    o.status = "1000"; o.payDate = iso(day); o.noDunning = true;
+    await save("Invoice", o);
+    return { objects: { invoice: o } };
+  }
+  async function writeOffUndo(id) {
+    const o = need("Invoice", id), w = o.writtenOff; if (!w) throw err(400, "Die Rechnung ist nicht ausgebucht");
+    for (const m0 of (w.closedReminders || [])) { const m = get("Invoice", m0.id); if (m && String(m.status) === "1000") { m.status = m0.status || "200"; m.payDate = m0.payDate || null; await save("Invoice", m); } }
+    o.status = w.prevStatus || ((+o.paidAmount || 0) > 0.004 ? "750" : "200"); o.payDate = w.prevPayDate || null; if (w.prevNoDunning) o.noDunning = true; else delete o.noDunning;
+    delete o.writtenOff; await save("Invoice", o);
+    return { objects: { invoice: o } };
+  }
   return { reminderHistory, historyLine, mollieRefundCandidates, mollieRefundApply: serial(mollieRefundApply), mollieRefundUndo: serial(mollieRefundUndo), mollieRefundValid, mollieRefundScan: serial(mollieRefundScan), version: () => VER, request, load, get, all, positionsOf, save, del, attachDoc, isLocked, addIso, importBank, recurringRun, recurringVoucherRun, cashBalance, isCash, setProposer, pairApply, pairTransfers,
-    reclassOver: serial(reclassOver), unbook: serial(unbook), creditRefund: serial(creditRefund), creditRefundUndo: serial(creditRefundUndo), refundPairApply: serial(refundPairApply), refundUndo: serial(refundUndo), refundValid, refundScan, refundCandidates, tipTax };
+    reclassOver: serial(reclassOver), unbook: serial(unbook), creditRefund: serial(creditRefund), creditRefundUndo: serial(creditRefundUndo), refundPairApply: serial(refundPairApply), refundUndo: serial(refundUndo), refundValid, refundScan, refundCandidates, tipTax, writeOff: serial(writeOff), writeOffUndo: serial(writeOffUndo) };
   // Zahlungszuordnungs-Operationen nacheinander (Doppelklick, zweites Gerät, „Rückgängig“ und „Lösen“ gleichzeitig): sonst rechnen zwei Läufe mit
   // demselben Ausgangsstand – z. B. paidAmount −100 nach zweimal „Lösen“ oder Überzahlung doppelt abgebaut (Review 28.10.2026)
   function serial(fn) { return function () { const a = arguments, r = SERIALQ.then(() => fn.apply(null, a)); SERIALQ = r.catch(() => {}); return r; }; }

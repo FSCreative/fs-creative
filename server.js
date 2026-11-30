@@ -1790,7 +1790,7 @@ async function sevBuild() {
     return { id: String(o.id), nr: o.invoiceNumber || "", type: o.invoiceType || "RE", status, date, due, delivery: sevDay(o.deliveryDate),
       contact: sevName(o.contact), contactId: o.contact && o.contact.id ? String(o.contact.id) : "", header: o.header || "",
       ref: String(o.headText || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 160),
-      net: sevNum(o.sumNet), tax: sevNum(o.sumTax), gross, paid, open, credit: sevNum(o.creditOpen), payDate: sevDay(o.payDate), sent: !!o.sendDate, enshrined: !!o.enshrined, cancelled: !!o.cancelled, stornoNr: o.cancelled && o.cancelledBy ? String(o.cancelledBy).slice(0, 60) : undefined, origin: o.origin && o.origin.id ? String(o.origin.id) : "", dunning: parseInt(o.dunningLevel, 10) || 0, feeOpen: sevNum(o.dunningFeeOpen),
+      net: sevNum(o.sumNet), tax: sevNum(o.sumTax), gross, paid, open, credit: sevNum(o.creditOpen), payDate: sevDay(o.payDate), sent: !!o.sendDate, enshrined: !!o.enshrined, cancelled: !!o.cancelled, writtenOff: o.writtenOff ? { date: String(o.writtenOff.date || ""), amount: +o.writtenOff.amount || 0, reason: String(o.writtenOff.reason || "") } : undefined, stornoNr: o.cancelled && o.cancelledBy ? String(o.cancelledBy).slice(0, 60) : undefined, origin: o.origin && o.origin.id ? String(o.origin.id) : "", dunning: parseInt(o.dunningLevel, 10) || 0, feeOpen: sevNum(o.dunningFeeOpen),
       mpid: notePid(o.customerInternalNote),   // Kantineur: „Mollie tr_…“ in der Notiz → Zuordnung im Abgleich (KA-5)
       // Lastschrift (z. B. Kantineur-Abo über Mollie, Simon 07.11.2026): wird automatisch eingezogen – nie „fällig“, nie im Mahnlauf, bis die Zahlung zugeordnet ist
       sepa: /per\s+(SEPA-)?Lastschrift\s+(eingezogen|abgebucht)|wird\s+per\s+(SEPA-)?Lastschrift|SEPA-Lastschrift/i.test(String(o.footText || "") + " " + String(o.headText || "")) || undefined,
@@ -4707,6 +4707,8 @@ async function handleAdmin(req, res, u, p) {
       if (op === "reclass") r = (await FIN_LOCAL.reclassOver(inv, { kind: String(pl.kind || ""), amount: pl.amount, invoices: Array.isArray(pl.invoices) ? pl.invoices.slice(0, 20) : [] })).objects;
       else if (op === "unbook" && (FIN_LOCAL.get("CheckAccountTransaction", tx) || {}).mollieRefund) r = (await FIN_LOCAL.mollieRefundUndo(tx)).objects;   /* Mollie-Zahlung mit Erstattung: beide Seiten zusammen lösen */
       else if (op === "unbook") { r = (await FIN_LOCAL.unbook(inv, tx, { reason: "Zahlung gelöst (Cockpit)" })).objects; await FIN_PROP.noteUnbook(tx, inv).catch(() => {}); }
+      else if (op === "writeoff") r = (await FIN_LOCAL.writeOff(inv, { date: pl.date, reason: pl.reason })).objects;   /* Forderungsausfall (z. B. Konkurs): ohne Zahlung erledigt */
+      else if (op === "writeoffundo") r = (await FIN_LOCAL.writeOffUndo(inv)).objects;
       else if (op === "autoundo") r = await FIN_PROP.autoUndo(String(pl.id || ""));
       else if (op === "refundundo") r = (await FIN_LOCAL.refundUndo(tx)).objects;
       else if (op === "creditrefundundo" && (FIN_LOCAL.get("CheckAccountTransaction", tx) || {}).mollieRefund) r = (await FIN_LOCAL.mollieRefundUndo(tx)).objects;

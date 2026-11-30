@@ -612,6 +612,28 @@ const uva = L => { const r = S.computeUva(rawOf(L), stIst(), Q4); const k = z =>
     });
   }
 
+  {
+    // Forderungsausfall (Konkurs): offene Rechnung ohne Zahlung ausbuchen – Mahnung mit erledigt, kein Zufluss in der UVA, rückgängig stellt alles wieder her
+    const E = setup([contact(41, "Testfirma GmbH"), ...AT, ...inv(981, "RE-3001", 41, 156), ...inv(982, "RE-3002", 41, 60, { status: "750", paidAmount: "20.00" }),
+      ["Invoice", { id: "983", invoiceNumber: "MA-3001", invoiceType: "MA", status: "200", origin: ref("Invoice", 981), invoiceDate: iso("2026-10-20"), contact: ref("Contact", 41), sumGross: "0", paidAmount: "0" }]]);
+    await t("Ausbuchen: Rechnung erledigt ohne Zahlung, Mahnung erledigt, kein Mahnlauf, keine Einnahme; Rückgängig stellt alles her", async () => {
+      await E.L.load();
+      await E.L.writeOff("981", { date: "2026-11-30", reason: "Konkurs" });
+      const i = E.L.get("Invoice", "981"); assert.strictEqual(String(i.status), "1000"); near(i.paidAmount, 0); assert.ok(i.noDunning); near(i.writtenOff.amount, 156); assert.strictEqual(i.writtenOff.reason, "Konkurs");
+      assert.strictEqual(String(E.L.get("Invoice", "983").status), "1000", "Mahnung mit erledigt");
+      const u = uva(E.L); near(u.b022, 0, "kein Zufluss → nichts in der UVA (Ist)");
+      await assert.rejects(E.L.writeOff("981", {}), /nicht offen/);
+      await E.L.writeOffUndo("981");
+      const j = E.L.get("Invoice", "981"); assert.strictEqual(String(j.status), "200"); assert.ok(!j.writtenOff); assert.ok(!j.noDunning); assert.strictEqual(String(E.L.get("Invoice", "983").status), "200");
+    });
+    await t("Ausbuchen einer teilbezahlten Rechnung: nur der Rest, Status danach 1000, Rückgängig → wieder 750", async () => {
+      await E.L.writeOff("982", {});
+      const i = E.L.get("Invoice", "982"); assert.strictEqual(String(i.status), "1000"); near(i.paidAmount, 20); near(i.writtenOff.amount, 40);
+      await E.L.writeOffUndo("982"); assert.strictEqual(String(E.L.get("Invoice", "982").status), "750");
+      await assert.rejects(E.L.writeOffUndo("982"), /nicht ausgebucht/);
+    });
+  }
+
   console.log(fails.join("\n"));
   console.log("Überzahlung/Auto-Buchung: " + pass + " bestanden, " + fail + " fehlgeschlagen");
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) {}

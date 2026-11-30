@@ -63,6 +63,7 @@ function invStatus(i){
   if(i.type==="SR") return ['grey','Storno'];
   if(i.status===100) return ['grey',isPrintDraft(i)?'wartet auf Druckauftrag':'Entwurf'];
   if(i.overdue) return ['bad','überfällig'];
+  if(i.writtenOff) return ['grey','ausgebucht'];
   if(i.status===1000) return ['ok','bezahlt'];
   if(i.status===750) return ['warn','teilbezahlt'];
   if(i.status===200) return [i.sent?'warn':'info',i.sent?'offen':'offen · nicht versendet'];
@@ -88,7 +89,7 @@ F.listen("input","[data-rgq]",function(el){ F.UI.rgQ=el.value; clearTimeout(el._
 function renderRechnungen(){
   var sev=F.D.sev; if(!sev) return '<div class="notice">Die Buchhaltungsdaten konnten gerade nicht geladen werden. <button class="btn" data-act="reload">Neu laden</button></div>';
   var inv=sev.invoices.filter(function(i){ return i.type!=="SR"; }), q=(F.UI.rgQ||"").toLowerCase(), f=F.UI.rgF;
-  var cnt={todo:0,draft:0,open:0,over:0,paid:0}, sd=function(i){ return i.status===100&&!isPrintDraft(i); }, pd=function(i){ return i.status===1000&&!i.cancelled; };
+  var cnt={todo:0,draft:0,open:0,over:0,paid:0}, sd=function(i){ return i.status===100&&!isPrintDraft(i); }, pd=function(i){ return i.status===1000&&!i.cancelled&&!i.writtenOff; };
   inv.forEach(function(i){ if(sd(i)) cnt.draft++; if(i.open>0.005&&i.status!==100) cnt.open++; if(i.overdue) cnt.over++; if(pd(i)) cnt.paid++; if(sd(i)||i.overdue||(i.status===200&&!i.sent)) cnt.todo++; });
   var list=inv.filter(function(i){
     if(f==="todo"&&!(sd(i)||i.overdue||(i.status===200&&!i.sent))) return false;
@@ -746,7 +747,7 @@ F.feed(function(){
   return out;
 });
 /* Belegdatei an bestehenden Beleg anhängen (Simon 30.11.2026) */
-document.addEventListener("change",function(e){ var t=e.target; if(!t||!t.getAttribute||!t.getAttribute("data-vattach")) return; var id=t.getAttribute("data-vattach"), f=t.files&&t.files[0]; t.value=""; if(!f) return;
+F.listen("change","[data-vattach]",function(t){ var id=t.getAttribute("data-vattach"), f=t.files&&t.files[0]; t.value=""; if(!f) return;
   var r=new FileReader(); F.toast("Lade Beleg hoch …");
   r.onload=function(){ F.api("/admin/api/sev/voucher-doc",{body:{id:id,filename:f.name,data:String(r.result||""),confirm:true}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Hochladen fehlgeschlagen",true); return; } F.toast("Beleg angehängt"); if(S.det) delete S.det[id]; try{ openVou(id); }catch(x){ F.render(); } }).catch(function(){ F.toast("Keine Verbindung",true); }); };
   r.readAsDataURL(f); });

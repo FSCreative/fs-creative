@@ -70,7 +70,7 @@ F.action("invf",function(k){ F.UI.invF=k; F.UI.invMore=0; F.render(); });
 F.action("invmore",function(){ F.UI.invMore=(F.UI.invMore||0)+40; F.render(); });
 F.action("txacc",function(id){ F.UI.txAcc=id; F.render(); });
 F.listen("input","[data-invq]",function(el){ F.UI.invQ=el.value; clearTimeout(el._d); el._d=setTimeout(F.render,250); });
-function invSt(i){ return i.cancelled?" · storniert":i.type==="SR"?" · Storno":i.status===100?(i.src==="print"?" · wartet auf Druckauftrag":" · Entwurf"):i.open>0.005?" · offen "+eur(i.open):i.status===1000?" · bezahlt":""; }
+function invSt(i){ return i.cancelled?" · storniert":i.type==="SR"?" · Storno":i.status===100?(i.src==="print"?" · wartet auf Druckauftrag":" · Entwurf"):i.open>0.005?" · offen "+eur(i.open):i.writtenOff?" · ausgebucht":i.status===1000?" · bezahlt":""; }
 F.searcher(function(q){ return F.D.sev?F.D.sev.invoices.filter(function(i){ return i.type!=="MA"&&(i.nr+" "+i.contact+" "+(i.header||"")).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(i){ return {group:"Rechnungen",label:(i.nr||"Entwurf")+" · "+i.contact,sub:eur(i.gross)+invSt(i),act:"fin:invd:"+i.id}; }):[]; });
 
 F.view({id:"geld",label:"Finanzen",short:"Finanzen",icon:"geld",order:30,mobile:true,
