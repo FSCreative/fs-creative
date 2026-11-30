@@ -986,7 +986,7 @@
   function pagesNeeded() { if (S.price && S.price.pages) return S.price.pages;   // vor dem ersten Preis (Ausführungsseite) aus der gewählten Seitenzahl
     var pr = S.prod && (S.prod.props || []).filter(function (x) { return x.slug === "pages"; })[0], n = pr && /seite/i.test(pr.title || "") && !/karten|blätter pro|pro satz/i.test(pr.title || "") ? parseFloat(S.sel.pages) : 0; return n > 0 ? n : 0; }   // mehrseitige Produkte (Broschüre, Buch, Kalender): Seiten inkl. Umschlag
   function sides() { var m = String((S.sel.printtype || (S.prod.fixed || {}).printtype) || "").match(/^(\d)(\d)(?:_|$)/), sl = S.sel || {};
-    var back = ["letterpress", "hotfoil"].some(function (k) { return /^\d[1-9]$/.test(String(sl[k] || "")); }) || !!(sl.spot_finish_back && sl.spot_finish_back !== "none");   // Veredelung nur hinten → 2. Seite nötig (wie sidesOf am Server)
+    var back = ["letterpress", "hotfoil"].some(function (k) { return /^\d[1-9]$/.test(String(sl[k] || "")); }) || ["spot_finish_back", "foil_print_second_color"].some(function (k) { return sl[k] && sl[k] !== "none"; });   // Veredelung nur hinten → 2. Seite nötig (wie sidesOf am Server)
     return (m && m[2] !== "0") || back ? 2 : 1; }   // auch „55_full_color_plus_white“ (5/5), „40_pms“
   // Sonderform des Endformats für Schnittlinien (Simon 16.11.2026: Sechseck-Fotoplatten) – "hex" | "round" | ""
   /* Beachflags (Simon 17.11.2026): echte Fahnenform je Variante (gerade, schräg, Halbmond, rund, Square, Drop) statt Rechteck – Umrisse aus den

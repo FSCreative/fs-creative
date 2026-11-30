@@ -1035,7 +1035,7 @@ module.exports = function (D) {
     return out;
   }
   // Veredelung nur auf der Rückseite (Letterpress/Heißfolie „x1“, „21“ …, spot_finish_back) braucht auch bei 4/0 eine zweite PDF-Seite (Simon 30.11.2026: Deluxe 4/0 + Letterpress hinten → „1 Seite benötigt“)
-  const backFinish = sel => ["letterpress", "hotfoil"].some(k => /^\d[1-9]$/.test(String(sel[k] || ""))) || !!(sel.spot_finish_back && sel.spot_finish_back !== "none");
+  const backFinish = sel => ["letterpress", "hotfoil"].some(k => /^\d[1-9]$/.test(String(sel[k] || ""))) || ["spot_finish_back", "foil_print_second_color"].some(k => sel[k] && sel[k] !== "none");   // foil_print_second_color = Letterpress/Folie der Rückseite (Deluxe-Karten)
   function sidesOf(sel) { const t = String(sel.printtype || ""); const m = t.match(/^(\d)(\d)(?:_|$)/); return (m && m[2] !== "0") || backFinish(sel) ? 2 : 1; }   // auch „55_full_color_plus_white“, „40_pms“
   // Mehrseitige Produkte (Broschüren, Bücher, Kalender): benötigte PDF-Seiten laut Auswahl „pages“ (inkl. Umschlag) bzw. „N Blätter“ (× 2 bei beidseitigem Druck)
   function pagesOf(prod, all) {
