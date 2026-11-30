@@ -2618,6 +2618,6 @@ html.light .ps-kft{color:#c2410c}
 .ps-adm-out{margin-top:10px;word-break:break-all;font-size:14px}
 /* „Lieferzeit anpassen“ als gut sichtbarer Knopf statt kleinem Link (Simon 30.11.2026) */
 .ps-sumlist .ps-sl-d{opacity:1}.ps-sumlist .ps-sl-d .l1{opacity:.85}
-.ps-sumlist .ps-sl-d .ps-dayadj{display:inline-flex;align-items:center;gap:6px;margin:8px 0 2px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;line-height:1.2;color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 10%,transparent);border:1.5px solid var(--accent-2);border-radius:10px;cursor:pointer;transition:background .15s,transform .15s}
+.ps-sumlist .ps-sl-d{justify-items:stretch}.ps-sumlist .ps-sl-d .ps-dayadj{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:10px 0 4px;padding:11px 16px;font:inherit;font-size:15px;font-weight:700;line-height:1.2;color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 10%,transparent);border:1.5px solid var(--accent-2);border-radius:10px;cursor:pointer;transition:background .15s,transform .15s}
 .ps-sumlist .ps-sl-d .ps-dayadj:hover{background:color-mix(in srgb,var(--accent-2) 18%,transparent)}.ps-sumlist .ps-sl-d .ps-dayadj:active{transform:scale(.98)}
 .ps-sumlist .ps-sl-d .ps-dayadj:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
