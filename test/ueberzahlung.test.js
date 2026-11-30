@@ -592,10 +592,10 @@ const uva = L => { const r = S.computeUva(rawOf(L), stIst(), Q4); const k = z =>
   {
     const mt = (id, amt, d, type, pid, gross, fee, pur) => ["CheckAccountTransaction", { id: String(id), checkAccount: ref("CheckAccount", 900000003), amount: s2t(amt), valueDate: iso(d), entryDate: iso(d), payeePayerName: "Hans Muster", paymtPurpose: pur, status: "100", mollieType: type, molliePayment: pid, mollieGross: s2t(gross), mollieFeeAmt: s2t(fee) }];
     const s2t = n => (Math.round(n * 100) / 100).toFixed(2);
-    const re = inv(601, "RE-6001", 91, 162.24); re[0][1].customerInternalNote = "Mollie tr_cartPAY123";
+    const re = inv(601, "RE-6001", 91, 162.24); re[0][1].headText = "Ihre Bestellungen D-261121-AAAA im Druckshop";   /* wie echt: nur Bestellnummer, keine Mollie-ID */
     const E = setup([contact(91, "Hans Muster"), acc(900000003, "Mollie – Print"), acc(5263605, "Bank")].concat(AT, re,
-      [mt(7701, 26.57, "2026-11-27", "payment", "tr_fullPAY99", 27.32, 0.75, "Druck D-261123-ZZZZ"), mt(7702, -27.57, "2026-11-23", "refund", "tr_fullPAY99", 27.32, 0.25, "Rückerstattung D-261123-ZZZZ"),
-       mt(7703, 212.17, "2026-11-26", "payment", "tr_cartPAY123", 216.32, 4.15, "Druck D-261121-AAAA, D-261121-BBBB"), mt(7704, -54.33, "2026-11-21", "refund", "tr_cartPAY123", 54.08, 0.25, "Rückerstattung D-261121-BBBB")]));
+      [mt(7701, 26.57, "2026-11-27", "payment", "tr_fullPAY99", 27.32, 0.75, "Druck D-261123-ZZZZ"), mt(7702, -27.57, "2026-11-23", "refund", "tr_fullPAY99", -27.32, 0.25, "Rückerstattung D-261123-ZZZZ"),
+       mt(7703, 212.17, "2026-11-26", "payment", "tr_cartPAY123", 216.32, 4.15, "Druck D-261121-AAAA, D-261121-BBBB"), mt(7704, -54.33, "2026-11-21", "refund", "tr_cartPAY123", -54.08, 0.25, "Rückerstattung D-261121-BBBB")]));
     await E.L.load();
     await t("Mollie-Zahlung mit Erstattung: voll erstattet → Paar + Gebühren-Aufwand; Teil-Erstattung → Rechnung bezahlt, Guthaben ausgeglichen; Lösen stellt alles wieder her", async () => {
       assert.strictEqual(await E.L.mollieRefundScan(), 2);

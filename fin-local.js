@@ -1150,9 +1150,10 @@ module.exports = function (D) {
     for (const R of txs.filter(x => String(x.status) === "100" && !x.transitWith && /^(refund|chargeback)$/.test(String(x.mollieType || "")) && lowS(x.molliePayment).length >= 8)) {
       const pid = lowS(R.molliePayment), P = txs.find(x => x.mollieType === "payment" && lowS(x.molliePayment) === pid && String(x.status) === "100" && !x.transitWith && acc(x) === acc(R));
       if (!P) continue;
-      const pG = r2(+P.mollieGross || +P.amount), rG = r2(+R.mollieGross || Math.abs(+R.amount)), rest = r2(pG - rG);
+      const pG = r2(Math.abs(+P.mollieGross || +P.amount)), rG = r2(Math.abs(+R.mollieGross || +R.amount)), rest = r2(pG - rG);   /* Mollie liefert die Erstattung negativ */
       const rx = new RegExp("(^|[^a-z0-9_])" + pid.replace(/[^a-z0-9_]/g, "\\$&") + "(?![a-z0-9_])");
-      const invs = all("Invoice").filter(i => ["200", "750"].indexOf(String(i.status)) > -1 && !i.cancelled && ["RE", "AR", "ER", "TR"].indexOf(String(i.invoiceType || "RE")) > -1 && rx.test(lowS([i.invoiceNumber, i.header, i.headText, i.footText, i.customerInternalNote, i.address].join(" "))));
+      const ords = (String(P.paymtPurpose || "").match(/D-\d{6}-[A-Z0-9]{4}/g) || []).map(lowS);   /* Druckshop-Rechnungen nennen die Bestellnummern, nicht immer die Mollie-ID */
+      const invs = all("Invoice").filter(i => ["200", "750"].indexOf(String(i.status)) > -1 && !i.cancelled && ["RE", "AR", "ER", "TR"].indexOf(String(i.invoiceType || "RE")) > -1 && (tt => rx.test(tt) || ords.some(o => tt.indexOf(o) > -1))(lowS([i.invoiceNumber, i.header, i.headText, i.footText, i.customerInternalNote, i.address].join(" "))));
       if (rest <= 0.005 && !invs.length) out.push({ mode: "full", P, R, pG, rG });
       else if (rest > 0.005 && invs.length === 1 && Math.abs(r2((+invs[0].sumGross || 0) - (+invs[0].paidAmount || 0)) - rest) <= 0.011) out.push({ mode: "part", P, R, pG, rG, inv: invs[0] });
     }
