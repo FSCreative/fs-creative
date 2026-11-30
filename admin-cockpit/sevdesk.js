@@ -531,7 +531,7 @@ function openVou(id){
         (v.cd==="D"?'':vTaxBox(v,locked))+
         '<div><div class="sec-t">Positionen</div><div id="vrows" style="display:grid;gap:8px">'+(v.positions.length?v.positions:[{}]).map(function(p){ return vrow(p,cats); }).join("")+'</div>'+(locked?'':'<button type="button" class="link" data-vadd>+ Position</button>')+'</div>'+
         '<div class="foot"><span class="num muted" id="vSum">'+eur(v.gross)+'</span>'+(locked?'':'<button class="btn primary" type="submit">Speichern</button>')+'</div><div class="err" id="vErr"></div>'+
-      '</form><div style="min-width:0"><div class="sec-t">Belegdatei</div>'+(v.hasDoc?F.docEmbed(vdoc,vtitle,'<iframe class="sd-pdf" title="Beleg" src="'+esc(vdoc)+'"></iframe>'):'<div class="sd-empty" style="border:1px dashed var(--line);border-radius:12px">Keine Datei hinterlegt.<br><span class="muted">Über „Bearbeiten“ anhängen oder neu über „+ Beleg“ erfassen.</span></div>')+'</div></div>');
+      '</form><div style="min-width:0"><div class="sec-t">Belegdatei</div>'+(v.hasDoc?F.docEmbed(vdoc,vtitle,'<iframe class="sd-pdf" title="Beleg" src="'+esc(vdoc)+'"></iframe>'):'<div class="sd-empty" style="border:1px dashed var(--line);border-radius:12px">Keine Datei hinterlegt.<br><label class="btn" style="margin-top:10px;cursor:pointer">'+F.svg("upload")+'Beleg anhängen<input type="file" accept="application/pdf,image/jpeg,image/png" data-vattach="'+esc(id)+'" hidden></label></div>')+'</div></div>');
     if(locked) document.querySelectorAll("#vrows input,#vrows select,#vrows button").forEach(function(x){ x.disabled=true; });
     else { var rs=document.querySelector('[data-form="sdvou"] [name=rule]'); if(rs) F.taxRuleSync(rs); }
     S.vcats=cats; if(v.cd!=="D") vUvaLoad(id);
@@ -745,4 +745,10 @@ F.feed(function(){
   var vd=sev.vouchers&&sev.vouchers.drafts; if(vd) out.push({id:"sd-vd-"+vd,rank:6,sev:"info",icon:"euro",tag:["info","Belege"],t:vd+(vd===1?" Beleg-Entwurf":" Beleg-Entwürfe"),d:"Prüfen und als fertig markieren.",acts:[["Ansehen","sdtab:belege|draft"]]});
   return out;
 });
+/* Belegdatei an bestehenden Beleg anhängen (Simon 30.11.2026) */
+document.addEventListener("change",function(e){ var t=e.target; if(!t||!t.getAttribute||!t.getAttribute("data-vattach")) return; var id=t.getAttribute("data-vattach"), f=t.files&&t.files[0]; t.value=""; if(!f) return;
+  var r=new FileReader(); F.toast("Lade Beleg hoch …");
+  r.onload=function(){ F.api("/admin/api/sev/voucher-doc",{body:{id:id,filename:f.name,data:String(r.result||""),confirm:true}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Hochladen fehlgeschlagen",true); return; } F.toast("Beleg angehängt"); if(S.det) delete S.det[id]; try{ openVou(id); }catch(x){ F.render(); } }).catch(function(){ F.toast("Keine Verbindung",true); }); };
+  r.readAsDataURL(f); });
+
 })();

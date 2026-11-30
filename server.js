@@ -4925,6 +4925,19 @@ async function handleAdmin(req, res, u, p) {
         return J(200, await SEV_OPS.bankOp(pl)); }
       if (p === "/admin/api/sev/vouchers" && req.method === "GET") return sendGz(req, res, 200, JSON.stringify(await SEV_OPS.vouchers(u.searchParams.get("year"), force)), TYPES[".json"], { "Cache-Control": "no-store" });
       if (p === "/admin/api/sev/voucher-op" && req.method === "POST") return J(200, await SEV_OPS.voucherOp(await sevBody(req)));
+      // Belegdatei an einen bestehenden Beleg ohne Datei anhängen (Simon 30.11.2026: Rechnungen aus Online-Konten nachreichen) – { id, filename, data: base64 }, nie überschreiben
+      if (p === "/admin/api/sev/voucher-doc" && req.method === "POST") {
+        if (!FIN_STATE.local) return J(200, { ok: false, error: "Nur mit der eigenen Buchhaltung" });
+        const pl = await sevBody(req, 22 * 1024 * 1024); if (pl.confirm !== true) return J(400, { ok: false, error: "Bestätigung fehlt" });
+        await FIN_LOCAL.load(); const v = FIN_LOCAL.get("Voucher", String(pl.id || "")); if (!v) return J(200, { ok: false, error: "Beleg nicht gefunden" });
+        if (v.document && pl.replace !== true) return J(200, { ok: false, error: "Der Beleg hat schon eine Datei" });
+        const buf = Buffer.from(String(pl.data || "").replace(/^data:[^,]*,/, ""), "base64"), name = String(pl.filename || "Beleg.pdf").replace(/[\\/:*?"<>|\r\n]/g, "_").slice(0, 120);
+        const h = buf.slice(0, 4).toString("latin1"), type = h === "%PDF" ? "application/pdf" : buf[0] === 0x89 ? "image/png" : buf[0] === 0xff && buf[1] === 0xd8 ? "image/jpeg" : "";
+        if (!type || buf.length < 100 || buf.length > 20 * 1024 * 1024) return J(200, { ok: false, error: "Bitte eine PDF-, JPG- oder PNG-Datei (max. 20 MB)" });
+        await FIN_LOCAL.attachDoc(v.id, { buf, type, name }, { upload: true, filename: name, at: new Date().toISOString() });
+        SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches();
+        return J(200, { ok: true });
+      }
       if (p === "/admin/api/sev/voucher-doc" && req.method === "GET") {
         const d = await SEV_OPS.voucherDoc(u.searchParams.get("id"));
         // Dateityp aus den ersten Bytes (übernommene Dateien kamen teils als „octet-stream“ ohne Endung → iPhone konnte sie nicht anzeigen)
