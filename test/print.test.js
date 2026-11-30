@@ -25,6 +25,7 @@ function copyApp() {
   fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"), "dir");
   return dir;
 }
+const r2t = x => Math.round(x * 100) / 100;
 const listen = (srv) => new Promise((r) => srv.listen(0, "127.0.0.1", () => r(srv.address().port)));
 async function startServer(dir, env) {
   const port = 5300 + Math.floor(Math.random() * 600);
@@ -146,6 +147,16 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     M.price.salesPrice = 4; M.price.shipping = 2;   // kleiner Einkauf: 4 × 1,35 = 5,40 + 2 = 7,40 (früher 8-€-Mindestmarge → 14)
     const r2 = await post("/print/api/price", Object.assign({ country: "AT", zip: "6780" }, BC, { copies: 100 })); assert.strictEqual(r2.j.price.net, 7.4); assert.strictEqual(r2.j.price.rate, 20);
     M.price.salesPrice = 20; M.price.shipping = 5;
+  });
+  await t("Print.com-Rabatt steigt (10 → 12 %): Kundenpreis bleibt, nur die Marge steigt; Aktionsrabatte bleiben unberührt", async () => {
+    try {
+      M.price.normalPrice = 20 / 0.9; M.price.disc = 10; await admin("/admin/api/print/pricecache", {});
+      const a = await post("/print/api/price", Object.assign({ country: "AT" }, BC)); assert.strictEqual(a.j.price.net, 32);
+      M.price.salesPrice = r2t(20 / 0.9 * 0.88); M.price.disc = 12; await admin("/admin/api/print/pricecache", {});
+      const b = await post("/print/api/price", Object.assign({ country: "AT" }, BC)); assert.strictEqual(b.j.price.net, 32, "Preis gleich trotz 12 % Rabatt");
+      M.price.salesPrice = r2t(20 / 0.9 * 0.7); M.price.disc = 30; await admin("/admin/api/print/pricecache", {});
+      const c = await post("/print/api/price", Object.assign({ country: "AT" }, BC)); assert.ok(c.j.price.net < 32, "Aktionsrabatt kommt beim Kunden an: " + c.j.price.net);
+    } finally { M.price.salesPrice = 20; delete M.price.normalPrice; delete M.price.disc; await admin("/admin/api/print/pricecache", {}); }
   });
   await t("Lieferung: alle Liefertage mit Preis je Tag; Wunschtag nimmt den Versand dieses Tages", async () => {
     const r = await post("/print/api/price", Object.assign({ country: "AT" }, BC)); const ds = r.j.price.days || [];

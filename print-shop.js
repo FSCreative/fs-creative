@@ -1363,6 +1363,11 @@ module.exports = function (D) {
     // Probedruck mit Wasserzeichen ist bei Print.com gratis (salesPrice 0, nur Versand) – dann wirklich 0 statt Listenpreis (Simon 06.11.2026)
     const freeSample = /^sample_/.test(String((n.sel || {}).sample || "")) && P.salesPrice != null && +P.salesPrice === 0;
     const productPrice = freeSample ? 0 : +P.salesPrice > 0 ? +P.salesPrice : +P.productPrice > 0 ? +P.productPrice : +P.normalPrice;
+    // Kundenpreise bleiben stabil, auch wenn der Print.com-Rabatt steigt (Simon 30.11.2026: bald 12 statt 10 %): Preisbasis = Listenpreis − PRINT_PRICE_DISC (Standard 10 %),
+    // nie unter dem echten Einkauf; Einkauf/Marge rechnen weiter mit dem echten Preis (mehr Rabatt = mehr Marge)
+    const baseDisc = Math.max(0, Math.min(50, parseFloat(process.env.PRINT_PRICE_DISC || "10") || 0)), dPct = +P.discountPercentage || (+P.normalPrice > 0 ? (1 - productPrice / +P.normalPrice) * 100 : 0);
+    // nur die Rabattstufe des Kontos (10 → 12 %) ausgleichen, nicht Aktionsrabatte einzelner Produkte (die bleiben beim Kunden wie bisher)
+    const listProduct = !freeSample && +P.normalPrice > 0 && dPct > baseDisc + 0.3 && dPct <= baseDisc + 5 ? r2(+P.normalPrice * (1 - baseDisc / 100)) : 0;
     if (!(productPrice > 0) && !freeSample) throw Object.assign(new Error(n.excluded ? "Diese Kombination ist leider nicht lieferbar" : "Für diese Auswahl gibt es gerade keinen Preis"), { status: n.excluded ? 400 : 502 });
     let sp = await shipP, poss = []; ((sp && sp.results) || []).forEach(r => (r.possibilities || []).forEach(x => poss.push(x)));
     if (!poss.length) {   // leere Versandantwort ist bei Print.com manchmal nur eine kurze Störung → einmal neu anfragen
@@ -1379,7 +1384,7 @@ module.exports = function (D) {
     // sonst zeigt der Kalender den früheren Tag zum (gerundet) gleichen Preis, die Preisbox aber einen späteren (06.11.2026: Flyer 16. vs. 17. November)
     const cheap = poss.filter(x => cost(x) <= cost(poss[0]) + 0.1).sort((a, b) => String(a.deliveryDate).localeCompare(String(b.deliveryDate)) || cost(a) - cost(b))[0];
     const best = n.urgency === "urgent" ? fastest : cheap || poss[0];
-    const v = { product: r2(productPrice), shipping: r2(cost(best)), total: r2(productPrice + cost(best)), deliveryDate: String(best.deliveryDate || "").slice(0, 10), carrier: String(best.carrier || ""), method: String(best.method || ""), earliest: String(fastest.deliveryDate || "").slice(0, 10),
+    const v = { product: r2(productPrice), listProduct: listProduct > productPrice + 0.004 ? listProduct : undefined, shipping: r2(cost(best)), total: r2(productPrice + cost(best)), deliveryDate: String(best.deliveryDate || "").slice(0, 10), carrier: String(best.carrier || ""), method: String(best.method || ""), earliest: String(fastest.deliveryDate || "").slice(0, 10),
       // alle Liefertage dieser Produktionszeit mit dem günstigsten Versand je Tag (für die Datumsleiste)
       days: Object.values(poss.reduce((m, x) => { const d = String(x.deliveryDate || "").slice(0, 10); if (/^\d{4}-\d\d-\d\d$/.test(d) && (!m[d] || cost(x) < m[d].ship)) m[d] = { d, ship: r2(cost(x)), carrier: String(x.carrier || ""), method: String(x.method || "") }; return m; }, {})).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 25) };
     PRICE_CACHE.set(key, { at: Date.now(), v }); PC_DIRTY = true; if (PRICE_CACHE.size > 20000) { const old = Array.from(PRICE_CACHE.keys()).slice(0, 4000); old.forEach(k => PRICE_CACHE.delete(k)); }
@@ -1441,7 +1446,8 @@ module.exports = function (D) {
     // Mit Mitbewerberpreis darf die Marge bis auf anchorMinPct (Standard 5 % vom Nettopreis nach Gebühr, Freigabe Simon 19.10.2026) sinken, damit wir knapp darunter bleiben
     const ancMin = s.anchorMinPct != null && isFinite(+s.anchorMinPct) ? +s.anchorMinPct : 5, ancUp = ancMin / (100 - ancMin) * 100 / (1 - 1.2 * fee.pct / 100);
     // Erreichen wir den Mitbewerber selbst mit anchorMinPct nicht, bringt der Nachlass nichts: dann normale Mindestmarge (Wunsch Simon 06.11.2026, z. B. 10 000 Flyer)
-    const floorA = b => gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b);
+    const lpOf = b => b && b.listProduct > b.product ? Object.assign({}, b, { product: b.listProduct, total: r2(b.listProduct + (+b.shipping || 0)), listProduct: undefined }) : b;   // Preisbasis (fester Rabatt) statt echtem Einkauf
+    const floorA = b0 => { const b = lpOf(b0); return gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b); };
     const floor5 = b => ((b.product + b.shipping) * (1 + Math.min(ancUp, s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
     // Große Aufträge ohne Mitbewerberpreis: Aufschlag sinkt ab bulkFrom € Einkauf linear bis auf bulkFactor × Aufschlag bei bulkTo € (Standard 150 € → 1 500 €: 30 % → 12 %)
     const bulkF = b => { if (gmUp != null || ov.markupPct != null) return 1; const t = b.product + b.shipping, a = s.bulkFrom != null ? +s.bulkFrom : 150, z = s.bulkTo != null ? +s.bulkTo : 1500, f = s.bulkFactor != null ? +s.bulkFactor : 0.4;
@@ -1460,7 +1466,7 @@ module.exports = function (D) {
     const netOf0 = b => Math.max(floorA(b), ancCap(b) || mkp(b), cheapOf(b));
     const capOf = b => Math.max(b.product * (1 + promoCap / 100) + b.shipping, (b.product + b.shipping + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100));
     // auf 10 Cent: aufrunden – nur ein Preis knapp unter dem Mitbewerber wird abgerundet, damit der Abstand nicht unter anchorGap fällt (Mindestmarge sichert netFin)
-    const netOf = b => { const v0 = netOf0(b), v = promoCap != null ? Math.min(v0, capOf(b)) : v0, a = Math.max(ancCap(b), cheapOf(b) === ancOf(b) ? ancOf(b) : 0); return (a && v === v0 && v0 === a ? Math.floor(v * 10 + 1e-6) : Math.ceil(v * 10 - 1e-6)) / 10; };
+    const netOf = b0 => { const b = lpOf(b0); const v0 = netOf0(b), v = promoCap != null ? Math.min(v0, capOf(b)) : v0, a = Math.max(ancCap(b), cheapOf(b) === ancOf(b) ? ancOf(b) : 0); return (a && v === v0 && v0 === a ? Math.floor(v * 10 + 1e-6) : Math.ceil(v * 10 - 1e-6)) / 10; };
     const tax = taxFor(country, cust);
     // Druckverfahren: lässt Print.com mehrere zu (z. B. Digital/Offset), jedes rechnen und standardmäßig das günstigste nehmen; gewähltes Verfahren geht in die Bestellung
     let buy, methods = null;
@@ -1491,13 +1497,13 @@ module.exports = function (D) {
     const list = netOf(buy), net0 = disc(list), vat0 = r2(net0 * tax.rate / 100);
     // Rabatte (Bonus, Kundenrabatt, Gutschein) dürfen die Mindestmarge nach Gebühr nicht unterschreiten
     const netFin = b => Math.max(disc(netOf(b)), Math.ceil((promoCap != null ? Math.min(floorA(b), netOf(b)) : floorA(b)) * 10 - 1e-6) / 10);
-    const days = (buy.days || []).map(d => { const nt = netFin({ product: buy.product, shipping: d.ship, total: r2(buy.product + d.ship) }); return { d: d.d, net: r2(nt), gross: r2(nt + r2(nt * tax.rate / 100)) }; });
+    const days = (buy.days || []).map(d => { const nt = netFin({ product: buy.product, listProduct: buy.listProduct, shipping: d.ship, total: r2(buy.product + d.ship) }); return { d: d.d, net: r2(nt), gross: r2(nt + r2(nt * tax.rate / 100)) }; });
     const net = Math.max(net0, Math.ceil((promoCap != null ? Math.min(floorA(buy), list) : floorA(buy)) * 10 - 1e-6) / 10), vat = r2(net * tax.rate / 100), payCost = r2((net + vat) * fee.pct / 100 + fee.fix);
     // Welche Regel hat den Preis bestimmt? (für die Marge-Übersicht im Cockpit)
     const rule = (b => { if (promoCap != null && capOf(b) < netOf0(b) - 0.05) return "promoCap"; const f = floorA(b); if (ancNet) return ancCap(b) >= f ? "anchor" : "floor"; if (gmUp != null && ov.markupPct == null) return "category";
       const up = b.product * (1 + markup * bulkF(b) / 100), mk = Math.max(up, b.product + minM) + b.shipping; if (f >= mk) return "floor"; if (b.product + minM > up) return "minEur";
-      return ov.markupPct != null ? "product" : bulkF(b) < 1 ? "bulk" : "markup"; })(buy);
-    return { anchor: ancGross ? r2(ancGross) : null, rule, methods, pm: n.pm || null, net: r2(net), vat, gross: r2(net + vat), bonus: bp ? { pct: r2((1 - fac) * 100), tier: dl.map(d => d.label).join(" + "), items: dl, listNet: r2(list), saved: r2(Math.max(0, list - net)), capped: net > net0 + 0.004, best: !!ancGross } : null, rate: tax.rate, taxCase: tax.case, taxNote: tax.note, uid: tax.uid, purchase: buy, payFee: payCost, margin: r2(net - buy.total - payCost), markupPct: r2(markup * bulkF(buy)), minMarginEur: minM, deliveryDate: buy.deliveryDate, defDate: buy.def || buy.deliveryDate, wish: buy.wish || "", days, at: nowIso() };
+      return ov.markupPct != null ? "product" : bulkF(b) < 1 ? "bulk" : "markup"; })(lpOf(buy));
+    return { anchor: ancGross ? r2(ancGross) : null, rule, methods, pm: n.pm || null, net: r2(net), vat, gross: r2(net + vat), bonus: bp ? { pct: r2((1 - fac) * 100), tier: dl.map(d => d.label).join(" + "), items: dl, listNet: r2(list), saved: r2(Math.max(0, list - net)), capped: net > net0 + 0.004, best: !!ancGross } : null, rate: tax.rate, taxCase: tax.case, taxNote: tax.note, uid: tax.uid, purchase: buy, payFee: payCost, margin: r2(net - buy.total - payCost), markupPct: r2(markup * bulkF(lpOf(buy))), minMarginEur: minM, deliveryDate: buy.deliveryDate, defDate: buy.def || buy.deliveryDate, wish: buy.wish || "", days, at: nowIso() };
   }
   const publicPrice = q => ({ net: q.net, vat: q.vat, gross: q.gross, bonus: q.bonus || null, rate: q.rate, taxCase: q.taxCase, taxNote: q.taxNote, deliveryDate: q.deliveryDate, wish: q.wish || "", defDate: q.defDate || q.deliveryDate, days: q.days || [], shippingIncluded: true, methods: q.methods || null, pm: q.pm || null, freight: !!(q.purchase && /EPI|FREIGHT|PALLET|PALET|SPED|LTL|CARGO/i.test(String(q.purchase.method || ""))) });
 
