@@ -194,7 +194,7 @@
   function cartSumList(co) { if (!S.cart.length) return "";
     return '<ul class="ps-sumlist">' + S.cart.map(function (x) { var pr = x.price, dd = pr && pr.deliveryDate;
       return '<li><div class="r"><span>' + esc(x.title) + (+x.copies > 1 ? ' <small>· ' + (+x.copies).toLocaleString("de-AT") + "\u00a0" + esc(x.unit || "Stk.") + "</small>" : "") + '</span><b>' + (pr ? eur(itemTotal(x, co)) : "…") + "</b></div>" +
-        '<div class="ps-sl-d">' + (dd ? '<span class="l1">Lieferung ' + esc(dDue(dd)) + (x.wish ? " (Wunschtermin)" : "") + '</span><span class="l2">Bei Bestellung bis ' + esc(dueCut()) + "</span>" : S.quoting ? '<span class="l1">Liefertermin wird berechnet …</span>' : "") + '<button type="button" class="ps-link" data-act="cartday:' + esc(x.id) + '">Lieferzeit anpassen</button></div></li>'; }).join("") +
+        '<div class="ps-sl-d">' + (dd ? '<span class="l1">Lieferung ' + esc(dDue(dd)) + (x.wish ? " (Wunschtermin)" : "") + '</span><span class="l2">Bei Bestellung bis ' + esc(dueCut()) + "</span>" : S.quoting ? '<span class="l1">Liefertermin wird berechnet …</span>' : "") + '<button type="button" class="ps-dayadj" data-act="cartday:' + esc(x.id) + '"><span aria-hidden="true">📅</span> Lieferzeit anpassen</button></div></li>'; }).join("") +
       svcList().map(function (s0) { return '<li><div class="r"><span>' + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + '</span><b>' + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></div></li>"; }).join("") + "</ul>"; }
   function cartDay(id) {
     var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x) return; var co = S.ctype === "company";
