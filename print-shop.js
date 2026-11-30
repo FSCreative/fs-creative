@@ -6745,7 +6745,7 @@ module.exports = function (D) {
     return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : STATUS_DE[o.status] || o.status, review: needsReview(o), product: o.product.title, copies: o.copies,
       // Intern (ohne Bezahlung): kein Umsatz, keine Marge in Kennzahlen/Listen (Simon 17.11.2026) – Einkauf bleibt sichtbar
       customer: o.customer.company || (o.customer.firstName + " " + o.customer.lastName), country: o.customer.country, gross: isIntern(o) ? internRev(o).gross : o.price.gross, net: isIntern(o) ? internRev(o).net : o.price.net, margin: isIntern(o) ? internRev(o).margin : o.price.margin, intern: isIntern(o), internRevenue: isIntern(o) && o.internRevenue ? o.internRevenue : undefined, purchase: o.price.purchase && o.price.purchase.total,
-      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
+      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
       email: (o.customer && o.customer.email) || "", zip: shipOf(o).zip || "", city: shipOf(o).city || "", region: regionOf(shipOf(o).country, shipOf(o).zip), groupId: o.groupId || "", groupSize: o.groupSize || 1, check: o.check || "review", origin: o.origin || null, found: foundOf(o),
       invoice: o.invoice && o.invoice.id && !o.invoice.deleted ? { id: String(o.invoice.id), nr: o.invoice.nr || "", sentAt: o.invoice.sentAt || "", draft: !!o.invoice.draft, needsStorno: !!o.invoice.needsStorno } : null };
   }
@@ -7539,6 +7539,28 @@ module.exports = function (D) {
       if (p === "/admin/api/print/op") {
         if (b.confirm !== true) return J(res, 400, { ok: false, error: "Bestätigung fehlt" });
         const id = String(b.id || ""); const op = String(b.op || "");
+        /* Fremdauftrag übernehmen (Simon 30.11.2026, Kessl-Hütte: Shirts direkt bei Print.com bestellt, Feuerzeuge anderswo): Auftrag nur zur Übersicht in „In Arbeit“,
+           intern (keine Mails, keine Shop-Rechnung – Rechnung läuft separat), Einkauf + Verkauf für Umsatz/Marge. Wird nie bei Print.com bestellt (Status in_production);
+           mit Print.com-Nummer holt die Statusabfrage Produktion/Versand/Tracking wie bei Shop-Aufträgen. */
+        if (op === "adopt") {
+          const c = b.customer || {}, num = v => Math.round((parseFloat(String(v == null ? "" : v).replace(",", ".")) || 0) * 100) / 100;
+          const pc = String(b.pc || "").trim(), title = clip(b.title, 120), buy = num(b.purchaseNet), rev = num(b.revenueNet), rate = b.rate == null ? 20 : num(b.rate);
+          if (!title || !(buy > 0) || !(rev > 0)) return J(res, 400, { ok: false, error: "Titel, Einkauf und Verkauf (netto) nötig" });
+          if (pc && !/^\d{8,14}$/.test(pc)) return J(res, 400, { ok: false, error: "Print.com-Auftragsnummer ungültig" });
+          if (pc && (await store.listOrders()).some(x => x.printcom && x.printcom.orderNumber === pc)) return J(res, 400, { ok: false, error: "Print.com-Auftrag " + pc + " ist schon einem Auftrag zugeordnet" });
+          const gross = Math.round(rev * (100 + rate)) / 100, oid = "P" + Date.now().toString(36).toUpperCase() + rnd(6);
+          const o = { id: oid, nr: "D-" + today().slice(2).replace(/-/g, "") + "-" + rnd(4), createdAt: nowIso(), status: "in_production",
+            product: { key: "extern", title, sku: clip(b.sku, 80) || "", kind: "flat", group: "" }, sel: {}, labels: (Array.isArray(b.labels) ? b.labels : []).filter(l => Array.isArray(l) && l[0]).map(l => [clip(l[0], 60), clip(l[1], 160)]).slice(0, 12),
+            copies: Math.max(1, parseInt(b.copies, 10) || 1), sides: 1, check: "self", fileId: null, fileName: "", fileKind: "none", fileChecks: [],
+            customer: { type: "company", company: clip(c.company, 120), firstName: clip(c.firstName, 60), lastName: clip(c.lastName, 60), email: clip(c.email, 120), phone: "", street: clip(c.street, 120), zip: clip(c.zip, 12), city: clip(c.city, 80), country: clip(c.country, 2) || "AT", uid: clip(c.uid, 20) },
+            price: { net: rev, vat: Math.round((gross - rev) * 100) / 100, gross, rate, taxCase: "at20", taxNote: "", purchase: { total: buy, actual: true }, margin: Math.round((rev - buy) * 100) / 100 },
+            payment: { method: "intern", status: "intern" }, internRevenue: { at: nowIso(), net: rev, gross, invoice: clip(b.invoice, 120) || "Rechnung separat" },
+            invoice: {}, printcom: pc ? { orderNumber: pc, at: nowIso(), status: "" } : {}, extern: pc ? undefined : { supplier: clip(b.supplier, 80) || "extern" },
+            mails: { confirm: "intern" }, history: [] };
+          hist(o, "Fremdauftrag übernommen (Cockpit)" + (pc ? " – Print.com " + pc : " – Lieferant " + o.extern.supplier) + " · Einkauf " + eur(buy) + " · Verkauf " + eur(rev) + " netto" + (b.note ? " · " + clip(b.note, 200) : ""));
+          stamp(o); await store.putOrder(o);
+          if (pc) { try { await pollOrder(o); } catch (e) { hist(o, "Print.com-Status noch nicht abrufbar: " + clip(e.message, 120)); await store.putOrder(o); } }
+          return J(res, 200, { ok: true, order: await store.getOrder(oid) }); }
         if (op === "place") { const o0 = await store.getOrder(id);
           const grp = o0 && isGroup(o0) ? (await siblingsOf(o0)).filter(x => !(x.printcom && x.printcom.orderNumber) && x.status !== "rejected") : (o0 ? [o0] : []);
           const open = grp.filter(x => x.check === "graphic" && !(x.proof && x.proof.status === "approved"));
