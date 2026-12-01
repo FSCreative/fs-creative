@@ -624,14 +624,30 @@ module.exports = function (D) {
   // Buchansicht mit Papierphysik (Simon 18.11.2026): StPageFlip (page-flip 2.0.7) – Seiten biegen sich von der Ecke, Schatten laufen stufenlos mit,
   // Ecken lassen sich mit Maus/Finger ziehen. pdf.js rendert die Seiten (nur die nahen, scharf auf Retina). Titel- und letzte Seite allein in der Mitte.
   function bookClient(D) {
-    var ov = null, pdf = null, pf = null, n = 0, cur = 0, IM = {}, TH = {}, ratio = 0.7071, land = true, pgW = 400, thObs = null;
+    var ov = null, pdf = null, pf = null, n = 0, cur = 0, IM = {}, TH = {}, ratio = 0.7071, land = true, pgW = 400, thObs = null, V = [];
     function load(src, test) { return new Promise(function (res, rej) { if (test()) return res(); var sc = document.createElement("script"); sc.src = src; sc.onload = function () { res(); }; sc.onerror = rej; document.head.appendChild(sc); }); }
     function lib() { return load("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", function () { return !!window.pdfjsLib; }).then(function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; return window.pdfjsLib; }); }
     function flipLib() { return load("https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js", function () { return !!(window.St && window.St.PageFlip); }); }
     function render(i, w, q) { return pdf.getPage(i).then(function (pg) { var v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: w / v0.width }), c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
       var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); return pg.render({ canvasContext: x, viewport: vp }).promise.then(function () { return c.toDataURL("image/jpeg", q); }); }); }
-    function img(i) { if (i < 1 || i > n) return Promise.resolve(""); if (!IM[i]) IM[i] = render(i, Math.min(2200, Math.max(500, pgW * (window.devicePixelRatio || 1) * 1.1)), 0.88); return IM[i]; }
-    function thumb(i) { if (!TH[i]) TH[i] = render(i, 220, 0.8); return TH[i]; }
+    /* Doppelseiten/Umschlag als Bogen (Simon 01.12.2026, Magazin „Lens & Legacy“ im Print.com-Format: Seite 1 = Rückseite | Titel, Seite 2 = U2 | U3):
+       Bögen werden zum Blättern virtuell in Einzelseiten geteilt und in Leserichtung sortiert – gleiche Regeln wie beim Shop-Upload (unspread). Datei bleibt unverändert. */
+    function pages(rs) {
+      var sr = Math.min.apply(null, rs), kind = rs.map(function (r) { return r <= sr * 1.15 ? "s" : r >= sr * 1.7 && r <= sr * 2.5 ? "d" : "?"; }), L = function (i) { return { p: i + 1, h: "L", r: rs[i] }; }, R = function (i) { return { p: i + 1, h: "R", r: rs[i] }; };
+      function seq(from) { var o = []; for (var i = from; i < rs.length; i++) if (kind[i] === "d") o.push(L(i), R(i)); else o.push({ p: i + 1, r: rs[i] }); return o; }
+      if (kind.indexOf("?") > -1 || kind.indexOf("d") < 0) return { v: rs.map(function (r, i) { return { p: i + 1, r: r }; }), sr: rs[0] };
+      var v, rest = kind.slice(1), allS = rest.every(function (k) { return k === "s"; }), allD = rest.every(function (k) { return k === "d"; }), coverIn = rest[0] === "d" && rest.slice(1).every(function (k) { return k === "s"; });
+      if (kind[0] === "s") v = seq(0);
+      else if (allS || (allD && rest.length > 1)) v = [R(0)].concat(seq(1), [L(0)]);
+      else if (coverIn) v = [R(0), L(1)].concat(seq(2), [R(1), L(0)]);
+      else v = seq(0);
+      return { v: v, sr: sr };
+    }
+    function vrender(i, w, q) { var x = V[i - 1]; if (!x) return Promise.resolve(""); if (!x.h) return render(x.p, w, q);
+      var full = Math.round(w * x.r / ratio); return render(x.p, full, q).then(function (u) { return new Promise(function (res) { var im = new Image(); im.onload = function () { var hw = Math.round(im.height * ratio), c = document.createElement("canvas"); c.width = hw; c.height = im.height;
+        c.getContext("2d").drawImage(im, x.h === "L" ? 0 : im.width - hw, 0, hw, im.height, 0, 0, hw, im.height); res(c.toDataURL("image/jpeg", q)); }; im.onerror = function () { res(u); }; im.src = u; }); }); }
+    function img(i) { if (i < 1 || i > n) return Promise.resolve(""); if (!IM[i]) IM[i] = vrender(i, Math.min(2200, Math.max(500, pgW * (window.devicePixelRatio || 1) * 1.1)), 0.88); return IM[i]; }
+    function thumb(i) { if (!TH[i]) TH[i] = vrender(i, 220, 0.8); return TH[i]; }
     function shown() { if (!land) return [cur + 1]; if (cur === 0) return [1]; var a = cur % 2 ? cur : cur - 1; return [a + 1, a + 2].filter(function (p) { return p <= n; }); }   // Doppelseiten 2–3, 4–5 …
     function fill() { var p = shown(), lo = Math.max(1, p[0] - 3), hi = Math.min(n, p[p.length - 1] + 4);
       for (var i = lo; i <= hi; i++) (function (i) { img(i).then(function (u) { var el = ov && ov.querySelector('.bk-p[data-p="' + i + '"] img'); if (el && el.getAttribute("src") !== u) el.src = u; }); })(i); }
@@ -669,15 +685,15 @@ module.exports = function (D) {
         '<div class="bk-main"><nav class="bk-side" aria-label="Seitenübersicht"></nav><div class="bk-stage"><div class="bk-load">Seiten werden geladen …</div></div></div>' +
         '<div class="bk-nav"><button type="button" class="btn ghost sm bk-sbt" aria-label="Seitenübersicht">☰ Seiten</button><button type="button" class="btn ghost bk-prev" aria-label="Zurückblättern">‹</button><span class="bk-pg"></span><button type="button" class="btn ghost bk-next" aria-label="Weiterblättern">›</button></div>';
       document.body.appendChild(ov);
-      ov.querySelector(".bk-x").onclick = close; ov.querySelector(".bk-ann").onclick = function () { var p = shown()[0] || 1; close(); if (window.__ann) window.__ann.open(p); };
+      ov.querySelector(".bk-x").onclick = close; ov.querySelector(".bk-ann").onclick = function () { var p = (V[(shown()[0] || 1) - 1] || {}).p || 1; close(); if (window.__ann) window.__ann.open(p); };
       ov.querySelector(".bk-prev").onclick = function () { if (pf) pf.flipPrev("top"); }; ov.querySelector(".bk-next").onclick = function () { if (pf) pf.flipNext("top"); };
       ov.querySelector(".bk-sbt").onclick = function () { ov.classList.toggle("side"); };
       ov.querySelector(".bk-side").addEventListener("click", function (e) { var b = e.target.closest(".bk-th"); if (b) go(+b.getAttribute("data-pg")); });
-      Promise.all([lib().then(function (L) { return L.getDocument({ url: D.u }).promise; }), flipLib()]).then(function (r) { pdf = r[0]; n = pdf.numPages; return pdf.getPage(1); })
-        .then(function (pg) { var v = pg.getViewport({ scale: 1 }); ratio = v.width / v.height; sideBuild(); build(); })
+      Promise.all([lib().then(function (L) { return L.getDocument({ url: D.u }).promise; }), flipLib()]).then(function (r) { pdf = r[0]; var a = []; for (var i = 1; i <= pdf.numPages; i++) a.push(pdf.getPage(i)); return Promise.all(a); })
+        .then(function (pgs) { var pv = pages(pgs.map(function (pg) { var v = pg.getViewport({ scale: 1 }); return v.width / v.height; })); V = pv.v; n = V.length; ratio = pv.sr; sideBuild(); build(); })
         .catch(function () { var st = ov && ov.querySelector(".bk-stage"); if (st) st.innerHTML = '<div class="bk-load">Vorschau nicht möglich – <a href="' + D.u + '" target="_blank" rel="noopener">PDF direkt öffnen</a></div>'; });
     }
-    function close() { if (!ov) return; if (thObs) thObs.disconnect(); thObs = null; if (pf) { try { pf.destroy(); } catch (e) {} } pf = null; ov.remove(); ov = null; pdf = null; IM = {}; TH = {}; cur = 0; document.documentElement.style.overflow = ""; if (location.hash === "#stand") history.replaceState(null, "", location.pathname + location.search); }
+    function close() { if (!ov) return; if (thObs) thObs.disconnect(); thObs = null; if (pf) { try { pf.destroy(); } catch (e) {} } pf = null; ov.remove(); ov = null; pdf = null; IM = {}; TH = {}; V = []; cur = 0; document.documentElement.style.overflow = ""; if (location.hash === "#stand") history.replaceState(null, "", location.pathname + location.search); }
     document.addEventListener("keydown", function (e) { if (!ov || !pf) { if (ov && e.key === "Escape") close(); return; } if (e.key === "Escape") close(); else if (e.key === "ArrowRight") pf.flipNext("top"); else if (e.key === "ArrowLeft") pf.flipPrev("top"); });
     var rt = 0; window.addEventListener("resize", function () { if (!ov || !pf) return; clearTimeout(rt); rt = setTimeout(function () { IM = {}; build(); }, 250); });
     [].forEach.call(document.querySelectorAll("[data-book]"), function (b) { b.addEventListener("click", function (e) { e.preventDefault(); open(); }); });
