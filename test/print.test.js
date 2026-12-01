@@ -1869,6 +1869,27 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.strictEqual(await PST.unspread(Buffer.from(await rd.save()), { w: 210, h: 297 }, 3, 12), null, "Seitenzahl passt nicht → unverändert");
     assert.strictEqual(await PST.unspread(Buffer.from(await d.save()), { w: 210, h: 297 }, 3, 8), null, "schon Einzelseiten → unverändert");
   });
+  await t("Beschnitt ergänzen: echter Beschnitt der Datei bleibt (kb), nur fehlende Kanten werden erweitert", async () => {
+    // Simon 01.12.2026 (Karte 210 × 105): Foto mit 3 mm Beschnitt, links weißer Streifen – vorher wurde unten der echte Beschnitt durch eine Spiegelung ersetzt
+    const { PDFDocument, rgb } = require("pdf-lib"), MMP = 72 / 25.4, PST = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-kb-")) })._test;
+    const d = await PDFDocument.create(), pg = d.addPage([216 * MMP, 111 * MMP]);
+    pg.drawRectangle({ x: 0, y: 0, width: 216 * MMP, height: 111 * MMP, color: rgb(0, 0.6, 0) });
+    pg.drawRectangle({ x: 0, y: 0, width: 216 * MMP, height: 3 * MMP, color: rgb(0.9, 0, 0) });   // echter Beschnitt unten: rot
+    pg.drawRectangle({ x: 0, y: 0, width: 2.5 * MMP, height: 111 * MMP, color: rgb(1, 1, 1) });    // links fehlt Beschnitt: weiß
+    const buf = Buffer.from(await d.save());
+    const px = async (b, xmm, ymm) => { const o = path.join(os.tmpdir(), "fsc-kb-" + process.pid); fs.writeFileSync(o + ".pdf", b);
+      try { require("child_process").execFileSync("pdftoppm", ["-r", "50", "-singlefile", o + ".pdf", o]); } catch (e) { return null; }
+      const im = fs.readFileSync(o + ".ppm"), hd = im.toString("latin1", 0, 40).split(/\s+/), W = +hd[1], H = +hd[2], off = im.length - W * H * 3, x = Math.round(xmm / 216 * W), y = Math.round((1 - ymm / 111) * H) - 1, k = off + (y * W + x) * 3;
+      return [im[k], im[k + 1], im[k + 2]]; };
+    const kept = await PST.addBleed(buf, { w: 210, h: 105 }, 3, "mirror", [{ kb: { l: false, r: true, t: true, b: true } }]);
+    const old = await PST.addBleed(buf, { w: 210, h: 105 }, 3, "mirror", [{}]);
+    const k1 = await px(kept, 108, 1.2), o1 = await px(old, 108, 1.2), k2 = await px(kept, 1, 50);
+    if (k1) {
+      assert.ok(k1[0] > 180 && k1[1] < 80, "unten bleibt der echte (rote) Beschnitt: " + k1);
+      assert.ok(o1[1] > 100 && o1[0] < 80, "ohne kb wie bisher aus dem Rand erweitert (grün): " + o1);
+      assert.ok(k2[1] > 100 && k2[0] < 80, "links (weiß) wird weiter aus dem Motiv erweitert: " + k2);
+    }
+  });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
   console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen");

@@ -2237,6 +2237,17 @@ module.exports = function (D) {
         if (any) pg.pushOperators(pushGraphicsState(), rectangle(xa[0], ya[0], xa[1] - xa[0], ya[1] - ya[0]), clip(), endPath());
         pg.drawPage(emb, { x: b, y: b, xScale: sx, yScale: sy });
         if (any) pg.pushOperators(popGraphicsState());
+        /* Echter Beschnitt in der Datei bleibt (Simon 01.12.2026, OONA-Karte 210 × 105: Foto mit 3 mm Beschnitt, nur links ein weißer Streifen –
+           vorher wurde der ganze Beschnitt neu aus dem Rand gestreckt, bei 300-dpi-Fotos max. 2-fach → unten sichtbare Spiegelung).
+           Der Browser meldet je Kante kb = Bereich außerhalb des Endformats ist Motiv (keine weiße Spalte/Zeile); dort die Originalseite zeigen. */
+        const kb = ins.kb || {}, ex = { l: ox, r: sz.width - W - ox, b: oy, t: sz.height - H - oy }, need = b - 0.3 * MM_PT, OW = W + 2 * b, OH = H + 2 * b;
+        const keep = hasB && !any ? [["l", [0, 0, b, OH]], ["r", [b + W, 0, b, OH]], ["b", [0, 0, OW, b]], ["t", [0, b + H, OW, b]]].filter(([s]) => kb[s] === true && ex[s] >= need) : [];
+        if (keep.length) {
+          const full = ncp ? await out.embedPage(ncp, vbox(ncp)) : await out.embedPage(sp, vbox(sp));
+          pg.pushOperators(pushGraphicsState(), ...keep.map(([, q]) => rectangle(q[0], q[1], q[2], q[3])), clip(), endPath());
+          pg.drawPage(full, { x: b - ox, y: b - oy });
+          pg.pushOperators(popGraphicsState());
+        }
       }
       pg.setTrimBox(b, b, W, H); pg.setBleedBox(0, 0, W + 2 * b, H + 2 * b);
     }

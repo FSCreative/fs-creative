@@ -3056,7 +3056,12 @@
         .sort(function (p, q3) { return p[0] - q3[0]; });
     };
     var w = mx1 - mx0, h2 = my1 - my0;
-    return { l: L, r: Rr, t: T, b: B, g: {
+    /* Vorhandener Beschnitt (Simon 01.12.2026, OONA-Karte): je Kante prüfen, ob der Bereich außerhalb des Endformats schon echtes Motiv ist (keine weiße Spalte/Zeile) –
+       dann behält der Server ihn, statt ihn wegzuschneiden und den Rand neu zu strecken (bei Fotos sonst sichtbare Spiegelung) */
+    var colW = function (x) { return wsh(0, H, false, x); }, rowW = function (y) { return wsh(0, W, true, y); };
+    var band = function (a, b2, f) { if (b2 - a < 2) return false; for (var k = a; k < b2; k++) if (f(k) >= 0.9) return false; return true; };
+    var kb = { l: !L && band(0, x0, colW), r: !Rr && band(x1, W, colW), t: !T && band(0, y0, rowW), b: !B && band(y1, H, rowW) };
+    return { l: L, r: Rr, t: T, b: B, kb: kb, g: {
       l: detect(h2, function (k, q) { return px(mx0 + q, my0 + k); }, w, true),
       r: detect(h2, function (k, q) { return px(mx1 - 1 - q, my0 + k); }, w, true),
       t: detect(w, function (k, q) { return px(mx0 + k, my0 + q); }, h2, false),
