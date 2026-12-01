@@ -2552,6 +2552,47 @@ module.exports = function (D) {
     for (const ep of eps) { const pg = out.addPage([pw, ph]); pg.drawPage(ep, { x: 0, y: 0, width: pw, height: ph }); if (b) { pg.setBleedBox(0, 0, pw, ph); pg.setTrimBox(b, b, pw - 2 * b, ph - 2 * b); } }
     return Buffer.from(await out.save());
   }
+  /* Doppelseiten beim Upload in Einzelseiten zerlegen (Simon 01.12.2026, Zeitschrift „Lens & Legacy“): mehrseitige Produkte brauchen Einzelseiten in Leserichtung.
+     Erkannt werden (Seitenzahl muss danach genau passen, sonst bleibt die Datei unverändert):
+     · Umschlag als Bogen zuerst: Seite 1 = außen (Rückseite | Titel), optional Seite 2 = innen (U2 | U3), danach Innenseiten einzeln – so wie die Print.com-Datei
+     · Umschlag außen als Bogen, danach Leser-Doppelseiten (2|3, 4|5 …)
+     · Titel einzeln, dann Leser-Doppelseiten (2|3 …), Rückseite einzeln (oder gemischt mit Einzelseiten, in Reihenfolge)
+     Bogenbreite = 2 × Endformat (+ Rücken bis 60 mm), mit oder ohne Beschnitt. Halbseiten behalten den Beschnitt (innen aus der Nachbarseite). */
+  async function unspread(buf, size, bleed, need) {
+    if (!size || !size.w || !size.h || !(need > 2)) return null;
+    const { PDFDocument } = require("pdf-lib"), src = await PDFDocument.load(buf, { updateMetadata: false }), P = src.getPages();
+    if (P.length < 2 || P.length >= need || P.length > 600) return null;
+    const W = size.w * MM_PT, H = size.h * MM_PT, tol = 1.5 * MM_PT;
+    const kinds = P.map(p => {
+      if ((p.getRotation().angle || 0) % 360) return null;
+      const v = vsize(p);
+      for (const bl of [+bleed || 0, 0]) { const b = bl * MM_PT; if (Math.abs(v.height - (H + 2 * b)) > tol) continue;
+        if (Math.abs(v.width - (W + 2 * b)) <= tol) return { t: "s", b };
+        const sp = v.width - 2 * b - 2 * W; if (sp >= -tol && sp <= 60 * MM_PT) return { t: "d", b, sp: Math.max(0, sp) }; }
+      return null;
+    });
+    if (kinds.some(k => !k) || !kinds.some(k => k.t === "d")) return null;
+    if (kinds.reduce((a, k) => a + (k.t === "d" ? 2 : 1), 0) !== need) return null;
+    const L = i => ({ i, h: "L" }), R = i => ({ i, h: "R" }), S = i => ({ i }), seqOf = from => { const o = []; for (let i = from; i < kinds.length; i++) if (kinds[i].t === "d") o.push(L(i), R(i)); else o.push(S(i)); return o; };
+    let seq, how;
+    if (kinds[0].t === "s") { seq = seqOf(0); how = "Doppelseiten in Leserichtung"; }
+    else {
+      const rest = kinds.slice(1), allS = rest.every(k => k.t === "s"), allD = rest.every(k => k.t === "d"), coverIn = rest.length && rest[0].t === "d" && rest.slice(1).every(k => k.t === "s");
+      if (allS) { seq = [R(0)].concat(seqOf(1), [L(0)]); how = "Umschlag außen als Bogen (Rückseite | Titel)"; }
+      else if (coverIn && !(allD && rest.length > 1)) { seq = [R(0), L(1)].concat(seqOf(2), [R(1), L(0)]); how = "Umschlag als Bogen außen (Rückseite | Titel) und innen (U2 | U3)"; }
+      else if (allD) { seq = [R(0)].concat(seqOf(1), [L(0)]); how = "Umschlag außen als Bogen (Rückseite | Titel), danach Doppelseiten in Leserichtung"; }
+      else return null;
+    }
+    const out = await PDFDocument.create();
+    for (const x of seq) {
+      const p = P[x.i], k = kinds[x.i], v = vbox(p), b = k.b;
+      const box = !x.h ? v : x.h === "L" ? { left: v.left, bottom: v.bottom, right: v.left + W + 2 * b, top: v.top } : { left: v.right - W - 2 * b, bottom: v.bottom, right: v.right, top: v.top };
+      const pw = box.right - box.left, ph = box.top - box.bottom, ep = await out.embedPage(p, box), pg = out.addPage([pw, ph]);
+      pg.drawPage(ep, { x: 0, y: 0, width: pw, height: ph });
+      if (b) { pg.setBleedBox(0, 0, pw, ph); pg.setTrimBox(b, b, pw - 2 * b, ph - 2 * b); }
+    }
+    return { buf: Buffer.from(await out.save()), order: seq.map(x => x.i + 1 + (x.h || "")), text: "Doppelseiten erkannt (" + how + ") – automatisch in " + need + " Einzelseiten in Leserichtung zerlegt: Seite 1 = Titel, Seite " + need + " = Rückseite. Bitte die Reihenfolge in der Vorschau kurz prüfen." };
+  }
   async function handleUpload(buf, name, input) {
     const t0 = await uploadTarget(input);
     if (t0.pos) return handleLogo(buf, name, t0.prod, t0.pos);
@@ -2566,10 +2607,13 @@ module.exports = function (D) {
     }
     if (type === "pdf") {
       let info = await pdfInfoX(buf); if (info.encrypted) throw Object.assign(new Error("Die PDF ist verschlüsselt/geschützt – bitte ohne Kennwortschutz exportieren"), { status: 400 });
+      let usp = null;   // Doppelseiten → Einzelseiten (Zeitschriften, Broschüren …)
+      if (target.multi && !input.cover) { usp = await unspread(buf, target.size, target.bleed, target.sides).catch(e => { log("Doppelseiten zerlegen:", e.message); return null; }); if (usp) { buf = usp.buf; info = await pdfInfoX(buf); } }
       if (!input.cover) { const sn = await snapSize(buf, target.size, target.bleed, info).catch(e => { log("Maß angleichen:", e.message); return null; }); if (sn) { buf = sn; info = await pdfInfoX(buf); } }
       target.pages = info.pages;
       const spc = input.cover ? { checks: [] } : await spotCheck(buf, prod, t0.n.sel); if (spc.buf) buf = spc.buf;   // Sonderfarben prüfen (ggf. umbenannt → ab hier die korrigierte PDF)
       const checks = cutBleed(checkPdf(info, target.size, target.bleed, target.sides, target.multi), !input.cover && freeCutOf(prod, t0.n.sel)).concat(spc.checks);
+      if (usp) checks.unshift({ level: "ok", text: usp.text });
       // Mehrseitige Dateien (Broschüren …): Original nur behalten, wenn Format/Beschnitt nicht passen – dann kann der Kunde (und das Studio im Cockpit)
       // „Alle Seiten einpassen“ vom Original aus (Simon 26.11.2026); passende Dateien brauchen es nicht (spart Speicher bei großen PDFs)
       const src = !target.multi || checks.some(c => c.level !== "ok" && /passt nicht zum gewählten Format|Seitenverhältnis passt|Seitengröße|keinen Beschnitt|zu wenig Beschnitt|Beschnitt/.test(c.text || "")) ? await keepSrc(buf, "pdf", name) : null;
@@ -2588,6 +2632,7 @@ module.exports = function (D) {
           const out = await withPdf(() => addBleed(buf, sz2, +target.bleed, "mirror"));
           const part = checks.some(c => /zu wenig Beschnitt/.test(c.text || ""));
           const ck = [{ level: "ok", text: (part ? "Deine Datei hatte zu wenig Beschnitt – wir haben ihn automatisch auf " + fmtMm(target.bleed) + " mm ergänzt" : "Deine Datei hatte keinen Beschnitt – wir haben ihn automatisch ergänzt") + " (Randfarben " + fmtMm(target.bleed) + " mm nach außen erweitert, dein Motiv bleibt unverändert). Seite jetzt " + fmtMm(sz2.w + 2 * target.bleed) + " × " + fmtMm(sz2.h + 2 * target.bleed) + " mm – bitte in der Vorschau kontrollieren." }].concat(checks.filter(c => !/Die Datei hat keinen Beschnitt|zu wenig Beschnitt/.test(c.text || "")));
+          if (usp) ck.unshift({ level: "ok", text: usp.text });
           return newFile("upload", name, out, target, ck, { original: "pdf", src, bleedFix: "mirror" });
         } catch (e) { log("Beschnitt beim Hochladen ergänzen:", e.message);
           try { const op = await origPlace(buf, target.size, target.bleed, target.sides);   // nie ohne Beschnitt: dann wenigstens weißer Beschnitt rundum
@@ -7926,6 +7971,6 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { sidesOf: sel => sidesOf(sel), workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;

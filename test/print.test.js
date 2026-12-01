@@ -1855,6 +1855,19 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.deepStrictEqual(PST.sheetSpreads(tp([148], 148, 31)), { spreads: 0, total: 32 }, "geheftet: Leserichtungs-PDF bleibt");
     assert.deepStrictEqual(PST.sheetSpreads(tp([52], 52, 1)), { spreads: 0, total: 2 }, "Karten: normal");
     assert.deepStrictEqual(PST.sheetSpreads(null), { spreads: 0, total: 0 });
+    // Rückweg beim Upload (Simon 01.12.2026, „Lens & Legacy“): Kunde schickt den Umschlag als Bogen → wieder Einzelseiten 1 … N in Leserichtung
+    const order = async b => { const tx = await txt(b); return tx == null ? null : tx.split("\f").map(x => (x.match(/Seite (\d+)/) || [])[1]).filter(Boolean).join(","); };
+    const u2 = await PST.unspread(r.all, { w: 210, h: 297 }, 3, 8), du = await PDFDocument.load(u2.buf);
+    assert.strictEqual(du.getPageCount(), 8); assert.ok(du.getPages().every(p => Math.abs(p.getWidth() / MMP - 216) < 0.05 && Math.abs(p.getTrimBox().width / MMP - 210) < 0.05), "Einzelseiten 216 mm inkl. Beschnitt, TrimBox 210 mm");
+    assert.ok(/außen.*innen/.test(u2.text), u2.text);
+    const o2 = await order(u2.buf); if (o2 != null) assert.strictEqual(o2, "1,2,3,4,5,6,7,8");
+    const u1 = await PST.unspread(r1.all, { w: 210, h: 297 }, 3, 8); const o1 = await order(u1.buf); if (o1 != null) assert.strictEqual(o1, "1,2,3,4,5,6,7,8");
+    // Leser-Doppelseiten ohne Beschnitt: 1 | 2·3 | 4·5 | 6·7 | 8
+    const rd = await PDFDocument.create(); for (const pr of [[1], [2, 3], [4, 5], [6, 7], [8]]) { const pg = rd.addPage([pr.length * 210 * MMP, 297 * MMP]); pr.forEach((n, k) => pg.drawText("Seite " + n, { x: k * 210 * MMP + 40, y: 400, size: 30, font: f })); }
+    const ur = await PST.unspread(Buffer.from(await rd.save()), { w: 210, h: 297 }, 3, 8); assert.strictEqual((await PDFDocument.load(ur.buf)).getPageCount(), 8);
+    const orr = await order(ur.buf); if (orr != null) assert.strictEqual(orr, "1,2,3,4,5,6,7,8");
+    assert.strictEqual(await PST.unspread(Buffer.from(await rd.save()), { w: 210, h: 297 }, 3, 12), null, "Seitenzahl passt nicht → unverändert");
+    assert.strictEqual(await PST.unspread(Buffer.from(await d.save()), { w: 210, h: 297 }, 3, 8), null, "schon Einzelseiten → unverändert");
   });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
