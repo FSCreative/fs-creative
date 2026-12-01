@@ -4001,7 +4001,10 @@ module.exports = function (D) {
   async function cleanupFiles() {
     const files = await store.listFiles(); let n = 0;
     // Druckdaten gespeicherter Warenkörbe (Erinnerung) nicht löschen, solange der Warenkorb gespeichert ist – inkl. Original (src) und Vorschau-Kopie
-    const keep = new Set(); (await crGet().catch(() => [])).forEach(r => (r.items || []).forEach(x => { [x.fileId].concat((x.motifs || []).map(m => m.fileId)).filter(Boolean).forEach(id => keep.add(String(id))); }));
+    const keep = new Set(); (await crGet().catch(() => [])).forEach(r => (r.items || []).forEach(x => { [x.fileId, x.coverId].concat((x.motifs || []).map(m => m.fileId)).filter(Boolean).forEach(id => keep.add(String(id))); }));
+    // Simon 01.12.2026 (Leinwand-Warenkorb: Studio „Vorschau nicht möglich“, PDF not_found): Warenkorb bleibt 30 Tage im Browser/Konto, Dateien wurden aber nach 3 Tagen gelöscht.
+    // Jetzt bleiben Dateien aus Konto-Warenkörben und solche, die der Browser-Warenkorb zuletzt gemeldet hat (keepUntil, /print/api/cartkeep), so lange wie der Warenkorb
+    (await accountMod().cartFiles().catch(() => [])).forEach(id => keep.add(id)); files.forEach(f => { if (f.keepUntil && Date.parse(f.keepUntil) > Date.now()) keep.add(f.id); });
     files.forEach(f => { if (keep.has(f.id) && f.src) keep.add(f.src); });
     // Schriften und Vorlagen aus dem Kundenkonto (Visitenkarten-Vorlagen) bleiben, solange der Kunde sie nicht selbst löscht
     for (const f of files) if (!f.orderId && !keep.has(f.id) && !(f.of && keep.has(f.of)) && !(f.customerId && (f.kind === "font" || f.kind === "bctpl" || f.kind === "bcasset")) && Date.now() - Date.parse(f.createdAt) > (f.kind === "draft" ? 60 : f.kind === "brief" ? 180 : f.kind === "preview" ? 30 : 3) * 864e5) { await store.delFile(f.id); n++; }
@@ -6234,6 +6237,13 @@ module.exports = function (D) {
         const all = await rememberGet(); all.push(r); await store.setMeta("print_remember", all.slice(-3000));
         return J(res, 200, { ok: true });
       }
+      if (p === "/print/api/cartkeep" && req.method === "POST") {   // Browser-Warenkorb meldet seine Dateien → bleiben 30 Tage (wie der Warenkorb); fehlende werden zurückgemeldet
+        if (!sameOrigin(req) || limited("cartkeep", ip, 120, 3600e3)) { req.resume(); return J(res, 429, { ok: false }); }
+        const b = await readJson(req, 20000).catch(() => ({})), missing = [], until = new Date(Date.now() + 30 * 864e5).toISOString();
+        for (const x of (Array.isArray(b.files) ? b.files : []).slice(0, 120)) { const id = String((x && x.id) || ""); if (!/^f[a-f0-9]{24}$/.test(id) || !sigOk("file", id, String((x && x.t) || ""))) continue;
+          const fm = await store.fileMeta(id).catch(() => null); if (!fm) { missing.push(id); continue; }
+          if (!fm.orderId && (!fm.keepUntil || Date.parse(fm.keepUntil) < Date.now() + 29 * 864e5)) { fm.keepUntil = until; await store.putFile(fm).catch(() => {}); } }
+        return J(res, 200, { ok: true, missing }); }
       if (p === "/print/api/hb" && req.method === "POST") {   // Live-Besucher (anonym: Zufalls-ID je Tab, kein Cookie) – Seite, Schritt, Produkt
         if (limited("hb", ip, 4000, 3600e3)) { req.resume(); return J(res, 204, {}); }
         const b = await readJson(req, 4000).catch(() => ({})), sid = String(b.sid || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);

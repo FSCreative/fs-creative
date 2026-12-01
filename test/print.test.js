@@ -368,6 +368,8 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
   await t("Upload PDF: passende Größe inkl. Beschnitt + 2 Seiten → ok; falsches Format → Fehler; Nicht-PDF/Bild → 415", async () => {
     const r = await upload(await pdfOf(91, 61, 2), "karte.pdf", BC); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
     assert.strictEqual(r.j.blocked, false); assert.ok(r.j.checks.some(c => c.level === "ok" && /Beschnitt passt/.test(c.text))); assert.strictEqual(r.j.pages, 2); upOk = r.j;
+    { const ck = await (await fetch(B + "/print/api/cartkeep", { method: "POST", headers: { "x-print-shop": "1", "content-type": "application/json", origin: B }, body: JSON.stringify({ files: [{ id: r.j.fileId, t: r.j.token }, { id: "f" + "0".repeat(24), t: "falsch" }] }) })).json();
+      assert.ok(ck.ok && Array.isArray(ck.missing) && !ck.missing.length, "Warenkorb-Datei festgehalten: " + JSON.stringify(ck)); }
     const bad = await upload(await pdfOf(210, 297, 1), "a4.pdf", BC); assert.strictEqual(bad.j.blocked, true); assert.ok(bad.j.checks.some(c => c.level === "error" && /passt nicht/.test(c.text)));
     // Datei im Endformat ohne Beschnitt: Beschnitt wird beim Hochladen automatisch ergänzt (gespiegelt, alle Seiten) – seit 17.11.2026
     // nur 1,5 mm Beschnitt (88 × 58) statt 3 mm (Simon 24.11.2026): wird auf 3 mm ergänzt (91 × 61), nicht verkleinert und nicht weiß platziert
@@ -1649,8 +1651,11 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.strictEqual(by("d@example.com").length + by("e@example.com").length + by("f@example.com").length, 0, "keine Mail: gelöscht, behalten (keine Lösch-Mail), abbestellt");
       const left = (await PS._test.crGet()).map(r => r.id).sort(); assert.deepStrictEqual(left, ["c1", "c2", "c3", "c5", "c6"], "nach 14 Tagen gelöscht, behaltener bleibt");
       await PS._test.cartRemindDue(); assert.strictEqual(sent.length, 3, "jede Stufe nur einmal");
+      // Simon 01.12.2026: Dateien aus Konto-Warenkörben (30 Tage) und vom Browser-Warenkorb gemeldete (keepUntil) bleiben ebenfalls
+      fs.writeFileSync(path.join(d, "print_customers.json"), JSON.stringify({ "k@example.com": { id: "Ktest1", email: "k@example.com", cart: [{ product: "canvas", title: "Leinwand", copies: 3, motifs: [{ copies: 1, fileId: "facctM" }], fileId: "facct" }], cartAt: ago(5) }, "o@example.com": { id: "Ktest2", email: "o@example.com", cart: it("facctOld"), cartAt: ago(40) } }));
+      [["facct"], ["facctM"], ["facctOld"], ["fkeepK", ago(-20)], ["fkeepOld", ago(2)]].forEach(([id, ku]) => { fs.writeFileSync(path.join(d, "files", id + ".json"), JSON.stringify(Object.assign({ id, kind: "upload", createdAt: ago(20), orderId: null }, ku ? { keepUntil: ku } : {}))); fs.writeFileSync(path.join(d, "files", id + ".pdf"), "x"); });
       await PS._test.cleanupFiles(); const fl = fs.readdirSync(path.join(d, "files")).filter(f => /\.json$/.test(f)).map(f => f.slice(0, -5)).sort();
-      assert.deepStrictEqual(fl, ["fcartA", "fcartC", "fcartE"], "Druckdaten gespeicherter Warenkörbe bleiben, andere alte Dateien weg");
+      assert.deepStrictEqual(fl, ["facct", "facctM", "fcartA", "fcartC", "fcartE", "fkeepK"], "Druckdaten gespeicherter Warenkörbe (Erinnerung, Konto, Browser) bleiben, andere alte Dateien weg");
     } finally { Object.keys(env0).forEach(k => { if (env0[k] === undefined) delete process.env[k]; else process.env[k] = env0[k]; }); try { fs.rmSync(ddir, { recursive: true, force: true }); } catch (e) {} }
   });
   // ── 4) Bestellstatus im Kundenbereich: Schrittdaten, Bewertungsmail nach der Zustellung, Texte der Bestellseite ──

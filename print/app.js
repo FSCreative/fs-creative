@@ -48,7 +48,7 @@
   var viaUs = function (v) { if (typeof v === "string") return v.indexOf(CTF) === 0 ? "/print/bild/" + v.slice(CTF.length) : v; if (v && typeof v === "object") Object.keys(v).forEach(function (k) { v[k] = viaUs(v[k]); }); return v; };
   var imgOk = function (u) { return /^(https:\/\/images\.ctfassets\.net\/|\/print\/bild\/)/.test(String(u || "")); };
   // Warenkorb erst hier laden: cartLoad braucht viaUs – vorher lief es ins Leere und jede neu geladene Seite (z. B. Klick ins Menü) hatte einen leeren Warenkorb (Simon 09.11.2026)
-  S.cart = cartLoad();
+  S.cart = cartLoad(); setTimeout(cartKeep, 2500);
   function api(path, body, method, tries) {
     return fetch(path, { method: method || (body ? "POST" : "GET"), headers: body ? H : {}, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: "Fehler " + r.status, noJson: true }; }).then(function (j) { j = viaUs(j); j.status = r.status; return j; }); })
@@ -165,7 +165,13 @@
   function cartFix(a) { (a || []).forEach(function (x, i) { if (!x || typeof x !== "object") return; if (!x.id) x.id = Date.now().toString(36) + i + Math.random().toString(36).slice(2, 6);
     var p = null; try { p = x.product ? prodByKey(x.product) : null; } catch (e) {} if (p) { if (!x.title) x.title = p.title; if (!x.unit && p.unit) x.unit = p.unit; } if (!x.n && +x.copies) x.n = +x.copies; }); return a; }
   function cartLoad() { try { var c = JSON.parse(localStorage.getItem("fsc-print-cart") || "null"); if (c && Array.isArray(c.items) && Date.now() - (+c.at || 0) < 30 * 864e5) return cartFix(viaUs(c.items)); } catch (e) {} return []; }
+  // Dateien des Warenkorbs beim Server „festhalten“ (sonst nach 3 Tagen gelöscht) – nicht mehr vorhandene melden (Simon 01.12.2026)
+  var keepT = 0, keepWarned = {};
+  function cartKeep() { var fl = [], who = {}; (S.cart || []).forEach(function (x) { [x].concat(x.motifs || []).forEach(function (m) { if (m && /^f[a-f0-9]{24}$/.test(m.fileId || "") && m.fileToken) { fl.push({ id: m.fileId, t: m.fileToken }); who[m.fileId] = x.title; } }); if (/^f[a-f0-9]{24}$/.test(x.coverId || "") && x.coverToken) { fl.push({ id: x.coverId, t: x.coverToken }); who[x.coverId] = x.title; } });
+    if (!fl.length) return; clearTimeout(keepT); keepT = setTimeout(function () { api("/print/api/cartkeep", { files: fl.slice(0, 120) }).then(function (j) { var gone = (j && j.missing || []).filter(function (id) { return !keepWarned[id]; }); if (!gone.length) return; gone.forEach(function (id) { keepWarned[id] = 1; });
+      var t = gone.map(function (id) { return who[id]; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; }); toast("Die Druckdatei für „" + (t.join("“, „") || "ein Produkt") + "“ ist nicht mehr gespeichert – bitte im Warenkorb über „Bearbeiten“ neu hochladen.", true); }).catch(function () {}); }, 1200); }
   function cartSave(noSync) {
+    cartKeep();
     try { localStorage.setItem("fsc-print-cart", JSON.stringify({ at: Date.now(), items: S.cart })); } catch (e) { try { localStorage.setItem("fsc-print-cart", JSON.stringify({ at: Date.now(), items: S.cart.map(function (x) { return Object.assign({}, x, { preview: "" }); }) })); } catch (e2) {} }
     if (S.me && !noSync) api("/print/api/account/cart", { items: S.cart.map(function (x) { return Object.assign({}, x, { preview: "" }); }) });
     headUpdate();
