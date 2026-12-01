@@ -5710,16 +5710,21 @@ module.exports = function (D) {
     const d = today(); if (VISITS && VISITS.date === d) return Promise.resolve(VISITS);
     if (visitsP) return visitsP;
     return visitsP = store.getMeta("print_visits").catch(() => null).then(m => { visitsP = null; const d2 = today();
-      if (VISITS && VISITS.date !== d2) VISITS = { date: d2, ids: new Set(), salt: crypto.randomBytes(16).toString("hex"), prev: { date: VISITS.date, n: VISITS.ids.size }, dirty: true, since: null };   // Tageswechsel: ganzer Tag gezählt
-      else if (!VISITS) VISITS = m && m.date === d2 ? { date: d2, ids: new Set(m.ids || []), salt: m.salt || crypto.randomBytes(16).toString("hex"), prev: m.prev || null, dirty: false, since: m.since || (!m.prev && m.date === "2026-11-03" ? "2026-11-03T11:00:00.000Z" : null) } : { date: d2, ids: new Set(), salt: crypto.randomBytes(16).toString("hex"), prev: m && m.date ? { date: m.date, n: (m.ids || []).length } : null, dirty: true, since: m && m.date ? null : nowIso() };   // erster Start überhaupt: Zählung beginnt jetzt
+      if (VISITS && VISITS.date !== d2) { vhistAdd(VISITS.date, VISITS.ids.size, VISITS.ch); VISITS = { date: d2, ids: new Set(), ch: {}, salt: crypto.randomBytes(16).toString("hex"), prev: { date: VISITS.date, n: VISITS.ids.size }, dirty: true, since: null }; }   // Tageswechsel: ganzer Tag gezählt (und in den Verlauf)
+      else if (!VISITS) { if (m && m.date && m.date !== d2) vhistAdd(m.date, (m.ids || []).length, m.ch); else if (m && m.prev && m.prev.date) vhistAdd(m.prev.date, m.prev.n, null, true);
+        VISITS = m && m.date === d2 ? { date: d2, ids: new Set(m.ids || []), ch: m.ch || {}, salt: m.salt || crypto.randomBytes(16).toString("hex"), prev: m.prev || null, dirty: false, since: m.since || (!m.prev && m.date === "2026-11-03" ? "2026-11-03T11:00:00.000Z" : null) } : { date: d2, ids: new Set(), salt: crypto.randomBytes(16).toString("hex"), prev: m && m.date ? { date: m.date, n: (m.ids || []).length } : null, dirty: true, since: m && m.date ? null : nowIso() }; if (!VISITS.ch) VISITS.ch = {}; }   // erster Start überhaupt: Zählung beginnt jetzt
       return VISITS; });
   }
   let VISIT_AT = 0;   // letzter Shop-Besuch (für das Vorwärmen der Preise: ohne Besucher kein Vorwärmen)
-  function visitCount(ip, ua) { VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
-    if (!v.ids.has(id) && v.ids.size < 100000) { v.ids.add(id); v.dirty = true; livePush(); } }).catch(() => {}); }
+  // Simon 01.12.2026: Besucher-Verlauf je Tag mit Herkunft (Google, ChatGPT, Direkt …) – Kanal wie bei Bestellungen (originOf), gezählt beim ersten Besuch des Tages
+  let VHIST = null, vhistP = null;
+  function vhistLoad() { if (VHIST) return Promise.resolve(VHIST); return vhistP = vhistP || store.getMeta("print_visits_hist").catch(() => null).then(m => { vhistP = null; VHIST = VHIST || { days: (m && m.days) || {} }; return VHIST; }); }
+  function vhistAdd(date, n, ch, onlyNew) { if (!date) return; vhistLoad().then(h => { if (onlyNew && h.days[date]) return; h.days[date] = { n: +n || 0, ch: ch && Object.keys(ch).length ? ch : null }; const keep = {}; Object.keys(h.days).sort().slice(-400).forEach(k => { keep[k] = h.days[k]; }); h.days = keep; return store.setMeta("print_visits_hist", { days: keep }); }).catch(() => {}); }
+  function visitCount(ip, ua, o) { VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
+    if (!v.ids.has(id) && v.ids.size < 100000) { v.ids.add(id); v.dirty = true; let c = "ohne Angabe"; try { if (o) c = originOf(o, ua).channel || c; } catch (e) {} v.ch = v.ch || {}; if (v.ch[c] || Object.keys(v.ch).length < 60) v.ch[c] = (v.ch[c] || 0) + 1; livePush(); } }).catch(() => {}); }
   // Simon 16.11.2026: Besucherstand alle 5 min speichern (vorher alle 30 s). Die Kennungen (gehasht, wechseln täglich) bleiben dabei, damit nach einem
   // Neustart niemand doppelt zählt; verloren gehen höchstens die Besuche der letzten Minuten vor dem Neustart (werden dann ggf. neu gezählt).
-  const visitsTimer = setInterval(() => { if (VISITS && VISITS.dirty) { VISITS.dirty = false; store.setMeta("print_visits", { date: VISITS.date, salt: VISITS.salt, ids: Array.from(VISITS.ids), prev: VISITS.prev, since: VISITS.since || null }).catch(() => { VISITS.dirty = true; }); } if (VISITS && VISITS.date !== today()) visitsLoad(); }, 5 * 60e3);
+  const visitsTimer = setInterval(() => { if (VISITS && VISITS.dirty) { VISITS.dirty = false; store.setMeta("print_visits", { date: VISITS.date, salt: VISITS.salt, ids: Array.from(VISITS.ids), ch: VISITS.ch || {}, prev: VISITS.prev, since: VISITS.since || null }).catch(() => { VISITS.dirty = true; }); } if (VISITS && VISITS.date !== today()) visitsLoad(); }, 5 * 60e3);
   if (visitsTimer.unref) visitsTimer.unref();
   // Bestellungen der letzten 7 Tage je Produkt (für den Hinweis im Konfigurator), 10 Min. zwischengespeichert
   let OWEEK = { at: 0, by: {} };
@@ -5861,13 +5866,20 @@ module.exports = function (D) {
   // „Bestellt (7 Tage)“ = echte Bestellungen (je Warenkorb einmal, bezahlt bzw. auf Rechnung) – alle 60 s aus dem Speicher, für /live und den Live-Stream
   const REAL_ORD = { at: 0, n: null, p: null };
   function realOrd() { if (REAL_ORD.p || Date.now() - REAL_ORD.at < 60e3) return; REAL_ORD.p = ordersCached().then(L => { const since = Date.now() - 7 * 864e5, keys = new Set(); (L || []).forEach(o => { if (o && Date.parse(o.createdAt || 0) > since && ["pending_payment", "payment_failed"].indexOf(o.status) < 0) keys.add(o.groupId || o.id); }); REAL_ORD.n = keys.size; REAL_ORD.at = Date.now(); }).catch(() => {}).then(() => { REAL_ORD.p = null; }); }
+  function visHist() {
+    if (!VHIST) { vhistLoad(); return {}; } const td = VISITS && VISITS.date === today() ? VISITS : null, days = VHIST.days, ks = Object.keys(days).filter(k => !td || k < td.date).sort().slice(-13);
+    const vh = ks.map(k => [k, days[k].n]); if (td) vh.push([td.date, td.ids.size]);
+    const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => [k, o[k]]), w = {};
+    ks.slice(-6).concat(td ? [null] : []).forEach(k => { const c = k ? days[k].ch : td.ch; Object.keys(c || {}).forEach(x => { w[x] = (w[x] || 0) + c[x]; }); });
+    return { vh, vchT: td ? top(td.ch || {}) : [], vch7: top(w) };
+  }
   function liveState() {
     const pages = {}, steps = {}, prods = {}, carts = []; let cart = 0, bg = 0;
     const idle0 = Date.now() - 12 * 3600e3;
     for (const v of LIVE.values()) { if (v.bg) bg++; pages[v.path] = (pages[v.path] || 0) + 1; const st = v.bg && v.chg && v.chg < idle0 ? "Inaktiv (über 12 h)" : v.view || STEP_DE[v.step] || "Übersicht"; steps[st] = (steps[st] || 0) + 1; if (v.prod) prods[v.prod] = (prods[v.prod] || 0) + 1; if (v.cart) { cart++; carts.push({ step: st, items: v.items || [], n: v.cart }); } }
     const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => [k, o[k]]);
     const fun = funSummary(7); realOrd(); if (REAL_ORD.n != null) { fun.ordered = REAL_ORD.n; fun.real = true; }
-    return { funnel: fun, at: new Date().toISOString(), total: LIVE.size, bg, cart, carts: carts.slice(0, 20), today: VISITS && VISITS.date === today() ? VISITS.ids.size : 0, yesterday: VISITS && VISITS.prev ? VISITS.prev.n : null, todaySince: VISITS && VISITS.date === today() ? VISITS.since || null : null, pages: top(pages).slice(0, 20), steps: top(steps), prods: top(prods).slice(0, 10) };
+    return { funnel: fun, at: new Date().toISOString(), total: LIVE.size, bg, cart, carts: carts.slice(0, 20), today: VISITS && VISITS.date === today() ? VISITS.ids.size : 0, yesterday: VISITS && VISITS.prev ? VISITS.prev.n : null, ...visHist(), todaySince: VISITS && VISITS.date === today() ? VISITS.since || null : null, pages: top(pages).slice(0, 20), steps: top(steps), prods: top(prods).slice(0, 10) };
   }
   // Rechenintensive PDF-Arbeit (Designer-PDF, Logos, Beschnitt, Upload-Prüfung): höchstens 2 gleichzeitig, weitere warten (max. 12 in der Schlange, 180 s – große Dateien brauchen länger)
   /* Zwei getrennte Schlangen (20.11.2026 – Uploads hingen minutenlang, laut Log „Beschnitt beim Hochladen ergänzen: Gerade sehr viel los“):
@@ -6235,7 +6247,7 @@ module.exports = function (D) {
           if (FUN_SEEN.size < 50000 || FUN_SEEN.has(sid)) FUN_SEEN.set(sid, { at: Date.now(), r: cur.r, max: cur.max, ord: cur.ord, left: !!cur.left || !!b.bye });
           if (b.bye) { funLeave(cur); LIVE.delete(sid); } else LIVE.set(sid, cur); }
         if (LIVE.size > 5000) liveGc();
-        if (sid.length >= 8 && !b.bye) visitCount(ip, req.headers["user-agent"]);
+        if (sid.length >= 8 && !b.bye) visitCount(ip, req.headers["user-agent"], b.o && typeof b.o === "object" ? b.o : null);
         livePush();
         // echte Zahlen für „Gerade sehen sich X weitere … an“ / „Diese Woche N× bestellt“ (nur zählen, keine Personendaten)
         const pr0 = clip(String(b.prod || ""), 60); let same = 0, week = 0;
@@ -7100,11 +7112,13 @@ module.exports = function (D) {
       }
       if (p === "/admin/api/print/live/stream" && req.method === "GET") {
         res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "Connection": "keep-alive", "X-Accel-Buffering": "no", "X-Robots-Tag": "noindex" });
-        await visitsLoad().catch(() => null); liveGc(); res.write("retry: 3000\n\ndata: " + JSON.stringify(Object.assign({ ok: true }, liveState())) + "\n\n");
+        await visitsLoad().catch(() => null); await vhistLoad().catch(() => null); liveGc(); res.write("retry: 3000\n\ndata: " + JSON.stringify(Object.assign({ ok: true }, liveState())) + "\n\n");
         LIVE_SUBS.add(res); if (LIVE_SUBS.size > 50) { const f = LIVE_SUBS.values().next().value; LIVE_SUBS.delete(f); try { f.end(); } catch (e) {} }
         req.on("close", () => LIVE_SUBS.delete(res)); return;
       }
-      if (p === "/admin/api/print/live" && req.method === "GET") { await visitsLoad().catch(() => null); liveGc(); const ls = liveState();
+      if (p === "/admin/api/print/visits" && req.method === "GET") { await visitsLoad().catch(() => null); const h = await vhistLoad().catch(() => ({ days: {} }));
+        return J(res, 200, { ok: true, days: h.days, today: VISITS ? { date: VISITS.date, n: VISITS.ids.size, ch: VISITS.ch || {} } : null }); }
+      if (p === "/admin/api/print/live" && req.method === "GET") { await visitsLoad().catch(() => null); await vhistLoad().catch(() => null); liveGc(); const ls = liveState();
         // „Bestellt“ = echte Bestellungen (je Warenkorb einmal, bezahlt bzw. auf Rechnung) statt gezählter Browser-Tabs (Simon 10.11.2026: 61 statt ~31)
         if (ls.funnel && !ls.funnel.real) { REAL_ORD.at = 0; realOrd(); if (REAL_ORD.p) await REAL_ORD.p; if (REAL_ORD.n != null) { ls.funnel.ordered = REAL_ORD.n; ls.funnel.real = true; } }
         return J(res, 200, Object.assign({ ok: true }, ls)); }

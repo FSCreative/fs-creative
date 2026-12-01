@@ -241,6 +241,12 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     await hb({ sid: "livetest001", bye: true }); assert.ok(await next(j => !j.prods.some(p => p[0] === "Flyer")), "Abschied sofort");
     const L = await (await fetch(B + "/admin/api/print/live", { headers: { cookie: COOKIE } })).json(); assert.ok(L.today >= 1, "Besucher heute gezählt: " + JSON.stringify(L));
     await hb({ sid: "livetest003", path: "/print" }); await new Promise(r => setTimeout(r, 300)); assert.strictEqual((await (await fetch(B + "/admin/api/print/live", { headers: { cookie: COOKIE } })).json()).today, L.today, "gleicher Browser/IP am selben Tag zählt einmal");
+    // Besucher-Verlauf mit Herkunft (Simon 01.12.2026): anderer Browser mit Vorseite ChatGPT → Kanal ChatGPT, heute im Verlauf
+    await fetch(B + "/print/api/hb", { method: "POST", headers: { "x-print-shop": "1", "content-type": "application/json", "user-agent": "Testbrowser/2.0 (Mobi)" }, body: JSON.stringify({ sid: "livetest004", path: "/print", o: { ref: "https://chatgpt.com/", land: "/print/flyer" } }) });
+    await new Promise(r => setTimeout(r, 300)); const L2 = await (await fetch(B + "/admin/api/print/live", { headers: { cookie: COOKIE } })).json();
+    assert.strictEqual(L2.today, L.today + 1, "neuer Browser zählt"); assert.ok(L2.vh && L2.vh.length && L2.vh[L2.vh.length - 1][1] === L2.today, "Verlauf enthält heute: " + JSON.stringify(L2.vh));
+    assert.ok((L2.vchT || []).some(c => c[0] === "KI-Assistent" && c[1] >= 1), "Herkunft KI-Assistent (chatgpt.com) gezählt: " + JSON.stringify(L2.vchT));
+    const VH = await (await fetch(B + "/admin/api/print/visits", { headers: { cookie: COOKIE } })).json(); assert.ok(VH.ok && VH.today && VH.today.ch["KI-Assistent"] >= 1, "Verlauf-API: " + JSON.stringify(VH));
     ctl.abort();
   });
   await t("Gestaltungsangebot: fertige Datei + Grafik-Aufschlag im Cockpit → Kunden-Link → Kasse rechnet den Aufschlag fest dazu, Rechnung mit eigener Zeile", async () => {
