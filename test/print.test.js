@@ -1970,13 +1970,13 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const e = await post("/print/api/price", { product: "gibt-es-nicht", copies: 1 }, FRH); assert.strictEqual(e.status, 400); assert.strictEqual(e.j.error, "Produit non disponible", "Fehler französisch: " + e.j.error);
     const e2 = await post("/print/api/price", { product: "gibt-es-nicht", copies: 1 }); assert.strictEqual(e2.j.error, "Produkt nicht verfügbar", "deutsch unverändert");
   });
-  await t("FR-Shop: CGV, Mentions légales, Confidentialité, Contact, Aide – französisch mit Hinweis „la version allemande fait foi“", async () => {
+  await t("FR-Shop: CGV, Mentions légales, Confidentialité, Contact, Aide – französisch, CGV als verbindliche französische Fassung (Vertragssprache Französisch)", async () => {
     const cgv = await (await fetch(B + "/print/fr/cgv")).text();
-    assert.ok(/<html lang="fr"/.test(cgv) && /Conditions générales de vente/.test(cgv) && /la version allemande fait foi/.test(cgv), "CGV");
+    assert.ok(/<html lang="fr"/.test(cgv) && /Conditions générales de vente/.test(cgv) && /la langue du contrat est le français/.test(cgv) && /autoliquidation/i.test(cgv) && !/version allemande fait foi/.test(cgv), "CGV");
     assert.ok(!/\{\{\w+\}\}/.test(cgv), "Platzhalter ersetzt"); assert.ok(/hreflang="de-AT" href="https:\/\/www\.fs-creative\.at\/print\/agb"/.test(cgv), "hreflang CGV ↔ AGB");
     for (const [p, rx] of [["mentions-legales", /Mentions légales/], ["confidentialite", /Politique de confidentialité/], ["contact", /<html lang="fr">/], ["aide", /<html lang="fr">/]]) {
       const r = await fetch(B + "/print/fr/" + p); assert.strictEqual(r.status, 200, p); const h = await r.text();
-      assert.ok(rx.test(h) && /<html lang="fr">/.test(h), p); if (p !== "contact" && p !== "aide") assert.ok(/la version allemande fait foi/.test(h), p + ": Übersetzungshinweis");
+      assert.ok(rx.test(h) && /<html lang="fr">/.test(h), p); if (p !== "contact" && p !== "aide") assert.ok(/Version française/.test(h), p + ": Hinweis Sprachfassung");
       assert.ok(!/<!--GTAG_(ON|OFF)-->/.test(h), p + ": Marker entfernt"); }
   });
   await t("FR-Shop: Wörterbuch (Fragmente, Zahlen, geschützte Namen) und Kundendaten (nur Frankreich + Firma, Sprache am Auftrag)", async () => {

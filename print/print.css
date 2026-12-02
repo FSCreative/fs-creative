@@ -2621,3 +2621,5 @@ html.light .ps-kft{color:#c2410c}
 .ps-sumlist .ps-sl-d{justify-items:stretch}.ps-sumlist .ps-sl-d .ps-dayadj{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:10px 0 4px;padding:11px 16px;font:inherit;font-size:15px;font-weight:700;line-height:1.2;color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 10%,transparent);border:1.5px solid var(--accent-2);border-radius:10px;cursor:pointer;transition:background .15s,transform .15s}
 .ps-sumlist .ps-sl-d .ps-dayadj:hover{background:color-mix(in srgb,var(--accent-2) 18%,transparent)}.ps-sumlist .ps-sl-d .ps-dayadj:active{transform:scale(.98)}
 .ps-sumlist .ps-sl-d .ps-dayadj:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+/* FR-Shop: kein Newsletter (Simon 02.12.2026) */
+html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt{display:none!important}
