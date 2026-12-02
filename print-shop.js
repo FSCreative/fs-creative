@@ -1035,6 +1035,72 @@ module.exports = function (D) {
     Object.keys(used).filter(k => !ms.some(m => m.slug === k)).forEach(k => out.push({ slug: k, name: groupName(k), img: "", subs: Object.keys(used[k]).map(x => ({ slug: x, name: groupName(x) })) }));
     return out;
   }
+  // ── Französischer Shop (/print/fr, Phase 2 – 02.12.2026) ──
+  // Wörterbuch + Übersetzung: print/i18n-fr.js (gleiche Datei läuft im Browser). Produktdaten aus dem französischen Print.com-CMS (Namen, Beschreibungen,
+  // Optionsnamen/-texte, Fragen) – erst beim ersten französischen Aufruf geladen, dann täglich; fehlt etwas, übersetzt das Wörterbuch die deutsche Fassung.
+  let I18N = null, CMSFR = null, cmsFrLoading = null; const FRC = new Map();
+  const i18n = () => { if (I18N === null) { try { I18N = require("./print/i18n-fr.js"); } catch (e) { I18N = false; } } return I18N || null; };
+  const trFr = s => { const m = i18n(); return m && typeof s === "string" ? m.t(s) : s; };
+  const isFrReq = (req, u) => String((req && req.headers && req.headers["x-print-lang"]) || (u && u.searchParams && u.searchParams.get("lang")) || "").toLowerCase() === "fr";
+  async function cmsFrRefresh() {
+    const get = async (u, t) => { const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(t) }); if (!r.ok) throw new Error("CMS HTTP " + r.status); return r.json(); };
+    const idx = await get(cmsBase() + "/index.json", 15000), fr = (Array.isArray(idx) ? idx : []).find(x => x && x.langCode === "fr");
+    if (!fr || !/^[\w.-]{1,120}\.json$/.test(String(fr.fileName || ""))) throw new Error("CMS: keine französische Datei");
+    const j = await get(cmsBase() + "/" + fr.fileName, 90000), t = cmsTrim(j), on = {};
+    Object.values(j.propertyOptionInfo || {}).forEach(x => { if (!x || !x.slug || !x.name) return; const nm = String(x.name).trim().slice(0, 120), pr = String(x.property || "");
+      [String(x.slug)].concat(String(x.multipleSlugs || "").split(/\s+/).filter(Boolean)).forEach(s => { if (pr && !on[pr + "|" + s]) on[pr + "|" + s] = nm; }); });
+    CMSFR = { at: nowIso(), file: fr.fileName, v: 1, names: t.names, products: t.products, info: t.info, qa: t.qa, qaTxt: t.qaTxt, optNames: on };
+    await store.setMeta("print_cms_fr", CMSFR).catch(() => {}); FRC.clear(); return CMSFR;
+  }
+  async function cmsFr() {
+    if (!CMSFR) CMSFR = await store.getMeta("print_cms_fr").catch(() => null);
+    if (!CMSFR || !CMSFR.at || Date.now() - Date.parse(CMSFR.at) > 24 * 3600e3) {
+      if (!cmsFrLoading) cmsFrLoading = cmsFrRefresh().catch(e => { log("CMS (fr):", e.message); return CMSFR; }).finally(() => { cmsFrLoading = null; });
+      if (!CMSFR) return cmsFrLoading;
+    }
+    return CMSFR;
+  }
+  const frInfo = (sku, slug, prop) => { const l = (CMSFR && CMSFR.info) || [], has = x => x.s.indexOf(slug) > -1;
+    return l.find(x => has(x) && x.p.length && x.p.indexOf(sku) > -1) || (prop && l.find(x => has(x) && !x.p.length && x.pr === prop)) || null; };
+  const capFr = s => { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
+  const frGroup = (slug, de) => (CMSFR && CMSFR.names && CMSFR.names[slug] ? capFr(CMSFR.names[slug]) : trFr(de));
+  // Optionsname: eigene (kuratierte) Bezeichnung laut Wörterbuch → französischer CMS-Name → Wörterbuch-Teilübersetzung. Maße im deutschen Namen bleiben erhalten.
+  function frOptName(prop, o) {
+    const de = String(o.name || ""), m = i18n(); if (!de) return de;
+    if (m && Object.prototype.hasOwnProperty.call(m.D, m.norm(de))) return m.D[m.norm(de)];
+    const fr = CMSFR && CMSFR.optNames && CMSFR.optNames[prop + "|" + o.slug], dn = (de.match(/\d+/g) || []).join(",");
+    if (fr && (!dn || (fr.match(/\d+/g) || []).join(",") === dn)) return capFr(fr);
+    return trFr(de);
+  }
+  function frProps(props, sku) {
+    return (props || []).map(p => Object.assign({}, p, { title: trFr(p.title), groups: p.groups ? p.groups.map(g => Object.assign({}, g, { name: trFr(g.name) })) : undefined,
+      options: (p.options || []).map(o => { const inf = sku ? frInfo(sku, String(o.slug), p.slug) : null, x = Object.assign({}, o, { name: frOptName(p.slug, o) });
+        if (inf && inf.d) { const full = optFull(null, inf), d = optShort(full); if (d) x.desc = d; if (x.dl) x.dl = full.slice(0, 2500); }
+        else { if (x.desc) x.desc = trFr(x.desc); if (x.dl) x.dl = trFr(x.dl); }
+        if (x.file) x.file = trFr(x.file); return x; }) }));
+  }
+  // Produkt (Karte oder ganzes Produkt aus pubProd) → französisch; sku = Print.com-Produkt
+  function frPub(x, sku) {
+    if (!x) return x; const cp = CMSFR && CMSFR.products && sku ? CMSFR.products[sku] : null, m = i18n();
+    const exact = s => m && s && Object.prototype.hasOwnProperty.call(m.D, m.norm(s)) ? m.D[m.norm(s)] : null;
+    const y = Object.assign({}, x, { title: exact(x.title) || (cp && cp.n) || trFr(x.title), desc: cp ? shortDesc(cp, trFr(x.desc)) : trFr(x.desc) });
+    if (x.cat) y.cat = Object.assign({}, x.cat, { mainName: frGroup(x.cat.main, x.cat.mainName), subName: x.cat.sub ? frGroup(x.cat.sub, x.cat.subName) : "" });
+    if (x.about != null) y.about = cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : trFr(x.about);
+    if (x.summary != null) y.summary = cp ? clip(noHtml(cmsClean(cp.s)), 200) : trFr(x.summary);
+    if (x.mustTpl) y.mustTpl = trFr(x.mustTpl);
+    if (x.sizeLabel) y.sizeLabel = trFr(x.sizeLabel);
+    if (Array.isArray(x.specs)) y.specs = x.specs.map(s => [trFr(s[0]), typeof s[1] === "string" ? trFr(s[1]) : s[1]].concat(s.slice(2)));
+    if (Array.isArray(x.props)) y.props = frProps(x.props, sku);
+    if (Array.isArray(x.positions)) y.positions = x.positions.map(p => Object.assign({}, p, { title: trFr(p.title) }));
+    if (x.qa) { const g = CMSFR && CMSFR.qa && sku && CMSFR.qa[sku]; y.qa = g ? { t: g.t, items: g.ids.map(id => CMSFR.qaTxt[id]).filter(Boolean) } : x.qa; }
+    return y;
+  }
+  const KS = new WeakMap(), keySkuOf = cat => { if (!cat) return {}; let m = KS.get(cat); if (!m) { m = {}; (cat.products || []).forEach(p => { m[p.key] = p.sku; }); KS.set(cat, m); } return m; };
+  // Katalogliste: Karten zwischenspeichern (Schlüssel + Titel + Stand des CMS)
+  function frCatalog(list, keySku) {
+    if (FRC.size > 6000) FRC.clear();
+    return list.map(x => { const k = x.key + "|" + x.title + "|" + (CMSFR ? CMSFR.at : "") + "|" + (x.lite ? 1 : x.lazy ? 2 : 0); let v = FRC.get(k); if (!v) { v = frPub(x, keySku[x.key] || x.key); FRC.set(k, v); } return v; });
+  }
   // Veredelung nur auf der Rückseite (Letterpress/Heißfolie „x1“, „21“ …, spot_finish_back) braucht auch bei 4/0 eine zweite PDF-Seite (Simon 30.11.2026: Deluxe 4/0 + Letterpress hinten → „1 Seite benötigt“)
   const backFinish = sel => ["letterpress", "hotfoil"].some(k => /^\d[1-9]$/.test(String(sel[k] || ""))) || ["spot_finish_back", "foil_print_second_color"].some(k => sel[k] && sel[k] !== "none");   // foil_print_second_color = Letterpress/Folie der Rückseite (Deluxe-Karten)
   function sidesOf(sel) { const t = String(sel.printtype || ""); const m = t.match(/^(\d)(\d)(?:_|$)/); return (m && m[2] !== "0") || backFinish(sel) ? 2 : 1; }   // auch „55_full_color_plus_white“, „40_pms“
@@ -6024,7 +6090,7 @@ module.exports = function (D) {
   // Version aus dem Inhalt der Shop-Dateien: beim Umschalten eines Deploys kann eine Anfrage noch beim alten Server landen – der liefert dann seine
   // (alte) Datei nur unter seiner eigenen Version aus, für fremde Versionen ohne Zwischenspeichern (siehe unten), sonst bliebe alter Code stundenlang im Cache
   const ASSET_BUF = {};   // Shop-Dateien einmal je Start lesen (ändern sich nur mit Deploy)
-  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print.html"].forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
+  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print/i18n-fr.js", "print.html"].forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
     catch (e) { return String(process.env.RAILWAY_GIT_COMMIT_SHA || Date.now()).replace(/[^\w.-]/g, "").slice(0, 12); } })();
   // Aktionsbanner in der Kopfzeile: aktiver Gutschein mit banner:true bzw. WILLKOMMEN10 (endet automatisch mit Ablauf/Deaktivierung im Cockpit)
   function promoOf() { const t = today(), ok = x => x && x.active !== false && (!x.until || t <= x.until) && !(x.maxUses && (x.used || 0) >= x.maxUses) && +x.pct > 0, L = Object.values(VOUCHERS || {});
@@ -6072,8 +6138,9 @@ module.exports = function (D) {
     if (/<meta name="twitter:image"/.test(html)) html = html.replace(/(<meta name="twitter:image" content=")[^"]*/, "$1" + escH(url)); else html = html.replace(/(<meta name="twitter:card"[^>]*>)/, '$1\n<meta name="twitter:image" content="' + escH(url) + '" />');
     return html;
   }
-  async function shopPage(req, res, preview, u, pathKey, appUrl) {
+  async function shopPage(req, res, preview, u, pathKey, appUrl, fr) {
     let html = ""; try { html = printHtmlRaw(); } catch (e) { return D.send(res, 404, "Not found"); }
+    if (fr) return frShopPage(req, res, html, preview, u, pathKey, appUrl);
     html = shell(html, preview);
     if (appUrl) html = html.replace("<head>", () => '<head>\n<script>try{history.replaceState(null,"",' + JSON.stringify(appUrl) + "+location.hash)}catch(e){}</script>");   // App liest die Kategorie aus der Adresse
     const pk = pathKey || (u && u.searchParams && String(u.searchParams.get("produkt") || "").slice(0, 120));
@@ -6084,12 +6151,96 @@ module.exports = function (D) {
       if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { try { html = await catSeo(html, km, ks); } catch (e) { log("Kategorie-SEO:", e.message); } } }
     { const km = u && u.searchParams ? String(u.searchParams.get("kategorie") || "") : "", ks = u && u.searchParams ? String(u.searchParams.get("unter") || "") : "";
       html = ogTag(html, pk && /^[\w-]+$/.test(pk) ? "/print/og/p/" + pk + ".jpg" : km && /^[\w-]{1,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks) ? "/print/og/c/" + km + (ks ? "~" + ks : "") + ".jpg" : "/print/og/all.jpg"); }
+    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) html = hreflang(html, de, SITE + "/print/fr" + de.slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, "")); }   // Sprachversionen (de-AT ↔ fr-FR)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
+  }
+  // ── Französischer Shop: Seitenrahmen ──
+  // hreflang-Paar de-AT ↔ fr-FR (x-default = deutsch) auf beiden Sprachversionen
+  function hreflang(html, de, fr) {
+    html = html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, "");
+    return html.replace("</head>", () => '<link rel="alternate" hreflang="de-AT" href="' + escH(de) + '" />\n<link rel="alternate" hreflang="fr-FR" href="' + escH(fr) + '" />\n<link rel="alternate" hreflang="x-default" href="' + escH(de) + '" />\n</head>');
+  }
+  // Links der Shop-Seite → französische Fassung (Seiten ohne Übersetzung wie Ratgeber, Preise, Online-Designer bleiben deutsch)
+  const FR_MAP = { hilfe: "aide", kontakt: "contact", agb: "cgv" }, FR_KEEP = /^(api|og|bild|ratgeber|preise|online-designer|qr-code-generator|weihnachten|l|newsletter|projekte|fonts|garments|designer\.js|app\.js|print\.css|i18n-fr\.js|sonderfarben\.ase|fr)$/;
+  function frHref(h) {
+    const m = String(h).match(/^\/print(?:\/([\w.-]+))?(\/[^?#"]*)?([?#].*)?$/); if (!m) return /^\/datenschutz/.test(h) ? "/print/fr/confidentialite" : /^\/impressum/.test(h) ? "/print/fr/mentions-legales" : h;
+    if (m[1] && (FR_KEEP.test(m[1]) || m[2])) return h;
+    return "/print/fr" + (m[1] ? "/" + (FR_MAP[m[1]] || m[1]) : "") + (m[3] || "");
+  }
+  const frLinks = html => html.replace(/(<a\b[^>]*?\bhref=")([^"]*)"/g, (x, a, h) => a + frHref(h) + '"');
+  // gemeinsamer Rahmen: lang, Titel, Beschreibung, canonical, hreflang, Übersetzung der festen Texte, Wörterbuch im Browser
+  function frFrame(html, o) {
+    const m = i18n(), url = SITE + o.path, de = SITE + (o.dePath || "/print");
+    html = html.replace(/<!--XMAS-->[\s\S]*?<!--\/XMAS-->/g, "").replace(/<html lang="de"[^>]*>/, '<html lang="fr">')
+      .replace(/(\/print\/(?:app\.js|print\.css))\?v=[\w.-]+/g, "$1?v=" + ASSET_V)
+      .replace(/<title>[^<]*<\/title>/, () => "<title>" + escH(o.title) + "</title>").replace(/(<meta name="description" content=")[^"]*/, (x, a) => a + escH(o.desc))
+      .replace(/(<meta property="og:title" content=")[^"]*/, (x, a) => a + escH(o.title)).replace(/(<meta property="og:description" content=")[^"]*/, (x, a) => a + escH(o.desc))
+      .replace(/<meta property="og:locale" content="[^"]*"/, '<meta property="og:locale" content="fr_FR"').replace(/<link rel="canonical" href="[^"]*"/, () => '<link rel="canonical" href="' + escH(url) + '"').replace(/(<meta property="og:url" content=")[^"]*/, (x, a) => a + escH(url))
+      .replace(/"privacyUrl":"[^"]*","imprintUrl":"[^"]*"/, '"privacyUrl":"/print/fr/confidentialite","imprintUrl":"/print/fr/mentions-legales"').replace('"tone":"du"', '"tone":"sie"')
+      .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\n?/g, "")
+      .replace(/fetch\("\/print\/api\/catalog",\{credentials:"same-origin"\}\)/, 'fetch("/print/api/catalog?lang=fr",{credentials:"same-origin",headers:{"X-Print-Lang":"fr"}})')
+      .replace("</head>", () => '<script>window.PS_LANG="fr";</script>\n<script src="/print/i18n-fr.js?v=' + ASSET_V + '"></script>\n<script>try{PS_I18N.observe(document.documentElement)}catch(e){}</script>\n</head>');
+    html = hreflang(frLinks(html), de, url);
+    return m ? m.html(html) : html;
+  }
+  async function frShopPage(req, res, html, preview, u, pathKey, appUrl) {
+    html = shell(html, preview);
+    if (appUrl) html = html.replace("<head>", () => '<head>\n<script>try{history.replaceState(null,"",' + JSON.stringify(appUrl) + "+location.hash)}catch(e){}</script>");
+    await slugMap().catch(() => null); html = html.replace(/href="\/print\?produkt=([\w-]+)"/g, (x, k) => 'href="' + escH(prodUrl(k)) + '"');
+    const q = u && u.searchParams ? u.searchParams : new URLSearchParams(), qs = ["produkte", "kategorie", "unter", "thema"].filter(k => q.has(k)).map(k => k + (q.get(k) ? "=" + encodeURIComponent(q.get(k)) : "")).join("&");
+    let title = "Impression en ligne pour les entreprises – flyers, cartes de visite & plus | FS Creative", desc = "Flyers, cartes de visite, affiches, bâches et objets publicitaires : créez ou téléchargez vos fichiers, prix HT immédiat, livraison en France incluse. Pour les entreprises avec n° de TVA intracommunautaire.";
+    let path = "/print/fr" + (qs ? "?" + qs : ""), dePath = "/print" + (qs ? "?" + qs : "");
+    if (pathKey) {
+      await cmsFr().catch(() => null); const cat = await catalog(false).catch(() => null), sku = keySkuOf(cat)[pathKey] || pathKey, s = await settings(), prod = await findProduct(pathKey, s).catch(() => null);
+      const fp = prod ? frPub(pubProd(prod), prod.sku || sku) : null, sl = SLUGS && SLUGS.byKey[pathKey];
+      if (fp) { title = fp.title + " – impression en ligne | FS Creative"; desc = clip(scrubText(fp.desc || fp.summary || "") + " Prix HT immédiat, livraison en France incluse.", 158); }
+      if (sl) { path = "/print/fr/" + sl; dePath = "/print/" + sl; }
+    }
+    if (appUrl) { const ap = String(appUrl).replace(/^\/print\/fr/, ""); path = "/print/fr" + ap; dePath = "/print" + ap; }
+    html = frFrame(html, { path, dePath, title, desc });
+    return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
+  }
+  // Inhaltsseiten im Shop-Rahmen (CGV, Mentions légales, Confidentialité, Contact, Aide)
+  const FR_PAGES = {
+    "mentions-legales": { file: "fr-mentions-main.html", title: "Mentions légales – Boutique d'impression | FS Creative", desc: "Mentions légales de FS Creative (Simon Leonhard Felder), Dorfstraße 3/1, 6793 Gaschurn, Autriche.", de: "/impressum" },
+    "confidentialite": { file: "fr-confidentialite-main.html", title: "Politique de confidentialité – Boutique d'impression | FS Creative", desc: "Politique de confidentialité de FS Creative : quelles données nous traitons dans la boutique d'impression et pourquoi.", de: "/datenschutz" },
+    "contact": { file: "kontakt-main.html", tr: true, title: "Contact – Boutique d'impression | FS Creative", desc: "Contactez la boutique d'impression FS Creative : chat, téléphone, e-mail ou formulaire.", de: "/print/kontakt" },
+    "aide": { file: "hilfe-main.html", tr: true, title: "Mode d'emploi & FAQ – Boutique d'impression | FS Creative", desc: "Comment fonctionne la boutique d'impression : commander, éditeur en ligne, contrôle des fichiers, livraison en France et questions fréquentes.", de: "/print/hilfe" } };
+  async function frRoute(req, res, u, sub, preview) {
+    if (sub === "/") return D.send(res, 301, "", "text/plain", { Location: "/print/fr" + (u.search || "") });
+    if (!sub) return shopPage(req, res, preview, u, null, null, true);
+    const sl = sub.replace(/^\/|\/$/g, "");
+    if (sub.slice(-1) === "/" && sl) return D.send(res, 301, "", "text/plain", { Location: "/print/fr/" + sl + (u.search || "") });
+    if (sl === "cgv") {
+      let html = ""; try { html = fs.readFileSync(path.join(__dirname, "print", "agb-fr.html"), "utf8"); } catch (e) { return D.send(res, 404, "Not found"); }
+      const F = Object.assign({}, FIRM_DEFAULT, (D.firm && D.firm()) || {}), d = String(AGB_VERSION).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      html = html.replace(/\{\{(\w+)\}\}/g, (x, k) => k === "agbVersion" ? (d ? d[3] + "/" + d[2] + "/" + d[1] : AGB_VERSION) : escH(F[k] != null && String(F[k]).trim() ? F[k] : FIRM_DEFAULT[k] || ""));
+      return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
+    }
+    const pg = FR_PAGES[sl];
+    if (pg) {
+      let html = "", main = ""; try { html = printHtmlRaw(); main = fs.readFileSync(path.join(__dirname, "print", pg.file), "utf8"); } catch (e) { return D.send(res, 404, "Not found"); }
+      if (sl === "confidentialite") main = main.replace(/<!--GTAG_OFF-->([\s\S]*?)<!--\/GTAG_OFF-->/g, (x, i) => SETTINGS && SETTINGS.gtagId ? "" : i).replace(/<!--GTAG_ON-->([\s\S]*?)<!--\/GTAG_ON-->/g, (x, i) => SETTINGS && SETTINGS.gtagId ? i : "");
+      html = html.replace(/<main id="main">[\s\S]*<\/main>/, () => main).replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "");
+      html = html.replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, "");   // wie die deutschen Inhaltsseiten: ohne Shop-App
+      html = frFrame(html, { path: "/print/fr/" + sl, dePath: pg.de, title: pg.title, desc: pg.desc });
+      return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
+    }
+    if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sl)) {
+      const M = await slugMap().catch(() => null), key = M && M.bySlug[sl];
+      if (key) return shopPage(req, res, preview, u, key, null, true);
+      const tpc = LLM_TOPICS.find(t => t.slug === sl);
+      if (tpc) { const qs = "?produkte&kategorie=" + encodeURIComponent(tpc.main) + "&unter=" + encodeURIComponent(tpc.sub); return shopPage(req, res, preview, new URL(SITE + "/print/fr" + qs), null, "/print/fr" + qs, true); }
+    }
+    return false;
   }
   // Öffentliche Fehlermeldungen ohne Partnernamen (Simon: Print.com darf für Kunden nie sichtbar sein)
   const pubErr = m => { const t = String(m || ""); if (!/print\.?com/i.test(t)) return t; return /429|too many|rate/i.test(t) ? "Gerade sehr viele Anfragen – bitte in einer Minute nochmal versuchen." : "Gerade ist keine Verbindung zur Druckerei möglich – bitte gleich nochmal versuchen."; };
   async function handlePublic(req, res, u, p) {
-    const J = (res, code, o) => J0(res, code, o && typeof o.error === "string" ? Object.assign({}, o, { error: pubErr(o.error) }) : o);
+    const FR = isFrReq(req, u);   // französischer Shop: Fehlermeldungen und Ausführungs-Bezeichnungen gleich auf Französisch
+    const frOut = o => { if (!FR || !o || typeof o !== "object") return o; const x = Object.assign({}, o); if (typeof x.error === "string") x.error = trFr(x.error); if (typeof x.voucherErr === "string" && x.voucherErr) x.voucherErr = trFr(x.voucherErr);
+      if (Array.isArray(x.labels)) x.labels = x.labels.map(l => Array.isArray(l) ? l.map(v => typeof v === "string" ? trFr(v) : v) : l); if (typeof x.hint === "string") x.hint = trFr(x.hint); return x; };
+    const J = (res, code, o) => J0(res, code, frOut(o && typeof o.error === "string" ? Object.assign({}, o, { error: pubErr(o.error) }) : o));
     await settings().catch(() => null);
     const open = live(), view = viewOnly(), admin = !!(D.adminAuthed && D.adminAuthed(req));
     const gated = !(p.indexOf("/print-files/") === 0 || p === "/print/mollie-webhook" || p.indexOf("/print/printcom-webhook/") === 0);
@@ -6103,6 +6254,8 @@ module.exports = function (D) {
     // Kurzlink /print/l/<id> → gespeicherte Shop-Adresse (Wunsch Simon 06.11.2026: Angebots-Links kürzen)
     { const sm = p.match(/^\/print\/l\/([a-z0-9]{4,12})\/?$/i); if (sm && (req.method === "GET" || req.method === "HEAD")) { const all = await shortGet(), x = all[sm[1].toLowerCase()];
       return D.send(res, 302, "", "text/plain", { Location: x ? x.u : "/print", "Cache-Control": "no-store" }); } }
+    // Französischer Shop: /print/fr, /print/fr/<produkt>, /print/fr/cgv … (gleiche App, Texte auf Französisch)
+    { const fm = p.match(/^\/print\/fr(\/.*)?$/); if (fm && (req.method === "GET" || req.method === "HEAD")) { const r = await frRoute(req, res, u, fm[1] || "", open ? false : (view && !admin) ? "view" : true); if (r !== false) return r; } }
     if (p === "/print" || p === "/print/" || p === "/print.html") { if (p !== "/print") return D.send(res, 301, "", "text/plain", { Location: "/print" + (u.search || "") });
       // alter Produktlink /print?produkt=… → dauerhaft auf die sprechende Adresse (übrige Abfrageteile wie ?format=, ?menge=, ?c= bleiben)
       const pk0 = u.searchParams.get("produkt"); if (pk0 && (req.method === "GET" || req.method === "HEAD")) { const M = await slugMap().catch(() => null), sl = M && M.byKey[pk0];
@@ -6132,7 +6285,7 @@ module.exports = function (D) {
         buf = await pcVariant(buf, fm, o);
         return D.send(res, 200, req.method === "HEAD" ? "" : buf, "application/pdf", { "Content-Length": String(buf.length), "Content-Disposition": 'inline; filename="' + o.nr + '.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
       }
-      if (p === "/print/app.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/print.css") {
+      if (p === "/print/app.js" || p === "/print/i18n-fr.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/print.css") {
         let js = ""; try { js = ASSET_BUF[p] || (ASSET_BUF[p] = fs.readFileSync(path.join(__dirname, "print", p.slice(7)))); } catch (e) { return D.send(res, 404, "Not found"); }
         const vq = u && u.searchParams ? u.searchParams.get("v") : "";
         /* Speed 13.11.2026: mit aktueller Versionsnummer (= Prüfsumme der Dateien) darf Cloudflare/der Browser die Datei 1 Jahr behalten – jeder Deploy hat einen neuen Link */
@@ -6324,9 +6477,10 @@ module.exports = function (D) {
         const c = cfg(), s = await settings();
         if (!c.pcKey || !s.open) return J(res, 200, { ok: true, ready: false, reason: !c.pcKey ? "setup" : "closed" });
         const cat = await catalog(false), all = await catalogAll().catch(() => null); cms(false).catch(() => {});   // CMS bei Versionswechsel im Hintergrund auffrischen
+        if (FR) await cmsFr().catch(() => null);
         const products = publicCatalog(cat, s, all), rvAll = await ratings(), rv = {}; await slugMap().catch(() => null); if (XMAS.season().on) await xmasState().catch(() => null); /* Teaser zählt die Weihnachts-Vorschläge mit Preis */ Object.keys(rvAll).forEach(k => { if (rvAll[k].n >= RATING_MIN) rv[k] = { avg: rvAll[k].avg, n: rvAll[k].n }; });
         // gzip + 5 Min. im Browser (Katalog ändert sich selten, Preise kommen immer frisch über /print/api/price) – spart bei jedem Seitenwechsel ~160 KB
-        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: products.length > 0, reason: products.length ? "" : "setup", products: scrubPub(products).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x), ratings: rv, groups: publicGroups(products), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: true }, countries: Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: products.length > 0, reason: products.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat)) : l)(scrubPub(products).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)), ratings: rv, groups: FR ? publicGroups(products).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name) })) })) : publicGroups(products), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: FR ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: true }, countries: FR ? [{ code: "FR", name: "France" }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
       }
       // Produktdetails (allgemeine Produkte werden erst beim Öffnen geladen)
       // „ab“-Preise für Produktkarten (Standardausführung, kleinste Auflage), 12 Std. zwischengespeichert
@@ -6355,6 +6509,7 @@ module.exports = function (D) {
         if (limited("product", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
         const prod = await findProduct(u.searchParams.get("key")); if (!prod) return J(res, 404, { ok: false, error: "Produkt nicht verfügbar" });
         const qg = CMS && CMS.qa && CMS.qa[prod.sku], qa = qg ? { t: qg.t, items: qg.ids.map(id => CMS.qaTxt[id]).filter(Boolean) } : null;
+        if (FR) { await cmsFr().catch(() => null); return J(res, 200, { ok: true, product: scrubPub(frPub(Object.assign(pubProd(prod), qa && qa.items.length ? { qa } : {}), prod.sku)) }); }
         return J(res, 200, { ok: true, product: Object.assign(scrubPub(pubProd(prod)), qa && qa.items.length ? { qa } : {}) });
       }
       if (p === "/print/api/optinfo" && req.method === "GET") {   // ganze Options-Info fürs Info-Fenster: Text, Fotos, Eigenschaften (Print.com-CMS)
@@ -6364,6 +6519,7 @@ module.exports = function (D) {
         if (!o) return J(res, 404, { ok: false, error: "Option nicht gefunden" });
         await cms(); const inf = cmsInfo(String(prod.sku), val, prop), raw = o.dl ? { description: o.dl } : null;
         const imgs = [cmsOptImg(prop, val)].concat((inf && inf.g) || [inf && inf.i], inf ? [] : [cmsPropImg(String(prod.sku), prop, val)]).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8).map(x => IMG(x, 1000));
+        if (FR) { await cmsFr().catch(() => null); const fi = frInfo(String(prod.sku), val, prop); return J(res, 200, { ok: true, text: fi && fi.d ? optFull(null, fi) : trFr(optFull(raw, inf) || o.desc || ""), imgs, chars: ((fi || inf) && (fi || inf).c) || [] }); }
         return J(res, 200, { ok: true, text: optFull(raw, inf) || o.desc || "", imgs, chars: (inf && inf.c) || [] });
       }
       // Offizielle Druckvorlagen des Produktionspartners (Wunsch Simon 04.11.2026: importieren statt selbst erfinden) – Liste je Ausführung
