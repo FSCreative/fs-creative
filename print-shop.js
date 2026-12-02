@@ -1063,6 +1063,9 @@ module.exports = function (D) {
   const frInfo = (sku, slug, prop) => { const l = (CMSFR && CMSFR.info) || [], has = x => x.s.indexOf(slug) > -1;
     return l.find(x => has(x) && x.p.length && x.p.indexOf(sku) > -1) || (prop && l.find(x => has(x) && !x.p.length && x.pr === prop)) || null; };
   const capFr = s => { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
+  // Lieferversprechen aus dem französischen CMS weglassen (Liefertermine nie zusichern – wie PROMISE_RX für Deutsch)
+  const FR_PROMISE = /\blendemain\b|temps record|\bjour ouvr\w* suivant|\bavant \d{1,2}\s*(h|heures?)\b|\b\d{1,2}\s*h(eures?)?\s*\d{0,2}\b.*\blivr|\b24\s*h\b|\bgaranti\w*\b.*\blivr|express en \d/i;
+  const frNoPromise = t => String(t || "").split("\n").map(l => l.split(/(?<=[.!?])\s+/).filter(x => !FR_PROMISE.test(x)).join(" ")).join("\n").trim();
   const frGroup = (slug, de) => (CMSFR && CMSFR.names && CMSFR.names[slug] ? capFr(CMSFR.names[slug]) : trFr(de));
   // Optionsname: eigene (kuratierte) Bezeichnung laut Wörterbuch → französischer CMS-Name → Wörterbuch-Teilübersetzung. Maße im deutschen Namen bleiben erhalten.
   function frOptName(prop, o) {
@@ -1075,13 +1078,13 @@ module.exports = function (D) {
   function frProps(props, sku) {
     return (props || []).map(p => Object.assign({}, p, { title: trFr(p.title), groups: p.groups ? p.groups.map(g => Object.assign({}, g, { name: trFr(g.name) })) : undefined,
       options: (p.options || []).map(o => { const inf = sku ? frInfo(sku, String(o.slug), p.slug) : null, x = Object.assign({}, o, { name: frOptName(p.slug, o) });
-        if (inf && inf.d) { const full = optFull(null, inf), d = optShort(full); if (d) x.desc = d; if (x.dl) x.dl = full.slice(0, 2500); }
+        if (inf && inf.d) { const full = frNoPromise(optFull(null, inf)), d = optShort(full); if (d) x.desc = d; if (x.dl) x.dl = full.slice(0, 2500); }
         else { if (x.desc) x.desc = trFr(x.desc); if (x.dl) x.dl = trFr(x.dl); }
         if (x.file) x.file = trFr(x.file); return x; }) }));
   }
   // Produkt (Karte oder ganzes Produkt aus pubProd) → französisch; sku = Print.com-Produkt
   function frPub(x, sku) {
-    if (!x) return x; const cp = CMSFR && CMSFR.products && sku ? CMSFR.products[sku] : null, m = i18n();
+    if (!x) return x; const cp0 = CMSFR && CMSFR.products && sku ? CMSFR.products[sku] : null, cp = cp0 ? Object.assign({}, cp0, { s: frNoPromise(cp0.s), d: frNoPromise(cp0.d) }) : null, m = i18n();
     const exact = s => m && s && Object.prototype.hasOwnProperty.call(m.D, m.norm(s)) ? m.D[m.norm(s)] : null;
     const y = Object.assign({}, x, { title: exact(x.title) || (cp && cp.n) || trFr(x.title), desc: cp ? shortDesc(cp, trFr(x.desc)) : trFr(x.desc) });
     if (x.cat) y.cat = Object.assign({}, x.cat, { mainName: frGroup(x.cat.main, x.cat.mainName), subName: x.cat.sub ? frGroup(x.cat.sub, x.cat.subName) : "" });
@@ -2895,8 +2898,8 @@ module.exports = function (D) {
     const c = cfg(), orders = Array.isArray(list) ? list : [list], o = orders[0], gid = orders.length > 1 ? o.groupId : null;
     const sum = Math.round(orders.reduce((a, x) => a + x.price.gross, 0) * 100) / 100;
     const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: sum.toFixed(2) }, description: "FS Creative Druck " + (gid ? orders.map(x => x.nr).join(", ").slice(0, 200) : o.nr),
-      redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id), webhookUrl: c.publicUrl + "/print/mollie-webhook",
-      metadata: gid ? { orderId: o.id, groupId: gid, orderIds: orders.map(x => x.id).join(",") } : { orderId: o.id, nr: o.nr }, locale: "de_AT" });
+      redirectUrl: shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id), webhookUrl: c.publicUrl + "/print/mollie-webhook",
+      metadata: gid ? { orderId: o.id, groupId: gid, orderIds: orders.map(x => x.id).join(",") } : { orderId: o.id, nr: o.nr }, locale: langOf(o) === "fr" ? "fr_FR" : "de_AT" });
     const url = pay._links && pay._links.checkout && pay._links.checkout.href || "";
     for (const x of orders) { x.payment.mollieId = String(pay.id || ""); x.payment.attempts = (x.payment.attempts || []).concat([x.payment.mollieId]).slice(-10); x.payment.status = String(pay.status || "open"); x.payment.checkoutUrl = url; }
     return url;
@@ -2905,24 +2908,32 @@ module.exports = function (D) {
   // ───────────────────────── Mails ─────────────────────────
   // Shop-Mails (Bestellbestätigung, Versand, Tracking …): Karte mit Kopfzeile, optional Fortschritt (prog: 0 Bestellt … 3 Zugestellt),
   // Links als Knopf statt langer URL – tabellenbasiert, damit Outlook/Gmail/Apple Mail gleich aussehen (Wunsch Simon 03.11.2026: „schöner“)
-  const MAIL_STEPS = ["Bestellt", "In Produktion", "Unterwegs", "Zugestellt"], MAILCARD = require("./mail-card.js");
-  function mailHtml(title, intro, rows, outro, prog) {   // Layout: mail-card.js (robust für alle Mail-Programme)
+  const MAIL_STEPS = ["Bestellt", "In Produktion", "Unterwegs", "Zugestellt"], MAIL_STEPS_FR = ["Commandé", "En production", "En route", "Livré"], MAILCARD = require("./mail-card.js");
+  const langOf = o => (o && ((o.customer && o.customer.lang) || o.lang)) === "fr" ? "fr" : "";
+  const shopBase = o => cfg().publicUrl + (langOf(o) === "fr" ? "/print/fr" : "/print");   // Links in Kundenmails: französische Kunden landen im französischen Shop
+  // Mail in der Sprache des Auftrags (fr: Texte über das Wörterbuch print/i18n-fr.js, Fußzeile/Schritte/Knöpfe französisch)
+  const mailL = (lang, to, subject, title, intro, rows, outro, replyTo, prog) => mail(to, subject, title, intro, rows, outro, replyTo, prog, lang);
+  function mailHtml(title, intro, rows, outro, prog, fr) {   // Layout: mail-card.js (robust für alle Mail-Programme)
     const isUrl = v => /^https?:\/\/\S+$/.test(String(v || "").trim());
     const data = (rows || []).filter(r => r[2] !== "button" && !isUrl(r[1])), links = (rows || []).filter(r => isUrl(r[1]));
-    const buttons = links.map((r, k) => [/sendungsverfolgung|fedex|ups|dhl|dpd|gls|post/i.test(r[0] + " " + r[1]) ? (links.length > 1 ? "Sendung " + (k + 1) + " verfolgen" : "Sendung verfolgen") : r[0], String(r[1]).trim()]);
-    return MAILCARD.card({ brand: "Druckshop", title, intro, rows: data, buttons, outro, steps: prog != null ? { list: MAIL_STEPS, cur: prog } : null,
-      footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Österreich<br>Fragen? Einfach auf diese Mail antworten · <a href="https://www.fs-creative.at/print" style="color:#0a66d8;text-decoration:none">fs-creative.at/print</a>' });
+    const buttons = links.map((r, k) => [/sendungsverfolgung|suivi|fedex|ups|dhl|dpd|gls|post/i.test(r[0] + " " + r[1]) ? (fr ? (links.length > 1 ? "Suivre le colis " + (k + 1) : "Suivre le colis") : links.length > 1 ? "Sendung " + (k + 1) + " verfolgen" : "Sendung verfolgen") : r[0], String(r[1]).trim()]);
+    return MAILCARD.card({ brand: fr ? "Boutique d'impression" : "Druckshop", title, intro, rows: data, buttons, outro, steps: prog != null ? { list: fr ? MAIL_STEPS_FR : MAIL_STEPS, cur: prog } : null,
+      footer: fr ? 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Autriche<br>Des questions ? Répondez simplement à cet e-mail · <a href="https://www.fs-creative.at/print/fr" style="color:#0a66d8;text-decoration:none">fs-creative.at/print/fr</a>'
+        : 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Österreich<br>Fragen? Einfach auf diese Mail antworten · <a href="https://www.fs-creative.at/print" style="color:#0a66d8;text-decoration:none">fs-creative.at/print</a>' });
   }
-  async function mail(to, subject, title, intro, rows, outro, replyTo, prog) {
+  async function mail(to, subject, title, intro, rows, outro, replyTo, prog, lang) {
     if (!D.mailSend) return false;
-    const text = [title, ""].concat(intro, [""], (rows || []).map(r => r[0] + ": " + r[1]), [""], outro || [], ["", "FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn"]).join("\n");
-    try { await D.mailSend({ to, subject, text, html: mailHtml(title, intro, rows, outro, prog), replyTo }); return true; } catch (e) { log("Mail an " + String(to).replace(/^[^@]+/, "…") + " fehlgeschlagen:", e.message); return false; }
+    const fr = lang === "fr" && !!i18n();
+    if (fr) { const T = v => typeof v === "string" && !/^https?:\/\/\S+$/.test(v.trim()) ? trFr(v) : v;
+      subject = T(subject); title = T(title); intro = (intro || []).map(T); outro = (outro || []).map(T); rows = (rows || []).map(r => [T(r[0]), T(r[1])].concat(r.slice(2))); }
+    const text = [title, ""].concat(intro, [""], (rows || []).map(r => r[0] + ": " + r[1]), [""], outro || [], ["", "FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn" + (fr ? ", Autriche" : "")]).join("\n");
+    try { await D.mailSend({ to, subject, text, html: mailHtml(title, intro, rows, outro, prog, fr), replyTo }); return true; } catch (e) { log("Mail an " + String(to).replace(/^[^@]+/, "…") + " fehlgeschlagen:", e.message); return false; }
   }
   // „Kundenkonto anlegen“ in den Kundenmails (Wunsch Simon 05.11.2026) – nur für Gastbestellungen, solange es zur Adresse noch kein Konto gibt; führt zur Bestellseite (Passwort setzen)
   async function acctRows(o) {
     if (!o || o.customerId || !o.customer || !o.customer.email) return [];
     const ex = await accountMod().byEmail(o.customer.email).catch(() => null); if (ex) return [];
-    return [["Kundenkonto anlegen", cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#konto", "button"]];
+    return [["Kundenkonto anlegen", shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#konto", "button"]];
   }
   const ACCT_HINT = "Mit einem Kundenkonto hast du alle Bestellungen, Rechnungen und Druckdaten an einem Ort und bestellst mit einem Klick nach – einfach Passwort festlegen.";
   const orderRows = o => [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(o.labels.filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).map(l => [l[0], l[1]]), [["Lieferzeit", (URGENCY_DE[o.urgency] || o.urgency) + (o.price.deliveryDate ? " · voraussichtlich " + deDate(o.price.deliveryDate) + " (ggf. auch am darauffolgenden Werktag)" : "")],
@@ -3132,7 +3143,9 @@ module.exports = function (D) {
     c = c || {};
     const x = { type: c.type === "company" ? "company" : "private", company: clip(c.company, 120), uid: clip(c.uid, 20).replace(/[\s.\-]/g, "").toUpperCase(), firstName: clip(c.firstName, 60), lastName: clip(c.lastName, 60),
       email: clip(c.email, 160).toLowerCase(), phone: clip(c.phone, 40), street: clip(c.street, 120), zip: clip(c.zip, 10), city: clip(c.city, 80), country: String(c.country || "AT").toUpperCase() };
+    if (c.lang === "fr") x.lang = "fr";   // Bestellung aus dem französischen Shop (/print/fr): Mails, Rechnungstexte, Links auf Französisch
     const bad = [];
+    if (x.lang === "fr" && (x.country !== "FR" || x.type !== "company")) bad.push("Der französische Shop liefert nur nach Frankreich und nur an Firmen mit französischer USt-ID.");
     if (!x.firstName) bad.push("Vorname"); if (!x.lastName) bad.push("Nachname");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x.email)) bad.push("E-Mail");
     if (!/^[+0-9 ()\/-]{6,40}$/.test(x.phone) || x.phone.replace(/[^\d+]/g, "").length > 15) bad.push("Telefon");
@@ -3346,14 +3359,29 @@ module.exports = function (D) {
   }
   // Rechnungs-ENTWURF in der eigenen Buchhaltung (fertiggestellt und gesendet wird erst beim Bestellen bei Print.com)
   // Rechnungspositionen einer Bestellung (bei Sammelrechnung mit Bestellnummer vorne)
-  function invItems(o, withNr) {
+  function invItems(o, withNr) { const l = invItems0(o, withNr); return langOf(o) === "fr" ? l.map(x => Object.assign({}, x, { name: trFr(x.name), text: String(x.text || "").split("\n").map(trFr).join("\n") })) : l; }
+  function invItems0(o, withNr) {
     const c = o.customer, mot = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs : null;
     const posName = (withNr ? o.nr + " · " : "") + o.product.title + " – " + o.copies + " Stück" + (mot ? " (" + mot.length + " Motive)" : "");
     const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).join("\n");
     return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []);
   }
   const paidOnline = o => o.payment.method === "mollie" && o.payment.status === "paid" && !!o.payment.mollieId;   // „Zahlung nachgewiesen“ (transfer_ok) = Überweisung, noch nicht bezahlt
-  function invHead(o, nrs) {
+  // Rechnungsmail in der Sprache des Auftrags (Text zeilenweise über das Wörterbuch)
+  const sendInv = (o, id, to, subj, body, ...rest) => { const fr = langOf(o) === "fr"; return D.sendInvoice(id, to, fr ? trFr(subj) : subj, fr ? String(body || "").split("\n").map(l => l.trim() ? trFr(l) : l).join("\n") : body, ...rest); };
+  // Französische Kunden: Kopf- und Fußtext zweisprachig (FR/DE), Autoliquidation-Hinweis, USt-IDs beider Seiten; Positionen französisch
+  function invHeadFr(o, nrs, h) {
+    const c = o.customer, many = nrs.length > 1, F = Object.assign({}, FIRM_DEFAULT, (D.firm && D.firm()) || {}), paid = paidOnline(o);
+    return Object.assign(h, {
+      header: "Facture / Rechnung – " + (many ? "commandes / Bestellungen " : "commande / Druckauftrag ") + nrs[0] + (many ? " (+" + (nrs.length - 1) + ")" : ""),
+      headText: "Merci pour votre commande sur la boutique d'impression FS Creative (" + (many ? "commandes " : "commande ") + nrs.join(", ") + ")." + (paid ? " Payée en ligne – Mollie " + o.payment.mollieId + "." : "") +
+        "\nVielen Dank für Ihre Bestellung im FS Creative Druckshop (" + (many ? "Bestellungen " : "Bestellung ") + nrs.join(", ") + ")." + (paid ? " Bezahlt online." : ""),
+      footText: [o.price.taxNote || FR_NOTE,
+        "N° de TVA intracommunautaire du vendeur / UID Leistender: " + (F.uid || FIRM_DEFAULT.uid) + " · N° de TVA intracommunautaire du client / UID Leistungsempfänger: " + (c.uid || "–"),
+        paid ? "Montant déjà payé en ligne. / Der Betrag wurde bereits online bezahlt." : "Payable sous 14 jours, sans escompte. / Zahlbar innerhalb von 14 Tagen ohne Abzug."].join("\n") });
+  }
+  function invHead(o, nrs) { const h = invHead0(o, nrs); return langOf(o) === "fr" ? invHeadFr(o, nrs, h) : h; }
+  function invHead0(o, nrs) {
     const c = o.customer, name = c.type === "company" ? c.company : c.firstName + " " + c.lastName, many = nrs.length > 1;
     return { contactName: name, email: c.email, uid: c.uidValid ? c.uid : "", street: c.street, zip: c.zip, city: c.city, country: c.country.toLowerCase(), contactPerson: c.type === "company" ? c.firstName + " " + c.lastName : "",
       header: (many ? "Rechnung Druckbestellung " : "Rechnung Druckauftrag ") + nrs[0] + (many ? " (+" + (nrs.length - 1) + ")" : ""), reference: nrs[0],
@@ -3398,7 +3426,7 @@ module.exports = function (D) {
     let nr = o.invoice.nr; if (!nr && D.invoiceNr) { try { nr = (await D.invoiceNr(o.invoice.id)) || ""; } catch (e) {} }
     if (INV_SENT.indexOf(st) > -1) return done({ sentAt: nowIso(), draft: false, sentBefore: true, nr }, "Sammelrechnung " + (nr ? nr + " " : "") + "war bereits versendet – nicht erneut gesendet");
     try {
-      await D.sendInvoice(o.invoice.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + nrs[0] + (nrs.length > 1 ? " (+" + (nrs.length - 1) + ")" : "") + " · FS Creative",
+      await sendInv(o, o.invoice.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + nrs[0] + (nrs.length > 1 ? " (+" + (nrs.length - 1) + ")" : "") + " · FS Creative",
         "Hallo " + o.customer.firstName + ",\n\ndeine Druckaufträge " + nrs.join(", ") + " sind jetzt in Produktion. Anbei die Rechnung über alle Positionen" + (o.payment.method === "mollie" ? " (bereits bezahlt)." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
       if (!nr && D.invoiceNr) { try { nr = (await D.invoiceNr(o.invoice.id)) || ""; } catch (e) {} }
       await done({ sentAt: nowIso(), draft: false, nr }, "Sammelrechnung " + (nr ? nr + " " : "") + "fertiggestellt und an " + o.customer.email + " gesendet");
@@ -3428,22 +3456,22 @@ module.exports = function (D) {
           ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]]))
           .concat([["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(c)]] : []),
             [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : (o.price.taxCase === "fr_autoliq" ? "Gesamt netto (Autoliquidation – TVA due par le preneur)" : "Gesamt (steuerfrei)"), eur(sum) + (o.price.rate ? " (netto " + eur(net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
-        const ok = await mail(c.email, "Bestellbestätigung " + sib[0].nr + " (+" + (sib.length - 1) + ") · FS Creative Druck", "Danke für deine Bestellung!",
+        const ok = await mailL(langOf(o), c.email, "Bestellbestätigung " + sib[0].nr + " (+" + (sib.length - 1) + ") · FS Creative Druck", "Danke für deine Bestellung!",
           ["Hallo " + c.firstName + ",", "wir haben deine Bestellung mit " + sib.length + " Positionen erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : ". Die Rechnung über alle Positionen bekommst du, sobald die Aufträge in Produktion gehen.") +
             (sib.some(x => x.check === "graphic") ? " Wo du Grafikaufbereitung gewählt hast, schicken wir dir die druckfertige Datei vor dem Druck zur Freigabe." : sib.some(x => x.check === "pro" || x.check === "review") ? " Bevor gedruckt wird, schauen wir uns deine Druckdaten noch persönlich an – bei Fragen melden wir uns." : " Du hast deine Druckdaten direkt freigegeben – wir geben die Aufträge " + (o.payment.method === "mollie" ? "sofort" : "nach der Freigabe") + " in Produktion."),
             "Jede Position wird einzeln produziert und hat eine eigene Bestellnummer – deshalb können die Lieferungen auch an verschiedenen Tagen ankommen."],
           rows.concat(await acctRows(o)), ["Den Versand bestätigen wir dir je Position mit Sendungsverfolgung per E-Mail."].concat(o.customerId ? [] : [ACCT_HINT], [
-            "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
+            "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + (langOf(o) === "fr" ? "/print/fr/cgv" : "/print/agb"),
             "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG).",
             "Bei Fragen antworte einfach auf diese Mail."]), D.notifyTo, 0) ? nowIso() : null;
         o.mails.confirm = ok;
         if (ok) for (const x of sib) if (x.id !== o.id) { x.mails = x.mails || {}; x.mails.confirm = ok; hist(x, "Bestellbestätigung gemeinsam mit " + o.nr + " verschickt"); await store.putOrder(x); }
       }
     } else if (!o.mails.confirm) {
-      o.mails.confirm = await mail(o.customer.email, "Bestellbestätigung " + o.nr + " · FS Creative Druck", "Danke für deine Bestellung!",
+      o.mails.confirm = await mailL(langOf(o), o.customer.email, "Bestellbestätigung " + o.nr + " · FS Creative Druck", "Danke für deine Bestellung!",
         ["Hallo " + o.customer.firstName + ",", "wir haben deine Bestellung erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : ". Die Rechnung bekommst du, sobald der Auftrag in Produktion geht.") + (o.check === "review" ? " Bevor gedruckt wird, schauen wir uns deine Druckdaten noch persönlich an – bei Fragen melden wir uns." : o.check === "graphic" ? " Wir machen deine Grafik jetzt druckfertig und schicken sie dir vor dem Druck zur Freigabe – gedruckt wird erst, wenn du sie freigegeben hast." : o.check === "self" ? " Du hast deine Druckdaten direkt freigegeben – wir geben den Auftrag " + (o.payment.method === "mollie" ? "sofort" : "nach der Freigabe") + " in Produktion." : " Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.")],
         orderRows(o).concat(await acctRows(o)), ["Den Versand bestätigen wir dir mit Sendungsverfolgung per E-Mail."].concat(o.customerId ? [] : [ACCT_HINT], [
-          "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
+          "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + (langOf(o) === "fr" ? "/print/fr/cgv" : "/print/agb"),
           "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG).",
           "Bei Fragen antworte einfach auf diese Mail."]), D.notifyTo, 0) ? nowIso() : null;
       if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " : "") + "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf " + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
@@ -3718,7 +3746,7 @@ module.exports = function (D) {
           hist(o, "Rechnung " + (o.invoice.nr ? o.invoice.nr + " " : "") + "war bereits versendet – nicht erneut gesendet");
           await store.putOrder(o);
         } else if (o.invoice.id && !o.invoice.group && !o.invoice.sentAt && D.sendInvoice) {
-          try { await D.sendInvoice(o.invoice.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + o.nr + " · FS Creative",
+          try { await sendInv(o, o.invoice.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + o.nr + " · FS Creative",
             "Hallo " + o.customer.firstName + ",\n\ndein Druckauftrag " + o.nr + " ist jetzt in Produktion. Anbei die Rechnung" + (o.payment.method === "mollie" ? " (bereits bezahlt)." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
             o.invoice.sentAt = nowIso(); o.invoice.draft = false;
             if (!o.invoice.nr && D.invoiceNr) { try { o.invoice.nr = (await D.invoiceNr(o.invoice.id)) || ""; } catch (e) {} }
@@ -3743,7 +3771,7 @@ module.exports = function (D) {
       const invSt = await invoiceStatusOf(o.invoice.id);
       if (INV_SENT.indexOf(invSt) > -1) { o.invoice.sentAt = nowIso(); o.invoice.draft = false; o.invoice.sentBefore = true; if (!o.invoice.nr && D.invoiceNr) { try { o.invoice.nr = (await D.invoiceNr(o.invoice.id)) || ""; } catch (e) {} } hist(o, "Rechnung " + (o.invoice.nr ? o.invoice.nr + " " : "") + "war bereits versendet – nicht erneut gesendet"); }
       else {
-        try { await D.sendInvoice(o.invoice.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + o.nr + " · FS Creative",
+        try { await sendInv(o, o.invoice.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + o.nr + " · FS Creative",
             "Hallo " + o.customer.firstName + ",\n\ndein Druckauftrag " + o.nr + " ist jetzt in Produktion. Anbei die Rechnung" + (o.payment.method === "mollie" ? " (bereits bezahlt)." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
           o.invoice.sentAt = nowIso(); o.invoice.draft = false; if (!o.invoice.nr && D.invoiceNr) { try { o.invoice.nr = (await D.invoiceNr(o.invoice.id)) || ""; } catch (e) {} }
           hist(o, "Rechnung " + (o.invoice.nr ? o.invoice.nr + " " : "") + "fertiggestellt und an " + o.customer.email + " gesendet");
@@ -3780,7 +3808,7 @@ module.exports = function (D) {
     await store.putOrder(o);
     if (regroup && regroup.length) { const sib = regroup.concat([o]), first = regroup[0]; await makeGroupInvoice(first, sib); for (const x of regroup) await store.putOrder(x);
       if (first.invoice.id && regroup.every(x => PLACED.indexOf(x.status) > -1)) await sendGroupInvoice(first); }
-    if (!opt.silent && o.status === "rejected" && o.payment.status !== "open") await mail(o.customer.email, "Deine Druckbestellung " + o.nr + " · FS Creative", "Deine Bestellung konnte leider nicht gedruckt werden",
+    if (!opt.silent && o.status === "rejected" && o.payment.status !== "open") await mailL(langOf(o), o.customer.email, "Deine Druckbestellung " + o.nr + " · FS Creative", "Deine Bestellung konnte leider nicht gedruckt werden",
       ["Hallo " + o.customer.firstName + ",", "leider können wir deine Bestellung " + o.nr + " so nicht in Druck geben." + (o.rejectReason ? " Grund: " + o.rejectReason : ""), o.payment.refund ? "Den Betrag von " + eur(o.price.gross) + " erstatten wir dir über den gewählten Zahlungsweg – das dauert meist ein paar Werktage." : ""].filter(Boolean),
       [], ["Melde dich gern, dann finden wir gemeinsam eine Lösung."], D.notifyTo);
     return o;
@@ -3874,7 +3902,7 @@ module.exports = function (D) {
       items: [{ name: ex.label, text: o.product.title + " – " + o.copies + " Stück · Lieferzeit " + (URGENCY_DE[ex.u] || ex.u), qty: 1, priceGross: ex.gross, taxRate: ex.rate }] }));
     ex.invoice = { id: r.id, nr: r.nr || "", at: nowIso() }; hist(o, "Rechnung für " + what + " angelegt" + (r.nr ? " (" + r.nr + ")" : "") + ": " + eur(ex.gross));
     if (D.sendInvoice) {
-      await D.sendInvoice(r.id, o.customer.email, "Rechnung " + what + " zu deinem Druckauftrag " + o.nr + " · FS Creative",
+      await sendInv(o, r.id, o.customer.email, "Rechnung " + what + " zu deinem Druckauftrag " + o.nr + " · FS Creative",
         "Hallo " + o.customer.firstName + ",\n\nanbei die Rechnung für die geänderte Lieferzeit deines Druckauftrags " + o.nr + " (Lieferung voraussichtlich " + deDate(ex.d) + ")" + (paid ? " – bereits bezahlt." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
       ex.invoice.sentAt = nowIso(); if (!ex.invoice.nr && D.invoiceNr) { try { ex.invoice.nr = (await D.invoiceNr(r.id)) || ""; } catch (e) {} }
       hist(o, "Rechnung " + (ex.invoice.nr || "") + " für " + what + " an den Kunden gesendet");
@@ -3883,8 +3911,8 @@ module.exports = function (D) {
   async function extraPayment(o, ex) {
     const c = cfg();
     const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + " Lieferzeit",
-      redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + "#lieferzeit", webhookUrl: c.publicUrl + "/print/mollie-webhook",
-      metadata: { orderId: o.id, extraId: ex.id }, locale: "de_AT" });
+      redirectUrl: shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + "#lieferzeit", webhookUrl: c.publicUrl + "/print/mollie-webhook",
+      metadata: { orderId: o.id, extraId: ex.id }, locale: langOf(o) === "fr" ? "fr_FR" : "de_AT" });
     ex.mollieId = String(pay.id || ""); ex.status = String(pay.status || "open");
     return (pay._links && pay._links.checkout && pay._links.checkout.href) || "";
   }
@@ -4014,12 +4042,12 @@ module.exports = function (D) {
     // Intern (im Shop als Admin bestellt): keine Versand-/Tracking-Mails an die eingegebene Adresse (Simon 17.11.2026)
     if (isIntern(o)) { if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) { o.mails.shipped = "intern"; hist(o, "Versandmail übersprungen (intern)"); } }
     else if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) {
-      o.mails.shipped = await mail(o.customer.email, "Deine Drucksachen sind unterwegs · " + o.nr, "Deine Bestellung ist versendet",
+      o.mails.shipped = await mailL(langOf(o), o.customer.email, "Deine Drucksachen sind unterwegs · " + o.nr, "Deine Bestellung ist versendet",
         ["Hallo " + o.customer.firstName + ",", "deine Bestellung " + o.nr + " (" + o.product.title + ", " + o.copies + " Stk.) ist gedruckt und auf dem Weg zu dir."],
         [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(tracks.map((t, i) => ["Sendungsverfolgung" + (tracks.length > 1 ? " " + (i + 1) : ""), t]), await acctRows(o)), tracks.length ? ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."] : ["Die Sendungsverfolgung schicken wir dir nach, sobald sie verfügbar ist."], D.notifyTo, 2) ? nowIso() : null;
       if (o.mails.shipped) { hist(o, "Versandmail gesendet"); if (tracks.length) o.mails.tracking = o.mails.shipped; }
     } else if (o.mails.shipped && !o.mails.tracking && tracks.length) {   // Versandmail ging ohne Tracking raus → Tracking nachschicken
-      o.mails.tracking = await mail(o.customer.email, "Sendungsverfolgung zu deiner Bestellung · " + o.nr, "Hier kannst du dein Paket verfolgen",
+      o.mails.tracking = await mailL(langOf(o), o.customer.email, "Sendungsverfolgung zu deiner Bestellung · " + o.nr, "Hier kannst du dein Paket verfolgen",
         ["Hallo " + o.customer.firstName + ",", "für deine Bestellung " + o.nr + " (" + o.product.title + ") ist jetzt die Sendungsverfolgung verfügbar."],
         info.map((t, i) => [(t.carrier || "Sendungsverfolgung") + (t.code ? " · " + t.code : "") + (info.length > 1 ? " (" + (i + 1) + ")" : ""), t.url]), ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."], D.notifyTo, 2) ? nowIso() : null;
       if (o.mails.tracking) hist(o, "Sendungsverfolgung per Mail nachgeschickt");
@@ -4047,9 +4075,9 @@ module.exports = function (D) {
       if (!o.customer || o.customer.feedbackOk !== true || !o.mails || o.mails.feedback || (o.feedback && o.feedback.product) || isIntern(o)) continue;
       if (["shipped", "delivered"].indexOf(o.status) < 0) continue;
       const due = feedbackDue(o); if (!due || now < due || now - due > 25 * 864e5) continue;
-      const link = cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#feedback";
+      const link = shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#feedback";
       const what = o.nr + " (" + o.product.title + ", " + o.copies + " Stk.)";
-      o.mails.feedback = await mail(o.customer.email, "Wie gefallen dir deine Drucksachen? · " + o.nr, "Sind deine Drucksachen gut angekommen?",
+      o.mails.feedback = await mailL(langOf(o), o.customer.email, "Wie gefallen dir deine Drucksachen? · " + o.nr, "Sind deine Drucksachen gut angekommen?",
         [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), (o.status === "delivered" ? "deine Bestellung " + what + " ist vor ein paar Tagen bei dir angekommen." : "deine Bestellung " + what + " sollte inzwischen bei dir angekommen sein.") + " Wie zufrieden bist du damit?",
           "Deine Bewertung dauert keine Minute und hilft uns, noch besser zu werden." + (reviewUrl() ? " Wenn du magst, teile deine Erfahrung auch auf Google – das hilft anderen bei der Suche nach einer Druckerei." : "") + " Danke!"],
         [["Jetzt bewerten", link, "button"]].concat(reviewUrl() ? [["Auf Google bewerten", reviewUrl(), "button"]] : []), ["Du bekommst diese Mail einmalig, weil du bei der Bestellung zugestimmt hast. Es folgt keine Erinnerung."]) ? nowIso() : "skip";
@@ -5855,10 +5883,10 @@ module.exports = function (D) {
       try { const pay = o.payment.mollieId ? await mollie("GET", "/payments/" + encodeURIComponent(o.payment.mollieId)) : null;
         if (pay && pay.method === "banktransfer" && pay.status === "open") { for (const x of grp) { x.payment.transfer = true; x.payment.methodDetail = "banktransfer"; x.mails = x.mails || {}; x.mails.payRemind = "ueberweisung"; hist(x, "Kunde zahlt per Banküberweisung über Mollie – keine Erinnerung, Zahlung kommt in 1–3 Werktagen"); await store.putOrder(x); } continue; } } catch (e) {}
       if (all.some(x => x && x.customer && String(x.customer.email || "").toLowerCase() === em && Date.parse(x.createdAt || 0) > Date.parse(o.createdAt) && x.payment && x.payment.status === "paid")) { for (const x of grp) { x.mails = x.mails || {}; x.mails.payRemind = "skip"; await store.putOrder(x); } continue; }
-      const sum = grp.reduce((a, x) => a + (+x.price.gross || 0), 0), link = cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id));
+      const sum = grp.reduce((a, x) => a + (+x.price.gross || 0), 0), link = shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id));
       const rows = [].concat.apply([], grp.map(x => [[x.product.title, x.copies.toLocaleString("de-AT") + " Stk. · " + eur(x.price.gross)], ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]]))
         .concat([["Bestellnummer", grp.map(x => x.nr).join(", ")], ["Gesamt inkl. USt & Versand", eur(sum)], ["Jetzt bezahlen", link, "button"]]);
-      const ok = await mail(o.customer.email, "Deine Bestellung " + o.nr + " wartet noch auf die Zahlung", "Deine Bestellung ist noch nicht bezahlt",
+      const ok = await mailL(langOf(o), o.customer.email, "Deine Bestellung " + o.nr + " wartet noch auf die Zahlung", "Deine Bestellung ist noch nicht bezahlt",
         ["Hallo " + (o.customer.firstName || "") + ",", "deine Bestellung ist bei uns gespeichert – die Zahlung wurde aber noch nicht abgeschlossen. Mit einem Klick kannst du sie jetzt bezahlen, deine Druckdaten und Einstellungen bleiben erhalten."],
         rows, ["Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei. Die Bestellung kann noch bis " + deDate(new Date(Date.parse(o.createdAt) + 3 * 864e5).toISOString()) + " bezahlt werden – danach wird sie automatisch storniert.", "Fragen oder etwas ändern? Antworte einfach auf diese Mail."], D.notifyTo, 0);
       for (const x of grp) { x.mails = x.mails || {}; x.mails.payRemind = ok ? nowIso() : "fehler"; if (ok) hist(x, "Zahlungs-Erinnerung per Mail gesendet" + (forceId ? " (Cockpit)" : "")); await store.putOrder(x); }
@@ -5903,15 +5931,15 @@ module.exports = function (D) {
       r["m" + step] = nowIso(); ch = true;
       if (step === 1 && age > 4 * D1) continue;   // verpasst (z. B. nach Pause): diese Stufe auslassen
       if (step === 2 && age > 9 * D1) continue;
-      const tk = sig("cartrem", r.id), base = cfg().publicUrl + "/print?wk=" + encodeURIComponent(r.id) + "&t=" + encodeURIComponent(tk), sum = r.items.reduce((a, x) => a + (+(x.price && x.price.gross) || 0), 0);
+      const tk = sig("cartrem", r.id), base = shopBase(r) + "?wk=" + encodeURIComponent(r.id) + "&t=" + encodeURIComponent(tk), sum = r.items.reduce((a, x) => a + (+(x.price && x.price.gross) || 0), 0);
       const rows = r.items.slice(0, 8).map(x => [clip(x.title || "Drucksache", 80), (+x.copies || +x.n || 0).toLocaleString("de-AT") + " " + (x.unit === "m" ? "m" : "Stk.") + (x.price && x.price.gross ? " · " + eurDe(+x.price.gross) : "")]).concat(sum ? [["Summe inkl. USt & Versand", eurDe(sum) + " (Preis wird beim Öffnen aktualisiert)"]] : []);
       const del = deDate(new Date(Date.parse(r.at) + CR_DEL * D1).toISOString().slice(0, 10)), stop = "Keine Erinnerungen mehr? Hier abbestellen: " + base + "&wkop=stop";
       const hi = "Hallo" + (r.firstName ? " " + r.firstName : "") + ",";
-      if (step === 1) await mail(r.email, "Dein Warenkorb bei FS Creative wartet noch", "Dein Warenkorb ist gespeichert", [hi, "du hast deine Bestellung noch nicht abgeschlossen – kein Problem, dein Warenkorb ist gespeichert. Mit einem Klick ist er wieder da, inklusive deiner Druckdaten."],
+      if (step === 1) await mailL(langOf(r), r.email, "Dein Warenkorb bei FS Creative wartet noch", "Dein Warenkorb ist gespeichert", [hi, "du hast deine Bestellung noch nicht abgeschlossen – kein Problem, dein Warenkorb ist gespeichert. Mit einem Klick ist er wieder da, inklusive deiner Druckdaten."],
         rows.concat([["Warenkorb öffnen", base, "button"]]), ["Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.", stop]);
-      else if (step === 2) await mail(r.email, "Vergiss mich nicht – dein Warenkorb bei FS Creative", "Vergiss mich nicht!", [hi, "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen."],
+      else if (step === 2) await mailL(langOf(r), r.email, "Vergiss mich nicht – dein Warenkorb bei FS Creative", "Vergiss mich nicht!", [hi, "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen."],
         rows.concat([["Warenkorb öffnen", base, "button"]]), ["Fragen zu Papier, Format oder Druckdaten? Antworte einfach auf diese Mail – wir helfen gern.", stop]);
-      else await mail(r.email, "Dein Warenkorb wird am " + del + " gelöscht", "Dein Warenkorb wird bald gelöscht", [hi, "dein Warenkorb mit deinen Druckdaten ist seit 10 Tagen gespeichert. Wenn du nichts tust, löschen wir ihn am " + del + " – auch deine hochgeladenen Dateien.", "Möchtest du ihn behalten? Dann klick auf „Nicht löschen“ – wir heben ihn bis zu 3 Monate auf."],
+      else await mailL(langOf(r), r.email, "Dein Warenkorb wird am " + del + " gelöscht", "Dein Warenkorb wird bald gelöscht", [hi, "dein Warenkorb mit deinen Druckdaten ist seit 10 Tagen gespeichert. Wenn du nichts tust, löschen wir ihn am " + del + " – auch deine hochgeladenen Dateien.", "Möchtest du ihn behalten? Dann klick auf „Nicht löschen“ – wir heben ihn bis zu 3 Monate auf."],
         rows.concat([["Nicht löschen – Warenkorb behalten", base + "&wkop=keep", "button"], ["Warenkorb öffnen", base, "button"]]), ["Das ist die letzte Mail zu diesem Warenkorb.", stop]);
     }
     if (ch) await crSet(all); else if (all.some(r => now >= crUntil(r))) await crSet(all);
@@ -5934,7 +5962,7 @@ module.exports = function (D) {
       if (now - Date.parse(r.at) > 72 * 3600e3) continue;   // zu alt (z. B. nach längerer Pause): nicht mehr nachfassen
       const ordered = (await ordersCached().catch(() => [])).some(o => o.customer && String(o.customer.email || "").toLowerCase() === r.email && Date.parse(o.createdAt || 0) > Date.parse(r.at));
       if (ordered) continue;
-      await mail(r.email, "Noch Fragen zu deinem " + r.title + "?", "Dein Angebot liegt noch bereit", ["Gestern hast du dir dein Angebot für " + r.title + " zuschicken lassen. Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.", "Wenn du Fragen zu Papier, Format oder Druckdaten hast, antworte einfach auf diese Mail."],
+      await mailL(langOf(r), r.email, "Noch Fragen zu deinem " + r.title + "?", "Dein Angebot liegt noch bereit", ["Gestern hast du dir dein Angebot für " + r.title + " zuschicken lassen. Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.", "Wenn du Fragen zu Papier, Format oder Druckdaten hast, antworte einfach auf diese Mail."],
         [["Produkt", r.title + (r.copies ? " · " + Number(r.copies).toLocaleString("de-AT") + " Stk." : "")], ["Preis", r.price || "im Konfigurator"], ["Angebot öffnen", r.link, "button"]], ["Das ist die einzige Erinnerung – wir schreiben dir dazu nicht noch einmal."]);
     }
     const keep = all.filter(r => now - Date.parse(r.at) < 90 * 864e5); if (keep.length !== all.length) ch = true;   // nach 90 Tagen löschen (Datenschutz)
@@ -6056,7 +6084,7 @@ module.exports = function (D) {
   const fileLink = id => "/print/api/file/" + encodeURIComponent(id) + "?t=" + encodeURIComponent(sig("file", id)) + "&pdf=1";
   /* Druckdaten ablehnen (Simon 10.11.2026): Simon schreibt den Grund, sieht die Mail zuerst als Vorschau und sendet sie; der Kunde lädt auf der Bestellseite
      eine neue Datei hoch (gleiche Prüfung wie im Shop) – die ersetzt die Druckdatei der Bestellung, Simon bekommt Push + Mail und prüft erneut. */
-  const redoLink = o => cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#neu";
+  const redoLink = o => shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#neu";
   const redoMail = (o, reason) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
     intro: [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
       "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist."],
@@ -6104,8 +6132,8 @@ module.exports = function (D) {
   }
   // Gemeinsame Hülle der Shop-Seiten (/print, /print/weihnachten): Aktionsbanner, Datei-Versionen je Deploy, Vorschau-Hinweis, Navigation „Weihnachten“ (nur in der Saison)
   const xmasNav = html => html.replace(/<!--XMAS-->([\s\S]*?)<!--\/XMAS-->/g, (m, i) => XMAS.season().on ? i : "");
-  function shell(html, preview) {
-    const pr = promoOf(); if (pr) html = html.replace('<html lang="de">', '<html lang="de" class="has-promo">').replace("</head>", '<script>try{if(localStorage.getItem("fsc-print-promo-x")==="' + pr.code + '")document.documentElement.classList.add("promo-x")}catch(e){}</script>\n</head>').replace(/<body([^>]*)>/, m => m + promoHtml(pr));
+  function shell(html, preview, fr) {
+    const pr = fr ? null : promoOf(); if (pr) html = html.replace('<html lang="de">', '<html lang="de" class="has-promo">').replace("</head>", '<script>try{if(localStorage.getItem("fsc-print-promo-x")==="' + pr.code + '")document.documentElement.classList.add("promo-x")}catch(e){}</script>\n</head>').replace(/<body([^>]*)>/, m => m + promoHtml(pr));
     // Shop-Dateien je Deploy neu laden (sonst bleibt bis zu 1 Std. die alte app.js/print.css im Browser-Cache)
     html = html.replace(/(\/print\/(?:app\.js|print\.css))\?v=[\w.-]+/g, "$1?v=" + ASSET_V).replace("</head>", '<script>window.PRINT_V="' + ASSET_V + '";</script>\n</head>');
     if (preview === "view") html = html.replace(/<meta name="robots" content="[^"]*"\s*\/?>/, '<meta name="robots" content="noindex, nofollow" />')
@@ -6183,8 +6211,8 @@ module.exports = function (D) {
     html = hreflang(frLinks(html), de, url);
     return m ? m.html(html) : html;
   }
-  async function frShopPage(req, res, html, preview, u, pathKey, appUrl) {
-    html = shell(html, preview);
+  async function frShopPage(req, res, html, preview, u, pathKey, appUrl) {   // ohne Aktions-Banner (keine Gutscheine ungefragt)
+    html = shell(html.replace(/<!--XMAS-->[\s\S]*?<!--\/XMAS-->/g, ""), preview, true);   // Weihnachtsabteilung gibt es nur deutsch
     if (appUrl) html = html.replace("<head>", () => '<head>\n<script>try{history.replaceState(null,"",' + JSON.stringify(appUrl) + "+location.hash)}catch(e){}</script>");
     await slugMap().catch(() => null); html = html.replace(/href="\/print\?produkt=([\w-]+)"/g, (x, k) => 'href="' + escH(prodUrl(k)) + '"');
     const q = u && u.searchParams ? u.searchParams : new URLSearchParams(), qs = ["produkte", "kategorie", "unter", "thema"].filter(k => q.has(k)).map(k => k + (q.get(k) ? "=" + encodeURIComponent(q.get(k)) : "")).join("&");
@@ -6390,7 +6418,7 @@ module.exports = function (D) {
         const all0 = await crGet(), kept = all0.some(x => x.email === email && !x.done && x.keep);
         const all = all0.filter(x => !(x.email === email && !x.done));   // offener Eintrag dieser Adresse wird ersetzt (Änderung = Ablauf neu ab jetzt) bzw. gelöscht
         if (b.on === true) { const items = (Array.isArray(b.items) ? b.items : []).slice(0, 20).filter(x => x && typeof x.product === "string" && ((typeof x.fileId === "string" && typeof x.fileToken === "string") || x.noFile === true || x.needFile === true));
-          if (items.length) all.push(Object.assign({ id: "c" + crypto.randomBytes(9).toString("hex"), v: 2, at: nowIso(), email, firstName: clip(b.firstName, 60), items }, kept ? { keep: nowIso() } : {})); }
+          if (items.length) all.push(Object.assign({ id: "c" + crypto.randomBytes(9).toString("hex"), v: 2, at: nowIso(), email, firstName: clip(b.firstName, 60), items }, kept ? { keep: nowIso() } : {}, FR ? { lang: "fr" } : {})); }
         await crSet(all); return J(res, 200, { ok: true });
       }
       if (p === "/print/api/remember" && req.method === "POST") {   // „Angebot per Mail schicken“
@@ -6400,8 +6428,8 @@ module.exports = function (D) {
         if (b.website) return J(res, 200, { ok: true });
         if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,24}$/i.test(email)) return J(res, 400, { ok: false, error: "Bitte eine gültige E-Mail-Adresse angeben" });
         const link = String(b.link || ""); if (!/^https:\/\/www\.fs-creative\.at\/print[/?]/.test(link)) return J(res, 400, { ok: false, error: "Konfiguration fehlt" });
-        const r = { at: nowIso(), email, remind: b.remind === true, title: clip(b.title, 120), copies: Math.max(0, parseInt(b.copies, 10) || 0), price: clip(b.price, 60), link: clip(link, 1500), labels: (Array.isArray(b.labels) ? b.labels : []).slice(0, 12).map(l => clip(l, 120)) };
-        const ok = await mail(email, "Dein Angebot: " + r.title, "Dein Angebot von FS Creative", ["Hier ist deine Konfiguration zum Nachlesen – mit einem Klick öffnest du sie wieder im Shop und kannst direkt bestellen. Versand in Österreich ist inklusive, der Datencheck auch."],
+        const r = { at: nowIso(), email, remind: b.remind === true, lang: FR ? "fr" : undefined, title: clip(b.title, 120), copies: Math.max(0, parseInt(b.copies, 10) || 0), price: clip(b.price, 60), link: clip(link, 1500), labels: (Array.isArray(b.labels) ? b.labels : []).slice(0, 12).map(l => clip(l, 120)) };
+        const ok = await mailL(langOf(r), email, "Dein Angebot: " + r.title, "Dein Angebot von FS Creative", ["Hier ist deine Konfiguration zum Nachlesen – mit einem Klick öffnest du sie wieder im Shop und kannst direkt bestellen. Versand in Österreich ist inklusive, der Datencheck auch."],
           [["Produkt", r.title + (r.copies ? " · " + r.copies.toLocaleString("de-AT") + " Stk." : "")], ["Ausführung", r.labels.join(" · ") || "–"], ["Preis", r.price || "im Konfigurator"], ["Angebot öffnen", r.link, "button"]],
           [r.remind ? "Wie gewünscht erinnern wir dich morgen einmal daran." : "Fragen? Antworte einfach auf diese Mail."]);
         if (!ok) return J(res, 502, { ok: false, error: "Mail konnte nicht gesendet werden – bitte später erneut" });
@@ -7336,7 +7364,7 @@ module.exports = function (D) {
         if (repl.length) id = repl[0].id;
         else { id = "c" + crypto.randomBytes(9).toString("hex"); all.push({ id, at: nowIso(), keep: nowIso(), email: "", firstName: "", items, link: true, note }); }
         await crSet(all);
-        const url = cfg().publicUrl + "/print?wk=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(sig("cartrem", id));
+        const url = cfg().publicUrl + (b.lang === "fr" ? "/print/fr" : "/print") + "?wk=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(sig("cartrem", id));   // lang "fr": Link in den französischen Shop
         return J(res, 200, { ok: true, id, url, short: await shortMake(url).catch(() => url), replaced: repl.map(r => r.id) });
       }
       if (p === "/admin/api/print/mailsuggest" && req.method === "POST") {   // Antwortvorschlag mit Konfig-Link(s) zu einer Kunden-Mail (nur Vorschlag, nie senden)
@@ -7936,8 +7964,8 @@ module.exports = function (D) {
           if (!REVIEW[o.status] && !(o.status === "problem" && !(o.printcom && o.printcom.orderNumber))) throw new Error("Schon bei Print.com bestellt");
           const files = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs.map(m => m.fileId) : [o.fileId];
           o.proof = { fileId: files[0], files, status: "pending", sentAt: nowIso(), note: clip(String(b.note || "").trim(), 2000), round: ((o.proof && o.proof.round) || 0) + 1 };
-          const link = cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#freigabe";
-          const sent = await mail(o.customer.email, "Bitte freigeben: deine Druckdaten · " + o.nr, "Deine Druckdaten sind bereit zur Freigabe",
+          const link = shopBase(o) + "?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#freigabe";
+          const sent = await mailL(langOf(o), o.customer.email, "Bitte freigeben: deine Druckdaten · " + o.nr, "Deine Druckdaten sind bereit zur Freigabe",
             [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) " + (o.check === "graphic" ? "druckfertig aufbereitet" : "geprüft und angepasst") + ". Bitte sieh sie dir an und gib sie frei – erst dann geht der Auftrag in den Druck."].concat(o.proof.note ? ["Hinweis von uns: " + o.proof.note] : []),
             [["Druckdaten ansehen & freigeben", link, "button"]].concat(await acctRows(o)), ["Passt etwas nicht? Dann wähle auf der Seite „Änderung wünschen“ und schreib kurz dazu, was wir ändern sollen."], D.notifyTo);
           hist(o, "Druckdaten zur Freigabe gesendet" + (o.proof.round > 1 ? " (Runde " + o.proof.round + ")" : "") + (sent ? "" : " – Mail fehlgeschlagen")); stamp(o); await store.putOrder(o);
@@ -8180,6 +8208,6 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, validCustomer, validShipTo, frEee, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { mailL, invHead, invItems, frPub, frHref, langOf, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, validCustomer, validShipTo, frEee, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;

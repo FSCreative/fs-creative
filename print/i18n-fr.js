@@ -776,7 +776,7 @@
 "Bei mehrseitigen Dateien kann das Format hier nicht automatisch angepasst werden. Bitte die PDF im oben angegebenen Format neu exportieren – oder an der Kasse den Profi-Datencheck wählen, dann melden wir uns.": "Pour les fichiers de plusieurs pages, le format ne peut pas être ajusté automatiquement ici. Veuillez réexporter le PDF au format indiqué ci-dessus – ou choisir le contrôle professionnel des fichiers lors du paiement ; nous vous recontacterons alors.",
 "Bei normaler Verwendung ist dieses Material stabil und reißfest.": "Ce matériau ne se déchire pas facilement lors d'un usage normal.",
 "Bei Textil/Werbeartikeln bitte die Logos per Mail anfordern": "Pour le textile et les objets publicitaires, veuillez demander les logos par e-mail",
-"bei Upload und Bestellung bis": "pour toute importation et commande avant",
+"bei Upload und Bestellung bis": "pour tout téléchargement et commande avant",
 "Beidseitig": "Recto verso",
 "Beidseitig bedruckt": "Imprimé recto verso",
 "Beidseitig CMYK + Weiß": "Quadri + blanc recto/verso",
@@ -1029,6 +1029,7 @@
 "Brust": "Poitrine",
 "Brust links": "Poitrine gauche",
 "Brust rechts": "Poitrine droite",
+"brutto": "TTC",
 "brutto)": "TTC)",
 "Bräunlich-graue/grasfarbene Farbe": "Couleur gris brunâtre/herbe",
 "Buchenholz": "Bois de hêtre",
@@ -1365,6 +1366,7 @@
 "Die Zahlung für den Aufpreis ist noch offen – sobald sie eingegangen ist, gilt der neue Termin.": "Le paiement du supplément est encore en attente – la nouvelle date s'applique dès sa réception.",
 "Die Zahlung ist eingegangen.": "Le paiement a été reçu.",
 "Die Zustellung erfolgt in der Regel innerhalb von 1–2 Werktagen.": "La livraison s'effectue généralement sous 1 à 2 jours ouvrés.",
+"Die Zustellung kann sich durch den Paketdienst um einen Werktag verschieben.": "Date estimée, non garantie : la livraison peut être décalée d'un jour ouvré par le transporteur.",
 "Diese Auflage ist mit dem gewählten Druckverfahren nicht möglich": "Cette quantité n'est pas possible avec le procédé d'impression choisi",
 "Diese Auflage ist nicht möglich – bitte eine der vorgeschlagenen Mengen bzw. einen passenden Schritt wählen": "Cette quantité n'est pas possible – veuillez choisir l'une des quantités proposées ou un palier adapté",
 "Diese Ausführung gibt es nur in einer anderen Druckart – daher der Preisunterschied": "Cette configuration n'existe qu'avec un autre procédé d'impression – d'où la différence de prix",
@@ -2363,6 +2365,7 @@
 "Herz": "Le cœur",
 "Herzballon": "Ballon cœur",
 "Herzen": "Cœurs",
+"heute": "aujourd'hui",
 "Heute im Fokus": "À la une aujourd'hui",
 "Heute wurden schon sehr viele Entwürfe gespeichert – bitte morgen erneut": "Un très grand nombre de brouillons a déjà été enregistré aujourd'hui – veuillez réessayer demain",
 "Hier alle zeigen": "Tout afficher ici",
@@ -3222,6 +3225,7 @@
 "Montagezeichnung": "Dessin d'assemblage",
 "Montagezeichnung auf Papier": "Schéma d'assemblage du papier",
 "Moosgrün": "Vert mousse",
+"morgen": "demain",
 "Motiv": "Motif",
 "Motiv hochgeladen ✓ – bitte auch die übrigen Motive": "Motif téléchargé ✓ – veuillez aussi télécharger les autres motifs",
 "Motiv leicht vergrößern": "Agrandir légèrement le motif",
@@ -3335,6 +3339,7 @@
 "Nein, gefalzt": "Non, plié",
 "Neonpapier": "Papier fluo",
 "Netto": "HT",
+"netto": "HT",
 "netto liegt schon über": "HT dépasse déjà",
 "netto zzgl.": "HT, plus",
 "netto, Autoliquidation": "HT, autoliquidation",
@@ -4544,6 +4549,7 @@
 "US-Größe": "Taille américaine",
 "USB-Sticks": "USB Sticks",
 "USt (steuerfreie ig. Lieferung)": "TVA (livraison intracommunautaire exonérée)",
+"USt: Autoliquidation (Steuerschuld beim Leistungsempfänger, art. 283-1 CGI)": "TVA : autoliquidation par le preneur (art. 283-1 du CGI)",
 "UTZ zertifiziert®": "Certifié UTZ",
 "UV Druck": "UV",
 "UV-Beständig": "Résistant aux UV",
@@ -5264,6 +5270,7 @@
     [/(\d)(\s| | )Stück\b/g, "$1 ex."],
     [/(\d)(\s| | )Motive\b/g, "$1 visuels"],
     [/(\d)(\s| | )Seiten\b/g, "$1 pages"],
+    [/„\s?([^“”»„]{1,200}?)\s?[“»]/g, "« $1 »"],
     [/(\d)-farbig\b/g, "$1 couleurs"], [/(\d) Pantone-Farben\b/g, "$1 couleurs Pantone"],
     [/(\d)(\s| | )Werktage?\b/g, "$1 jours ouvrés"],
     [/(\d)(\s| | )Tagen?\b/g, "$1 jours"],
@@ -5311,7 +5318,7 @@
     var k = norm(s); if (!k) return s;
     if (Object.prototype.hasOwnProperty.call(D, k)) return keepWs(s, D[k]);
     if (PROT[k]) return s;
-    var r = pats(frag(k)); return r === k ? s : keepWs(s, r);
+    var r = frag(pats(k)); return r === k ? s : keepWs(s, r);
   }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>

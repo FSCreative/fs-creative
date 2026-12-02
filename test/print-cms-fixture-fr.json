@@ -813,11 +813,11 @@
 },
 "propertyOptionInfo": {
 "frtest1": {
-"name": "Couché brillant 135 g",
-"slug": "135gr_gloss_mc",
+"name": "Couché mat 170 g/m²",
+"slug": "170gr_silk_mc",
 "property": "material",
-"description": "Papier couché brillant de 135 g, idéal pour des couleurs éclatantes.",
-"product": "flyers"
+"description": "Papier couché mat de 170 g/m², toucher doux et sans reflets.",
+"product": "posters"
 }
 }
 }

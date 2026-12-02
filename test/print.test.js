@@ -1923,6 +1923,98 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.ok(k2[1] > 100 && k2[0] < 80, "links (weiß) wird weiter aus dem Motiv erweitert: " + k2);
     }
   });
+  // ── Französischer Shop (/print/fr, Phase 2) ──
+  await t("FR-Shop: /print/fr mit lang=fr, französischem Titel, canonical, hreflang de-AT ↔ fr-FR, Wörterbuch; deutsche Seite bleibt deutsch (mit hreflang)", async () => {
+    const r = await fetch(B + "/print/fr"); assert.strictEqual(r.status, 200); const h = await r.text();
+    assert.ok(/<html lang="fr">/.test(h), "lang=fr");
+    assert.ok(/<title>Impression en ligne[^<]*<\/title>/.test(h), "Titel französisch");
+    assert.ok(/<meta name="description" content="[^"]*livraison en France incluse/i.test(h), "Beschreibung französisch");
+    assert.ok(h.indexOf('<link rel="canonical" href="https://www.fs-creative.at/print/fr"') > -1, "canonical FR");
+    assert.ok(h.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print"') > -1 && h.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr"') > -1 && h.indexOf('hreflang="x-default" href="https://www.fs-creative.at/print"') > -1, "hreflang-Trio");
+    assert.ok(/<script src="\/print\/i18n-fr\.js\?v=[\w.-]+"><\/script>/.test(h) && /window\.PS_LANG="fr"/.test(h), "Wörterbuch + Sprache");
+    assert.ok(/api\/catalog\?lang=fr/.test(h), "Katalog-Vorabruf französisch");
+    assert.ok(/>Aller au contenu</.test(h) && !/>Zum Inhalt springen</.test(h), "feste Texte serverseitig übersetzt");
+    assert.ok(!/data-xnav/.test(h), "keine deutsche Weihnachtsabteilung");
+    assert.ok(/"privacyUrl":"\/print\/fr\/confidentialite"/.test(h), "Cookie-Banner verlinkt FR-Datenschutz");
+    assert.ok(/href="\/print\/fr\?produkte"/.test(h) && !/href="\/print\?produkte"/.test(h), "Shop-Links bleiben im FR-Shop");
+    const de = await (await fetch(B + "/print")).text();
+    assert.ok(/<html lang="de"/.test(de) && !/i18n-fr\.js/.test(de) && !/PS_LANG/.test(de), "deutsche Seite ohne FR-Schicht");
+    assert.ok(de.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr"') > -1 && de.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print"') > -1, "hreflang auch auf Deutsch");
+    assert.ok(/>Zum Inhalt springen</.test(de), "deutsche Texte unverändert");
+    const js = await fetch(B + "/print/i18n-fr.js"); assert.strictEqual(js.status, 200); assert.ok(/javascript/.test(js.headers.get("content-type")));
+    assert.strictEqual((await fetch(B + "/print/fr/", { redirect: "manual" })).headers.get("location"), "/print/fr");
+    assert.strictEqual((await fetch(B + "/print/fr/gibt-es-nicht-xyz")).status, 404);
+  });
+  await t("FR-Shop: Produktseite /print/fr/<slug> mit französischem Namen (CMS), canonical und hreflang zur deutschen Produktseite", async () => {
+    const c = await (await fetch(B + "/print/api/catalog")).json(), fl = c.products.find(p => p.key === "flyer"); assert.ok(fl && fl.slug, "Slug");
+    const h = await (await fetch(B + "/print/fr/" + fl.slug)).text();
+    assert.ok(/<html lang="fr">/.test(h)); assert.ok(/<title>Flyers – impression en ligne \| FS Creative<\/title>/.test(h), (h.match(/<title>[^<]*/) || [])[0]);
+    assert.ok(h.indexOf('<link rel="canonical" href="https://www.fs-creative.at/print/fr/' + fl.slug + '"') > -1, "canonical FR-Produkt");
+    assert.ok(h.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print/' + fl.slug + '"') > -1, "hreflang zur deutschen Produktseite");
+    const dh = await (await fetch(B + "/print/" + fl.slug)).text();
+    assert.ok(dh.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr/' + fl.slug + '"') > -1, "deutsche Produktseite verweist auf FR");
+  });
+  await t("FR-Shop: API auf Französisch (Katalog aus dem FR-CMS, Optionsnamen, Fehler), Land fest Frankreich", async () => {
+    const FRH = { "x-print-lang": "fr" };
+    const c = await (await fetch(B + "/print/api/catalog?lang=fr", { headers: FRH })).json(); assert.strictEqual(c.ready, true);
+    assert.deepStrictEqual(c.countries, [{ code: "FR", name: "France" }], "nur Frankreich");
+    assert.strictEqual(c.xmas, null, "keine deutsche Weihnachtsabteilung");
+    assert.strictEqual(c.products.find(p => p.key === "visitenkarten").title, "Cartes de visite");
+    assert.strictEqual(c.products.find(p => p.key === "plakate").title, "Affiches");
+    assert.ok(c.groups.some(g => g.name === "Impression papier"), "Kategorien aus dem FR-CMS: " + c.groups.map(g => g.name).join(", "));
+    const de = await (await fetch(B + "/print/api/catalog")).json(); assert.strictEqual(de.products.find(p => p.key === "visitenkarten").title, "Visitenkarten", "deutscher Katalog unverändert");
+    const pj = await (await fetch(B + "/print/api/product?key=plakate&lang=fr", { headers: FRH })).json(); assert.ok(pj.ok, JSON.stringify(pj).slice(0, 200));
+    const mat = pj.product.props.find(p => p.slug === "material"); assert.ok(mat, "Material");
+    assert.strictEqual(mat.options.find(o => o.slug === "170gr_silk_mc").name, "Couché mat 170 g/m²", "Optionsname aus dem FR-CMS");
+    assert.ok(!/Papier$/.test(mat.title) || mat.title === "Papier", "Eigenschaft übersetzt/gleich");
+    const e = await post("/print/api/price", { product: "gibt-es-nicht", copies: 1 }, FRH); assert.strictEqual(e.status, 400); assert.strictEqual(e.j.error, "Produit non disponible", "Fehler französisch: " + e.j.error);
+    const e2 = await post("/print/api/price", { product: "gibt-es-nicht", copies: 1 }); assert.strictEqual(e2.j.error, "Produkt nicht verfügbar", "deutsch unverändert");
+  });
+  await t("FR-Shop: CGV, Mentions légales, Confidentialité, Contact, Aide – französisch mit Hinweis „la version allemande fait foi“", async () => {
+    const cgv = await (await fetch(B + "/print/fr/cgv")).text();
+    assert.ok(/<html lang="fr"/.test(cgv) && /Conditions générales de vente/.test(cgv) && /la version allemande fait foi/.test(cgv), "CGV");
+    assert.ok(!/\{\{\w+\}\}/.test(cgv), "Platzhalter ersetzt"); assert.ok(/hreflang="de-AT" href="https:\/\/www\.fs-creative\.at\/print\/agb"/.test(cgv), "hreflang CGV ↔ AGB");
+    for (const [p, rx] of [["mentions-legales", /Mentions légales/], ["confidentialite", /Politique de confidentialité/], ["contact", /<html lang="fr">/], ["aide", /<html lang="fr">/]]) {
+      const r = await fetch(B + "/print/fr/" + p); assert.strictEqual(r.status, 200, p); const h = await r.text();
+      assert.ok(rx.test(h) && /<html lang="fr">/.test(h), p); if (p !== "contact" && p !== "aide") assert.ok(/la version allemande fait foi/.test(h), p + ": Übersetzungshinweis");
+      assert.ok(!/<!--GTAG_(ON|OFF)-->/.test(h), p + ": Marker entfernt"); }
+  });
+  await t("FR-Shop: Wörterbuch (Fragmente, Zahlen, geschützte Namen) und Kundendaten (nur Frankreich + Firma, Sprache am Auftrag)", async () => {
+    const I = require(path.join(ROOT, "print", "i18n-fr.js"));
+    assert.strictEqual(I.t("Warenkorb"), "Panier"); assert.strictEqual(I.t("500 Stk."), "500 ex.");
+    assert.ok(/fond perdu/.test(I.t("Die Datei hat keinen Beschnitt. Bitte im Format 91 × 61 mm anliefern (Endformat 85 × 55 mm + 3 mm Beschnitt je Seite).")), "zusammengesetzter Satz");
+    assert.strictEqual(I.t("Gesamt 1.234,50 €").replace(/ /g, " "), "Total 1 234,50 €", "französisches Zahlenformat");
+    assert.ok(/« Flyers »/.test(I.t("„Flyers“ liegt im Warenkorb")), "Anführungszeichen");
+    I.protect(["Flyer A5 Spezial"]); assert.strictEqual(I.t("Flyer A5 Spezial"), "Flyer A5 Spezial", "geschützter Katalogname");
+    assert.ok(/Panier/.test(I.html('<a title="Warenkorb">Warenkorb</a><script>var x="Warenkorb"</script>')) && /var x="Warenkorb"/.test(I.html('<script>var x="Warenkorb"</script>')), "HTML: Text ja, Skripte nein");
+    const PST = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-frshop-")) })._test;
+    const c = Object.assign({}, cust, { type: "company", company: "Atelier Exemple SARL", uid: "FR12345678901", street: "12 rue de l'Exemple", zip: "75001", city: "Paris", country: "FR", lang: "fr" });
+    assert.strictEqual(PST.validCustomer(c).lang, "fr", "Sprache am Auftrag");
+    assert.throws(() => PST.validCustomer(Object.assign({}, c, { country: "AT", zip: "6793", uid: "ATU12345678" })), /französische Shop/);
+    assert.throws(() => PST.validCustomer(Object.assign({}, c, { type: "private" })), /französische Shop|Frankreich/);
+    assert.strictEqual(PST.validCustomer(Object.assign({}, c, { lang: undefined })).lang, undefined, "deutscher Shop: keine Sprache");
+    assert.strictEqual(PST.frHref("/print?produkte"), "/print/fr?produkte"); assert.strictEqual(PST.frHref("/print/agb"), "/print/fr/cgv"); assert.strictEqual(PST.frHref("/print/api/catalog"), "/print/api/catalog");
+    assert.strictEqual(PST.frHref("/datenschutz#ds-druckshop"), "/print/fr/confidentialite");
+  });
+  await t("FR-Shop: Mails auf Französisch (Bestätigung), Rechnung zweisprachig mit Autoliquidation und beiden USt-IDs", async () => {
+    const sent = [], PS = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-frmail-")), mailSend: async m => { sent.push(m); } })._test;
+    await PS.mailL("fr", "client@example.com", "Bestellbestätigung D-TEST1 · FS Creative Druck", "Danke für deine Bestellung!", ["Hallo Marie,", "wir haben deine Bestellung erhalten und die Zahlung ist eingegangen."],
+      [["Bestellnummer", "D-TEST1"], ["Lieferzeit", "Standard · voraussichtlich 22.10.2026"], ["Sendungsverfolgung", "https://tracking.example/123"]], ["Bei Fragen antworte einfach auf diese Mail."], null, 0);
+    const m = sent[0]; assert.ok(m, "Mail verschickt");
+    assert.ok(/^Confirmation de commande D-TEST1/.test(m.subject), m.subject); assert.ok(/Bonjour Marie/.test(m.text) && /commande/.test(m.text), m.text.slice(0, 300));
+    assert.ok(!/Hallo|deine|Bestellung/.test(m.text), "kein Deutsch: " + m.text); assert.ok(/Suivre le colis/.test(m.html) && /Autriche/.test(m.html) && /fs-creative\.at\/print\/fr/.test(m.html), "Knopf/Fußzeile französisch");
+    assert.ok(/Commandé/.test(m.html), "Fortschritt französisch");
+    await PS.mailL("", "kunde@example.com", "Bestellbestätigung D-TEST2 · FS Creative Druck", "Danke für deine Bestellung!", ["Hallo Maria,"], [], [], null, 0);
+    assert.ok(/^Bestellbestätigung/.test(sent[1].subject) && /Hallo Maria/.test(sent[1].text), "deutsche Mail unverändert");
+    const o = { nr: "D-TEST1", customer: { type: "company", company: "Atelier Exemple SARL", firstName: "Marie", lastName: "Dupont", email: "client@example.com", uid: "FR12345678901", uidValid: true, street: "12 rue de l'Exemple", zip: "75001", city: "Paris", country: "FR", lang: "fr" },
+      price: { gross: 32, net: 32, rate: 0, taxCase: "fr_autoliq", taxNote: PS.taxFor("FR", { uid: "FR12345678901" }).note }, payment: { method: "invoice" }, product: { title: "Flyer" }, copies: 500, labels: [["Format", "A5"], ["Druck", "Beidseitig farbig (4/4)"]], urgency: "standard" };
+    const h = PS.invHead(o, ["D-TEST1"]);
+    assert.ok(/Facture \/ Rechnung/.test(h.header), h.header); assert.ok(/Merci pour votre commande/.test(h.headText) && /Vielen Dank/.test(h.headText), "Kopf zweisprachig");
+    assert.ok(/art\. 283-1/.test(h.footText) && /ATU82622967/.test(h.footText) && /FR12345678901/.test(h.footText) && /Payable sous 14 jours/.test(h.footText) && /Zahlbar innerhalb/.test(h.footText), h.footText);
+    assert.strictEqual(h.taxRule, "17"); assert.strictEqual(h.uid, "FR12345678901");
+    const it = PS.invItems(o, false)[0]; assert.ok(/Flyers/.test(it.name) && /ex\./.test(it.name), it.name); assert.ok(/Recto verso/.test(it.text) && /France/.test(it.text), it.text);
+    const hd = PS.invHead(Object.assign({}, o, { customer: Object.assign({}, o.customer, { lang: undefined }) }), ["D-TEST1"]); assert.ok(/^Rechnung Druckauftrag/.test(hd.header), "deutsche Rechnung unverändert");
+  });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
   console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen");
