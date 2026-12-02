@@ -9,6 +9,9 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Vorschau ansehen": "Voir l'aperçu",
+"Im Shirt-Designer öffnen": "Ouvrir dans le designer textile",
+"Shirt-Designer konnte nicht geöffnet werden": "Le designer textile n'a pas pu être ouvert",
 "– dein Logo wird in Originalgröße oben mittig platziert, zu große Logos werden verkleinert": "– votre logo est placé en taille réelle, en haut au centre ; les logos trop grands sont réduits",
 "– dein Logo wird in Originalgröße mittig platziert, zu große Logos werden verkleinert": "– votre logo est placé en taille réelle, au centre ; les logos trop grands sont réduits",
 "Das Logo wird automatisch geprüft und in Originalgröße oben mittig in der Druckfläche platziert.": "Le logo est contrôlé automatiquement et placé en taille réelle, en haut au centre de la zone d'impression.",

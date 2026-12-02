@@ -354,12 +354,13 @@
       return '<div class="ps-panel ps-empty"><span class="ps-empty-ic" aria-hidden="true">' + (V2 ? v2Ic(V2I.cart) : "🛒") + '</span><h2>Dein Warenkorb ist leer</h2><p class="sub">Such dir ein Produkt aus, gestalte es online oder lade deine Druckdaten hoch – dein Warenkorb bleibt 30 Tage gespeichert.</p><div class="ps-nav"><span></span><button type="button" class="ps-btn primary" data-act="shop">Produkte ansehen</button></div></div>' +
         (pop.length ? '<section class="ps-hsec ps-empty-pop"><div class="ps-hsec-h"><h2>Beliebt bei unseren Kunden</h2></div><div class="ps-pcs">' + pop.map(cardSm).join("") + "</div></section>" : "") + savedHomeHtml() + recentHtml(); }
     var h = '<div class="ps-layout"><div class="ps-panel"><h2>Warenkorb</h2><p class="sub">' + S.cart.length + (S.cart.length === 1 ? " Position" : " Positionen") + " · wird 30 Tage gespeichert" + (S.me ? " – auch in deinem Kundenkonto" : ' · <button type="button" class="ps-link" data-act="konto">Anmelden</button>, um ihn auf allen Geräten zu haben') + "</p><ul class=\"ps-cart\">";
+    setTimeout(cartThumbFix, 0);
     S.cart.forEach(function (x) {
       var tl = (x.tiers && x.tiers.length ? x.tiers : (prodByKey(x.product) || {}).tiers) || [], canQ = tl.length > 1 && !x.motifs && !(x.textile && x.textile.sizes && Object.keys(x.textile.sizes).length),
         qs = canQ ? '<label class="ps-ciq"><span>Stück</span><select data-cartq="' + esc(x.id) + '" aria-label="Stückzahl ' + esc(x.title) + '">' + (tl.indexOf(+x.copies) < 0 ? '<option value="' + (+x.copies) + '" selected>' + (+x.copies).toLocaleString(LOC) + "</option>" : "") + tl.map(function (n) { return '<option value="' + n + '"' + (n === +x.copies ? " selected" : "") + ">" + n.toLocaleString(LOC) + "</option>"; }).join("") + "</select></label>" : "";
-      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">Alle Seiten ansehen</button>' : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
+      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
         (x.fileId ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>") +
-        (x.draft ? '<button type="button" class="ps-link" data-act="cartedit:' + esc(x.id) + '">Gestaltung ändern</button> ' : x.fileId && !x.textile ? '<button type="button" class="ps-link" data-act="cartstudio:' + esc(x.id) + '">Im Studio bearbeiten</button> ' : "") +
+        (x.textile && x.fileId && !x.draft ? '<button type="button" class="ps-link" data-act="carttex:' + esc(x.id) + '">Im Shirt-Designer öffnen</button> ' : "") + (x.draft ? '<button type="button" class="ps-link" data-act="cartedit:' + esc(x.id) + '">Gestaltung ändern</button> ' : x.fileId && !x.textile ? '<button type="button" class="ps-link" data-act="cartstudio:' + esc(x.id) + '">Im Studio bearbeiten</button> ' : "") +
         (x.needFile ? '<button type="button" class="ps-btn primary ps-ci-up" data-act="cartup:' + esc(x.id) + '">Druckdatei hochladen</button> ' : "") +
         ((x.fileId || x.noFile || x.needFile) && !x.textile && !x.draft ? '<button type="button" class="ps-link" data-act="cartcfg:' + esc(x.id) + '">Ausführung ändern</button> ' : "") +
         '<button type="button" class="ps-link" data-act="cartdel:' + esc(x.id) + '" aria-label="' + esc(x.title) + ' entfernen">Entfernen</button></div></li>';
@@ -2642,7 +2643,7 @@
       S.step = 3; S.file = null; render(); loadPrice(); setTimeout(openTexDesigner, 300); toast("Produkt gewechselt – deine Gestaltung ist übernommen");
     });
   }
-  function texGarm() { var k = (S.prod.title || "").toLowerCase(); return /schürze|caps?\b|kappe|mütze|beanie|decke|weste|vest\b|socke|handtuch|tasche|beutel/.test(k) ? "other" /* kein Oberteil: neutrale Ansicht nur mit Druckfläche statt T-Shirt-Foto (Komplett-Check 23.11.2026) */ : /zip|reißverschluss|jacke/.test(k) ? "zip" : /hoodie|kapuz/.test(k) ? "hoodie" : /polo/.test(k) ? "polo" : /sweat|pullover/.test(k) ? "sweat" : /jacke/.test(k) ? "jacke" : "tee"; }
+  function texGarm(t) { var k = String(t != null ? t : S.prod.title || "").toLowerCase(); return /schürze|caps?\b|kappe|mütze|beanie|decke|weste|vest\b|socke|handtuch|tasche|beutel/.test(k) ? "other" /* kein Oberteil: neutrale Ansicht nur mit Druckfläche statt T-Shirt-Foto (Komplett-Check 23.11.2026) */ : /zip|reißverschluss|jacke/.test(k) ? "zip" : /hoodie|kapuz/.test(k) ? "hoodie" : /polo/.test(k) ? "polo" : /sweat|pullover/.test(k) ? "sweat" : /jacke/.test(k) ? "jacke" : "tee"; }
   /* Shirt-Vorschau für hochgeladene Logos (Profi-Datencheck, Warenkorb-Links, Logo ohne Designer): Logo-PDF je Position rendern und auf das eingefärbte
      Kleidungsstück setzen – vorher gab es nur im Designer eine Vorschau, im Warenkorb stand das Herstellerfoto in falscher Farbe (Simon 02.12.2026) */
   var TXPV = {};
@@ -2655,6 +2656,34 @@
     Promise.all([loadDesigner(), pdfImgs(fileUrl(f), { pages: pos.length, transparent: true, px: 900 })]).then(function (r) {
       return r[0].texMock ? r[0].texMock({ pages: pos.map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), color: c.hex, kind: texGarm() }, r[1], 480) : null;
     }).then(function (l) { TXPV[key] = l || 0; done(l); }).catch(function () { TXPV[key] = 0; });
+  }
+  /* Warenkorb: Shirt-Vorschau je Position und Logos für den Designer aus der Logo-PDF einer Position (Simon 02.12.2026: „sehe nirgends das Mockup
+     oder einen Link zum Designer im Warenkorb“) – funktioniert auch für Warenkorb-Links, die ohne Vorschau angelegt wurden */
+  var TXIT = {};
+  function texItem(x) {
+    var k = x.fileId + "|" + JSON.stringify(x.sel || {}) + "|" + ((x.textile && x.textile.positions) || []).join(",");
+    if (!TXIT[k]) TXIT[k] = api("/print/api/product?key=" + encodeURIComponent(x.product), null, "GET").then(function (j) {
+      var pp = (j && (j.product || j)) || {}, want = (x.textile && x.textile.positions) || [], pos = (pp.positions || []).filter(function (q) { return want.indexOf(q.slug) > -1; });
+      var pr = (pp.props || []).filter(function (q) { return /^color/.test(q.slug); })[0], o = pr && pr.options.filter(function (q) { return q.slug === (x.sel || {})[pr.slug]; })[0];
+      if (!pos.length) throw new Error("Positionen fehlen");
+      return { pos: pos, tex: { pages: pos.map(function (q) { return { slug: q.slug, title: q.title, area: q.area }; }), color: (o && colHex(o)) || "#ffffff", kind: texGarm(pp.title || x.title) }, url: "/print/api/file/" + encodeURIComponent(x.fileId) + "?t=" + encodeURIComponent(x.fileToken) + "&pdf=1" };
+    }).catch(function (e) { delete TXIT[k]; throw e; });
+    return TXIT[k];
+  }
+  function texItemMock(x, px) {
+    return texItem(x).then(function (t) { return Promise.all([loadDesigner(), pdfImgs(t.url, { pages: t.pos.length, transparent: true, px: px > 600 ? 1600 : 900 })]).then(function (r) {
+      return r[0].texMock(t.tex, r[1], px).then(function (l) { return l.map(function (img, i) { return { img: img, label: t.pos[i].title }; }); }); }); });
+  }
+  function cartThumbFix() {   // Textil ohne Vorschau (ältere Positionen, Warenkorb-Links): eingefärbtes Shirt mit Logo nachrüsten
+    (S.cart || []).forEach(function (x) { if (!x.textile || !x.fileId || x.preview || x.pvTry) return; x.pvTry = 1;
+      texItemMock(x, 360).then(function (l) { var u = l[0] && l[0].img; if (u && u.length < 90000) { x.preview = u; delete x.pvTry; cartSave(); if (S.step === 4) render(); } }).catch(function () {}); });
+  }
+  function cartTexDesigner(x) {   // Position im Shirt-Designer öffnen: Logos je Position (Seite der Logo-PDF in Druckflächengröße) landen 1:1 im Designer
+    toast("Shirt-Designer wird geladen …");
+    texItem(x).then(function (t) { return pdfImgs(t.url, { pages: t.pos.length, transparent: true, px: 2400 }).then(function (imgs) {
+      cartStudio(x); var wait = 0, go = function () { if (!S.prod || S.prod.key !== x.product || !S.textile) { if (wait++ < 60) return setTimeout(go, 100); return; }
+        S.textile = JSON.parse(JSON.stringify(x.textile)); S.logos = {}; render(); var im = {}; t.pos.forEach(function (q, i) { if (imgs[i]) im[q.slug] = imgs[i]; }); openTexDesigner(im); };
+      setTimeout(go, 150); }); }).catch(function () { toast("Shirt-Designer konnte nicht geöffnet werden", true); });
   }
   function openTexDesigner(images) {
     var pos = logoPositions(); if (!pos.length) { toast("Bitte zuerst eine Druckposition wählen", true); return; }
@@ -3173,7 +3202,8 @@
     document.addEventListener("keydown", key);
     ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".ps-pv-x")) return close(); if (e.target.closest(".ps-pv-prev")) return show(cur - 1); if (e.target.closest(".ps-pv-next")) return show(cur + 1); var t = e.target.closest("[data-pvn]"); if (t) show(+t.getAttribute("data-pvn")); });
     var sx = null; ov.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true }); ov.addEventListener("touchend", function (e) { if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); });
-    Promise.all(src.map(function (s2) { return pdfImgs(pvize(s2.url), { pages: 60, px: Math.min(1400, Math.round(window.innerWidth * (window.devicePixelRatio || 1))) }).then(function (l) { return l.map(function (img, i) { return { img: img, n: i + 1, of: l.length, label: s2.label }; }); }); }))
+    (x.textile ? texItemMock(x, Math.min(1100, Math.round(window.innerWidth * (window.devicePixelRatio || 1)))).then(function (l) { return [l.map(function (p, i) { return { img: p.img, n: i + 1, of: l.length, label: p.label }; })]; })
+      : Promise.all(src.map(function (s2) { return pdfImgs(pvize(s2.url), { pages: 60, px: Math.min(1400, Math.round(window.innerWidth * (window.devicePixelRatio || 1))) }).then(function (l) { return l.map(function (img, i) { return { img: img, n: i + 1, of: l.length, label: s2.label }; }); }); })))
       .then(function (ll) { pages = [].concat.apply([], ll); if (!ov.isConnected) return;
         ov.querySelector(".ps-pv-st").outerHTML = '<div class="ps-pv-main"><button type="button" class="ps-pv-nav ps-pv-prev" aria-label="Vorherige Seite">‹</button><figure><img class="ps-pv-img" alt=""><figcaption class="ps-pv-c"></figcaption></figure><button type="button" class="ps-pv-nav ps-pv-next" aria-label="Nächste Seite">›</button></div>' +
           (pages.length > 1 ? '<div class="ps-pv-th">' + pages.map(function (p, i) { return '<button type="button" data-pvn="' + i + '" aria-label="Seite ' + (i + 1) + '"><img src="' + p.img + '" alt=""><span>' + (i + 1) + "</span></button>"; }).join("") + "</div>" : "") +
@@ -3596,6 +3626,7 @@
       S.cartEdit = ""; S.file = null; S.previews = null; S.mode = ""; go(4); return; }
     if (k === "cartedit") { var ce = S.cart.filter(function (x) { return x.id === v; })[0]; if (!ce || !ce.draft) return; S.cartEdit = ce.id; loadDraft(ce.draft.id, ce.draft.t, ce); return; }
     if (k === "cpages") { pagesView(v); return; }
+    if (k === "carttex") { var ct0 = S.cart.filter(function (x) { return x.id === v; })[0]; if (ct0 && ct0.fileId) cartTexDesigner(ct0); return; }
     if (k === "cartday") { cartDay(v); return; }
     if (k === "svcdel") { var sx = S.cart.filter(function (x) { return x.id === v; })[0]; if (sx) { sx.check = "self"; if (S.check !== "self" && S.cart.every(function (x) { return x.check; })) {} cartSave(true); render(); toast("Datencheck-Leistung entfernt"); } return; }
     if (k === "pgmove") { var pm = v.split("|"); movePage(+pm[0], +pm[0] + (+pm[1])); return; }
