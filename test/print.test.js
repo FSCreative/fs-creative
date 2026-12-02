@@ -1303,6 +1303,14 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.throws(() => PST.validShipTo({ firstName: "A", lastName: "B", street: "Rue Exemple 5", zip: "69001", city: "Lyon", country: "FR" }, atC), /Frankreich/);
     assert.throws(() => PST.validShipTo({ firstName: "A", lastName: "B", street: "Dorfstraße 1", zip: "6700", city: "Bludenz", country: "AT" }, c), /Lieferland/);
     assert.ok(PST.validShipTo({ firstName: "A", lastName: "B", street: "Rue Autre 9", zip: "75001", city: "Paris", country: "FR" }, c));
+    // keine Elektro-/Batterieprodukte nach Frankreich (REP), Fächer/Abdeckungen/Leder bleiben erlaubt
+    assert.ok(PST.frEee({ key: "powerbank-solar", title: "Solar powerbank" }, { sel: {} }));
+    assert.ok(PST.frEee({ key: "led-frames", title: "LED Rahmen" }, { sel: {} }));
+    assert.ok(PST.frEee({ key: "display-cube", title: "Würfel Display" }, { sel: { lighting: "with_led" } }));
+    assert.ok(!PST.frEee({ key: "display-cube", title: "Würfel Display" }, { sel: { lighting: "no_led" } }));
+    assert.ok(!PST.frEee({ key: "fan", title: "Bambusfächer" }, { sel: {} }));
+    assert.ok(!PST.frEee({ key: "skydancer-blower-cover", title: "Sky Dancer Ventilatorabdeckung" }, { sel: {} }));
+    assert.ok(!PST.frEee({ key: "recycled-leather-notebook", title: "Notizbücher aus recyceltem Leder" }, { sel: {} }));
   });
   await t("Mehrere Motive: Stückzahlen je Motiv, PDFs zusammengeführt, variants + Seitenzuordnung", async () => {
     const base = { customer: Object.assign({}, cust, { email: "motive@example.com" }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true, check: "pro" };
