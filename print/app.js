@@ -1312,6 +1312,7 @@
   function shipNote() { return FRS ? "Livraison en France incluse" : isFR() ? "inkl. Versand nach Frankreich" : "inkl. Versand innerhalb Österreichs"; }
   function taxNote(p, co) { if (p && p.taxCase === "fr_autoliq") return FRS ? "HT – Autoliquidation : TVA due par le preneur (art. 283-1 du CGI)" : "netto, ohne USt (Autoliquidation – die TVA schuldet ihr in Frankreich)"; return co ? "netto zzgl. " + p.rate + " % USt" + (p.rate ? " (" + eur(p.gross) + " brutto)" : "") : "inkl. " + p.rate + " % USt"; }
   function whoHtml() {
+    if (FRS) return "";   // FR-Shop: nur Firmen, Land fest Frankreich – kein Umschalter Privat/Firma, keine Länderwahl
     return '<div class="ps-pwho"><div class="ps-seg" role="group" aria-label="Preise anzeigen für"><button type="button" data-ctype="private" aria-pressed="' + (S.ctype === "private") + '">Privat</button><button type="button" data-ctype="company" aria-pressed="' + (S.ctype === "company") + '">Firma</button></div>' +
       (S.cat.countries.length > 1 ? '<select class="ps-sel" data-country aria-label="Lieferland">' + S.cat.countries.map(function (c) { return '<option value="' + c.code + '"' + ((S.customer.country || "AT") === c.code ? " selected" : "") + ">Lieferung nach " + esc(c.name) + "</option>"; }).join("") + "</select>" : "") + "</div>";
   }
