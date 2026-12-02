@@ -586,6 +586,10 @@ else {
     assert.ok(!rr.zm.some(x => x.doc === frInv), "nicht in der ZM"); near(kz(rr, "017"), 0, "nicht in KZ 017"); assert.ok(rr.zm.some(x => x.doc === frIgl), "0-%-Rechnung ohne Hinweis bleibt wie bisher ZM"); });
   t("Frankreich: TVA auf Print.com-Rechnung ab 12/2026 = ausländische USt (Erstattung), keine KZ-060-Vorsteuer", () => {
     assert.ok(rr.other.fx.some(x => x.doc === pcFr), "in fx"); assert.ok(!rr.other.fx.some(x => x.doc === pcOld), "alte Belege bleiben wie gebucht"); });
+  t("Frankreich: Vorsteuer-Erstattung der DGFiP (Einnahme 0 %) ist kein Umsatz – nicht in KZ 000, nicht zu prüfen", () => {
+    const ref = vou({ net: 80, tax: 0, rate: 0, cd: "D", date: "2027-03-10", supplier: "DGFiP – Service des impôts des entreprises étrangères", desc: "Vorsteuer-Erstattung Frankreich – Remboursement TVA", taxRule: "" });
+    const r3 = S.computeUva({ invoices: [], vouchers: [ref], creditNotes: [] }, st0(), Q(2027, 1));
+    near(kz(r3, "000"), 0, "nicht in KZ 000"); assert.ok(!r3.review.some(x => x.doc === ref), "nicht in „bitte prüfen“"); });
 }
 
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}

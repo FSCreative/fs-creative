@@ -22,7 +22,7 @@ F.steuerLoad=function(){ if(!ST&&!loading) load(false); };
 /* Abschreibung je Monat und IDs der Anlage-Belege (für Übersicht/Diagramm: Kauf nicht als Aufwand, dafür AfA) */
 F.afaByMonth=function(year){ return ST&&ST.data?S.afaByMonth(ST.data,ST,year):null; };
 F.assetDocIds=function(){ var o={}; if(ST&&ST.docs) Object.keys(ST.docs).forEach(function(k){ var c=ST.docs[k]; if(c&&c.asset) o[k]=c.ahk>0?+c.ahk:true; /* Schlüssel wie FSC_STEUER.docKey (Belege der eigenen Buchhaltung: „v“ + ID) */ }); return o; };
-var KEYS=["settings","mapping","uva","jab","docs","uvaManual","jabInput","trips","fon","vies","ruleMap","supMap","hintOk","u1"];
+var KEYS=["settings","mapping","uva","jab","docs","uvaManual","jabInput","trips","fon","vies","ruleMap","supMap","hintOk","u1","vst"];
 function apply(j){ if(j) KEYS.forEach(function(k){ if(j[k]!==undefined) ST[k]=j[k]; }); }
 function post(body,msg){ return F.api("/admin/api/steuer",{body:body}).then(function(j){ if(j&&j.ok){ apply(j); if(msg) F.toast(msg); F.render(); } else F.toast("Speichern fehlgeschlagen: "+((j&&j.error)||""),true); return j; }); }
 var r2=S.r2;
@@ -673,7 +673,7 @@ function faStart(){
   var q='<div class="fx-qs">'+rows.map(function(x){ return '<button type="button" class="fx-q '+x.st+'" data-act="stgo:uva:'+x.p.key+'"><span class="fx-qt"><b>'+esc(faShort(x.p))+'</b><em>'+stTxt[x.st]+'</em></span><b class="num fx-qz">'+(x.done?eur(x.filed||0):x.now!=null?eur(x.now):"–")+'</b>'+
       '<span class="fx-qm">'+(x.done?(x.d.paid?"bezahlt am "+faDe(x.d.paid.date||""):"zahlen bis "+faDe(x.due)):x.now!=null?"bisher · Frist "+faDe(x.due):"ab "+faDe(x.p.from))+'</span>'+(Math.abs(x.diff)>=0.5?'<span class="fx-qd" title="Unterschied zur Meldung – wird mit der U1 ausgeglichen">U1-Ausgleich '+(x.diff>0?"+":"")+eur(x.diff)+'</span>':'')+'</button>'; }).join("")+'</div>';
   var left=faSec("Post vom Finanzamt","Databox · Bescheide und Mitteilungen",faDbList(5),'<button type="button" class="fx-link" data-act="fatab:post">Alle</button>')+faSec("Übermittlungen","an FinanzOnline gesendet",faArchive(4),'<button type="button" class="fx-link" data-act="fatab:post">Verlauf</button>');
-  var right=faSec("Fristen","",faFristen(rows))+faSec("Zahlungen","ans Finanzamt laut Bank",faPays(6));
+  var right=faSec("Fristen","",faFristen(rows))+vstSec()+faSec("Zahlungen","ans Finanzamt laut Bank",faPays(6));
   return (hero||"")+tiles+faSec("Umsatzsteuer "+esc(y),esc(S.besteuerungTxt(ST,y))+(ST.settings.istAb&&ST.settings.istAb.slice(5)!=="01-01"?" ab "+faDe(ST.settings.istAb):""),q)+'<div class="fx-g"><div>'+left+'</div><div>'+right+'</div></div>';
 }
 function faDbList(n){ if(!ST.fonCfg||!ST.fonCfg.ready) return '<div class="fx-empty">'+esc((ST.fonCfg&&ST.fonCfg.fehlt)||"FinanzOnline ist nicht eingerichtet.")+'</div>';
@@ -686,11 +686,70 @@ function faArchive(n){ var A=((ST.fon&&ST.fon.archive)||[]).slice(0,n||999); if(
   return '<div class="fx-list">'+A.map(function(a){ var l=lab[a.status]||["",a.status]; return '<div class="fx-row"><span class="fx-ic '+l[0]+'">'+F.svg(l[0]==="ok"?"check":l[0]==="bad"?"alert":"clock")+'</span><span class="fx-rt"><b>'+esc((a.art==="U30"?"UVA":a.art==="U13"?"ZM":a.art==="U1"?"U1":"Jahreserklärung")+" "+(a.label||a.key||""))+'</b><small title="'+esc(a.msg||"")+'">'+esc(l[1])+(a.paket?" · Paket "+a.paket:"")+(a.msg&&l[0]==="bad"?" · "+String(a.msg).slice(0,90):"")+'</small></span><span class="fx-rr">'+faDe(String(a.at).slice(0,10))+(a.zahllast!=null?'<b class="num">'+eur(a.zahllast)+'</b>':'')+'</span></div>'; }).join("")+'</div>'; }
 function faFristen(rows){ var y=String(F.D.year), today=F.D.today, fr=[]; rows.forEach(function(x){ if(!x.done) fr.push([x.due,"UVA "+faShort(x.p),"melden und zahlen"]); });
   fr.push([String(+y+1)+"-06-30","Jahreserklärung "+y,"U1, E1 und E1a über FinanzOnline"]);
+  vstFristen().forEach(function(f){ fr.push(f); });
   fr=fr.filter(function(f){ return f[0]>=today; }).sort(function(a,b){ return a[0].localeCompare(b[0]); }).slice(0,4);
   return '<div class="fx-list">'+fr.map(function(f){ var dd=faDays(f[0]); return '<div class="fx-row'+(dd<=7?" soon":"")+'"><span class="fx-date"><b>'+f[0].slice(8,10)+'</b><i>'+new Date(f[0]+"T12:00:00").toLocaleDateString("de-AT",{month:"short"})+'</i></span><span class="fx-rt"><b>'+esc(f[1])+'</b><small>'+esc(f[2])+'</small></span><span class="fx-rr">'+(dd===0?"heute":"in "+dd+" T.")+'</span></div>'; }).join("")+'</div>'; }
 function faPays(n){ var pays=(ST.data.transactions||[]).filter(function(t){ return /finanzamt|\bFA [ÖO]sterreich|abgabenkonto|\bBMF\b|bundesministerium f(ü|ue)r finanzen/i.test((t.name||"")+" "+(t.purpose||"")); }).sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); }).slice(0,n||999);
   if(!pays.length) return '<div class="fx-empty">Keine Zahlung ans Finanzamt in den Bankumsätzen.</div>';
   return '<div class="fx-list">'+pays.map(function(t){ return '<div class="fx-row"><span class="fx-ic">'+F.svg("bank")+'</span><span class="fx-rt"><b>'+esc(t.name||"Finanzamt")+'</b><small>'+esc(String(t.purpose||"").slice(0,60)||"Überweisung")+'</small></span><span class="fx-rr">'+faDe(t.date)+'<b class="num '+(t.amount<0?"":"ok-t")+'">'+eur(t.amount)+'</b></span></div>'; }).join("")+'</div>'; }
+/* ---------- Vorsteuer-Erstattung Ausland (Simon 02.12.2026): Frankreich-Lieferungen über Print.com – TVA ist keine österr. Vorsteuer ----------
+   Quelle: Belege der Klasse „fx“ (steuer-calc) je Quartal; Print.com-Belege zählen als FR. Status je „FR-2026-Q4“ in steuer.json (op vst).
+   Antrag: FinanzOnline → Vorsteuererstattung (EU-Erstattungsverfahren), Quartal ab 400 €, Jahr/letztes Quartal ab 50 €, Frist 30.09. des Folgejahres. */
+var VST_FROM="2026-10-01", VST_TAX=/dgfip|drfip|finances publiques|tr[ée]sor public|non[- ]r[ée]sidents|impots\.gouv/i;
+function vstCc(d){ return /print\.?com/i.test(String(d.supplier||""))?"FR":(String(d.supplierCountry||"").toUpperCase()||"??"); }
+var VST_C=null;
+function vstData(){
+  if(!ST||!ST.data) return [];
+  var sig=(ST.data.fetchedAt||"")+"|"+JSON.stringify(ST.vst||{})+"|"+F.D.today; if(VST_C&&VST_C.sig===sig) return VST_C.rows;
+  var today=F.D.today, out={}, y1=+String(today).slice(0,4);
+  for(var y=2026;y<=y1;y++) for(var q=1;q<=4;q++){
+    var p={key:y+"-Q"+q,from:y+"-"+String(q*3-2).padStart(2,"0")+"-01",to:y+"-"+String(q*3).padStart(2,"0")+"-"+(q===1||q===4?"31":"30"),label:"Q"+q+" "+y};
+    if(p.to<VST_FROM||p.from>today) continue;
+    var r; try{ r=S.computeUva(ST.data,ST,p); }catch(e){ continue; }
+    ((r.other&&r.other.fx)||[]).forEach(function(x){ var cc=vstCc(x.doc), k=cc+"-"+p.key, o=out[k]=out[k]||{key:k,cc:cc,y:y,q:q,p:p,tax:0,base:0,docs:[]}; o.tax+=x.tax||0; o.base+=x.base||0; o.docs.push(x); });
+  }
+  var rows=Object.keys(out).sort().map(function(k){ var o=out[k]; o.tax=Math.round(o.tax*100)/100; o.base=Math.round(o.base*100)/100; o.st=(ST.vst||{})[k]||{}; o.deadline=(o.y+1)+"-09-30"; o.ended=o.p.to<today; return o; });
+  VST_C={sig:sig,rows:rows}; return rows;
+}
+var VST_LAND={FR:"Frankreich"};
+function vstFristen(){
+  var today=F.D.today, fr=[], byY={};
+  vstData().forEach(function(o){ if(o.st.filed||o.st.paid||!(o.tax>0)) return;
+    var b=byY[o.cc+o.y]=byY[o.cc+o.y]||{cc:o.cc,y:o.y,tax:0,dl:o.deadline}; b.tax+=o.tax;
+    if(o.ended&&o.tax>=400){ var m=+o.p.to.slice(5,7)+1, yy=+o.p.to.slice(0,4); if(m>12){ m=1; yy++; } var d=yy+"-"+String(m).padStart(2,"0")+"-10"; if(d<today) d=today;
+      fr.push([d,"Erstattungsantrag "+(VST_LAND[o.cc]||o.cc)+" "+o.p.label,eur(o.tax)+" ausländische USt – Quartalsantrag in FinanzOnline (ab 400 €)"]); } });
+  Object.keys(byY).forEach(function(k){ var b=byY[k]; if(b.tax>=50) fr.push([b.dl,"Vorsteuer-Erstattung "+(VST_LAND[b.cc]||b.cc)+" "+b.y,"letzte Frist · noch offen "+eur(Math.round(b.tax*100)/100)+" – FinanzOnline → Vorsteuererstattung"]); });
+  return fr;
+}
+function vstIn(){ return (ST&&ST.data&&ST.data.transactions||[]).filter(function(t){ return t.amount>0&&String(t.date||"")>=VST_FROM&&VST_TAX.test((t.name||"")+" "+(t.purpose||"")); }); }
+function vstSec(){
+  var rows=vstData(), ins=vstIn();
+  if(F.UI.vstRule===undefined){ F.UI.vstRule=null; F.api("/admin/api/fin/bankrules").then(function(j){ F.UI.vstRule=!!(j&&(j.rules||[]).some(function(r){ return /Vorsteuer-Erstattung Frankreich/.test(r.name||""); })); if(F.current==="finanzamt") F.render(); }).catch(function(){}); }
+  var body;
+  if(!rows.length) body='<div class="fx-empty">Noch keine ausländische Umsatzsteuer. Sobald Print.com für Frankreich-Lieferungen TVA verrechnet, erscheinen die Beträge hier je Quartal – mit Frist und Antragsliste.</div>';
+  else body='<div class="fx-list">'+rows.map(function(o){ var st=o.st, s2=st.paid?"erstattet am "+faDe(st.paid)+(st.paidAmount?" ("+eur(st.paidAmount)+")":""):st.filed?"beantragt am "+faDe(st.filed)+(st.ref?" · "+st.ref:"")+" · Erstattung offen":!o.ended?"Quartal läuft":o.tax>=400?"Quartalsantrag möglich · Frist "+faDe(o.deadline):"kommt in den Jahresantrag (ab 50 €) · Frist "+faDe(o.deadline);
+      var k=esc(o.key);
+      return '<div class="fx-row'+(!st.filed&&!st.paid&&o.ended&&faDays(o.deadline)<=60?" soon":"")+'"><span class="fx-ic'+(st.paid?" ok":"")+'">'+F.svg(st.paid?"check":st.filed?"clock":"alert")+'</span><span class="fx-rt"><b>'+esc((VST_LAND[o.cc]||o.cc)+" · "+o.p.label)+'</b><small>'+esc(s2)+' · '+o.docs.length+' Beleg'+(o.docs.length===1?"":"e")+'</small>'+
+        '<small><button type="button" class="fx-link" data-act="vstcsv:'+k+'">Liste (CSV)</button> · <button type="button" class="fx-link" data-act="stdocs:vst_'+k+'">Belege</button>'+
+        (st.paid?' · <button type="button" class="fx-link" data-act="vstset:'+k+':paid:0">zurücksetzen</button>':st.filed?' · <button type="button" class="fx-link" data-act="vstset:'+k+':paid:1">erstattet</button> · <button type="button" class="fx-link" data-act="vstset:'+k+':filed:0">nicht beantragt</button>':o.ended?' · <button type="button" class="fx-link" data-act="vstset:'+k+':filed:1">als beantragt markieren</button>':'')+'</small>'+
+        (F.UI.stOpen["vst_"+o.key]?docsList(o.docs,{noSelect:true}):'')+'</span><span class="fx-rr"><b class="num">'+eur(o.tax)+'</b></span></div>'; }).join("")+'</div>';
+  if(ins.length) body+='<div class="fx-list">'+ins.map(function(t){ return '<div class="fx-row"><span class="fx-ic ok">'+F.svg("bank")+'</span><span class="fx-rt"><b>Eingang vom französischen Fiskus</b><small>'+esc(String(t.purpose||t.name||"").slice(0,70))+'</small></span><span class="fx-rr">'+faDe(t.date)+'<b class="num ok-t">'+eur(t.amount)+'</b></span></div>'; }).join("")+'</div>';
+  if(F.UI.vstRule===false) body+='<div class="fx-empty">Bankregel fehlt: Erstattungen der DGFiP werden dann automatisch zur Prüfung vorgeschlagen (Beleg „Sonstige Erträge“, 0 %, kein Umsatz). <button type="button" class="fx-link" data-act="vstrule">Bankregel anlegen</button></div>';
+  return faSec("Vorsteuer-Erstattung Ausland","TVA Frankreich (Print.com) · Antrag über FinanzOnline, Frist 30.09. Folgejahr",body);
+}
+F.action("vstset",function(arg){ var a=String(arg).split(":"), key=a[0], f=a[1], on=a[2]==="1", patch={};
+  if(f==="filed"){ if(on){ var ref=window.prompt("Geschäftszahl/Referenz des Erstattungsantrags (optional):",""); if(ref===null) return; patch.filed=F.D.today; patch.ref=ref; } else patch.filed=false; }
+  if(f==="paid"){ if(on){ var o=vstData().find(function(x){ return x.key===key; }), am=window.prompt("Erstatteter Betrag in € (laut Bank):",o?String(o.tax).replace(".",","):""); if(am===null) return; patch.paid=F.D.today; patch.amount=num(am); } else patch.paid=false; }
+  VST_C=null; post({op:"vst",key:key,patch:patch},"Erstattung gespeichert"); });
+F.action("vstcsv",function(key){ var o=vstData().find(function(x){ return x.key===key; }); if(!o) return;
+  var dz=function(n){ return (Math.round((+n||0)*100)/100).toFixed(2).replace(".",","); }, q=function(v){ v=String(v==null?"":v); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  var L=[["Lfd. Nr.","Lieferant","UID Lieferant","Rechnungsdatum","Rechnungsnummer / Beschreibung","Bemessungsgrundlage (EUR)","Steuerbetrag (EUR)","Steuersatz","Art der Gegenstände"]];
+  o.docs.forEach(function(x,i){ var d=x.doc; L.push([i+1,d.supplier||"",d.supplierUid||"",faDe(d.date),d.nr||d.desc||"",dz(x.base),dz(x.tax),(x.rate||20)+" %","Drucksachen (Waren)"]); });
+  L.push(["","","","","Summe",dz(o.base),dz(o.tax),"",""]);
+  var csv="﻿"+L.map(function(r){ return r.map(q).join(";"); }).join("\r\n"), b=new Blob([csv],{type:"text/csv;charset=utf-8"}), a=document.createElement("a");
+  a.href=URL.createObjectURL(b); a.download="Vorsteuer-Erstattung_"+o.cc+"_"+o.y+"-Q"+o.q+".csv"; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },2000); });
+F.action("vstrule",function(){ F.api("/admin/api/fin/bankrules",{body:{op:"save",rule:{name:"Vorsteuer-Erstattung Frankreich (DGFiP)",active:true,cond:{dir:"in",name:"dgfip; drfip; finances publiques; tresor public; trésor public; non residents; non-résidents",purpose:"",min:"",max:"",account:""},act:{type:"beleg",category:"1",rate:0,desc:"Vorsteuer-Erstattung Frankreich",supplier:"DGFiP – Service des impôts des entreprises étrangères"}}}})
+  .then(function(j){ if(j&&j.ok){ F.UI.vstRule=true; F.toast("Bankregel angelegt – Erstattungen erscheinen künftig unter „Zur Prüfung“"); F.render(); } else F.toast("Bankregel: "+((j&&j.error)||"Fehler"),true); }); });
 /* ---------- Eigener Hauptmenüpunkt „Finanzamt“ (Simon 07.11.2026) ---------- */
 var FATABS=[["start","Übersicht"],["uva","Voranmeldung"],["u1","U1 · Jahr"],["jab","Jahreserklärung"],["anlagen","Anlagen"],["prognose","Prognose"],["post","Post & Verlauf"],["details","Steuer-Details"]];
 F.UI.faTab=F.UI.faTab||(F.ls&&F.ls("fsc_fa_tab"))||"start";

@@ -601,6 +601,26 @@ const mailVisible = m => { if (!m || !Array.isArray(m.messages) || !m.messages.s
 // Morgens (ab 7:30 Wiener Zeit, einmal pro Tag) Push an alle Geräte: was heute fällig bzw. überfällig ist (Aufträge + To-Dos)
 const DIGEST_FILE = path.join(DATA_DIR, "digest.json");
 let DIGEST_DAY = "";
+// Vorsteuer-Erstattung Ausland (Simon 02.12.2026, Frankreich): Mitteilung am 10. nach Quartalsende (Quartal ≥ 400 € offen) und im September vor der Frist 30.09.
+// (1., 15., 25. September) für noch nicht beantragte ausländische USt des Vorjahres. Daten wie im Cockpit: Klasse „fx“ je Quartal, Status in steuer.json (vst).
+async function vstPush(day) {
+  const m = +day.slice(5, 7), d = +day.slice(8, 10), y = +day.slice(0, 4);
+  const qEnd = d === 10 && [1, 4, 7, 10].includes(m), sep = m === 9 && [1, 15, 25].includes(d);
+  if (!qEnd && !sep) return;
+  const raw = await steuerRaw(false), st = readSteuer(), open = [];
+  for (let yy = 2026; yy <= y; yy++) for (let q = 1; q <= 4; q++) {
+    const from = yy + "-" + String(q * 3 - 2).padStart(2, "0") + "-01", to = yy + "-" + String(q * 3).padStart(2, "0") + "-" + (q === 1 || q === 4 ? "31" : "30");
+    if (to < "2026-10-01" || to >= day) continue;
+    const r = STEUER_CALC.computeUva(raw, st, { key: yy + "-Q" + q, from, to }), by = {};
+    ((r.other && r.other.fx) || []).forEach(x => { const cc = /print\.?com/i.test(String(x.doc.supplier || "")) ? "FR" : String(x.doc.supplierCountry || "").toUpperCase() || "??"; by[cc] = (by[cc] || 0) + (x.tax || 0); });
+    Object.keys(by).forEach(cc => { const k = cc + "-" + yy + "-Q" + q, e = (st.vst || {})[k] || {}; if (!e.filed && !e.paid && by[cc] > 0.004) open.push({ k, cc, y: yy, q, tax: Math.round(by[cc] * 100) / 100 }); });
+  }
+  const eurDe = n => n.toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  if (qEnd) { const pq = m === 1 ? 4 : (m - 1) / 3, py = m === 1 ? y - 1 : y, hit = open.filter(o => o.y === py && o.q === pq && o.tax >= 400);
+    if (hit.length) await PUSH.send("*", { title: "Vorsteuer-Erstattung: Antrag möglich", body: hit.map(o => o.cc + " Q" + o.q + " " + o.y + ": " + eurDe(o.tax)).join(" · ") + " – Quartalsantrag in FinanzOnline (Liste im Cockpit unter Finanzamt)", url: "/admin#finanzamt", tag: "vst-" + day }); }
+  if (sep) { const hit = open.filter(o => o.y === y - 1), sum = hit.reduce((a, o) => a + o.tax, 0);
+    if (hit.length && sum >= 50) await PUSH.send("*", { title: "Frist 30.09.: Vorsteuer-Erstattung " + (y - 1), body: "Noch nicht beantragt: " + eurDe(Math.round(sum * 100) / 100) + " (" + hit.map(o => o.cc + " Q" + o.q).join(", ") + ") – FinanzOnline → Vorsteuererstattung", url: "/admin#finanzamt", tag: "vst-" + day }); }
+}
 function dailyDigest() {
   if (!process.env.DATABASE_URL) return;
   const hm = new Intl.DateTimeFormat("de-AT", { timeZone: "Europe/Vienna", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()), day = viennaToday();
@@ -609,6 +629,7 @@ function dailyDigest() {
   let last = ""; try { last = JSON.parse(fs.readFileSync(DIGEST_FILE, "utf8")).day || ""; } catch (e) {}
   if (last === day) { DIGEST_DAY = day; return; }
   try { fs.writeFileSync(DIGEST_FILE, JSON.stringify({ day })); DIGEST_DAY = day; } catch (e) { return; }
+  vstPush(day).catch(e => console.error("Push-Vorsteuererstattung:", e.message));
   const A = auftraegeView(readAuftraege()), open = A.tasks.filter(t => t.status !== "erledigt" && t.due && t.due <= day), over = open.filter(t => t.due < day);
   if (!open.length) return;
   const parts = [];
@@ -3640,7 +3661,7 @@ function readSteuer() {
   if (o.settings.besteuerung !== "ist" && o.settings.besteuerung !== "soll") { o.settings.besteuerung = "ist"; o.settings.istAb = "2026-01-01"; }
   if (o.settings.besteuerung === "ist" && !/^\d{4}-\d{2}-\d{2}$/.test(o.settings.istAb || "")) o.settings.istAb = "2026-01-01";
   o.mapping = o.mapping || {}; o.uva = o.uva || {}; o.jab = o.jab || {}; o.docs = o.docs || {}; o.hintOk = o.hintOk || {};   // hintOk: Lieferanten, deren Hinweis (ausländische USt) gelesen ist
-  o.uvaManual = o.uvaManual || {}; o.jabInput = o.jabInput || {}; o.trips = o.trips || {}; o.ruleMap = o.ruleMap || {}; o.supMap = o.supMap || {}; o.u1 = o.u1 || {};
+  o.uvaManual = o.uvaManual || {}; o.vst = o.vst || {}; o.jabInput = o.jabInput || {}; o.trips = o.trips || {}; o.ruleMap = o.ruleMap || {}; o.supMap = o.supMap || {}; o.u1 = o.u1 || {};
   o.fon = Object.assign({ nextPaket: 1, archive: [] }, o.fon || {});
   // Einmalig: UVA Q1 + Q2 2026 sind laut Simon abgegeben und bezahlt (Datum unbekannt) – nicht festschreiben (Kfz-VSt-Korrektur mit Steuerberater offen)
   if (!o.migr || !o.migr.uva2026h1) { o.migr = Object.assign({}, o.migr, { uva2026h1: new Date().toISOString() });
@@ -3650,7 +3671,7 @@ function readSteuer() {
 }
 function writeSteuer(o) { try { fs.writeFileSync(STEUER_FILE, JSON.stringify(o)); return true; } catch (e) { return false; } }
 // Für den Browser: Archiv ohne XML (das gibt es einzeln)
-function steuerPublic(o) { return { vies: o.vies || {}, settings: o.settings, mapping: o.mapping, uva: o.uva, jab: o.jab, docs: o.docs, ruleMap: o.ruleMap, supMap: o.supMap, hintOk: o.hintOk, u1: o.u1, uvaManual: o.uvaManual, jabInput: o.jabInput, trips: o.trips, fon: { archive: (o.fon.archive || []).map(a => Object.assign({}, a, { xml: undefined })) } }; }
+function steuerPublic(o) { return { vies: o.vies || {}, settings: o.settings, mapping: o.mapping, uva: o.uva, jab: o.jab, docs: o.docs, ruleMap: o.ruleMap, supMap: o.supMap, hintOk: o.hintOk, u1: o.u1, uvaManual: o.uvaManual, vst: o.vst || {}, jabInput: o.jabInput, trips: o.trips, fon: { archive: (o.fon.archive || []).map(a => Object.assign({}, a, { xml: undefined })) } }; }
 // Alle Seiten laden; doppelte Objekte (z. B. wenn offset ignoriert wird) werden entfernt und gezählt
 async function sevAll(pathq, query, max, stats) {
   const out = []; const seen = new Set(); const lim = 1000; let dupes = 0;
@@ -3826,6 +3847,15 @@ function steuerOp(pl) {
   else if (op === "done" && /^(uva|jab|u1)$/.test(pl.kind) && key) { o[pl.kind][key] = Object.assign({}, o[pl.kind][key] || {}, { doneAt: new Date().toISOString(), summary: pl.summary && typeof pl.summary === "object" ? steuerSummary(pl.summary) : null, note: String(pl.note || "").slice(0, 500) }); }
   else if (op === "undone" && /^(uva|jab|u1)$/.test(pl.kind) && key) { const k0 = o[pl.kind][key] || {}; delete o[pl.kind][key]; if (k0.locked || k0.paid) o[pl.kind][key] = { locked: k0.locked, paid: k0.paid }; }   // Festschreibung/Zahlung bleiben
   else if (op === "uvapaid" && key) { const e = o.uva[key] = o.uva[key] || {}; e.paid = pl.paid === false ? undefined : Object.assign({ manual: true, date: /^\d{4}-\d{2}-\d{2}$/.test(pl.date || "") ? pl.date : null }, n2(pl.amount) ? { amount: n2(pl.amount) } : {}); }
+  // Vorsteuer-Erstattung Ausland (Simon 02.12.2026, Frankreich): Status je Land/Quartal „FR-2026-Q4“ – beantragt (Datum, Geschäftszahl) / erstattet (Datum, Betrag)
+  else if (op === "vst" && /^[A-Z]{2}-\d{4}-Q[1-4]$/.test(String(pl.key || ""))) {
+    const k = String(pl.key), P = pl.patch || {}, e = Object.assign({}, o.vst[k] || {}), dt = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null;
+    if ("filed" in P) { if (P.filed === false) { delete e.filed; delete e.ref; } else e.filed = dt(P.filed) || new Date().toISOString().slice(0, 10); }
+    if ("ref" in P) e.ref = String(P.ref || "").slice(0, 60);
+    if ("paid" in P) { if (P.paid === false) { delete e.paid; delete e.paidAmount; } else { e.paid = dt(P.paid) || new Date().toISOString().slice(0, 10); if (n2(P.amount)) e.paidAmount = n2(P.amount); } }
+    if ("note" in P) e.note = String(P.note || "").slice(0, 300);
+    if (Object.keys(e).length) o.vst[k] = e; else delete o.vst[k];
+  }
   else throw new Error("bad_op");
   if (!writeSteuer(o)) throw new Error("save_failed");
   return o;

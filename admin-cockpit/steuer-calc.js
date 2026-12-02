@@ -249,6 +249,8 @@ function outWhy(doc,line,st){
   if(!(line.rate>0)&&(doc.type==="MA"||(doc.cd==="D"&&/mahngeb(ü|ue)hr|mahnspesen|verzugszins|schadenersatz/i.test(String(doc.desc||"")+" "+String(line.cat||""))))) return {c:"sonst",why:"Mahngebühr/Verzugszinsen = Schadenersatz – nicht umsatzsteuerbar, nicht in UVA und ZM",sure:true};
   // Gutschrift von Zahlungsgebühren (z. B. Mollie-Monatsrechnung): Minderung einer Ausgabe, keine eigene Leistung → nicht umsatzsteuerbar
   if(!(line.rate>0)&&doc.cd==="D"&&/geb(ü|ue)hrengutschrift/i.test(String(doc.desc||""))) return {c:"sonst",why:"Gutschrift von Zahlungsgebühren – keine eigene Leistung, nicht umsatzsteuerbar",sure:true};
+  // Vorsteuer-Erstattung aus dem Ausland (z. B. TVA Frankreich über FinanzOnline/DGFiP): Rückzahlung einer Steuer, kein Umsatz – nicht in UVA und ZM
+  if(!(line.rate>0)&&doc.cd==="D"&&/vorsteuer-?erstattung|remboursement (de )?tva|dgfip/i.test(String(doc.desc||"")+" "+String(doc.supplier||doc.contact||""))) return {c:"sonst",why:"Vorsteuer-Erstattung aus dem Ausland – Rückzahlung einer Steuer, kein Umsatz (nicht in UVA und ZM)",sure:true};
   var lief=RX_LIEF.test(t), drei=RX_DREI.test(t), rc=RX_RC.test(t), igK=drei?"zmd":(lief?"017":"zm"), igT=drei?"Dreiecksgeschäft":(lief?"ig. Lieferung":"ig. sonstige Leistung");
   var land=cc?" (Kunde "+cc+(oi.ccSrc?" laut "+oi.ccSrc:"")+(hasUid?", UID "+oi.uid+(oi.uidSrc!=="Kontakt"?" aus "+oi.uidSrc:""):", keine UID")+")":"";
   if(!(line.rate>0)&&cc!=="AT"&&RX_AUTOLIQ.test(t)) return {c:"ns",why:"Lieferung mit Steuerschuld des Kunden im Bestimmungsland (Autoliquidation, art. 283-1 CGI) – in Österreich nicht steuerbar, nicht in KZ 000 und nicht in der ZM"+land,sure:true};
