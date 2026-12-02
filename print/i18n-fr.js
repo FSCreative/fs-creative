@@ -9,6 +9,7 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Größen:": "Tailles :",
 "Vorschau ansehen": "Voir l'aperçu",
 "Im Shirt-Designer öffnen": "Ouvrir dans le designer textile",
 "Shirt-Designer konnte nicht geöffnet werden": "Le designer textile n'a pas pu être ouvert",
