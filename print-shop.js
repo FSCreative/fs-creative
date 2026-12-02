@@ -1397,7 +1397,11 @@ module.exports = function (D) {
     return v;
   }
   // Mitbewerber in der Quellenangabe eines Preisankers – ab zwei Quellen ist der Anker der günstigste Marktpreis
-  const ANC_SRC = [/druck\.at/i, /flyeralarm/i, /saxoprint/i, /onlineprinters/i, /bannerstop/i];
+  const ANC_SRC = [/druck\.at/i, /flyeralarm/i, /saxoprint/i, /onlineprinters/i, /bannerstop/i, /exaprint/i, /pixartprinting/i, /helloprint/i, /printoclock/i];
+  // Frankreich (Simon 02.12.2026): eigene Mitbewerber-Anker aus print-anchors-fr.json (Exaprint, Pixartprinting, Helloprint, Saxoprint FR …) –
+  // tiers dort = FR-Nettopreis × 1,2 („brutto-äquivalent“), damit dieselbe Anker-Logik (/1,2) gilt. FR-Einträge zuerst, ohne FR-Eintrag gilt der AT-Anker.
+  let ANC_FR = null;
+  const ancFr = () => { if (ANC_FR) return ANC_FR; try { const f = JSON.parse(fs.readFileSync(path.join(__dirname, "print-anchors-fr.json"), "utf8")); ANC_FR = (f && f.anchors) || {}; } catch (e) { if (e.code !== "ENOENT") log("Preisanker FR:", e.message); ANC_FR = {}; } return ANC_FR; };
   const PM_DE = { digital: "Digitaldruck", offset: "Offsetdruck", inkjet: "Inkjet-Digitaldruck", digital_uv: "UV-Digitaldruck", screen_printing: "Siebdruck", sublimation: "Sublimationsdruck", hybrid: "Hybriddruck" };
   /* weitere Verfahren nur für die Anzeige (eigene Liste, damit PM_DE an anderen Stellen unverändert bleibt) */
   const PM_MORE = { lfp_latex: "Latex-Großformatdruck", lfp_latex_160: "Latex-Großformatdruck (bis 1,6 m Breite)", lfp_latex_320: "Latex-Großformatdruck (bis 3,2 m Breite)", lfp_solvent: "Solvent-Großformatdruck", lfp_dye_sublimation: "Sublimationsdruck (Großformat)",
@@ -1419,7 +1423,7 @@ module.exports = function (D) {
     const tax0 = taxFor(country, cust), fee = payFee(), floorOf = b => ((b.product + b.shipping) * (1 + (gmUp != null ? gmUp : s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
     // Preisanker: passender Mitbewerberpreis (brutto, AT) für diese Ausführung → knapp darunter; zwischen zwei Auflagen linear interpoliert
     let ancX = false, ancMulti = false;
-    const anc = (s.anchors || {})[prod.key], ancGross = (() => { if (!anc || !n.sel || (n.urgency && n.urgency !== "standard")) return 0;   // Textil: sig z. B. { druck: "transfer", positionen: "positions_front" }
+    const anc = country === "FR" && ancFr()[prod.key] ? ancFr()[prod.key].concat((s.anchors || {})[prod.key] || []) : (s.anchors || {})[prod.key], ancGross = (() => { if (!anc || !n.sel || (n.urgency && n.urgency !== "standard")) return 0;   // Textil: sig z. B. { druck: "transfer", positionen: "positions_front" }
       const hit = sel => anc.find(x => Object.keys(x.sig).every(k => String(sel[k]) === String(x.sig[k])));
       // Rückendruck = gleiche Fläche (28 × 40 cm) und Druckart wie „Vorne groß“: ohne eigenen Vergleichspreis gilt der von vorne (Simon 24.11.2026 – Rücken kostete sonst deutlich weniger als vorne bei gleichem Einkauf)
       const a = hit(n.sel) || (String(n.sel.positionen || "") === "positions_back" ? hit(Object.assign({}, n.sel, { positionen: "positions_front" })) : null); if (!a) return 0;
