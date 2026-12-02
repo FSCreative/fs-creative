@@ -53,6 +53,12 @@ function compsOf(cs, ctx, PDFName, PDFArray) {
   return 0;
 }
 
+// /Decode genau [1 0 1 0 …] (n Komponenten) = invertierte Werte
+function invDecode(a, n, PDFArray) {
+  if (!(a instanceof PDFArray) || a.size() !== 2 * n) return false;
+  for (let i = 0; i < 2 * n; i++) if (+String(a.get(i)) !== (i % 2 ? 0 : 1)) return false;
+  return true;
+}
 async function shrinkPdf(buf, opt) {
   const { PDFDocument, PDFName, PDFRawStream, PDFArray, PDFNumber, PDFDict } = require("pdf-lib");
   const o = Object.assign({ maxPx: MAX_PX, deadline: Date.now() + 120000 }, opt || {});
@@ -80,11 +86,18 @@ async function shrinkPdf(buf, opt) {
         }
         if (raw.length < W * H * n) { skipped++; continue; }
         px = boxScale(raw, W, H, n, w, h);
-      } else if (f === "/DCTDecode" && (n === 1 || n === 3 || n === 4) && !d.get(N("Decode"))) {
-        const im = jpegDecode(Buffer.from(obj.contents), { raw: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 400 });
+      } else if (f === "/DCTDecode" && (n === 1 || n === 3 || n === 4) && (!d.get(N("Decode")) || invDecode(ctx.lookup(d.get(N("Decode"))), n, PDFArray))) {
+        // /Decode [1 0 …] (z. B. CMYK-JPEG aus pdf-lib): Pixel in echte Werte umrechnen und /Decode entfernen
+        const keepInv = !!d.get(N("Decode"));
+        // Riesige JPEGs (Simon 02.12.2026: Roll-up 300 dpi, 245 MP – Vorschau kam nie): nur die DC-Werte (1/8 Auflösung) dekodieren, braucht einen Bruchteil des Speichers;
+        // reicht, solange 1/8 noch größer als die Vorschau ist. Progressive JPEGs gehen so nicht → normal dekodieren (wie bisher)
+        const dcOk = W * H > 30e6 && (W / 8) >= w && (H / 8) >= h; let im = null;
+        if (dcOk) { try { im = jpegDecode(Buffer.from(obj.contents), { raw: true, dcOnly: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 1000 }); } catch (e) { im = null; } }
+        if (!im) im = jpegDecode(Buffer.from(obj.contents), { raw: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 400 });
         if (im.components !== n) { skipped++; continue; }
         px = Buffer.from(im.data.buffer, im.data.byteOffset, im.data.length);
-        if (n === 4) { px = Buffer.from(px); for (let i = 0; i < px.length; i++) px[i] = 255 - px[i]; }   // Adobe-CMYK: jpeg-js liefert invertiert
+        if (n === 4 && !keepInv) { px = Buffer.from(px); for (let i = 0; i < px.length; i++) px[i] = 255 - px[i]; }   // Adobe-CMYK: jpeg-js liefert invertiert
+        if (keepInv) d.delete(N("Decode"));   // mit /Decode [1 0 …] liefert jpeg-js schon die echten Werte (geprüft am CMYK-Banner 02.12.2026) → so lassen, /Decode weg
       } else { skipped++; continue; }
       const data = zlib.deflateSync(px, { level: 6 });
       d.set(N("Width"), PDFNumber.of(w)); d.set(N("Height"), PDFNumber.of(h)); d.set(N("Filter"), N("FlateDecode")); d.delete(N("DecodeParms")); d.set(N("Length"), PDFNumber.of(data.length));

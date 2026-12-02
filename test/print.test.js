@@ -1312,6 +1312,17 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.ok(!PST.frEee({ key: "skydancer-blower-cover", title: "Sky Dancer Ventilatorabdeckung" }, { sel: {} }));
     assert.ok(!PST.frEee({ key: "recycled-leather-notebook", title: "Notizbücher aus recyceltem Leder" }, { sel: {} }));
   });
+  await t("Vorschau riesiger JPEGs: DC-only-Dekodierung (1/8) entspricht der vollen Dekodierung (RGB + CMYK)", async () => {
+    // Simon 02.12.2026: Roll-up 300 dpi (245 MP) – die Vorschau-PDF scheiterte am Speicher; DC-only braucht je Block nur einen Wert
+    const dec = require(path.join(ROOT, "vendor", "jpeg-js", "decoder.js"));
+    for (const f of ["verlauf-rgb", "verlauf-cmyk"]) {
+      const b = fs.readFileSync(path.join(ROOT, "test", "fixtures", f + ".jpg"));
+      const a = dec(b, { raw: true, outW: 80, outH: 40 }), d = dec(b, { raw: true, dcOnly: true, outW: 80, outH: 40 });
+      assert.strictEqual(a.data.length, d.data.length, f);
+      let sum = 0; for (let i = 0; i < a.data.length; i++) sum += Math.abs(a.data[i] - d.data[i]);
+      assert.ok(sum / a.data.length < 6, f + ": mittlere Abweichung " + (sum / a.data.length).toFixed(2));
+    }
+  });
   await t("Mehrere Motive: Stückzahlen je Motiv, PDFs zusammengeführt, variants + Seitenzuordnung", async () => {
     const base = { customer: Object.assign({}, cust, { email: "motive@example.com" }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true, check: "pro" };
     const m1 = await upload(await pdfOf(91, 61, 2), "m1.pdf", BC), m2 = await upload(await pdfOf(91, 61, 2), "m2.pdf", BC);

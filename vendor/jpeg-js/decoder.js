@@ -259,6 +259,7 @@ var JpegImage = (function jpegImage() {
       var blockRow = mcuRow * component.v + row;
       var blockCol = mcuCol * component.h + col;
       // If the block is missing and we're in tolerant mode, just skip it.
+      if (component.dc) { dcPut(component, decode, blockRow, blockCol); return; }
       if (component.blocks[blockRow] === undefined && opts.tolerantDecoding)
         return;
       decode(component, component.blocks[blockRow][blockCol]);
@@ -266,10 +267,17 @@ var JpegImage = (function jpegImage() {
     function decodeBlock(component, decode, mcu) {
       var blockRow = (mcu / component.blocksPerLine) | 0;
       var blockCol = mcu % component.blocksPerLine;
+      if (component.dc) { dcPut(component, decode, blockRow, blockCol); return; }
       // If the block is missing and we're in tolerant mode, just skip it.
       if (component.blocks[blockRow] === undefined && opts.tolerantDecoding)
         return;
       decode(component, component.blocks[blockRow][blockCol]);
+    }
+    // FS Creative (02.12.2026): DC-only (1/8 Auflösung) für riesige Bilder in der Vorschau – ein gemeinsamer 64er-Puffer statt je Block (245 MP: ~15 MB statt ~4 GB)
+    var DCZ = new Int32Array(64);
+    function dcPut(component, decode, blockRow, blockCol) {
+      if (blockRow >= component.dcRows || blockCol >= component.dcCols) { if (opts.tolerantDecoding) { decode(component, DCZ); return; } }
+      decode(component, DCZ); component.dc[blockRow * component.dcCols + blockCol] = DCZ[0];
     }
 
     var componentsLength = components.length;
@@ -354,6 +362,13 @@ var JpegImage = (function jpegImage() {
     return offset - startOffset;
   }
 
+  function dcLines(component) {
+    var q0 = component.quantizationTable[0], lines = [], rows = component.blocksPerColumn, cols = component.blocksPerLine;
+    for (var y = 0; y < rows; y++) { var l = new Uint8Array(cols), o = y * component.dcCols;
+      for (var x = 0; x < cols; x++) { var v = (component.dc[o + x] * q0) / 8 + 128; l[x] = v < 0 ? 0 : v > 255 ? 255 : Math.round(v); }
+      lines.push(l); }
+    component.dc = null; return lines;
+  }
   function buildComponentData(frame, component) {
     var lines = [];
     var blocksPerLine = component.blocksPerLine;
@@ -575,6 +590,7 @@ var JpegImage = (function jpegImage() {
         offset += array.length;
         return array;
       }
+      var dcOnly = !!this.opts.dcOnly;
       function prepareComponents(frame) {
         // According to the JPEG standard, the sampling factor must be between 1 and 4
         // See https://github.com/libjpeg-turbo/libjpeg-turbo/blob/9abeff46d87bd201a952e276f3e4339556a403a3/libjpeg.txt#L1138-L1146
@@ -598,6 +614,13 @@ var JpegImage = (function jpegImage() {
             var blocksPerColumnForMcu = mcusPerColumn * component.v;
             var blocksToAllocate = blocksPerColumnForMcu * blocksPerLineForMcu;
             var blocks = [];
+            if (dcOnly) {
+              if (frame.progressive) throw new Error("dcOnly: progressive JPEG nicht unterstützt");
+              requestMemoryAllocation(blocksToAllocate * 4);
+              component.dc = new Int32Array(blocksToAllocate); component.dcRows = blocksPerColumnForMcu; component.dcCols = blocksPerLineForMcu;
+              component.blocksPerLine = blocksPerLine; component.blocksPerColumn = blocksPerColumn; component.blocks = [];
+              continue;
+            }
 
             // Each block is a Int32Array of length 64 (4 x 64 = 256 bytes)
             requestMemoryAllocation(blocksToAllocate * 256);
@@ -858,15 +881,15 @@ var JpegImage = (function jpegImage() {
         }
       }
 
-      this.width = frame.samplesPerLine;
-      this.height = frame.scanLines;
+      this.width = dcOnly ? Math.ceil(frame.samplesPerLine / 8) : frame.samplesPerLine;
+      this.height = dcOnly ? Math.ceil(frame.scanLines / 8) : frame.scanLines;
       this.jfif = jfif;
       this.adobe = adobe;
       this.components = [];
       for (var i = 0; i < frame.componentsOrder.length; i++) {
         var component = frame.components[frame.componentsOrder[i]];
         this.components.push({
-          lines: buildComponentData(frame, component),
+          lines: component.dc ? dcLines(component) : buildComponentData(frame, component),
           scaleX: component.h / frame.maxH,
           scaleY: component.v / frame.maxV
         });

@@ -2478,7 +2478,8 @@ module.exports = function (D) {
     return b; }
   /* Große PDFs (Simon 23.11.2026: Canva-PDF 66 MB lud im Studio ewig): leichte Vorschau-PDF am Server – Vektoren bleiben, große Bilder verkleinert (print-preview.js).
      Gedruckt wird immer das Original. Entsteht im Hintergrund nach dem Speichern, sonst beim ersten Abruf; passt die Prüfsumme nicht mehr, wird neu gebaut. */
-  const pvBig = m => !!(m && m.id && !pvOk(m) && !m.pvFail && +m.bytes > 5e6 && !/^(preview|src|proxy)$/.test(String(m.kind || "")) && !/^(jpg|png)$/.test(String(m.original || "")));
+  const PV_V = 2;   // Vorschau-Verfahren: 2 = DC-only für riesige JPEGs + CMYK mit /Decode (02.12.2026) – ältere Fehlschläge (pvFail true) einmal neu versuchen
+  const pvBig = m => !!(m && m.id && !pvOk(m) && !(m.pvFail === true ? false : +m.pvFail >= PV_V) && +m.bytes > 5e6 && !/^(preview|src|proxy)$/.test(String(m.kind || "")) && !/^(jpg|png)$/.test(String(m.original || "")));
   let PVQ = Promise.resolve(); const PVRUN = new Map();
   function bigPreview(m) {
     if (PVRUN.has(m.id)) return PVRUN.get(m.id);
@@ -2487,7 +2488,7 @@ module.exports = function (D) {
       if (pm && pm.sha === (m.sha256 || "")) { const hit = await store.fileData(pvId(m.id)).catch(() => null); if (hit) return hit; }
       const buf = await fileBufCached(m.id); if (!buf) return null;
       const r = await require("./print-preview.js").shrinkPdf(buf, { maxPx: 5e5, deadline: Date.now() + 90e3 }).catch(e => { log("Vorschau-PDF", m.id, e.message); return null; });
-      if (!r || r.pdf.length > buf.length * 0.8) { try { const fm = await store.fileMeta(m.id); if (fm) { fm.pvFail = true; await store.putFile(fm); } } catch (e) {} return null; }
+      if (!r || r.pdf.length > buf.length * 0.8) { try { const fm = await store.fileMeta(m.id); if (fm) { fm.pvFail = PV_V; await store.putFile(fm); } } catch (e) {} return null; }
       await store.putFile({ id: pvId(m.id), kind: "preview", of: m.id, sha: m.sha256 || "", createdAt: nowIso(), orderId: null, bytes: r.pdf.length }, r.pdf);
       return r.pdf;
     });
