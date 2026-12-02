@@ -3195,7 +3195,7 @@
     document.body.appendChild(ov); document.documentElement.classList.add("ps-noscroll");
     var pages = [], cur = 0, close = function () { document.removeEventListener("keydown", key); ov.remove(); document.documentElement.classList.remove("ps-noscroll"); if (back && back.focus) back.focus(); };
     var show = function (n) { if (!pages.length) return; cur = (n + pages.length) % pages.length; var p = pages[cur];
-      ov.querySelector(".ps-pv-img").src = p.img; ov.querySelector(".ps-pv-c").textContent = (p.label ? p.label + " · " : "") + "Seite " + p.n + " von " + p.of + (src.length > 1 ? "" : "");
+      ov.querySelector(".ps-pv-img").src = p.img; ov.querySelector(".ps-pv-c").textContent = (p.label ? p.label + (x.textile ? "" : " · ") : "") + (x.textile ? "" : "Seite " + p.n + " von " + p.of) + (src.length > 1 ? "" : "");
       [].forEach.call(ov.querySelectorAll(".ps-pv-th button"), function (b, i) { b.setAttribute("aria-current", String(i === cur)); if (i === cur && b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "center" }); });
       ov.querySelector(".ps-pv-prev").disabled = ov.querySelector(".ps-pv-next").disabled = pages.length < 2; };
     var key = function (e) { if (e.key === "Escape") close(); else if (e.key === "ArrowRight") show(cur + 1); else if (e.key === "ArrowLeft") show(cur - 1); };
@@ -3207,7 +3207,7 @@
       .then(function (ll) { pages = [].concat.apply([], ll); if (!ov.isConnected) return;
         ov.querySelector(".ps-pv-st").outerHTML = '<div class="ps-pv-main"><button type="button" class="ps-pv-nav ps-pv-prev" aria-label="Vorherige Seite">‹</button><figure><img class="ps-pv-img" alt=""><figcaption class="ps-pv-c"></figcaption></figure><button type="button" class="ps-pv-nav ps-pv-next" aria-label="Nächste Seite">›</button></div>' +
           (pages.length > 1 ? '<div class="ps-pv-th">' + pages.map(function (p, i) { return '<button type="button" data-pvn="' + i + '" aria-label="Seite ' + (i + 1) + '"><img src="' + p.img + '" alt=""><span>' + (i + 1) + "</span></button>"; }).join("") + "</div>" : "") +
-          '<p class="ps-pv-note">Gedruckt wird genau so – Rand mit Beschnitt kann in der Vorschau sichtbar sein.</p>';
+          '<p class="ps-pv-note">' + (x.textile ? "Nur Vorschau zur Visualisierung – Schnitt, Farbe und Lage des Drucks können am gelieferten Kleidungsstück abweichen. Gedruckt wird dein Logo in der gezeigten Größe." : "Gedruckt wird genau so – Rand mit Beschnitt kann in der Vorschau sichtbar sein.") + "</p>";
         show(0); })
       .catch(function () { var st = ov.querySelector(".ps-pv-st"); if (st) st.innerHTML = 'Vorschau nicht verfügbar. <a class="ps-link" target="_blank" rel="noopener" href="' + esc(src[0].url) + '">Druck-PDF öffnen</a>'; });
     setTimeout(function () { var b = ov.querySelector(".ps-pv-x"); if (b) b.focus(); }, 0);
