@@ -59,6 +59,9 @@ function textUids(t){ var out=[], re=/\b(ATU|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR
 function docText(d){ return plain([d.taxText,d.headText,d.footText,d.texts,d.addrText].filter(Boolean).join("\n")); }
 var RX_RC=/reverse.?charge|steuerschuldnerschaft|(ü|ue)bergang der steuerschuld|steuerschuld geht|schuldet der leistungsempf|innergemeinschaftliche|ig\.? ?lieferung|art\.? ?196|§ ?3a|vat exempt|tax liability|autoliquidation|inversione contabile|verlegd/i;
 var RX_LIEF=/innergemeinschaftliche lieferung|ig\.? ?lieferung|art\.? ?7 ustg|art\.? ?138|intra.?community supply|steuerfreie innergemeinschaftliche/i, RX_DREI=/dreieck|triangular|art\.? ?25 ustg|art\.? ?141/i;
+// Druckshop Frankreich (Simon 02.12.2026): Print.com liefert direkt nach FR und verrechnet TVA → unsere Lieferung ist dort steuerbar,
+// der französische Firmenkunde schuldet die Steuer (Autoliquidation, art. 283-1 CGI) → in AT nicht steuerbar: weder KZ 000/017 noch ZM
+var RX_AUTOLIQ=/autoliquidation|art\.? ?283[- ]?1|283-1 du cgi/i, RX_FR_TVA=/\btva\b|frankreich|france|\bfr ?\d{2} ?\d{3} ?\d{3} ?\d{3}\b/i;
 function outInfo(inv,st){ var c=st?docCfg(st,inv):{}, ownU=String(st&&st.settings&&st.settings.uid||"").replace(/\s/g,"").toUpperCase();
   var cu=c.uid&&uidValid(c.uid).ok?uidValid(c.uid).uid:"", du=uidCountry(inv.uid)?String(inv.uid).replace(/[\s.\-]/g,"").toUpperCase():"";
   var tu=textUids(docText(inv)).filter(function(u){ return u.slice(0,2)!=="AT"&&u!==ownU; })[0]||"";
@@ -248,6 +251,7 @@ function outWhy(doc,line,st){
   if(!(line.rate>0)&&doc.cd==="D"&&/geb(ü|ue)hrengutschrift/i.test(String(doc.desc||""))) return {c:"sonst",why:"Gutschrift von Zahlungsgebühren – keine eigene Leistung, nicht umsatzsteuerbar",sure:true};
   var lief=RX_LIEF.test(t), drei=RX_DREI.test(t), rc=RX_RC.test(t), igK=drei?"zmd":(lief?"017":"zm"), igT=drei?"Dreiecksgeschäft":(lief?"ig. Lieferung":"ig. sonstige Leistung");
   var land=cc?" (Kunde "+cc+(oi.ccSrc?" laut "+oi.ccSrc:"")+(hasUid?", UID "+oi.uid+(oi.uidSrc!=="Kontakt"?" aus "+oi.uidSrc:""):", keine UID")+")":"";
+  if(!(line.rate>0)&&cc!=="AT"&&RX_AUTOLIQ.test(t)) return {c:"ns",why:"Lieferung mit Steuerschuld des Kunden im Bestimmungsland (Autoliquidation, art. 283-1 CGI) – in Österreich nicht steuerbar, nicht in KZ 000 und nicht in der ZM"+land,sure:true};
   if(sem==="inl"||(!r&&(doc.taxType==="default"||doc.taxType==="custom"||!doc.taxType))){
     if(line.rate>0) return {c:"inl",why:"steuerpflichtig mit "+line.rate+" %"+land,sure:true};
     if(eu&&(hasUid||rc)) return {c:igK,why:"0 % an EU-Kunden"+(rc?" mit Hinweis im Rechnungstext":"")+" → "+igT+(hasUid?"":" – UID fehlt")+land,sure:oi.uidSrc==="Kontakt"&&!lief&&!drei};
@@ -289,6 +293,8 @@ function inWhy(v,line,st){
   if((sem==="rc"||(!r&&v.taxType==="noteu"))&&isEU(cc)&&st&&st.supMap&&st.supMap[supKey(v)]==="ige") return {c:"ige",why:"als Reverse Charge gebucht, Lieferant liefert aber Waren → ig. Erwerb (Zuordnung für „"+(v.supplier||"")+"“)"+land,sure:true};
   if(sem==="rc"||(!r&&v.taxType==="noteu")) return {c:"rc",why:"Reverse Charge mit Vorsteuer laut Steuerregel"+land};
   if(sem==="rcnv") return {c:"rcnv",why:"Reverse Charge ohne Vorsteuer laut Steuerregel"+land};
+  // Print.com verrechnet bei Lieferung nach Frankreich die TVA (20 % – gleicher Satz wie AT!) → nie österreichische Vorsteuer, sondern Erstattungsverfahren
+  if(tax&&atRate(line.rate)&&String(v.date||"")>="2026-12-01"&&(/print\.?com/i.test(String(v.supplier||""))||(foreign&&RX_FR_TVA.test(docText(v)+" "+String(v.desc||""))))) return {c:"fx",why:"ausländische USt "+line.rate+" % (z. B. TVA bei Lieferung nach Frankreich) – keine österreichische Vorsteuer, Rückholung über die Vorsteuererstattung (FinanzOnline, bis 30.09. des Folgejahres)"+land,sure:true};
   if(tax){ if(!atRate(line.rate)) return {c:"fx",why:line.rate+" % ist kein österreichischer Steuersatz → ausländische USt"+land}; return {c:"060",why:"österreichische USt "+line.rate+" % ausgewiesen"+(foreign?" – Lieferant aber "+cc+", bitte prüfen":"")}; }
   // ohne USt aus dem Ausland: Ware aus der EU = ig. Erwerb (KZ 070/072/065), Dienstleistung = Reverse Charge (KZ 057/066),
   // Ware aus dem Drittland = Einfuhr (EUSt über Zoll/Spediteur, eigener Beleg) – die Warenrechnung selbst hat keine UVA-Kennzahl

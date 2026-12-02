@@ -1290,6 +1290,20 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     pl = await admin("/admin/api/print/op", { op: "place", id: r.j.orderId, confirm: true }); assert.strictEqual(pl.ok, true, JSON.stringify(pl)); assert.strictEqual(M.orders.length, nPc + 1);
     assert.strictEqual((await put("?id=" + r.j.orderId, await pdfOf(91, 61, 2))).ok, false, "nach der Bestellung kein Austausch mehr");
   });
+  await t("Frankreich: Steuer Autoliquidation 0 %, nur Firmen mit FR-USt-ID, Lieferland = Rechnungsland", async () => {
+    const PST = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-fr-")) })._test;
+    const tx = PST.taxFor("FR", { uid: "FR 12 345678901" }); assert.strictEqual(tx.rate, 0); assert.strictEqual(tx.case, "fr_autoliq"); assert.ok(/283-1/.test(tx.note));
+    assert.strictEqual(PST.taxFor("AT", {}).rate, 20);
+    const c = Object.assign({}, cust, { type: "company", company: "Exemple SARL", uid: "FR12345678901", street: "Rue Exemple 5", zip: "69001", city: "Lyon", country: "FR" });
+    assert.strictEqual(PST.validCustomer(c).country, "FR");
+    assert.throws(() => PST.validCustomer(Object.assign({}, c, { type: "private" })), /Frankreich/);
+    assert.throws(() => PST.validCustomer(Object.assign({}, c, { uid: "ATU12345678" })), /Frankreich/);
+    assert.throws(() => PST.validCustomer(Object.assign({}, c, { zip: "6900" })), /PLZ/);
+    const atC = Object.assign({}, c, { uid: "ATU12345678", zip: "6700", city: "Bludenz", country: "AT" });
+    assert.throws(() => PST.validShipTo({ firstName: "A", lastName: "B", street: "Rue Exemple 5", zip: "69001", city: "Lyon", country: "FR" }, atC), /Frankreich/);
+    assert.throws(() => PST.validShipTo({ firstName: "A", lastName: "B", street: "Dorfstraße 1", zip: "6700", city: "Bludenz", country: "AT" }, c), /Lieferland/);
+    assert.ok(PST.validShipTo({ firstName: "A", lastName: "B", street: "Rue Autre 9", zip: "75001", city: "Paris", country: "FR" }, c));
+  });
   await t("Mehrere Motive: Stückzahlen je Motiv, PDFs zusammengeführt, variants + Seitenzuordnung", async () => {
     const base = { customer: Object.assign({}, cust, { email: "motive@example.com" }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true, check: "pro" };
     const m1 = await upload(await pdfOf(91, 61, 2), "m1.pdf", BC), m2 = await upload(await pdfOf(91, 61, 2), "m2.pdf", BC);

@@ -574,6 +574,20 @@ else {
   t("USt-Prüfung: „Passt so“ (checkOk) blendet den Hinweis aus", () => { assert.strictEqual(of(ok).length, 0); });
 }
 
+// ---------- Druckshop Frankreich (02.12.2026): Autoliquidation (Ausgang) und TVA von Print.com (Eingang) ----------
+{
+  const frInv = inv({ net: 500, tax: 0, rate: 0, date: "2026-12-10", country: "FR", uid: "FR12345678901", contact: "Beispiel SARL", footText: "Autoliquidation – art. 283-1 du CGI." });
+  const frIgl = inv({ net: 300, tax: 0, rate: 0, date: "2026-12-11", country: "FR", uid: "FR12345678901", contact: "Muster SAS" });
+  const pcFr = vou({ net: 400, tax: 80, date: "2026-12-12", supplier: "Print.com B.V.", supplierCountry: "NL", taxRule: "" });
+  const pcOld = vou({ net: 100, tax: 20, date: "2026-11-12", supplier: "Print.com B.V.", supplierCountry: "NL", taxRule: "9" });
+  const rr = S.computeUva({ invoices: [frInv, frIgl], vouchers: [pcFr, pcOld], creditNotes: [] }, st0(), Q(2026, 4));
+  t("Frankreich: Autoliquidation-Rechnung ist nicht steuerbar – nicht in KZ 000/017, nicht in der ZM", () => {
+    assert.ok(rr.other.ns.some(x => x.doc === frInv), "in „nicht steuerbar“");
+    assert.ok(!rr.zm.some(x => x.doc === frInv), "nicht in der ZM"); near(kz(rr, "017"), 0, "nicht in KZ 017"); assert.ok(rr.zm.some(x => x.doc === frIgl), "0-%-Rechnung ohne Hinweis bleibt wie bisher ZM"); });
+  t("Frankreich: TVA auf Print.com-Rechnung ab 12/2026 = ausländische USt (Erstattung), keine KZ-060-Vorsteuer", () => {
+    assert.ok(rr.other.fx.some(x => x.doc === pcFr), "in fx"); assert.ok(!rr.other.fx.some(x => x.doc === pcOld), "alte Belege bleiben wie gebucht"); });
+}
+
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
 
 console.log((fail ? "FEHLER" : "OK") + ": " + pass + " bestanden, " + fail + " fehlgeschlagen");
