@@ -1452,5 +1452,35 @@
     if (k === "+" || k === "=") { zoomTo(D.c.getZoom() * 1.25); return; } if (k === "-") { zoomTo(D.c.getZoom() / 1.25); return; } if (k === "0") { fit(); return; }
   }
 
-  window.PrintDesigner = { open: open, close: function (silent) { close(silent); }, price: texPrice, texColor: texColorSet, texSide: texSideRefresh, snapshot: snapshotDesign, _state: function () { return D; } };
+  // Shirt-Vorschau ohne Designer (Simon 02.12.2026: hochgeladene Logos/Profi-Datencheck/Warenkorb-Links zeigten kein Shirt, im Warenkorb nur das Herstellerfoto
+  // in falscher Farbe): je Druckseite das eingefärbte Kleidungsstück mit der Druckfläche an der üblichen Stelle; imgs = Bild je Seite in Druckflächengröße.
+  // Nutzt dieselbe Geometrie wie der Designer (texPlace/garmVis/GARM), arbeitet mit einem eigenen Zustand und lässt einen offenen Designer unberührt.
+  function texMock(tex, imgs, px) {
+    px = px || 640; var keep = D, ST = { tex: tex, mm: { w: 1, h: 1 }, cur: 0 }, keys = [];
+    D = ST; try { keys = tex.pages.map(function (pg, i) { return garmKey(texPlace(i).view); }); } finally { D = keep; }
+    var load = function (src) { return new Promise(function (res) { if (!src) return res(null); var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = src; }); };
+    var gl = keys.filter(function (k, i) { return GARM[k] && keys.indexOf(k) === i && !(GIMG[k] && GIMG[k].complete && GIMG[k].naturalWidth); }).map(function (k) {
+      return load("/print/garments/" + k + ".webp?v=" + (window.PRINT_V || "4")).then(function (im) { if (im) GIMG[k] = im; }); });
+    return Promise.all([Promise.all(gl), Promise.all((imgs || []).map(load))]).then(function (r) {
+      var logos = r[1], out = []; D = ST;
+      try {
+        tex.pages.forEach(function (pg, i) {
+          ST.cur = i; ST.mm = { w: pg.area[0], h: pg.area[1] };
+          var P = texPlace(i), G = texKind() === "other" ? null : garmOf(P.view), m = G ? G.m : null, w = pg.area[0], h = pg.area[1], b, ox, oy, su;
+          if (m) { var V = garmVis(P, m), cx = P.view === "sleeveR" ? 1264 - m[0] : m[0]; su = V.su; ox = V.ox; oy = V.oy; b = [(60 - cx) / su, (30 - m[1]) / su, (1204 - cx) / su, (1234 - m[1]) / su]; }
+          else { var pd = Math.max(w, h) * 0.2; ox = 0; oy = 0; b = [-pd, -pd, w + pd, h + pd]; }
+          var k = px / (b[2] - b[0]), cv = document.createElement("canvas"); cv.width = px; cv.height = Math.round((b[3] - b[1]) * k);
+          var g = cv.getContext("2d"); g.fillStyle = m ? m[5] : "#eef0f3"; g.fillRect(0, 0, cv.width, cv.height);
+          g.save(); g.scale(k, k); g.translate(-b[0], -b[1]);
+          if (G && G.img) { var f = 1264 / G.img.width; g.save(); if (P.view === "sleeveR") g.scale(-1, 1); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+            g.drawImage(G.img, -m[0] / su, -m[1] / su, G.img.width * f / su, G.img.height * f / su); g.restore(); }
+          else if (!m) { g.fillStyle = hexOf(tex.color || "#ffffff"); g.beginPath(); rrect(g, -w * 0.12, -h * 0.12, w * 1.24, h * 1.24, 5); g.fill(); }
+          if (logos[i]) g.drawImage(logos[i], ox, oy, w, h);
+          g.restore(); out.push(cv.toDataURL("image/jpeg", 0.85));
+        });
+      } finally { D = keep; }
+      return out;
+    });
+  }
+  window.PrintDesigner = { open: open, close: function (silent) { close(silent); }, price: texPrice, texColor: texColorSet, texSide: texSideRefresh, snapshot: snapshotDesign, texMock: texMock, _state: function () { return D; } };
 })();

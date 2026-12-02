@@ -1596,6 +1596,14 @@ module.exports = function (D) {
     if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504E47 && buf.readUInt32BE(4) === 0x0D0A1A0A) return "png";
     return "";
   }
+  // Auflösung aus PNG (pHYs) bzw. JPEG (JFIF/EXIF wird nicht gelesen) – 0 = unbekannt
+  function imgDpi(buf, type) {
+    try {
+      if (type === "png") { const i = buf.indexOf("pHYs", 8, "latin1"); if (i > 0 && i < 4096 && buf[i + 12] === 1) return Math.round(buf.readUInt32BE(i + 4) * 0.0254); return 0; }
+      if (buf[2] === 0xFF && buf[3] === 0xE0 && buf.toString("latin1", 6, 10) === "JFIF") { const u = buf[13], x = buf.readUInt16BE(14); return u === 1 ? x : u === 2 ? Math.round(x * 2.54) : 0; }
+    } catch (e) {}
+    return 0;
+  }
   function imgDims(buf, type) {
     if (type === "png") return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
     let i = 2;
@@ -2772,25 +2780,33 @@ module.exports = function (D) {
   }
   // Logo (Textil/Werbeartikel): Original wird gespeichert und geprüft; zusammengeführt wird erst in mergeLogos (eine PDF-Seite je Position)
   async function handleLogo(buf, name, prod, pos) {
+    const r1 = v => Math.round(v * 10) / 10;
     const type = sniff(buf); if (!type) throw Object.assign(new Error("Nur PDF, PNG oder JPG möglich"), { status: 415 });
     const A = pos.area, checks = [], extra = { original: type, pos: pos.slug, area: A };
     if (type === "pdf") {
       const info = await pdfInfoX(buf); if (info.encrypted) throw bad("Die PDF ist verschlüsselt/geschützt – bitte ohne Kennwortschutz exportieren");
       if (info.pages && info.pages > 1) checks.push({ level: "error", text: "Die PDF hat " + info.pages + " Seiten – bitte nur das Logo (1 Seite) hochladen." });
-      if (info.media && fits(info.media, A[0], A[1], 1)) checks.push({ level: "ok", text: "Vektor-PDF in Größe der Druckfläche (" + A[0] + " × " + A[1] + " mm) – ideal." });
-      else checks.push({ level: "warn", text: "Seitengröße " + (info.media ? info.media.w + " × " + info.media.h + " mm" : "unbekannt") + " – wir platzieren das Logo vor dem Druck passend in der Druckfläche (max. " + A[0] + " × " + A[1] + " mm)." });
+      const lm = info.trim || info.media;
+      if (lm && fits(lm, A[0], A[1], 1)) checks.push({ level: "ok", text: "Vektor-PDF in Größe der Druckfläche (" + A[0] + " × " + A[1] + " mm) – ideal." });
+      else if (lm && lm.w <= A[0] + 1 && lm.h <= A[1] + 1) checks.push({ level: "ok", text: "Logo " + r1(lm.w) + " × " + r1(lm.h) + " mm – wird in dieser Größe gedruckt." });
+      else if (lm) checks.push({ level: "warn", text: "Logo " + r1(lm.w) + " × " + r1(lm.h) + " mm ist größer als die Druckfläche – wir verkleinern es auf max. " + A[0] + " × " + A[1] + " mm." });
+      else checks.push({ level: "warn", text: "Seitengröße unbekannt – wir passen das Logo in die Druckfläche ein (max. " + A[0] + " × " + A[1] + " mm)." });
+      if (lm) extra.mm = { w: lm.w, h: lm.h };
       extra.pages = info.pages || 1;
     } else {
       const dm = imgDims(buf, type); if (!dm || !dm.w || !dm.h) throw bad("Bild konnte nicht gelesen werden");
       if (dm.w * dm.h > 100e6) throw bad("Bild ist zu groß (max. 100 Megapixel)");
       const short = Math.min(dm.w, dm.h); extra.px = dm;
+      // Druckgröße nur bei bewusst gesetzter Auflösung (≥ 150 dpi) – 72/96 dpi bzw. ohne Angabe = Bildschirm-Export, dann füllt das Logo die Druckfläche (Simon 02.12.2026)
+      const dpi = imgDpi(buf, type); if (dpi >= 150) { const w = r1(dm.w / dpi * 25.4), h = r1(dm.h / dpi * 25.4); extra.mm = { w, h }; extra.dpi = dpi;
+        checks.push(w <= A[0] + 1 && h <= A[1] + 1 ? { level: "ok", text: "Logo " + w + " × " + h + " mm (" + dpi + " dpi) – wird in dieser Größe gedruckt." } : { level: "ok", text: "Logo " + w + " × " + h + " mm (" + dpi + " dpi) – größer als die Druckfläche, wir verkleinern es auf max. " + A[0] + " × " + A[1] + " mm." }); }
       if (short >= 1000) checks.push({ level: "ok", text: "Auflösung " + dm.w + " × " + dm.h + " px – passt." });
       else if (short >= 300) checks.push({ level: "warn", text: "Logo nur " + dm.w + " × " + dm.h + " px – empfohlen sind mindestens 1000 px an der kurzen Seite oder eine Vektor-PDF." });
       else checks.push({ level: "error", text: "Logo viel zu klein (" + dm.w + " × " + dm.h + " px) – bitte mindestens 1000 px an der kurzen Seite oder eine Vektor-PDF." });
       const alpha = type === "png" && (buf[25] === 4 || buf[25] === 6 || buf.indexOf("tRNS", 33, "latin1") > -1);
       if (!alpha) checks.push({ level: "warn", text: (type === "jpg" ? "JPG" : "PNG") + " ohne transparenten Hintergrund – der Hintergrund wird mitgedruckt. Empfohlen: PNG mit transparentem Hintergrund." });
     }
-    checks.push({ level: "ok", text: pos.title + ": Logo wird mittig in der Druckfläche platziert (max. " + A[0] + " × " + A[1] + " mm, Platzierung ca. wie gezeigt)." });
+    checks.push({ level: "ok", text: pos.title + ": " + (extra.mm ? "Logo in Originalgröße" : "Logo in die Druckfläche eingepasst") + ", " + (prod.kind === "textile" ? "oben mittig" : "mittig") + " platziert (Druckfläche max. " + A[0] + " × " + A[1] + " mm)." });
     const meta = { id: "f" + crypto.randomBytes(12).toString("hex"), kind: "logo", name: clip(name, 120) || "logo", bytes: buf.length, createdAt: nowIso(), product: prod.key, sel: { pos: pos.slug }, size: null, bleed: 0, sides: 1, pages: 1, checks, orderId: null, sha256: crypto.createHash("sha256").update(buf).digest("hex") };
     Object.assign(meta, extra);
     await store.putFile(meta, buf);
@@ -2811,24 +2827,31 @@ module.exports = function (D) {
     const checks = [];
     metas.forEach(x => (x[1].checks || []).forEach(c => checks.push({ level: c.level, text: (n.positions.length > 1 ? x[0].title + ": " : "") + c.text.replace(new RegExp("^" + x[0].title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ": "), "") })));
     const pageMap = n.positions.map((p, i) => ({ page: i + 1, pos: p.slug, title: p.title, area: p.area }));
+    // Logo-Fehler (Simon 02.12.2026, PRIMI): früher wurde jedes Logo auf die ganze Druckfläche hochgezogen (Brustlogo 9 cm → 28 cm) und Vektor-PDFs
+    // gingen nur bei einer Position (dann mit Logo- statt Druckflächengröße). Jetzt: Seite = Druckfläche, Logo in Originalgröße (nur verkleinern),
+    // Textil oben mittig, Werbeartikel mittig; Bilder ohne Größenangabe werden wie bisher eingepasst.
     let pdf;
-    if (metas.some(x => x[1].original === "pdf")) {
-      if (metas.length > 1) throw bad("Bei mehreren Druckpositionen bitte die Logos als PNG oder JPG hochladen (Vektor-PDF nur bei einer Position) – oder die Vektordatei nach der Bestellung per Mail schicken.");
-      pdf = await store.fileData(metas[0][1].id);
-    } else {
-      const PDFDocument = require("pdfkit");
-      const doc = new PDFDocument({ autoFirstPage: false, margin: 0, info: { Title: "Logos", Producer: "FS Creative Druckshop" } });
-      const chunks = []; doc.on("data", c => chunks.push(c)); const done = new Promise((res, rej) => { doc.on("end", res); doc.on("error", rej); });
-      try {
-        for (const x of metas) {
-          const W = x[0].area[0] * MM_PT, H = x[0].area[1] * MM_PT, img = await store.fileData(x[1].id);
-          doc.addPage({ size: [W, H], margin: 0 }); doc.page.dictionary.data.TrimBox = [0, 0, W, H];
-          doc.image(Buffer.from(img), 0, 0, { fit: [W, H], align: "center", valign: "center" });
+    try {
+      const { PDFDocument } = require("pdf-lib"), doc = await PDFDocument.create(), top = prod.kind === "textile";
+      doc.setTitle("Logos"); doc.setProducer("FS Creative Druckshop");
+      for (const x of metas) {
+        const W = x[0].area[0] * MM_PT, H = x[0].area[1] * MM_PT, data = await store.fileData(x[1].id), pg = doc.addPage([W, H]);
+        pg.setTrimBox(0, 0, W, H);
+        let emb, nw, nh;
+        if (x[1].original === "pdf") {
+          const src = await PDFDocument.load(data, { updateMetadata: false }), sp = src.getPage(0), t = sp.getTrimBox(), m = sp.getMediaBox();
+          const bb = t && (Math.abs(t.width - m.width) > 0.5 || Math.abs(t.height - m.height) > 0.5) ? { left: t.x, bottom: t.y, right: t.x + t.width, top: t.y + t.height } : undefined;
+          emb = await doc.embedPage(sp, bb); nw = emb.width; nh = emb.height;
+        } else {
+          emb = x[1].original === "png" ? await doc.embedPng(data) : await doc.embedJpg(data);
+          nw = x[1].mm ? x[1].mm.w * MM_PT : 0; nh = x[1].mm ? x[1].mm.h * MM_PT : 0;
+          if (!nw) { const f = Math.min(W / emb.width, H / emb.height); nw = emb.width * f; nh = emb.height * f; }   // ohne Größenangabe: einpassen
         }
-        doc.end(); await done;
-      } catch (e) { log("Logo-PDF:", e.message); throw bad("Logo konnte nicht verarbeitet werden"); }
-      pdf = Buffer.concat(chunks);
-    }
+        const k = Math.min(1, W / nw, H / nh), w = nw * k, h = nh * k, xx = (W - w) / 2, yy = top ? H - h : (H - h) / 2;
+        if (x[1].original === "pdf") pg.drawPage(emb, { x: xx, y: yy, width: w, height: h }); else pg.drawImage(emb, { x: xx, y: yy, width: w, height: h });
+      }
+      pdf = Buffer.from(await doc.save({ useObjectStreams: false }));
+    } catch (e) { log("Logo-PDF:", e.message); throw bad("Logo konnte nicht verarbeitet werden – bitte als PNG oder als unverschlüsselte PDF hochladen"); }
     checks.unshift({ level: "ok", text: "Logo-PDF erstellt: " + pageMap.map(p => "Seite " + p.page + " = " + p.title + " (" + p.area[0] + " × " + p.area[1] + " mm)").join(", ") + "." });
     const target = { product: prod.key, sel: n.fileSel, size: null, bleed: 0, sides: n.positions.length, pages: n.positions.length };
     return newFile("logos", "logos.pdf", pdf, target, checks, { pageMap, logos: metas.map(x => x[1].id) });

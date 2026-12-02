@@ -1011,6 +1011,32 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.ok(/S1 Brust links, S2 Rücken/.test(it.customerReference), it.customerReference);
     assert.strictEqual((await fetch(B + new URL(it.fileUrl).pathname)).status, 200);
   });
+  await t("Logos in Originalgröße: Vektor-PDF bei mehreren Positionen, Brustlogo nicht auf die Druckfläche hochgezogen, PNG mit 300 dpi 1:1, Textil oben mittig", async () => {
+    // Simon 02.12.2026 (PRIMI): 90 × 25 mm Logo für „Vorne groß“ wäre auf 280 mm Breite gestreckt worden; zwei Vektor-PDFs wurden abgelehnt
+    const { PDFDocument, rgb } = require(path.join(ROOT, "node_modules", "pdf-lib")), MMP = 72 / 25.4;
+    const vec = async (w, h) => { const d = await PDFDocument.create(), p = d.addPage([w * MMP, h * MMP]); p.drawRectangle({ x: 0, y: 0, width: w * MMP, height: h * MMP, color: rgb(1, 0.9, 0.3) }); return Buffer.from(await d.save()); };
+    const dpi = (buf, d) => { const z = require("zlib"), ppm = Math.round(d / 0.0254), c = Buffer.alloc(9); c.writeUInt32BE(ppm, 0); c.writeUInt32BE(ppm, 4); c[8] = 1;
+      const typ = Buffer.from("pHYs", "latin1"), len = Buffer.alloc(4); len.writeUInt32BE(9); const crc = Buffer.alloc(4); crc.writeUInt32BE(z.crc32(Buffer.concat([typ, c])) >>> 0);
+      return Buffer.concat([buf.slice(0, 33), len, typ, c, crc, buf.slice(33)]); };
+    const TX = { product: "tshirt-basic", sel: { color_textile: "black_tshirt_fotl_original" }, textile: { method: "transfer", positions: ["positions_chest", "positions_front", "positions_back"], sizes: { m: 10 } } };
+    const up = (b, n, pos) => upload(b, n, Object.assign({}, TX, { logo: pos }));
+    const f = await up(await vec(90, 25), "vorne.pdf", "positions_front"), b = await up(await vec(226, 380), "hinten.pdf", "positions_back"), c = await up(dpi(png(1181, 590, [0, 0, 0]), 300), "brust.png", "positions_chest");
+    assert.ok(/90 × 25 mm – wird in dieser Größe gedruckt/.test(JSON.stringify(f.j.checks)), JSON.stringify(f.j.checks));
+    assert.ok(/100 × 50 mm \(300 dpi\)/.test(JSON.stringify(c.j.checks)), JSON.stringify(c.j.checks));
+    const mg = await post("/print/api/logos", Object.assign({}, TX, { logos: { positions_chest: { fileId: c.j.fileId, token: c.j.token }, positions_front: { fileId: f.j.fileId, token: f.j.token }, positions_back: { fileId: b.j.fileId, token: b.j.token } } }));
+    assert.strictEqual(mg.status, 200, JSON.stringify(mg.j)); assert.strictEqual(mg.j.pages, 3);
+    const d = await PDFDocument.load(await (await fetch(B + "/print/api/file/" + mg.j.fileId + "?t=" + mg.j.token + "&pdf=1")).arrayBuffer());
+    assert.deepStrictEqual(d.getPages().map(p => Math.round(p.getWidth() / MMP) + "x" + Math.round(p.getHeight() / MMP)), ["100x100", "280x400", "280x400"]);
+    // gezeichnete Größe/Lage aus der Transformationsmatrix (cm) jeder Seite
+    const cms = d.getPages().map(p => { const raw = p.node.normalizedEntries().Contents, arr = raw.asArray ? raw.asArray() : [raw]; const PL = require(path.join(ROOT, "node_modules", "pdf-lib")), txt = arr.map(r => { const st = d.context.lookup(r); return Buffer.from(st instanceof PL.PDFRawStream ? PL.decodePDFRawStream(st).decode() : st.getContents()).toString("latin1"); }).join("\n");
+      let sx = 1, sy = 1, tx = 0, ty = 0; for (const m of txt.matchAll(/(-?[\d.]+) 0 0 (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) cm/g)) { tx += +m[3] * sx; ty += +m[4] * sy; sx *= +m[1]; sy *= +m[2]; }
+      const nm = (txt.match(/\/(\S+) Do/) || [])[1], xo = p.node.Resources().lookup(PL.PDFName.of("XObject")).lookup(PL.PDFName.of(nm)), bb = xo.dict.lookup(PL.PDFName.of("BBox"));
+      const bw = bb ? bb.lookup(2).asNumber() - bb.lookup(0).asNumber() : 1, bh = bb ? bb.lookup(3).asNumber() - bb.lookup(1).asNumber() : 1;
+      return [sx * bw, sy * bh, tx, ty].map(v => Math.round(v / MMP)); });
+    assert.deepStrictEqual(cms[0], [100, 50, 0, 50], "PNG 300 dpi: 100 × 50 mm oben");
+    assert.deepStrictEqual(cms[1].slice(0, 2), [90, 25], "Brustlogo bleibt 90 × 25 mm"); assert.deepStrictEqual(cms[1].slice(2), [95, 375], "oben mittig");
+    assert.deepStrictEqual(cms[2].slice(0, 2), [226, 380]);
+  });
   await t("Textil: Druckart je Position (vorne Transfer, hinten Siebdruck) → Print.com je Position, printingmethod der höheren Druckart, Mindestmengen je Druckart", async () => {
     const TM = { product: "tshirt-basic", sel: { color_textile: "black_tshirt_fotl_original" }, textile: { method: "transfer", pm: { positions_back: "screen1" }, positions: ["positions_chest", "positions_back"], sizes: { m: 30 } } };
     const r = await post("/print/api/price", TM); assert.strictEqual(r.status, 200, JSON.stringify(r.j));

@@ -2512,7 +2512,7 @@
   function logoReqHtml(pos) {
     return '<div class="ps-req ps-req-logo" ><div class="ps-req-b"><ul class="ps-req-l">' +
       '<li><span class="ri" aria-hidden="true">🖼️</span><div><b>Beste Qualität</b><span>Vektor-PDF oder <b>PNG mit transparentem Hintergrund</b>, mindestens 1000 px breit</span></div></li>' +
-      '<li><span class="ri" aria-hidden="true">📏</span><div><b>Druckfläche</b><span>' + pos.map(function (x) { return esc(x.title) + " max. " + x.area[0] + " × " + x.area[1] + " mm"; }).join(" · ") + " – dein Logo wird proportional eingepasst und mittig platziert</span></div></li>" +
+      '<li><span class="ri" aria-hidden="true">📏</span><div><b>Druckfläche</b><span>' + pos.map(function (x) { return esc(x.title) + " max. " + x.area[0] + " × " + x.area[1] + " mm"; }).join(" · ") + (kind() === "textile" ? " – dein Logo wird in Originalgröße oben mittig platziert, zu große Logos werden verkleinert" : " – dein Logo wird in Originalgröße mittig platziert, zu große Logos werden verkleinert") + "</span></div></li>" +
       '<li><span class="ri" aria-hidden="true">🎨</span><div><b>Farben</b><span>Kräftige, klare Farben; sehr feine Linien und Schrift unter 2 mm Höhe werden auf Textil bzw. kleinen Werbeartikeln unscharf</span></div></li>' +
       '<li><span class="ri" aria-hidden="true">✓</span><div><b>Kein Rahmen, kein Hintergrund</b><span>Nur das Logo selbst – weiße Flächen um das Logo werden sonst mitgedruckt</span></div></li></ul></div></div>';
   }
@@ -2576,6 +2576,7 @@
         '<div class="ps-uperr" data-err="' + esc(x.slug) + '"></div></div>'; }).join("");
     var merged = S.file ? '<div class="ps-file"><div><b>Logo-PDF für den Druck</b><div class="pd-muted">' + (S.file.pages || pos.length) + " Seite(n) – eine je Position · " + (S.file.blocked ? '<span style="color:var(--ps-bad)">bitte korrigieren</span>' : "bereit") + '</div></div><a class="ps-btn small" target="_blank" rel="noopener" href="/print/api/file/' + esc(S.file.fileId) + "?t=" + esc(S.file.token) + '&pdf=1">PDF ansehen</a></div>' + checksHtml(S.file.checks.filter(function (c) { return c.level === "error"; })) : "";
     var tx = kind() === "textile", tdz = tx ? texDesignHtml(pos) : "";
+    if (tx && S.file && S.mode !== "design") { if (S.previews && S.previews.length) merged += '<div class="ps-thumbs">' + S.previews.map(function (src, i) { return '<figure><img src="' + esc(src) + '" alt=""><figcaption>' + esc((pos[i] || {}).title || "") + "</figcaption></figure>"; }).join("") + '</div><p class="pd-muted ps-texpv">Nur Vorschau zur Visualisierung – Schnitt, Farbe und Lage des Drucks können am gelieferten Kleidungsstück abweichen. Gedruckt wird dein Logo in der gezeigten Größe.</p>'; else setTimeout(texPvMake, 0); }
     if (tx && S.mode === "design" && S.file) return '<div class="ps-panel"><h2>Dein Shirt-Design</h2><p class="sub">' + esc(S.prod.title) + " · " + pos.map(function (x) { return esc(x.title); }).join(", ") + "</p>" + tdz + merged +
       '<div class="ps-nav"><button type="button" class="ps-btn" data-go="2">Zurück</button><button type="button" class="ps-btn primary" data-act="next3"' + (S.file && !blk(S.file) ? "" : " disabled") + ">In den Warenkorb →</button></div></div>";
     /* Textil: zuerst drei Felder (Shirt-Designer hervorgehoben / Logo hochladen / Wir gestalten), beim Hochladen die Frage Designer oder Profi als Box darunter (Simon 19.11.2026) */
@@ -2583,7 +2584,7 @@
     if (txFresh && S.mode !== "upload") return txHead + modesHtml("") + txNav;
     if (txFresh && !S.upWho) return txHead + modesHtml("upload") + upWhoBox(true) + txNav;
     var txWho = tx && S.mode === "upload" && S.upWho ? '<p class="ps-help ps-info">' + (S.upWho === "pro" ? "✅ <b>Profi-Datencheck (+" + eur(PRO_CHECK) + ")</b> – lade dein Logo hoch, wir prüfen es und platzieren es für dich." : "👕 <b>Du platzierst dein Logo selbst im Shirt-Designer.</b>") + ' <button type="button" class="ps-link" data-act="upwho:">ändern</button></p>' : "";
-    return '<div class="ps-panel"><h2>' + (tx ? "Gestalten oder Logo hochladen" : "Logo hochladen") + '</h2><p class="sub">' + esc(S.prod.title) + " · " + (tx ? "ein Logo je Druckposition" : "Logo für die Druckfläche") + (S.upWho === "pro" ? ". Wir prüfen dein Logo persönlich und platzieren es in der Druckfläche.</p>" : ". Das Logo wird automatisch geprüft und mittig in der Druckfläche platziert.</p>") + txWho + (tx && S.upWho === "pro" && !S.texDesign ? "" : tdz) + '<div class="ps-logos">' + slots + "</div>" + (Object.keys(S.logos || {}).length && !tx ? pmkHtml() : "") + (S.file ? "" : logoReqHtml(pos)) + merged +
+    return '<div class="ps-panel"><h2>' + (tx ? "Gestalten oder Logo hochladen" : "Logo hochladen") + '</h2><p class="sub">' + esc(S.prod.title) + " · " + (tx ? "ein Logo je Druckposition" : "Logo für die Druckfläche") + (S.upWho === "pro" ? ". Wir prüfen dein Logo persönlich und platzieren es in der Druckfläche.</p>" : (tx ? ". Das Logo wird automatisch geprüft und in Originalgröße oben mittig in der Druckfläche platziert.</p>" : ". Das Logo wird automatisch geprüft und in Originalgröße mittig in der Druckfläche platziert.</p>")) + txWho + (tx && S.upWho === "pro" && !S.texDesign ? "" : tdz) + '<div class="ps-logos">' + slots + "</div>" + (Object.keys(S.logos || {}).length && !tx ? pmkHtml() : "") + (S.file ? "" : logoReqHtml(pos)) + merged +
       '<div class="ps-nav"><button type="button" class="ps-btn" data-go="2">Zurück</button><button type="button" class="ps-btn primary" data-act="next3"' + (S.file && !blk(S.file) ? "" : " disabled") + ">In den Warenkorb →</button></div></div>";
   }
   // Shirt-Designer (2D): Kleidungsstück in der gewählten Farbe, je Druckposition gestalten (Text, Bilder, Formen, QR …) → Logo-PDF wie beim Upload; Druckart-Vorschlag
@@ -2641,6 +2642,20 @@
       S.step = 3; S.file = null; render(); loadPrice(); setTimeout(openTexDesigner, 300); toast("Produkt gewechselt – deine Gestaltung ist übernommen");
     });
   }
+  function texGarm() { var k = (S.prod.title || "").toLowerCase(); return /schürze|caps?\b|kappe|mütze|beanie|decke|weste|vest\b|socke|handtuch|tasche|beutel/.test(k) ? "other" /* kein Oberteil: neutrale Ansicht nur mit Druckfläche statt T-Shirt-Foto (Komplett-Check 23.11.2026) */ : /zip|reißverschluss|jacke/.test(k) ? "zip" : /hoodie|kapuz/.test(k) ? "hoodie" : /polo/.test(k) ? "polo" : /sweat|pullover/.test(k) ? "sweat" : /jacke/.test(k) ? "jacke" : "tee"; }
+  /* Shirt-Vorschau für hochgeladene Logos (Profi-Datencheck, Warenkorb-Links, Logo ohne Designer): Logo-PDF je Position rendern und auf das eingefärbte
+     Kleidungsstück setzen – vorher gab es nur im Designer eine Vorschau, im Warenkorb stand das Herstellerfoto in falscher Farbe (Simon 02.12.2026) */
+  var TXPV = {};
+  function texPvMake() {
+    var f = S.file, pos = logoPositions(); if (kind() !== "textile" || !f || !f.fileId || f.noFile || f.needFile || S.previews || !pos.length) return;
+    var c = texColor(), key = f.fileId + "|" + c.hex + "|" + pos.map(function (x) { return x.slug; }).join(","); if (TXPV[key] === 1) return;
+    var done = function (l) { if (S.file === f && !S.previews && l && l.length) { S.previews = l; render(); } };
+    if (TXPV[key]) return done(TXPV[key]);
+    TXPV[key] = 1;
+    Promise.all([loadDesigner(), pdfImgs(fileUrl(f), { pages: pos.length, transparent: true, px: 900 })]).then(function (r) {
+      return r[0].texMock ? r[0].texMock({ pages: pos.map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), color: c.hex, kind: texGarm() }, r[1], 480) : null;
+    }).then(function (l) { TXPV[key] = l || 0; done(l); }).catch(function () { TXPV[key] = 0; });
+  }
   function openTexDesigner(images) {
     var pos = logoPositions(); if (!pos.length) { toast("Bitte zuerst eine Druckposition wählen", true); return; }
     toast("Shirt-Designer wird geladen …");
@@ -2649,7 +2664,7 @@
       var tt = document.getElementById("psToast"); if (tt && /wird geladen/.test(tt.textContent)) tt.className = "ps-toast";
       var dz = S.texDesign && S.texDesign.pages && S.texDesign.pages.length === pos.length && S.texDesign.key === pos.map(function (x) { return x.slug; }).join(",") ? S.texDesign : null;
       return D.open({ product: S.prod, sel: S.sel, labels: [], copies: totalCopies(), urgency: S.urgency, size: { w: pos[0].area[0], h: pos[0].area[1] }, bleed: 0, safe: 0, sides: pos.length, fonts: S.cat.fonts, design: dz, texImages: images || null,
-        textile: { pages: pos.map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), all: S.prod.positions.filter(function (x) { return texPosM(x.slug).length > 0; }).map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), color: c.hex, colorName: c.name, methodName: texMethodText(), kind: /schürze|caps?\b|kappe|mütze|beanie|decke|weste|vest\b|socke|handtuch|tasche|beutel/.test(k) ? "other" /* kein Oberteil: neutrale Ansicht nur mit Druckfläche statt T-Shirt-Foto (Komplett-Check 23.11.2026) */ : /zip|reißverschluss|jacke/.test(k) ? "zip" : /hoodie|kapuz/.test(k) ? "hoodie" : /polo/.test(k) ? "polo" : /sweat|pullover/.test(k) ? "sweat" : /jacke/.test(k) ? "jacke" : "tee" },
+        textile: { pages: pos.map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), all: S.prod.positions.filter(function (x) { return texPosM(x.slug).length > 0; }).map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), color: c.hex, colorName: c.name, methodName: texMethodText(), kind: texGarm() },
         textileSel: S.textile, texSide: texSide,
         texPrice: texPriceText(),
         onTexPositions: function (slugs) { S.textile.positions = S.prod.positions.map(function (x) { return x.slug; }).filter(function (x) { return slugs.indexOf(x) > -1; }); texFixPm(); S.logos = {}; S.file = null; S.texDesign = null; loadPrice(); },   // Positionen im Designer an-/abgewählt → neuer Preis
@@ -3928,7 +3943,7 @@
   // alle Logos da → eine gemeinsame PDF (Seite je Position) auf dem Server
   function mergeLogos() {
     var pos = logoPositions(), logos = {}; if (!pos.every(function (x) { var l = S.logos[x.slug]; if (l) logos[x.slug] = { fileId: l.fileId, token: l.token }; return l && !l.blocked; })) return;
-    api("/print/api/logos", Object.assign(cfgOf(), { logos: logos })).then(function (j) { if (j.ok) { S.file = j; if (S.step === 3) render(); } else toast(j.error || "Logos konnten nicht zusammengeführt werden", true); });
+    api("/print/api/logos", Object.assign(cfgOf(), { logos: logos })).then(function (j) { if (j.ok) { S.file = j; S.previews = null; if (S.step === 3) render(); } else toast(j.error || "Logos konnten nicht zusammengeführt werden", true); });
   }
   function pollPreflight(n) {
     n = n || 0; if (!S.file || !S.file.preflight || S.file.preflight.status !== "PROCESSING" || n > 20) return;

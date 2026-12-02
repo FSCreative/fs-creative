@@ -9,6 +9,20 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"– dein Logo wird in Originalgröße oben mittig platziert, zu große Logos werden verkleinert": "– votre logo est placé en taille réelle, en haut au centre ; les logos trop grands sont réduits",
+"– dein Logo wird in Originalgröße mittig platziert, zu große Logos werden verkleinert": "– votre logo est placé en taille réelle, au centre ; les logos trop grands sont réduits",
+"Das Logo wird automatisch geprüft und in Originalgröße oben mittig in der Druckfläche platziert.": "Le logo est contrôlé automatiquement et placé en taille réelle, en haut au centre de la zone d'impression.",
+"Das Logo wird automatisch geprüft und in Originalgröße mittig in der Druckfläche platziert.": "Le logo est contrôlé automatiquement et placé en taille réelle, au centre de la zone d'impression.",
+"Nur Vorschau zur Visualisierung – Schnitt, Farbe und Lage des Drucks können am gelieferten Kleidungsstück abweichen. Gedruckt wird dein Logo in der gezeigten Größe.": "Aperçu uniquement à titre indicatif – la coupe, la couleur et la position de l'impression peuvent différer sur le vêtement livré. Votre logo est imprimé à la taille affichée.",
+"– wird in dieser Größe gedruckt.": "– sera imprimé dans cette taille.",
+"ist größer als die Druckfläche – wir verkleinern es auf max.": "dépasse la zone d'impression – nous le réduisons à max.",
+"– größer als die Druckfläche, wir verkleinern es auf max.": "– plus grand que la zone d'impression, nous le réduisons à max.",
+"Seitengröße unbekannt – wir passen das Logo in die Druckfläche ein (max.": "Format de page inconnu – nous ajustons le logo à la zone d'impression (max.",
+": Logo in Originalgröße, oben mittig platziert (Druckfläche max.": " : logo en taille réelle, placé en haut au centre (zone d'impression max.",
+": Logo in Originalgröße, mittig platziert (Druckfläche max.": " : logo en taille réelle, placé au centre (zone d'impression max.",
+": Logo in die Druckfläche eingepasst, oben mittig platziert (Druckfläche max.": " : logo ajusté à la zone d'impression, placé en haut au centre (zone d'impression max.",
+": Logo in die Druckfläche eingepasst, mittig platziert (Druckfläche max.": " : logo ajusté à la zone d'impression, placé au centre (zone d'impression max.",
+"Logo konnte nicht verarbeitet werden – bitte als PNG oder als unverschlüsselte PDF hochladen": "Le logo n'a pas pu être traité – merci de l'envoyer en PNG ou en PDF non protégé",
 "% auf alles).": "% sur tout).",
 "% günstiger, gesamt": "% moins cher, total",
 "% Rabatt": "% de remise",
