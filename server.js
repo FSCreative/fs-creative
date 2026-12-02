@@ -3853,7 +3853,7 @@ function steuerOp(pl) {
     if ("filed" in P) { if (P.filed === false) { delete e.filed; delete e.ref; } else e.filed = dt(P.filed) || new Date().toISOString().slice(0, 10); }
     if ("ref" in P) e.ref = String(P.ref || "").slice(0, 60);
     if ("paid" in P) { if (P.paid === false) { delete e.paid; delete e.paidAmount; } else { e.paid = dt(P.paid) || new Date().toISOString().slice(0, 10); if (n2(P.amount)) e.paidAmount = n2(P.amount); } }
-    if ("note" in P) e.note = String(P.note || "").slice(0, 300);
+    if ("note" in P) { if (String(P.note || "").trim()) e.note = String(P.note).slice(0, 300); else delete e.note; }
     if (Object.keys(e).length) o.vst[k] = e; else delete o.vst[k];
   }
   else throw new Error("bad_op");
