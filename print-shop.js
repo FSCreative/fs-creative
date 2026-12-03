@@ -2448,7 +2448,7 @@ module.exports = function (D) {
     return b; }
   /* Große PDFs (Simon 23.11.2026: Canva-PDF 66 MB lud im Studio ewig): leichte Vorschau-PDF am Server – Vektoren bleiben, große Bilder verkleinert (print-preview.js).
      Gedruckt wird immer das Original. Entsteht im Hintergrund nach dem Speichern, sonst beim ersten Abruf; passt die Prüfsumme nicht mehr, wird neu gebaut. */
-  const PV_V = 2;   // Vorschau-Verfahren: 2 = DC-only für riesige JPEGs + CMYK mit /Decode (02.12.2026) – ältere Fehlschläge (pvFail true) einmal neu versuchen
+  const PV_V = 3;   /* 3 = [/ASCII85Decode /FlateDecode] und Riesenbilder zeilenweise (Haktan 03.12.2026) */   // Vorschau-Verfahren: 2 = DC-only für riesige JPEGs + CMYK mit /Decode (02.12.2026) – ältere Fehlschläge (pvFail true) einmal neu versuchen
   const pvBig = m => !!(m && m.id && !pvOk(m) && !(m.pvFail === true ? false : +m.pvFail >= PV_V) && +m.bytes > 5e6 && !/^(preview|src|proxy)$/.test(String(m.kind || "")) && !/^(jpg|png)$/.test(String(m.original || "")));
   let PVQ = Promise.resolve(); const PVRUN = new Map();
   function bigPreview(m) {

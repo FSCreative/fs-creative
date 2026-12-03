@@ -41,6 +41,33 @@ function unpredict(buf, W, H, n) {
   return out;
 }
 
+// ASCII85 (z. B. Haktan 03.12.2026: Riesenbild als [/ASCII85Decode /FlateDecode]) → Bytes
+function a85(buf) {
+  const out = Buffer.alloc(Math.ceil(buf.length * 0.8) + 8); let o = 0, n = 0, v = 0, i = 0;
+  if (buf[0] === 0x3c && buf[1] === 0x7e) i = 2;   // optionales „<~“
+  for (; i < buf.length; i++) {
+    const c = buf[i]; if (c === 0x7e) break; if (c <= 32) continue;
+    if (c === 0x7a && n === 0) { out.writeUInt32BE(0, o); o += 4; continue; }   // „z“ = 4 Nullbytes
+    v = v * 85 + (c - 33); n++;
+    if (n === 5) { out[o++] = (v >>> 24) & 255; out[o++] = (v >>> 16) & 255; out[o++] = (v >>> 8) & 255; out[o++] = v & 255; n = 0; v = 0; }
+  }
+  if (n > 0) { const k = n - 1; for (let j = n; j < 5; j++) v = v * 85 + 84; for (let j = 0; j < k; j++) out[o++] = (v >>> (24 - 8 * j)) & 255; }
+  return out.subarray(0, o);
+}
+// sehr große Flate-Bilder ohne Predictor zeilenweise entpacken und gleich verkleinern (Box-Filter) – nie das ganze Rohbild im Speicher (11 811 × 15 748 RGB = 560 MB)
+async function flateScale(comp, W, H, n, w, h) {
+  const row = W * n, fx = W / w, fy = H / h, oxOf = new Int32Array(W); for (let x = 0; x < W; x++) oxOf[x] = Math.min(w - 1, Math.floor(x / fx));
+  const cntX = new Int32Array(w); for (let x = 0; x < W; x++) cntX[oxOf[x]]++;
+  const out = Buffer.alloc(w * h * n), acc = new Float64Array(w * n); let cur = Buffer.alloc(row), fill = 0, y = 0, oy = 0, rowsIn = 0;
+  const flush = () => { if (!rowsIn) return; for (let x = 0; x < w; x++) for (let c = 0; c < n; c++) out[(oy * w + x) * n + c] = Math.round(acc[x * n + c] / (cntX[x] * rowsIn)); acc.fill(0); rowsIn = 0; };
+  const take = r => { const ny = Math.min(h - 1, Math.floor(y / fy)); if (ny !== oy) { flush(); oy = ny; }
+    for (let x = 0, i = 0; x < W; x++) { const b = oxOf[x] * n; for (let c = 0; c < n; c++, i++) acc[b + c] += r[i]; } rowsIn++; y++; };
+  const inf = zlib.createInflate(); inf.end(comp);
+  for await (const chunk of inf) { let p = 0;
+    while (p < chunk.length && y < H) { const k = Math.min(row - fill, chunk.length - p); chunk.copy(cur, fill, p, p + k); fill += k; p += k; if (fill === row) { take(cur); fill = 0; } } }
+  flush(); if (y < H) throw new Error("Bild unvollständig");
+  return out;
+}
 function compsOf(cs, ctx, PDFName, PDFArray) {
   if (!cs) return 0;
   cs = ctx.lookup(cs) || cs;
@@ -72,13 +99,18 @@ async function shrinkPdf(buf, opt) {
     if (String(d.get(N("Subtype"))) !== "/Image" || d.get(N("ImageMask"))) continue;
     const W = +String(d.get(N("Width"))), H = +String(d.get(N("Height"))), bpc = +String(d.get(N("BitsPerComponent")) || 8);
     if (!(W * H > o.maxPx) || bpc !== 8) continue;
-    let f = d.get(N("Filter")); if (f instanceof PDFArray) f = f.size() === 1 ? f.get(0) : null; f = f ? String(f) : "";
+    let f = d.get(N("Filter")), a85first = false;
+    if (f instanceof PDFArray) { const l = []; for (let i = 0; i < f.size(); i++) l.push(String(f.get(i))); if (l.length === 2 && (l[0] === "/ASCII85Decode" || l[0] === "/A85")) { a85first = true; l.shift(); } f = l.length === 1 ? l[0] : null; }
+    f = f ? String(f) : "";
     const s = Math.sqrt(o.maxPx / (W * H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
     const hasCs = !!d.get(N("ColorSpace")), n = hasCs ? compsOf(d.get(N("ColorSpace")), ctx, PDFName, PDFArray) : 1;   // ohne ColorSpace: SMask (1 Kanal)
     try {
       let px = null;
-      if (f === "/FlateDecode" && n) {
-        let raw = zlib.inflateSync(Buffer.from(obj.contents));
+      const contents = a85first ? a85(Buffer.from(obj.contents)) : Buffer.from(obj.contents);
+      if (f === "/FlateDecode" && n && W * H * n > 150e6 && !d.get(N("DecodeParms"))) {
+        px = await flateScale(contents, W, H, n, w, h);   // Riesenbild: zeilenweise
+      } else if (f === "/FlateDecode" && n) {
+        let raw = zlib.inflateSync(contents);
         const dp = ctx.lookup(d.get(N("DecodeParms")));
         if (dp instanceof PDFDict) {
           const pr = +String(dp.get(N("Predictor")) || 1), cols = +String(dp.get(N("Columns")) || W), col = +String(dp.get(N("Colors")) || n), b = +String(dp.get(N("BitsPerComponent")) || 8);
@@ -92,8 +124,8 @@ async function shrinkPdf(buf, opt) {
         // Riesige JPEGs (Simon 02.12.2026: Roll-up 300 dpi, 245 MP – Vorschau kam nie): nur die DC-Werte (1/8 Auflösung) dekodieren, braucht einen Bruchteil des Speichers;
         // reicht, solange 1/8 noch größer als die Vorschau ist. Progressive JPEGs gehen so nicht → normal dekodieren (wie bisher)
         const dcOk = W * H > 30e6 && (W / 8) >= w && (H / 8) >= h; let im = null;
-        if (dcOk) { try { im = jpegDecode(Buffer.from(obj.contents), { raw: true, dcOnly: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 1000 }); } catch (e) { im = null; } }
-        if (!im) im = jpegDecode(Buffer.from(obj.contents), { raw: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 400 });
+        if (dcOk) { try { im = jpegDecode(contents, { raw: true, dcOnly: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 1000 }); } catch (e) { im = null; } }
+        if (!im) im = jpegDecode(contents, { raw: true, outW: w, outH: h, maxMemoryUsageInMB: 1500, maxResolutionInMP: 400 });
         if (im.components !== n) { skipped++; continue; }
         px = Buffer.from(im.data.buffer, im.data.byteOffset, im.data.length);
         if (n === 4 && !keepInv) { px = Buffer.from(px); for (let i = 0; i < px.length; i++) px[i] = 255 - px[i]; }   // Adobe-CMYK: jpeg-js liefert invertiert
@@ -110,4 +142,4 @@ async function shrinkPdf(buf, opt) {
   return { pdf: out, images: done, skipped };
 }
 
-module.exports = { shrinkPdf };
+module.exports = { shrinkPdf, _a85: a85, _flateScale: flateScale, _boxScale: boxScale };
