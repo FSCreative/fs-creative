@@ -293,6 +293,26 @@ module.exports = function (D) {
     REVIEW = { at: Date.now(), url };
     return url;
   }
+  /* Druckshop-Ratgeber (print-blog.js, Simon 03.12.2026): Suchbegriffe der /print-Seiten (28 Tage) als Themenquelle und Beitrag im Unternehmensprofil „FS Creative“.
+     Fehler (nicht verbunden, abgelaufen) → leere Liste bzw. Fehlermeldung; gepostet wird nur auf Simons Klick im Cockpit. */
+  async function shopQueries() {
+    const prop = await propOf({ id: "fs-creative.at" }); if (!prop) return [];
+    return cached("gsc:shopq", 6 * 3600e3, async () => {
+      const end = new Date(Date.now() - 2 * 864e5), start = new Date(end.getTime() - 27 * 864e5);
+      const r = await api("POST", B.gsc + "/sites/" + encodeURIComponent(prop) + "/searchAnalytics/query", { token: await gTok(PROP_ACC[prop]), json: { startDate: ymd(start), endDate: ymd(end), dimensions: ["query"], rowLimit: 80, dataState: "all",
+        dimensionFilterGroups: [{ filters: [{ dimension: "page", operator: "contains", expression: "/print" }] }] } });
+      return (r.rows || []).map(x => ({ q: clip(x.keys[0], 120), clicks: x.clicks || 0, impressions: x.impressions || 0, position: x.position || 0 })).sort((a, b) => b.impressions - a.impressions);
+    });
+  }
+  async function shopLoc() {
+    const rank = l => (/^\s*fs[\s-]?creative\s*$/i.test(String(l.title || "")) ? 4 : /\bfs[\s-]?creative\b/i.test(String(l.title || "")) ? 2 : 0) + (/fs-creative\.at/i.test(String(l.website || "")) ? 1 : 0);
+    return (await gbpLocations()).filter(x => rank(x) >= 2).sort((a, b) => rank(b) - rank(a))[0] || null;
+  }
+  async function shopGbpPost(o) {
+    const loc = await shopLoc(); if (!loc) throw fail(400, "Google-Unternehmensprofil „FS Creative“ nicht gefunden – unter SEO › Google verbinden");
+    try { return await gbpPost(loc, o); }
+    catch (e) { if (o.image && !e.auth) return gbpPost(loc, Object.assign({}, o, { image: "" })); throw e; }   // Bild abgelehnt → ohne Bild
+  }
   async function gbpOf(site) { const locs = await gbpLocations(); return locs.filter(l => regOf(hostOf(l.website)) === site.id || (rec(site.id).gbp || []).indexOf(l.name) > -1); }
   const STARS = { ONE: 1, TWO: 2, THREE: 3, FOUR: 4, FIVE: 5 };
   async function gbpReviews(loc, force) { return cached("gbp:rev:" + loc.name, 15 * 60e3, async () => { const r = await api("GET", B.gbp4 + "/" + loc.account + "/" + loc.name + "/reviews?pageSize=50", { token: await gTok(loc.acct) });
@@ -419,5 +439,5 @@ module.exports = function (D) {
     }
     return out;
   }
-  return { handleAdmin, tick, health, info, reviewUrl, _test: { parsePage, pageIssues, crawl, siteList, regOf, S, seal, unseal, gsc, propOf, gbpOf, suggest } };
+  return { handleAdmin, tick, health, info, reviewUrl, shopQueries, shopGbpPost, _test: { parsePage, pageIssues, crawl, siteList, regOf, S, seal, unseal, gsc, propOf, gbpOf, suggest } };
 };

@@ -124,7 +124,7 @@ function render(){
   var nDone=(ST.orders||[]).filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }).length;
   var nUnp=(ST.orders||[]).filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }).length;
   var tabs='<nav class="pr-nav" aria-label="Druckshop"><div class="pr-seg2">'+tb("review","Zur Prüfung",ST.review,"",ST.review>0)+tb("unpaid","Zahlung offen",nUnp)+tb("active","In Arbeit",nAct)+tb("done","Erledigt",nDone)+tb("all","Alle",(ST.orders||[]).length)+'</div>'+
-    '<div class="pr-tools">'+[["anfragen","Gestaltung",ST.briefsNew,"edit",1],["kunden","Kunden",0,"user"],["herkunft","Herkunft",0,"globe"],["gutscheine","Gutscheine",0,"tag"],["newsletter","Newsletter",0,"send"],["sortiment","Sortiment",0,"box"],["pruefung","Prüfung",0,"check"],["marge","Marge",0,"euro"],["feedback","Feedback",0,"star"],["settings","Einstellungen",0,"gear"]].map(function(t){ return tb(t[0],t[1],t[2],t[3],t[4]); }).join("")+'</div></nav>';
+    '<div class="pr-tools">'+[["anfragen","Gestaltung",ST.briefsNew,"edit",1],["kunden","Kunden",0,"user"],["herkunft","Herkunft",0,"globe"],["gutscheine","Gutscheine",0,"tag"],["newsletter","Newsletter",0,"send"],["sortiment","Sortiment",0,"box"],["pruefung","Prüfung",0,"check"],["marge","Marge",0,"euro"],["ratgeber","Ratgeber",ST.blogNew,"sparkle",1],["feedback","Feedback",0,"star"],["settings","Einstellungen",0,"gear"]].map(function(t){ return tb(t[0],t[1],t[2],t[3],t[4]); }).join("")+'</div></nav>';
   if(FILTER==="anfragen") return head+stat+tabs+briefView();
   if(FILTER==="settings") return head+stat+tabs+liveBox+settings();
   if(FILTER==="sortiment") return head+stat+tabs+sortiment();
@@ -135,6 +135,7 @@ function render(){
   if(FILTER==="newsletter") return head+stat+tabs+nlView();
   if(FILTER==="marge") return head+stat+tabs+mgView();
   if(FILTER==="feedback") return head+stat+tabs+fbView();
+  if(FILTER==="ratgeber") return head+stat+tabs+rbView();
   var L=list();
   return head+stat+tabs+'<section class="panel">'+(L.length?'<div class="pr-list">'+grouped(L)+'</div>':'<div class="empty">'+(FILTER==="review"?"Nichts zu prüfen.":"Keine Aufträge.")+'</div>')+'</section>';
 }
@@ -760,7 +761,7 @@ window.addEventListener("focus",function(){ var dr=document.getElementById("draw
 function openOrder(id){ CUR=id; F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j.ok){ F.toast(j.error||"Fehler",true); return; } CURST=j.order&&(j.order.status+"|"+((j.order.printcom||{}).orderNumber||"")); F.openDrawer(detail(j)); var dr=document.getElementById("drawer"); if(dr) dr.classList.add("xl","prx"); setTimeout(prdPaint,60); }); }
 function op(body,msg,quiet){ F.toast("Bitte warten …"); return F.api("/admin/api/print/op",{body:Object.assign({confirm:true},body)}).then(function(j){ if(!j.ok){ F.toast(j.error||"Fehler",true); return; } F.toast(msg); load(true); if(j.order&&!quiet) openOrder(j.order.id); if(F.reviewReset) F.reviewReset(); if(F.tkReload) F.tkReload(); }); }
 F.action("prreload",function(){ load(true); });
-F.action("prf",function(v){ FILTER=v; F.render(); if(v==="sortiment") soPoll(); if(v==="kunden") loadCust(); if(v==="gutscheine") loadVou(); if(v==="newsletter") loadNl(); if(v==="pruefung") loadAu(); if(v==="marge") loadMg(); if(v==="feedback") loadFb(); });
+F.action("prf",function(v){ FILTER=v; F.render(); if(v==="sortiment") soPoll(); if(v==="kunden") loadCust(); if(v==="gutscheine") loadVou(); if(v==="newsletter") loadNl(); if(v==="pruefung") loadAu(); if(v==="marge") loadMg(); if(v==="feedback") loadFb(); if(v==="ratgeber") loadRb(); });
 // ── Kunden: Liste, Umsatz, Bonusstufe, eigener Rabatt ──
 var CU=null, CUQ="", VO=null;
 function loadCust(){ F.api("/admin/api/print/customers").then(function(j){ CU=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler",customers:[]}; F.render(); }); }
@@ -1534,4 +1535,45 @@ F.css('#drawer.prx{width:min(1500px,75vw);max-width:75vw;padding-top:0;gap:0}@me
     '.pro-bar .btn{min-height:50px;border-radius:14px}.pro-bar>.btn.primary,.pro-bar>.btn.danger,.pro-bar>label.btn{flex:1 1 auto;justify-content:center}.pro-bar .pro-more>summary{width:50px}.pro-bar .pro-menu{top:auto;bottom:calc(100% + 8px)}}');
 document.addEventListener("click",function(e){ var t=e.target; document.querySelectorAll(".pro-more[open]").forEach(function(d){ if(!t||!d.contains(t)||(t.closest&&t.closest(".pro-menu"))) d.removeAttribute("open"); }); },true);
 
+// ── Ratgeber (print-blog.js, Simon 03.12.2026): KI-Entwürfe montags, Freigabe per Klick, Beitrag fürs Google-Profil ──
+var RB=null, RBED={}, RBBUSY=false;
+function loadRb(){ F.api("/admin/api/print/blog").then(function(j){ RB=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler"}; if(FILTER==="ratgeber") F.render(); }); }
+function rbOp(body,msg){ return F.api("/admin/api/print/blog",{body:body}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return null; } if(msg) F.toast(msg); loadRb(); if(ST) load(true); return j; }); }
+function rbVal(id){ var e=document.getElementById(id); return e?e.value:""; }
+function rbView(){
+  if(!RB){ loadRb(); return '<section class="panel"><div class="empty">Lade …</div></section>'; }
+  if(!RB.ok) return '<div class="notice">'+esc(RB.error)+'</div>';
+  var A=RB.auto, dr=RB.posts.filter(function(p){ return p.status==="draft"; }), pub=RB.posts.filter(function(p){ return p.status==="published"; });
+  var css='<style>.rb-c{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}.rb-c h3{margin:0 0 4px;font-size:16.5px}.rb-m{font-size:12.5px;color:var(--ink-3);margin:0 0 8px}.rb-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.rb-f label{display:block;font-size:12.5px;color:var(--ink-3);margin:10px 0 3px}.rb-f input,.rb-f textarea{width:100%;box-sizing:border-box}.rb-f textarea{font:13.5px/1.5 inherit;min-height:90px}.rb-f textarea.big{min-height:360px}.rb-g{background:var(--sunk);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:13px;white-space:pre-wrap}</style>';
+  var head='<section class="panel"><div class="panel-h"><h2>Ratgeber-Beiträge</h2><span class="muted">montags schreibt die KI 2 Entwürfe aus echten Kundenfragen und Google-Suchbegriffen · online geht nur, was du freigibst</span></div><div class="panel-b">'+
+    (RB.kiOn?'':'<div class="notice">KI für Marketing ist aus (Einstellungen → KI) – es werden keine Entwürfe geschrieben.</div>')+
+    (A?'<div class="muted small" style="margin:0 0 10px">Letzter Wochenlauf: '+esc(String(A.week||""))+(A.n?' · '+A.n+' Entwürfe':'')+(A.skipped?' · '+esc(A.skipped):'')+(A.err?' · <span class="bad-t">Fehler: '+esc(A.err)+'</span>':'')+'</div>':'')+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input class="f" id="rbNote" placeholder="Thema oder Wunsch (optional), z. B. „Roll-up für Messen“" style="flex:1;min-width:240px"><button class="btn primary" data-act="rbgen"'+(RBBUSY?' disabled':'')+'>'+(RBBUSY?'KI schreibt … (ca. 1–2 Min.)':'Entwurf schreiben lassen')+'</button></div></div></section>';
+  var card=function(p){ var ed=RBED[p.id], d=p.status==="draft";
+    var meta=[d?'Entwurf vom '+esc(String(p.createdAt).slice(0,10)):'online seit '+esc(String(p.publishedAt).slice(0,10)), p.keyword?'Suchbegriff „'+esc(p.keyword)+'“':'', p.words+' Wörter', p.eur?'KI '+eur(p.eur):''].filter(Boolean).join(' · ');
+    var form=ed?'<div class="rb-f"><label>Titel (max. 65 Zeichen)</label><input class="f" id="rbT_'+p.id+'" value="'+esc(p.title)+'"><label>Kurzname (Brotkrumen)</label><input class="f" id="rbS_'+p.id+'" value="'+esc(p.short)+'">'+
+      '<label>Beschreibung für Google (130–155 Zeichen)</label><input class="f" id="rbD_'+p.id+'" value="'+esc(p.desc)+'">'+(d?'<label>Adresse: /print/ratgeber/…</label><input class="f" id="rbU_'+p.id+'" value="'+esc(p.slug)+'">':'')+
+      '<label>Einleitung</label><textarea class="f" id="rbI_'+p.id+'">'+esc(p.intro)+'</textarea><label>Text – „## Überschrift“, Absätze, „- Punkt“, Links als [Text](/print/…), **fett**</label><textarea class="f big" id="rbX_'+p.id+'">'+esc(p.text)+'</textarea>'+
+      '<label>Beitrag fürs Google-Profil</label><textarea class="f" id="rbG_'+p.id+'">'+esc(p.gbp.text||"")+'</textarea><div class="rb-b"><button class="btn primary" data-act="rbsave:'+p.id+'">Speichern</button><button class="btn" data-act="rbedit:'+p.id+'">Abbrechen</button></div></div>':'';
+    var g=p.gbp||{}, gb=!d&&g.text?'<div class="rb-g"><b>Google-Profil:</b> '+(g.status==="posted"?'gepostet am '+esc(String(g.at).slice(0,10)):g.status==="manual"?'als erledigt markiert':'noch nicht gepostet')+'\n'+esc(g.text)+'</div>'+
+      (g.status?'':'<div class="rb-b">'+(RB.gbpOn?'<button class="btn primary" data-act="rbgbp:'+p.id+'">Im Google-Profil posten</button>':'')+'<button class="btn" data-act="rbcopy:'+p.id+'">Text kopieren</button><button class="btn" data-act="rbgbpdone:'+p.id+'">Selbst gepostet</button></div>'):'';
+    return '<div class="rb-c"><h3>'+esc(p.title)+'</h3><div class="rb-m">'+meta+'</div>'+(p.why?'<div class="small" style="margin:0 0 6px"><b>Warum:</b> '+esc(p.why)+'</div>':'')+'<div class="small muted">'+esc(p.desc)+'</div>'+
+      (ed?form:'<div class="rb-b">'+(d?'<a class="btn" href="/admin/api/print/blog/preview?id='+encodeURIComponent(p.id)+'" target="_blank" rel="noopener">Vorschau ↗</a>':'<a class="btn" href="'+esc(p.url)+'" target="_blank" rel="noopener">Ansehen ↗</a>')+
+        '<button class="btn" data-act="rbedit:'+p.id+'">Bearbeiten</button>'+(d?'<button class="btn primary" data-act="rbpub:'+p.id+'">Veröffentlichen</button><button class="btn" data-act="rbre:'+p.id+'">Neu schreiben</button><button class="btn" data-act="rbdel:'+p.id+'">Verwerfen</button>':'<button class="btn" data-act="rbunpub:'+p.id+'">Zurückziehen</button>')+'</div>')+gb+'</div>'; };
+  return css+head+'<section class="panel"><div class="panel-h"><h2>Zur Freigabe</h2><span class="muted">'+dr.length+' Entwürfe</span></div><div class="panel-b">'+(dr.length?dr.map(card).join(""):'<div class="empty">Keine offenen Entwürfe – der nächste kommt am Montag.</div>')+'</div></section>'+
+    '<section class="panel"><div class="panel-h"><h2>Online</h2><span class="muted">unter fs-creative.at/print/ratgeber · in Sitemap und IndexNow</span></div><div class="panel-b">'+(pub.length?pub.map(card).join(""):'<div class="empty">Noch nichts veröffentlicht.</div>')+'</div></section>';
+}
+F.action("rbgen",function(){ if(RBBUSY) return; RBBUSY=true; var note=rbVal("rbNote"); F.render(); F.toast("KI schreibt den Entwurf – das dauert 1–2 Minuten");
+  F.api("/admin/api/print/blog",{body:{op:"generate",n:1,note:note}}).then(function(j){ RBBUSY=false; if(!j||!j.ok) F.toast((j&&j.error)||"Fehler",true); else F.toast("Neuer Entwurf ist da"); loadRb(); if(ST) load(true); }); });
+F.action("rbre",function(id){ if(RBBUSY) return; F.prompt?F.prompt("Was soll anders werden? (optional)","",function(v){ rbRe(id,v); }):rbRe(id,window.prompt("Was soll anders werden? (optional)")||""); });
+function rbRe(id,note){ RBBUSY=true; F.render(); F.toast("KI schreibt neu – 1–2 Minuten"); F.api("/admin/api/print/blog",{body:{op:"generate",n:1,id:id,note:note||""}}).then(function(j){ RBBUSY=false; if(!j||!j.ok) F.toast((j&&j.error)||"Fehler",true); else F.toast("Neue Fassung ist da"); loadRb(); }); }
+F.action("rbedit",function(id){ RBED[id]=!RBED[id]; F.render(); });
+F.action("rbsave",function(id){ var b={op:"save",id:id,title:rbVal("rbT_"+id),short:rbVal("rbS_"+id),desc:rbVal("rbD_"+id),intro:rbVal("rbI_"+id),text:rbVal("rbX_"+id),gbp:rbVal("rbG_"+id)}; var u=document.getElementById("rbU_"+id); if(u) b.slug=u.value;
+  rbOp(b,"Gespeichert").then(function(j){ if(j){ RBED[id]=false; } }); });
+F.action("rbpub",function(id){ F.confirm("Beitrag veröffentlichen? Er ist dann öffentlich unter /print/ratgeber und wird an Suchmaschinen gemeldet.","Veröffentlichen",function(){ rbOp({op:"publish",id:id},"Veröffentlicht"); }); });
+F.action("rbunpub",function(id){ F.confirm("Beitrag offline nehmen? Er wird wieder zum Entwurf.","Zurückziehen",function(){ rbOp({op:"unpublish",id:id},"Zurückgezogen"); }); });
+F.action("rbdel",function(id){ F.confirm("Entwurf verwerfen?","Verwerfen",function(){ rbOp({op:"discard",id:id},"Verworfen"); }); });
+F.action("rbgbp",function(id){ F.confirm("Diesen Text jetzt öffentlich im Google-Unternehmensprofil „FS Creative“ posten (mit Button zum Beitrag)?","Posten",function(){ rbOp({op:"gbp",id:id},"Im Google-Profil gepostet"); }); });
+F.action("rbgbpdone",function(id){ rbOp({op:"gbpDone",id:id},"Als erledigt markiert"); });
+F.action("rbcopy",function(id){ var p=(RB&&RB.posts||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return; var t=(p.gbp.text||"")+"\n\n"+p.url; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Text + Link kopiert"); },function(){ F.toast("Kopieren nicht möglich",true); }); });
 })();

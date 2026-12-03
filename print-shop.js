@@ -5066,23 +5066,63 @@ module.exports = function (D) {
     { slug: "papier", file: "ratgeber-papier.html", title: "Papier & Grammatur: welches Papier für Flyer, Karten, Plakate?", short: "Papier & Grammatur", desc: "Was g/m² bedeutet, matt oder glänzend, Recyclingpapier und Veredelung – mit Empfehlungen für Flyer, Visitenkarten, Plakate, Karten und Broschüren." },
     { slug: "druckdaten", file: "ratgeber-druckdaten.html", title: "Druckdaten anlegen: Checkliste für Beschnitt, Auflösung & CMYK", short: "Druckdaten-Checkliste", desc: "Druckdaten richtig anlegen: PDF, 3 mm Beschnitt, Sicherheitsabstand, 300 dpi, CMYK und Schriften – Checkliste mit häufigen Fehlern und wie wir deine Datei prüfen." },
   ];
-  function guidePage(req, res, g) {
-    let html = "", main = "";
+  async function guidePage(req, res, g, post, preview) {
+    let html = "", main = "", pg = null;
     try { html = xmasNav(printHtmlRaw()); main = g ? fs.readFileSync(path.join(__dirname, "print", g.file), "utf8") : ""; } catch (e) { return D.send(res, 404, "Not found"); }
+    if (post) { pg = await blogMod().render(post, { preview }); main = pg.main; g = { slug: post.slug, title: post.title, short: post.short || post.title, desc: post.desc }; }
     const url = SITE + "/print/ratgeber" + (g ? "/" + g.slug : ""), title = g ? g.title : "Druck-Ratgeber: Formate, Papier & Druckdaten", desc = g ? g.desc : "Ratgeber zum Drucken: Druckformate und Maße, Papier und Grammatur, Druckdaten richtig anlegen – kurz, verständlich und mit Beispielen.";
-    if (!g) main = '<main id="main"><div class="wrap ps-helppage ps-guide"><section class="lhero ps-hero"><nav class="ps-crumbs" aria-label="Brotkrumen"><a href="/print">Druckshop</a> › Ratgeber</nav><span class="eyebrow">Ratgeber</span><h1>Druck-Ratgeber</h1><p class="lead">Formate, Papier und Druckdaten – alles, was du vor dem Bestellen wissen solltest.</p></section><section class="sect"><div class="ps-help-cards">' +
+    const posts = g ? [] : await blogMod().published().catch(() => []);
+    if (!g) main = '<main id="main"><div class="wrap ps-helppage ps-guide"><section class="lhero ps-hero"><nav class="ps-crumbs" aria-label="Brotkrumen"><a href="/print">Druckshop</a> › Ratgeber</nav><span class="eyebrow">Ratgeber</span><h1>Druck-Ratgeber</h1><p class="lead">Formate, Papier und Druckdaten – alles, was du vor dem Bestellen wissen solltest.</p></section>' +
+      (posts.length ? '<section class="sect"><h2>Neueste Beiträge</h2><div class="ps-help-cards">' + posts.slice(0, 30).map(x => '<a class="ps-help-card" href="/print/ratgeber/' + escH(x.slug) + '"><h2>' + escH(x.title) + "</h2><p>" + escH(x.desc) + "</p></a>").join("") + "</div></section>" : "") +
+      '<section class="sect">' + (posts.length ? "<h2>Grundlagen</h2>" : "") + '<div class="ps-help-cards">' +
       GUIDES.map(x => '<a class="ps-help-card" href="/print/ratgeber/' + x.slug + '"><h2>' + escH(x.short) + "</h2><p>" + escH(x.desc) + "</p></a>").join("") + '</div><div class="btn-row"><a class="btn primary" href="/print">Zum Druckshop</a><a class="btn ghost" href="/print/hilfe">So geht’s &amp; FAQ</a></div></section></div></main>';
     const crumbs = [["Druckshop", SITE + "/print"], ["Ratgeber", SITE + "/print/ratgeber"]].concat(g ? [[g.short, url]] : []);
     const ld = [{ "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c[0], item: c[1] })) }];
-    if (g) ld.push({ "@type": "Article", headline: g.title, description: g.desc, inLanguage: "de-AT", url, mainEntityOfPage: url, author: { "@type": "Organization", name: "FS Creative" }, publisher: { "@type": "Organization", name: "FS Creative", url: SITE }, dateModified: GUIDE_V });
+    if (g) ld.push(Object.assign({ "@type": "Article", headline: g.title, description: g.desc, inLanguage: "de-AT", url, mainEntityOfPage: url, author: { "@type": "Organization", name: "FS Creative" }, publisher: { "@type": "Organization", name: "FS Creative", url: SITE }, dateModified: post ? String(post.updatedAt || post.publishedAt || post.createdAt).slice(0, 10) : GUIDE_V },
+      post ? { datePublished: String(post.publishedAt || post.createdAt).slice(0, 10) } : {}, pg && pg.image ? { image: pg.image } : {}));
+    if (post && (post.faq || []).length) ld.push({ "@type": "FAQPage", mainEntity: post.faq.map(q => ({ "@type": "Question", name: q.q, acceptedAnswer: { "@type": "Answer", text: q.a.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, "") } })) });
+    if (preview) html = html.replace("</head>", '<meta name="robots" content="noindex,nofollow">\n</head>');
     html = html.replace(/(\/print\/(?:app\.js|print\.css))\?v=[\w.-]+/g, "$1?v=" + ASSET_V).replace(/<main id="main">[\s\S]*<\/main>/, () => main)
       .replace(/<title>[^<]*<\/title>/, "<title>" + escH(title) + " | FS Creative</title>").replace(/(<meta name="description" content=")[^"]*/, "$1" + escH(desc))
       .replace(/<link rel="canonical" href="[^"]*"/, '<link rel="canonical" href="' + url + '"').replace(/(<meta property="og:url" content=")[^"]*/, "$1" + url).replace(/(<meta property="og:title" content=")[^"]*/, "$1" + escH(title))
       .replace(/(<meta property="og:description" content=")[^"]*/, "$1" + escH(desc)).replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, "").replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "")
-      .replace(/<!--XMAS-->([\s\S]*?)<!--\/XMAS-->/g, (m, i) => XMAS.season().on ? i : "").replace("</head>", () => ld.map(ldTag).join("\n") + '\n<style>.ps-guide .pp-t{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 6px}.ps-guide .pp-t th{text-align:left;font-weight:600;font-size:13px;color:var(--text-dim);padding:6px 8px 6px 0}.ps-guide .pp-t td{padding:8px 8px 8px 0;border-top:1px solid var(--border,rgba(255,255,255,.08));vertical-align:top}.ps-crumbs{font-size:13px;color:var(--text-dim);margin-bottom:8px}.ps-crumbs a{color:inherit}.ps-help-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}.ps-help-cards .ps-help-card{display:block;text-decoration:none;color:inherit}.ps-help-cards h2{font-size:19px;margin:0 0 6px}@media (max-width:600px){.ps-guide .pp-t{font-size:14px}}</style>\n</head>');
+      .replace(/<!--XMAS-->([\s\S]*?)<!--\/XMAS-->/g, (m, i) => XMAS.season().on ? i : "").replace("</head>", () => ld.map(ldTag).join("\n") + '\n<style>.ps-guide .pp-t{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 6px}.ps-guide .pp-t th{text-align:left;font-weight:600;font-size:13px;color:var(--text-dim);padding:6px 8px 6px 0}.ps-guide .pp-t td{padding:8px 8px 8px 0;border-top:1px solid var(--border,rgba(255,255,255,.08));vertical-align:top}.ps-crumbs{font-size:13px;color:var(--text-dim);margin-bottom:8px}.ps-crumbs a{color:inherit}.ps-help-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}.ps-help-cards .ps-help-card{display:block;text-decoration:none;color:inherit}.ps-help-cards h2{font-size:19px;margin:0 0 6px}@media (max-width:600px){.ps-guide .pp-t{font-size:14px}}' +
+        '.pb-hero{margin:0 0 18px}.pb-hero img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:16px;background:#fff}.pb-card img{display:block;width:100%;height:150px;object-fit:contain;border-radius:12px;margin:0 0 10px;background:#fff}.pb-card h3{font-size:17px;margin:0 0 4px}.pb-post .sect ul{padding-left:20px;margin:6px 0 12px}.pb-post .sect li{margin:4px 0}</style>\n</head>')
+      .replace(/(<meta property="og:image" content=")[^"]*/, (m, a) => pg && pg.image ? a + escH(pg.image) : m);
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
   }
   const GUIDE_V = "2026-10-31", DESIGNER_V = "2026-11-03";
+  // ── Ratgeber-Beiträge (print-blog.js, Simon 03.12.2026): wöchentlich 2 KI-Entwürfe, veröffentlicht nur per Klick im Cockpit ──
+  let BLOG = null, BLINKS = { at: 0, v: [] };
+  const seoMod = () => (D.seo && D.seo()) || null;
+  async function blogLinks() {   // erlaubte Link-Ziele (Whitelist) für die Beiträge: Shop-Seiten, Ratgeber, Themenseiten, Produkte (mit Bild über den Bild-Proxy)
+    if (BLINKS.v.length && Date.now() - BLINKS.at < 3600e3) return BLINKS.v;
+    await slugMap().catch(() => null); const s = await settings(), cat = await catalog(false).catch(() => null), pub = cat ? publicCatalog(cat, s, await catalogAll().catch(() => null)) : [];
+    const out = [["/print", "Druckshop – alle Produkte"], ["/print/preise", "Alle Preise im Überblick"], ["/print/online-designer", "Online-Designer (gratis gestalten)"], ["/print/qr-code-generator", "QR-Code-Generator (gratis)"], ["/print/hilfe", "So geht’s & FAQ"], ["/print/ratgeber", "Ratgeber-Übersicht"]].map(x => ({ path: x[0], title: x[1], kind: "seite" }));
+    GUIDES.forEach(g => out.push({ path: "/print/ratgeber/" + g.slug, title: g.title, kind: "ratgeber" }));
+    ((BLOG && (await BLOG.published().catch(() => []))) || []).forEach(p => out.push({ path: "/print/ratgeber/" + p.slug, title: p.title, kind: "ratgeber" }));
+    LLM_TOPICS.forEach(t => out.push({ path: "/print/" + t.slug, title: t.h || t.title, kind: "thema" }));
+    GEST.forEach(t => out.push({ path: "/print/" + t.slug, title: t.h1 || t.name, kind: "thema" }));
+    BRANCHEN.concat(TEX_PAGES).forEach(t => out.push({ path: "/print/" + t.slug, title: t.h1 || t.h || t.name, kind: "thema" }));
+    pub.forEach(x => out.push({ path: prodUrl(x.key), title: scrubText(x.title), kind: "produkt", img: feedImg(x.img) }));
+    const seen = new Set(); BLINKS = { at: Date.now(), v: out.filter(x => x.title && !seen.has(x.path) && seen.add(x.path)) }; return BLINKS.v;
+  }
+  function blogQuestions() {   // Themenquelle: Anfragen aus Kontaktformular/Chat/Gestaltung der letzten 5 Monate – ohne Mail, Telefon, Links
+    const since = new Date(Date.now() - 150 * 864e5).toISOString(), strip = t => String(t || "").replace(/\S+@\S+/g, "").replace(/\+?\d[\d\s/()-]{6,}\d/g, "").replace(/https?:\/\/\S+/g, "").replace(/\s+/g, " ").trim();
+    const RX = /druck|flyer|folder|visitenkarte|plakat|poster|banner|roll-?up|aufkleber|sticker|etikett|gutschein|einladung|brosch|katalog|kalender|speisekarte|briefpapier|kuvert|shirt|hoodie|textil|logo|stück|auflage|papier|karte/i;
+    return Promise.resolve(((D.leads && D.leads()) || []).filter(l => l && String(l.created || "") >= since && RX.test(String(l.message || "") + " " + String(l.source || "")))
+      .sort((a, b) => String(b.created).localeCompare(String(a.created))).map(l => clip(strip(String(l.message || "").replace(/^(Produkt|Ausführung|Konfiguration öffnen|Dateien \(.*|Keine Dateien.*):.*$/gm, "")), 300)).filter(t => t.length > 20).slice(0, 40));
+  }
+  const BLOG_OFF = { data: async () => ({ posts: [], state: {} }), published: async () => [], bySlug: async () => null, render: async () => ({ main: "" }), tick: async () => {}, handleAdmin: async () => false };
+  const blogMod = () => { try { return blogLoad(); } catch (e) { log("Ratgeber-Modul:", e.message); return BLOG_OFF; } };   /* fehlt das Modul, laufen Shop, Sitemap und Cockpit trotzdem */
+  const blogLoad = () => BLOG || (BLOG = require("./print-blog.js")({ store, log, nowIso, escH, SITE, send: D.send, scrub: scrubText, ki: () => D.ki, push: D.push,
+    links: blogLinks, questions: blogQuestions,
+    queries: async () => { const m = seoMod(); return m && m.shopQueries ? m.shopQueries() : []; },
+    existing: () => GUIDES.map(g => "Ratgeber: " + g.title).concat(LLM_TOPICS.map(t => "Themenseite: " + (t.h || t.title)), GEST.map(t => "Themenseite: " + (t.h1 || t.name)), BRANCHEN.map(t => "Branchenseite: " + (t.h1 || t.name))),
+    existingSlugs: () => GUIDES.map(g => g.slug),
+    gbpOn: () => { const m = seoMod(); return !!(m && m.shopGbpPost); }, gbpPost: o => { const m = seoMod(); if (!m || !m.shopGbpPost) throw new Error("Google-Profil nicht verbunden"); return m.shopGbpPost(o); },
+    page: (req, res, post, preview) => guidePage(req, res, null, post, preview),
+    onPublish: async () => { BLINKS.at = 0; } }));
   // Online-Designer (/print/online-designer): was er kann – für Suchmaschinen und KI-Assistenten (Inhalt print/online-designer.html, nur belegte Funktionen)
   // ── Designer-Landingpages für Suchmaschinen & KI (Wunsch Simon 03.11.2026): „Canva-Alternative“, „Photoshop-Alternative“, „Visitenkarten online gestalten kostenlos“ …
   // Nur belegte Angaben (Zahlen aus templates.js, designer.js, Schriftordner); fremde Marken nur beschreibend, mit Hinweis „keine Verbindung“.
@@ -5507,6 +5547,7 @@ module.exports = function (D) {
   }
   // Sitemap: Preisübersicht + Produktseiten (nur mit Bild)
   async function sitemapExtra() {
+    const bpost = await blogMod().published().catch(() => []);   // Ratgeber-Beiträge (print-blog.js)
     await slugMap().catch(() => null); const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), d = today();
     const groups = publicGroups(pub), has = (m, su) => pub.some(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su)), loc = u => "  <url><loc>" + u.replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>";
     const cats = [loc(catUrl("", "", true)) + "0.7</priority></url>"].concat(groups.filter(g => has(g.slug)).map(g => loc(catUrl(g.slug, "", true)) + "0.7</priority></url>"),
@@ -5518,7 +5559,8 @@ module.exports = function (D) {
       TEX_PAGES.map(x => '  <url><loc>' + SITE + "/print/" + x.slug + "</loc><lastmod>" + d + "</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n").join("") +
       REGIONS.map(x => '  <url><loc>' + SITE + "/print/" + x.slug + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>" + (x.hub ? "0.8" : "0.7") + "</priority></url>\n").join("") +
       GEST.concat(CMP).map(x => '  <url><loc>' + SITE + "/print/" + x.slug + "</loc><lastmod>" + DESIGNER_V + "</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n").join("") +
-      ["", ...GUIDES.map(g => "/" + g.slug)].map(x => '  <url><loc>' + SITE + "/print/ratgeber" + x + "</loc><lastmod>" + GUIDE_V + "</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n").join("") +
+      ["", ...GUIDES.map(g => "/" + g.slug)].map(x => '  <url><loc>' + SITE + "/print/ratgeber" + x + "</loc><lastmod>" + (x ? GUIDE_V : bpost.length ? String(bpost[0].publishedAt).slice(0, 10) : GUIDE_V) + "</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n").join("") +
+      bpost.map(x => '  <url><loc>' + SITE + "/print/ratgeber/" + x.slug + "</loc><lastmod>" + String(x.updatedAt || x.publishedAt).slice(0, 10) + "</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n").join("") +
       (XMAS.season().on ? '  <url><loc>' + SITE + '/print/weihnachten</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' : "") + cats +
       pub.filter(x => x.img).map(x => '  <url><loc>' + prodUrl(x.key, true).replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>").join("\n") + "\n";
   }
@@ -5531,6 +5573,8 @@ module.exports = function (D) {
     const h = v => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 12), price = {};
     ((P && P.items) || []).forEach(it => { price[it.key] = (it.rows || []).map(r => [r.copies, r.gross]); });
     out[SITE + "/print/preise"] = h(Object.keys(price).sort().map(k => [k, price[k]]));
+    const bps = await blogMod().published().catch(() => []); out[SITE + "/print/ratgeber"] = h(bps.map(x => x.slug));   // Ratgeber-Beiträge: neue/geänderte melden
+    bps.forEach(x => { out[SITE + "/print/ratgeber/" + x.slug] = h([x.title, x.desc, x.intro, x.sections, x.faq]); });
     if (XMAS.season().on) { await xmasState(); const xd = xmasData(); out[SITE + "/print/weihnachten"] = h(Object.keys(xd).sort().map(k => [k, xd[k].ok, xd[k].gross, xd[k].copies])); }
     const inG = (m, su) => pub.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su)).map(p => [p.key, p.title]).sort();
     out[catUrl("", "", true)] = h(groups.map(g => [g.slug, g.name, g.subs.map(x => x.slug)]));
@@ -5751,7 +5795,8 @@ module.exports = function (D) {
     payReminderDue().catch(e => log("Zahlungs-Erinnerung:", e.message));
     autoCancelDue().catch(e => log("Auto-Storno:", e.message));
     xmasKick();   // Weihnachtsabteilung: Preise/Liefertermine alle 12 h (nur in der Saison)
-    nlMod().tick().catch(() => {});   // Newsletter: Entwurf bereitstellen, ggf. montags versenden (stündlich)
+    nlMod().tick().catch(() => {});
+    blogMod().tick().catch(e => log("Ratgeber:", e.message));   // Ratgeber: montags 2 KI-Entwürfe zur Freigabe   // Newsletter: Entwurf bereitstellen, ggf. montags versenden (stündlich)
     if (pollDue()) pollAll().catch(e => log("Sendungsstatus:", e.message));
     if (cfg().pcKey) noFileDue().catch(e => log("Datei-Kontrolle:", e.message));   // Druckdatei bei Print.com angekommen? (20 Min. nach dem Bestellen)   // Status/Tracking alle ~2 h als Rückfall (plus Webhook)
     if (Date.now() - lastFb > 55 * 60e3) { lastFb = Date.now(); feedbackMails().catch(e => log("Bewertungsmails:", e.message)); }   // stündlich: Bewertungsbitte 2–3 Tage nach der Zustellung
@@ -6237,8 +6282,8 @@ module.exports = function (D) {
       const gm = p.match(/^\/print\/ratgeber(?:\/([a-z0-9-]+))?\/?$/);
       if (gm && (req.method === "GET" || req.method === "HEAD")) {
         if (p.slice(-1) === "/") return D.send(res, 301, "", "text/plain", { Location: p.slice(0, -1) });
-        const g = gm[1] ? GUIDES.find(x => x.slug === gm[1]) : null; if (gm[1] && !g) return D.send(res, 404, "Not found");
-        return guidePage(req, res, g);
+        const g = gm[1] ? GUIDES.find(x => x.slug === gm[1]) : null, bp = gm[1] && !g ? await blogMod().bySlug(gm[1]).catch(() => null) : null; if (gm[1] && !g && !bp) return D.send(res, 404, "Not found");
+        return guidePage(req, res, g, bp);
       }
       if (p === "/print/sonderfarben.ase" && (req.method === "GET" || req.method === "HEAD")) {   // Sonderfarben-Palette (Adobe Swatch Exchange) für Weiß, Schnitt, Bohrung, Veredelung
         let b = null; try { b = fs.readFileSync(path.join(__dirname, "print", "sonderfarben.ase")); } catch (e) { return D.send(res, 404, "Not found"); }
@@ -7130,7 +7175,8 @@ module.exports = function (D) {
     const cat = c.pcKey ? await catalog(false).catch(() => null) : null;
     if (!BRIEF_IMP) { BRIEF_IMP = true; await briefsImport().catch(e => log("Gestaltungsanfragen übernehmen:", e.message)); }
     const briefsNew = (await briefsGet().catch(() => [])).filter(x => x.status === "neu").length;
-    return { ok: true, briefsNew, live: live(), envLive: process.env.PRINT_SHOP_LIVE === "1", mollieMode: c.mollieKey ? (/^test_/.test(c.mollieKey) ? "test" : "live") : "", configured: { printcom: !!c.pcKey, mollie: !!c.mollieKey, preflight: c.preflight, db: useDb(), base: c.pcBase }, defaults: { markupPct: SETTINGS && SETTINGS.markupPct != null ? SETTINGS.markupPct : c.markup, minMarginEur: SETTINGS && SETTINGS.minMarginEur != null ? SETTINGS.minMarginEur : c.minMargin, envMarkupPct: c.markup, envMinMarginEur: c.minMargin },
+    const blogNew = ((await blogMod().data().catch(() => ({ posts: [] }))).posts || []).filter(x => x.status === "draft").length;   // Ratgeber-Entwürfe zur Freigabe
+    return { ok: true, briefsNew, blogNew, live: live(), envLive: process.env.PRINT_SHOP_LIVE === "1", mollieMode: c.mollieKey ? (/^test_/.test(c.mollieKey) ? "test" : "live") : "", configured: { printcom: !!c.pcKey, mollie: !!c.mollieKey, preflight: c.preflight, db: useDb(), base: c.pcBase }, defaults: { markupPct: SETTINGS && SETTINGS.markupPct != null ? SETTINGS.markupPct : c.markup, minMarginEur: SETTINGS && SETTINGS.minMarginEur != null ? SETTINGS.minMarginEur : c.minMargin, envMarkupPct: c.markup, envMinMarginEur: c.minMargin },
       settings: s, groups: mainsList().map(m => ({ slug: m.slug, name: m.name })), catalog: cat ? { at: cat.at, errors: cat.errors || [], products: (cat.products || []).map(p => ({ key: p.key, title: p.title, sku: p.sku, group: p.group, kind: p.kind, props: p.props.map(x => ({ slug: x.slug, title: x.title, options: x.options.map(o => ({ slug: o.slug, name: o.name })) })), tiers: p.tiers })) } : null,
       curated: CURATED.map(x => { const p = cat && (cat.products || []).find(y => y.key === x.key), g = p ? catOf(p.sku, s, p.group, p.cat) : { main: x.group || OTHER }; return { key: x.key, title: x.title, group: groupName(g.main) }; }), review: orders.filter(needsReview).length, orders: orders.slice(0, 300).map(orderSummary), margins: marginStats(orders) };
   }
@@ -7278,6 +7324,7 @@ module.exports = function (D) {
         return J(res, 200, await marginsState());
       }
       if (p === "/admin/api/print/newsletter") return await nlMod().handleAdmin(req, res, p, J, readJson);
+      if (p === "/admin/api/print/blog" || p === "/admin/api/print/blog/preview") { const r = await blogMod().handleAdmin(req, res, p, u, J, readJson); if (r !== false) return; }
       if (p === "/admin/api/print/customers") {
         const A = accountMod();
         if (req.method === "POST") { const b = await readJson(req, 4000);

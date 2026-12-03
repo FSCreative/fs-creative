@@ -6030,6 +6030,7 @@ const PRINT = require("./print-shop.js")({ DATA_DIR, ORIGIN, send, sendGz, fin: 
   googleReviewUrl: () => googleReviewUrl(),
   onOrder: o => { try { printTaskSync(o); } catch (e) { console.error("Aufträge (Druck):", e.message); } },
   onOrders: list => printTaskSyncMany(list), tasksOn: () => PRINT_TASKS,
+  seo: () => { try { return SEO; } catch (e) { return null; } },   // Ratgeber (print-blog.js): Suchbegriffe + Beitrag im Google-Profil; SEO wird erst weiter unten angelegt
   push: (topic, msg) => process.env.DATABASE_URL ? PUSH.send(topic, msg) : Promise.resolve(0) });
 setTimeout(() => PRINT.syncTasks().catch(e => console.error("Aufträge (Druck):", e.message)), 15 * 1000).unref();   // offene Druckaufträge nach dem Start ins Board
 // Sitemap: statische sitemap.xml (Druckshop-Blöcke nur wenn öffentlich) + Druckshop-Seiten (Preisübersicht, Kategorien, Produkte).
