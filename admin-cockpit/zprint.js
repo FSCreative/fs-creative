@@ -10,7 +10,7 @@ F.icons.alertCircle=F.icons.alertCircle||'<circle cx="12" cy="12" r="9"/><path d
 F.icons.sparkle=F.icons.sparkle||'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>';
 F.icons.clock=F.icons.clock||'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
 function ico(k){ return F.svg(k).replace("<svg ",'<svg class="pr-i" '); }
-var ST=null, busy=false, at=0, CUR=null, FILTER="review";
+var ST=null, busy=false, at=0, CUR=null, FILTER="review", VIEW="orders", TOOLSHEET=false;   /* Simon 03.12.2026 neues Design: Aufträge | Live & Zahlen, Werkzeuge als Blatt */
 /* Für „Heute“ (Karte „Druck live“): Stand der Druckaufträge, sobald geladen */
 F.prLive=function(){ return ST&&ST.ok?{review:ST.review||0,orders:ST.orders||[]}:null; };
 /* Für „Heute“ (Kachel „Druckshop-Marge“): Summen der bestätigten Bestellungen – Monat, Jahr, gesamt (vom Server gerechnet) */
@@ -91,13 +91,41 @@ function stepper(o,pr,big){ pr=pr||{}; var bad=o.status==="problem"||o.status===
       (big&&pr.checkedAt?'<span class="muted">zuletzt abgefragt '+esc(dd(pr.checkedAt))+'</span>':'')+'</div></div>'; }
 function av(n){ var t=String(n||"").replace(/[^A-Za-zÄÖÜäöüß0-9 ]/g," ").trim(), w=t.split(/\s+/).filter(Boolean), h=0; for(var i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))%360; return '<span class="k-av" style="--h:'+h+'" aria-hidden="true">'+esc(((w[0]?w[0][0]:"?")+(w[1]?w[1][0]:"")).toUpperCase())+'</span>'; }
 /* Kennzahlen-Karten: Zur Prüfung, In Arbeit, Umsatz und Marge im laufenden Monat (bezahlte/auf Rechnung bestellte Aufträge) */
-function kpis(live){ var o=(ST&&ST.orders)||[], mk=new Date().toISOString().slice(0,7), m=o.filter(function(x){ return String(x.createdAt||"").slice(0,7)===mk&&["pending_payment","payment_failed","rejected"].indexOf(x.status)<0; });
-  var act=o.filter(isAct).length, g=m.reduce(function(a,x){ return a+(+x.gross||0); },0);
-  var yk=mk.slice(0,4), yl=o.filter(function(x){ return String(x.createdAt||"").slice(0,4)===yk&&["pending_payment","payment_failed","rejected"].indexOf(x.status)<0; }), mg=yl.reduce(function(a,x){ return a+(+x.margin||0); },0), yg=yl.reduce(function(a,x){ return a+(+x.gross||0); },0);
+function kpis(live){
+  var o=(ST&&ST.orders)||[], now=new Date(), mk=now.toISOString().slice(0,7), pd=new Date(now.getFullYear(),now.getMonth()-1,1), pk=pd.getFullYear()+"-"+String(pd.getMonth()+1).padStart(2,"0");
+  var ok=function(x){ return ["pending_payment","payment_failed","rejected"].indexOf(x.status)<0; }, sum=function(l,f){ return l.reduce(function(a,x){ return a+(+x[f]||0); },0); };
+  var m=o.filter(function(x){ return ok(x)&&String(x.createdAt||"").slice(0,7)===mk; }), pm=o.filter(function(x){ return ok(x)&&String(x.createdAt||"").slice(0,7)===pk; });
+  var net=sum(m,"net"), mmg=sum(m,"margin"), pnet=sum(pm,"net"), act=o.filter(isAct).length;
+  var yk=mk.slice(0,4), yl=o.filter(function(x){ return ok(x)&&String(x.createdAt||"").slice(0,4)===yk; }), mg=sum(yl,"margin"), yn=sum(yl,"net");
+  var mon=now.toLocaleDateString("de-AT",{month:"long"}), pmon=pd.toLocaleDateString("de-AT",{month:"long"}), rel=pnet?Math.round(net/pnet*100):0;
   var k=function(act0,lbl,val,sub,cls){ return '<button type="button" class="pr-kpi'+(cls?" "+cls:"")+'"'+(act0?' data-act="'+act0+'"':' tabindex="-1"')+'><span>'+lbl+'</span><b class="num">'+val+'</b><i>'+sub+'</i></button>'; };
-  return '<div class="pr-kpis">'+k("prf:review","Zur Prüfung",String(ST.review||0),ST.review?"wartet auf dich":"alles erledigt",ST.review?"warn":"")+k("prf:active","In Arbeit",String(act),"bei Print.com / unterwegs")+
-    k("","Umsatz "+new Date().toLocaleDateString("de-AT",{month:"long"}),eur(g),m.length+(m.length===1?" Auftrag":" Aufträge"))+k("prf:marge","Marge "+yk,eur(mg),yl.length+" Aufträge · "+(yg?Math.round(mg/yg*100)+" % vom Umsatz":"–"))+
-    k("prf:settings","Shop",live?"Live":"Gesperrt",live?"nimmt Bestellungen an":"nur Vorschau für dich",live?"ok":"warn")+'</div>'; }
+  return '<div class="pr-kpis">'+
+    '<button type="button" class="pr-kpi hero" data-act="prview:live"><span>Umsatz '+esc(mon)+' · netto</span><b class="num">'+eur(net)+'</b><i>'+m.length+(m.length===1?" Auftrag":" Aufträge")+' · Marge <strong>'+eur(mmg)+'</strong>'+(net?' ('+Math.round(mmg/net*100)+' %)':'')+'</i>'+
+      (pnet?'<u aria-hidden="true"><s style="width:'+Math.min(100,rel)+'%"></s></u><i>'+rel+' % vom '+esc(pmon)+' ('+eur(pnet)+')</i>':'')+'</button>'+
+    k("prf:active","In Arbeit",String(act),"bei Print.com oder unterwegs")+
+    k("prf:review","Zur Prüfung",String(ST.review||0),ST.review?"wartet auf dich":"alles erledigt",ST.review?"warn":"")+
+    k("prf:marge","Marge "+yk,eur(mg),(yn?Math.round(mg/yn*100)+" % vom Umsatz":"–"),"ok")+'</div>'; }
+/* „Braucht dich“: nur was jetzt zu tun ist – je Eintrag ein Klick zur Stelle (Simon 03.12.2026, neues Design) */
+function needs(){
+  var o=(ST&&ST.orders)||[], it=[], add=function(tone,ic,t,sub,act){ it.push('<button type="button" class="pr-need" data-act="'+act+'"><span class="pr-need-i '+tone+'">'+ico(ic)+'</span><span class="pr-need-t"><b>'+t+'</b><span>'+sub+'</span></span>'+ico("chevR")+'</button>'); };
+  o.filter(function(x){ return x.pcNoFile; }).slice(0,3).forEach(function(x){ add("bad","alertCircle","Druckdatei fehlt bei Print.com",esc(x.product)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
+  o.filter(function(x){ return x.redo==="uploaded"; }).slice(0,3).forEach(function(x){ add("bad","upload","Neue Druckdaten – bitte prüfen",esc(x.product)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
+  o.filter(function(x){ return x.invoice&&x.invoice.needsStorno; }).slice(0,2).forEach(function(x){ add("bad","alertCircle","Rechnung stornieren",esc(x.nr)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
+  if(ST.review) add("warn","check",ST.review+(ST.review===1?" Auftrag":" Aufträge")+" zur Prüfung","freigeben und bei Print.com bestellen","prf:review");
+  var pf=o.filter(function(x){ return x.status==="payment_failed"; }).length; if(pf) add("warn","card",pf+" Zahlung"+(pf===1?"":"en")+" fehlgeschlagen","Kund:innen ggf. erinnern","prf:unpaid");
+  if(ST.briefsNew) add("warn","edit",ST.briefsNew+" neue Gestaltungsanfrage"+(ST.briefsNew===1?"":"n"),"im Shop eingegangen","prf:anfragen");
+  if(ST.blogNew) add("glow","sparkle",ST.blogNew+" Ratgeber zur Freigabe","Vorschau ansehen und veröffentlichen","prf:ratgeber");
+  if(!it.length) return '<div class="pr-needs-ok">'+ico("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  return '<section class="pr-needs"><h2 class="pr-h2">Braucht dich</h2><div class="pr-needs-l">'+it.join("")+'</div></section>';
+}
+var PR_TOOLS=[["anfragen","Gestaltung","edit","warn"],["ratgeber","Ratgeber","sparkle","glow"],["kunden","Kunden","user","glow"],["marge","Marge","euro","ok"],["herkunft","Herkunft","globe","glow"],["gutscheine","Gutscheine","tag","warn"],["newsletter","Newsletter","send","glow"],["sortiment","Sortiment","box","glow"],["pruefung","Prüfung","check","ok"],["feedback","Feedback","star","warn"],["settings","Einstellungen","gear","glow"]];
+function toolBadge(k){ return k==="anfragen"?(ST.briefsNew||0):k==="ratgeber"?(ST.blogNew||0):0; }
+function toolSheet(){
+  return '<div class="pr-sheet-w"><button type="button" class="pr-sheet-bg" data-act="prtools:0" aria-label="Schließen"></button><div class="pr-sheet" role="dialog" aria-label="Werkzeuge"><span class="pr-grab" aria-hidden="true"></span>'+
+    '<div class="pr-sheet-h"><h2>Werkzeuge</h2><button type="button" class="pr-x" data-act="prtools:0" aria-label="Schließen">'+ico("close")+'</button></div><div class="pr-tgrid">'+
+    PR_TOOLS.map(function(t){ var n=toolBadge(t[0]); return '<button type="button" class="pr-tile" data-act="prf:'+t[0]+'"><span class="pr-tile-i '+t[3]+'">'+ico(t[2])+'</span><span>'+esc(t[1])+'</span>'+(n?'<em>'+n+'</em>':'')+'</button>'; }).join("")+'</div></div></div>';
+}
+function pillTxt(){ var L=PRLIVE; if(!ST||!ST.live) return "Shop gesperrt"; return L&&L.ok?(L.total||0)+" im Shop":"Shop live"; }
 /* Warenkorb = ein Auftrag (Simon 09.11.2026): Positionen derselben Bestellung (groupId) als eine Karte mit Kopf (Kunde, Anzahl, Summe, Zahlung) */
 function grouped(L){ var seen={}, out=[];
   L.forEach(function(o){ if(!o.groupId||(o.groupSize||1)<2){ out.push(row(o)); return; } if(seen[o.groupId]) return; seen[o.groupId]=1;
@@ -107,7 +135,9 @@ function grouped(L){ var seen={}, out=[];
       Object.keys(sts).map(function(t){ return '<span class="tag '+(TAG[sts[t]]||"grey")+'">'+esc(t)+'</span>'; }).join("")+'</div><div class="pr-cart-b">'+g.map(row).join("")+'</div></div>'); });
   return out.join(""); }
 function row(o){ return '<button type="button" class="pr-row'+(o.redo==="open"?' pr-redo':'')+'" data-act="prord:'+esc(o.id)+'" title="'+esc([o.nr,o.customer,o.product,o.copies+" Stk."].filter(Boolean).join(" · "))+'">'+av(o.customer)+'<span><b>'+esc(o.nr)+' · '+esc(o.customer)+'</b><span class="muted">'+esc(o.product)+' · '+o.copies+' Stk. · '+de(String(o.createdAt).slice(0,10))+(o.check==="pro"?' · <span class="'+(o.status==="paid"||o.status==="invoice_requested"?"bad-t":"muted")+'">'+ico("alertCircle")+'Profi-Datencheck'+(o.status==="paid"||o.status==="invoice_requested"?' – du prüfst':'')+'</span>':'')+(o.groupSize>1?' · Warenkorb ('+o.groupSize+' Pos.)':'')+(o.redo==="open"?' · <span class="warn-t">'+ico("alertCircle")+'Daten angefordert – wartet auf Kunde'+(o.redoTries?' · '+o.redoTries+' Versuch'+(o.redoTries>1?'e':'')+' abgelehnt':'')+'</span>':o.redo==="uploaded"?' · <span class="bad-t">'+ico("alertCircle")+'Neue Daten da – prüfen</span>':'')+(o.warn?' · <span class="warn-t">'+ico("alertCircle")+'Datei-Hinweise</span>':'')+(o.invoice&&o.invoice.needsStorno?' · <span class="bad-t">'+ico("alertCircle")+'Rechnung stornieren</span>':'')+'</span></span>'+
-  '<span class="pr-c2 muted">'+(o.payment==="intern"?"Intern (ohne Bezahlung)":o.payment==="invoice"?"Rechnung":"Mollie ("+esc(payDe(o.paymentStatus))+")")+(o.pcOrder?' · Print.com '+esc(o.pcOrder):'')+(o.origin?'<br>über '+esc(o.origin.channel)+(o.city?' · '+esc(o.city):''):'')+'</span><span class="num" style="text-align:right">'+(o.payment==="intern"?(o.internRevenue?'<b>'+eur(o.gross)+'</b><span class="muted">Marge '+eur(o.margin)+' · intern</span>':'<b>intern</b><span class="muted">Einkauf '+eur(o.purchase)+'</span>'):'<b>'+eur(o.gross)+'</b><span class="muted">Marge '+eur(o.margin)+'</span>')+'</span><span class="tag pr-stag '+(TAG[o.status]||"grey")+'" style="--sc:'+(ST_C[o.status]||"#94a3b8")+'">'+esc(o.statusText)+'</span>'+(FILTER==="active"&&o.progress?stepper(o,o.progress):'')+'</button>'; }
+  '<span class="pr-c2 muted">'+(o.payment==="intern"?"Intern (ohne Bezahlung)":o.payment==="invoice"?"Rechnung":"Mollie ("+esc(payDe(o.paymentStatus))+")")+(o.pcOrder?' · Print.com '+esc(o.pcOrder):'')+(o.origin?'<br>über '+esc(o.origin.channel)+(o.city?' · '+esc(o.city):''):'')+'</span><span class="num" style="text-align:right">'+(o.payment==="intern"?(o.internRevenue?'<b>'+eur(o.gross)+'</b><span class="muted">Marge '+eur(o.margin)+' · intern</span>':'<b>intern</b><span class="muted">Einkauf '+eur(o.purchase)+'</span>'):'<b>'+eur(o.gross)+'</b><span class="muted">Marge '+eur(o.margin)+'</span>')+'</span><span class="tag pr-stag '+(TAG[o.status]||"grey")+'" style="--sc:'+(ST_C[o.status]||"#94a3b8")+'">'+esc(o.statusText)+'</span>'+(FILTER==="active"&&o.progress?stepper(o,o.progress):progBar(o))+'</button>'; }
+var STEPN={pending_payment:0,payment_failed:0,rejected:0,paid:1,invoice_requested:1,problem:1,ordered:1,in_production:2,shipped:3,delivered:4};
+function progBar(o){ var n=STEPN[o.status]||0; if(!n) return ''; var bad=o.pcNoFile||o.status==="problem"; return '<span class="pr-prog'+(bad?' bad':'')+'" aria-hidden="true">'+[1,2,3,4].map(function(i){ return '<i'+(i<=n?' class="on"':'')+'></i>'; }).join('')+'</span>'; }
 function render(){
   if(!ST){ load(); return F.head("Druckshop","Druckshop www.fs-creative.at/print")+'<div class="empty">Lade …</div>'; }
   if(!ST.ok) return F.head("Druckshop","")+'<div class="notice">'+esc(ST.error)+' <button class="btn" data-act="prreload">Neu laden</button></div>';
@@ -118,26 +148,25 @@ function render(){
     '<label class="pr-switch"><input type="checkbox" id="prLive"'+(live?" checked":"")+(ST.envLive?" disabled":"")+(!c.mollie&&!live?" disabled":"")+'> <b>Shop live</b></label>'+(ST.envLive?'<span class="muted small">(per Railway PRINT_SHOP_LIVE=1)</span>':(!c.mollie?'<span class="muted small">erst mit Mollie-Schlüssel</span>':''))+
     '<span class="tag '+(c.printcom?"ok":"bad")+'">Print.com '+(c.printcom?"verbunden":"fehlt")+'</span><span class="tag '+(c.mollie?"ok":"warn")+'">Mollie '+(c.mollie?(ST.mollieMode==="test"?"Testmodus":"eingerichtet"):"fehlt")+'</span>'+(c.db?'':'<span class="tag warn">ohne Datenbank (Dateispeicher)</span>')+'</div></section>';
   /* George-Look (Simon 07.11.2026): Kennzahlen als Karten oben; „Shop live“ steht jetzt unter „Preise & Einstellungen“ */
-  var stat=kpis(live)+'<section class="panel" id="prLiveBox"><div class="panel-h"><h2><span class="pr-livedot"></span> Live im Shop</h2><span class="muted">echte Browser auf /print in der letzten Minute · anonym, ohne Cookies · in Echtzeit</span></div><div class="panel-b" id="prLiveB">'+(PRLIVE?liveHtml(PRLIVE):'<span class="muted">wird geladen …</span>')+'</div></section>';
-  var nAct=(ST.orders||[]).filter(isAct).length;
+  var liveSec='<section class="panel" id="prLiveBox"><div class="panel-h"><h2><span class="pr-livedot"></span> Live im Shop</h2><span class="muted">echte Browser auf /print in der letzten Minute · anonym, ohne Cookies · in Echtzeit</span></div><div class="panel-b" id="prLiveB">'+(PRLIVE?liveHtml(PRLIVE):'<span class="muted">wird geladen …</span>')+'</div></section>';
+  var o0=ST.orders||[], nAct=o0.filter(isAct).length;
   var tb=function(k,l,n,icn,hot){ return '<button type="button" data-act="prf:'+k+'" aria-current="'+(FILTER===k)+'">'+(icn?ico(icn):'')+'<span>'+esc(l)+'</span>'+(n?'<em class="'+(hot?"hot":"")+'">'+n+'</em>':'')+'</button>'; };
-  var nDone=(ST.orders||[]).filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }).length;
-  var nUnp=(ST.orders||[]).filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }).length;
-  var tabs='<nav class="pr-nav" aria-label="Druckshop"><div class="pr-seg2">'+tb("review","Zur Prüfung",ST.review,"",ST.review>0)+tb("unpaid","Zahlung offen",nUnp)+tb("active","In Arbeit",nAct)+tb("done","Erledigt",nDone)+tb("all","Alle",(ST.orders||[]).length)+'</div>'+
-    '<div class="pr-tools">'+[["anfragen","Gestaltung",ST.briefsNew,"edit",1],["kunden","Kunden",0,"user"],["herkunft","Herkunft",0,"globe"],["gutscheine","Gutscheine",0,"tag"],["newsletter","Newsletter",0,"send"],["sortiment","Sortiment",0,"box"],["pruefung","Prüfung",0,"check"],["marge","Marge",0,"euro"],["ratgeber","Ratgeber",ST.blogNew,"sparkle",1],["feedback","Feedback",0,"star"],["settings","Einstellungen",0,"gear"]].map(function(t){ return tb(t[0],t[1],t[2],t[3],t[4]); }).join("")+'</div></nav>';
-  if(FILTER==="anfragen") return head+stat+tabs+briefView();
-  if(FILTER==="settings") return head+stat+tabs+liveBox+settings();
-  if(FILTER==="sortiment") return head+stat+tabs+sortiment();
-  if(FILTER==="kunden") return head+stat+tabs+customers();
-  if(FILTER==="herkunft") return head+stat+tabs+originView();
-  if(FILTER==="pruefung") return head+stat+tabs+auditView();
-  if(FILTER==="gutscheine") return head+stat+tabs+voucherView();
-  if(FILTER==="newsletter") return head+stat+tabs+nlView();
-  if(FILTER==="marge") return head+stat+tabs+mgView();
-  if(FILTER==="feedback") return head+stat+tabs+fbView();
-  if(FILTER==="ratgeber") return head+stat+tabs+rbView();
+  var nDone=o0.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }).length;
+  var nUnp=o0.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }).length;
+  var tool=PR_TOOLS.filter(function(t){ return t[0]===FILTER; })[0], tBadge=PR_TOOLS.reduce(function(a,t){ return a+toolBadge(t[0]); },0);
+  var top='<div class="pr-top"><div class="pr-vseg" role="tablist" aria-label="Ansicht"><button type="button" role="tab" data-act="prview:orders" aria-selected="'+(VIEW!=="live"||!!tool)+'">Aufträge</button><button type="button" role="tab" data-act="prview:live" aria-selected="'+(VIEW==="live"&&!tool)+'">Live &amp; Zahlen</button></div>'+
+    '<button type="button" class="pr-pill '+(live?"on":"off")+'" data-act="prview:live"><i aria-hidden="true"></i><span id="prLivePill">'+esc(pillTxt())+'</span></button>'+
+    '<button type="button" class="pr-toolsbtn" data-act="prtools:1">'+ico("sliders")+'<span>Werkzeuge</span>'+(tBadge?'<em>'+tBadge+'</em>':'')+'</button></div>';
+  var sheet='';   /* Werkzeug-Blatt hängt direkt am body (fixed hinter transform-Vorfahren sonst verschoben) */
+  if(tool){
+    var back='<div class="pr-back"><button type="button" class="pr-backb" data-act="prview:orders">'+ico("chevL")+'<span>Aufträge</span></button><h2 class="pr-h2">'+esc(tool[1])+'</h2></div>';
+    var body=FILTER==="anfragen"?briefView():FILTER==="settings"?liveBox+settings():FILTER==="sortiment"?sortiment():FILTER==="kunden"?customers():FILTER==="herkunft"?originView():FILTER==="pruefung"?auditView():FILTER==="gutscheine"?voucherView():FILTER==="newsletter"?nlView():FILTER==="marge"?mgView():FILTER==="feedback"?fbView():rbView();
+    return head+top+back+body+sheet;
+  }
+  if(VIEW==="live") return head+top+liveSec+sheet;
+  var chips='<nav class="pr-nav" aria-label="Aufträge filtern"><div class="pr-seg2">'+tb("review","Zur Prüfung",ST.review,"",ST.review>0)+tb("unpaid","Zahlung offen",nUnp)+tb("active","In Arbeit",nAct)+tb("done","Erledigt",nDone)+tb("all","Alle",o0.length)+'</div></nav>';
   var L=list();
-  return head+stat+tabs+'<section class="panel">'+(L.length?'<div class="pr-list">'+grouped(L)+'</div>':'<div class="empty">'+(FILTER==="review"?"Nichts zu prüfen.":"Keine Aufträge.")+'</div>')+'</section>';
+  return head+top+kpis(live)+needs()+'<h2 class="pr-h2 pr-oh">Aufträge</h2>'+chips+(L.length?'<div class="pr-list pr-cards">'+grouped(L)+'</div>':'<div class="pr-empty">'+ico("checkCircle")+'<b>'+(FILTER==="review"?"Alles geprüft":"Keine Aufträge")+'</b><span>'+(FILTER==="review"?"Neue Bestellungen erscheinen hier, sobald sie eingehen.":"In diesem Bereich ist gerade nichts.")+'</span></div>')+sheet;
 }
 function settings(){
   var s=ST.settings||{}, cat=ST.catalog, d=ST.defaults||{};
@@ -761,7 +790,11 @@ window.addEventListener("focus",function(){ var dr=document.getElementById("draw
 function openOrder(id){ CUR=id; F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j.ok){ F.toast(j.error||"Fehler",true); return; } CURST=j.order&&(j.order.status+"|"+((j.order.printcom||{}).orderNumber||"")); F.openDrawer(detail(j)); var dr=document.getElementById("drawer"); if(dr) dr.classList.add("xl","prx"); setTimeout(prdPaint,60); }); }
 function op(body,msg,quiet){ F.toast("Bitte warten …"); return F.api("/admin/api/print/op",{body:Object.assign({confirm:true},body)}).then(function(j){ if(!j.ok){ F.toast(j.error||"Fehler",true); return; } F.toast(msg); load(true); if(j.order&&!quiet) openOrder(j.order.id); if(F.reviewReset) F.reviewReset(); if(F.tkReload) F.tkReload(); }); }
 F.action("prreload",function(){ load(true); });
-F.action("prf",function(v){ FILTER=v; F.render(); if(v==="sortiment") soPoll(); if(v==="kunden") loadCust(); if(v==="gutscheine") loadVou(); if(v==="newsletter") loadNl(); if(v==="pruefung") loadAu(); if(v==="marge") loadMg(); if(v==="feedback") loadFb(); if(v==="ratgeber") loadRb(); });
+F.action("prview",function(v){ VIEW=v==="live"?"live":"orders"; if(PR_TOOLS.some(function(t){ return t[0]===FILTER; })) FILTER="review"; sheetSet(false); F.render(); if(VIEW==="live") setTimeout(liveTick,50); });
+function sheetSet(on){ TOOLSHEET=!!on; var el=document.getElementById("prSheet"); if(el) el.remove(); if(on){ var d=document.createElement("div"); d.id="prSheet"; d.innerHTML=toolSheet(); document.body.appendChild(d); var b=d.querySelector(".pr-tile"); if(b) try{ b.focus({preventScroll:true}); }catch(e){} } }
+F.action("prtools",function(v){ sheetSet(v==="1"); });
+document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&TOOLSHEET) sheetSet(false); });
+F.action("prf",function(v){ FILTER=v; sheetSet(false); if(!PR_TOOLS.some(function(t){ return t[0]===v; })) VIEW="orders"; F.render(); try{ window.scrollTo(0,0); }catch(e){} if(v==="sortiment") soPoll(); if(v==="kunden") loadCust(); if(v==="gutscheine") loadVou(); if(v==="newsletter") loadNl(); if(v==="pruefung") loadAu(); if(v==="marge") loadMg(); if(v==="feedback") loadFb(); if(v==="ratgeber") loadRb(); });
 // ── Kunden: Liste, Umsatz, Bonusstufe, eigener Rabatt ──
 var CU=null, CUQ="", VO=null;
 function loadCust(){ F.api("/admin/api/print/customers").then(function(j){ CU=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler",customers:[]}; F.render(); }); }
@@ -1132,15 +1165,15 @@ function coList(list){
   var out=list.slice(0,12).map(function(a){ return [nm(a[0]),a[1]]; }), rest=list.slice(12).reduce(function(s,a){ return s+(+a[1]||0); },0);
   if(rest) out.push(["weitere Länder",rest]); return out;
 }
-function livePaint(L){ if(!L||!L.ok) return; PRLIVE=L; var b2=document.getElementById("prLiveB"); if(b2) b2.innerHTML=liveHtml(L); }
+function livePaint(L){ if(!L||!L.ok) return; PRLIVE=L; var b2=document.getElementById("prLiveB"); if(b2) b2.innerHTML=liveHtml(L); var pl=document.getElementById("prLivePill"); if(pl) pl.textContent=pillTxt(); }
 function liveTick(){
-  var b=document.getElementById("prLiveB"); if(!b||document.hidden) return;
+  var b=document.getElementById("prLiveB")||document.getElementById("prLivePill"); if(!b||document.hidden) return;
   fetch("/admin/api/print/live",{credentials:"same-origin"}).then(function(r){ return r.json(); }).then(livePaint).catch(function(){});
 }
 /* Echtzeit: offene Verbindung (Server-Sent Events) solange die Druck-Seite sichtbar ist – jede Änderung sofort; ohne EventSource bzw. bei Störung alle 15 s abfragen */
 var LES=null, lesFail=0;
 function liveSync(){
-  var want=!!document.getElementById("prLiveB")&&!document.hidden;
+  var want=!!(document.getElementById("prLiveB")||document.getElementById("prLivePill"))&&!document.hidden;
   if(!want){ if(LES){ LES.close(); LES=null; } return; }
   if(LES||!window.EventSource||lesFail>5) return;
   LES=new EventSource("/admin/api/print/live/stream");
@@ -1584,4 +1617,60 @@ F.action("rbdel",function(id){ F.confirm("Entwurf verwerfen?","Verwerfen",functi
 F.action("rbgbp",function(id){ F.confirm("Diesen Text jetzt öffentlich im Google-Unternehmensprofil „FS Creative“ posten (mit Button zum Beitrag)?","Posten",function(){ rbOp({op:"gbp",id:id},"Im Google-Profil gepostet"); }); });
 F.action("rbgbpdone",function(id){ rbOp({op:"gbpDone",id:id},"Als erledigt markiert"); });
 F.action("rbcopy",function(id){ var p=(RB&&RB.posts||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return; var t=(p.gbp.text||"")+"\n\n"+p.url; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Text + Link kopiert"); },function(){ F.toast("Kopieren nicht möglich",true); }); });
+/* ── Neues Design Druckshop (Simon 03.12.2026: Konzept „viel besser“): Umschalter, Live-Pille, Werkzeug-Blatt, Wisch-Kennzahlen, „Braucht dich“, Chips, Auftragskarten ── */
+F.css('.prg{--card-sh:0 1px 2px rgba(17,20,27,.05),0 6px 20px rgba(17,20,27,.06)}:root[data-theme="dark"] .prg,:root[data-theme="glas"] .prg{--card-sh:0 0 0 1px var(--line)}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .prg{--card-sh:0 0 0 1px var(--line)}}'+
+  '.prg .pr-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 18px}'+
+  '.prg .pr-vseg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--sunk);flex:1 1 260px;max-width:420px}'+
+  '.prg .pr-vseg button{height:38px;border:0;border-radius:10px;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink-3);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}'+
+  '.prg .pr-vseg button[aria-selected=true]{background:var(--panel-solid,var(--panel));color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}'+
+  '.prg .pr-pill{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 12px;border:0;border-radius:99px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}'+
+  '.prg .pr-pill.on{background:var(--ok-soft);color:var(--ok)}.prg .pr-pill.off{background:var(--warn-soft);color:var(--warn)}'+
+  '.prg .pr-pill i{width:8px;height:8px;border-radius:50%;background:currentColor;animation:prPulse 1.8s infinite}'+
+  '@keyframes prPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,currentColor 55%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}'+
+  '.prg .pr-toolsbtn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px 0 12px;border:0;border-radius:99px;background:var(--ink);color:var(--ground);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;margin-left:auto;transition:transform .12s}'+
+  '.prg .pr-toolsbtn:active,.prg .pr-pill:active,.prg .pr-need:active,.prg .pr-kpi:active{transform:scale(.97)}'+
+  '.prg .pr-toolsbtn .pr-i{width:18px;height:18px}.prg .pr-toolsbtn em{font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;display:inline-grid;place-items:center}'+
+  '.prg .pr-kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}'+
+  '.prg .pr-kpi{border:0;border-radius:22px;padding:16px 18px;box-shadow:var(--card-sh);background:var(--panel-solid,var(--panel));gap:4px}'+
+  '.prg .pr-kpi b{font-size:28px;font-weight:800}.prg .pr-kpi span{font-weight:600;color:var(--ink-3)}.prg .pr-kpi i{font-size:12.5px}'+
+  '.prg .pr-kpi.warn{border:0;background:var(--warn-soft)}.prg .pr-kpi.warn b{color:var(--warn)}'+
+  '.prg .pr-kpi.hero{background:var(--glow);color:var(--on-glow)}.prg .pr-kpi.hero span,.prg .pr-kpi.hero i{color:inherit;opacity:.88}.prg .pr-kpi.hero strong{font-weight:800}'+
+  '.prg .pr-kpi.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:color-mix(in srgb,var(--on-glow) 25%,transparent);overflow:hidden}.prg .pr-kpi.hero s{display:block;height:100%;border-radius:99px;background:var(--on-glow)}'+
+  '.prg .pr-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}.prg .pr-oh{margin-top:4px}'+
+  '.prg .pr-needs{margin:0 0 22px}.prg .pr-needs-l{border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);overflow:hidden}'+
+  '.prg .pr-need{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .12s}.prg .pr-need:first-child{border-top:0}.prg .pr-need:hover{background:var(--hover,var(--sunk))}'+
+  '.prg .pr-need>.pr-i:last-child{width:18px;height:18px;color:var(--ink-3);flex:none}'+
+  '.prg .pr-need-i,.pr-tile-i{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center}.prg .pr-need-i .pr-i,.pr-tile-i .pr-i{width:20px;height:20px}'+
+  '.prg .pr-need-i.bad,.pr-tile-i.bad{background:var(--bad-soft);color:var(--bad)}.prg .pr-need-i.warn,.pr-tile-i.warn{background:var(--warn-soft);color:var(--warn)}.prg .pr-need-i.glow,.pr-tile-i.glow{background:var(--glow-soft);color:var(--glow)}.prg .pr-need-i.ok,.pr-tile-i.ok{background:var(--ok-soft);color:var(--ok)}'+
+  '.prg .pr-need-t{flex:1;min-width:0;display:grid}.prg .pr-need-t b{font-size:15px;font-weight:700}.prg .pr-need-t span{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+  '.prg .pr-needs-ok{display:inline-flex;align-items:center;gap:8px;margin:0 0 20px;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.prg .pr-needs-ok .pr-i{width:18px;height:18px}'+
+  '.prg .pr-nav{margin:0 0 12px}.prg .pr-seg2{display:flex;gap:8px;overflow-x:auto;background:none;padding:2px 2px 6px;border-radius:0;scrollbar-width:none}'+
+  '.prg .pr-seg2 button{flex:none;height:38px;padding:0 14px;border-radius:99px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);color:var(--ink-2);font-weight:700;font-size:14px}'+
+  '.prg .pr-seg2 button[aria-current=true]{background:var(--ink);color:var(--ground);box-shadow:none}.prg .pr-seg2 button[aria-current=true] em{background:color-mix(in srgb,var(--ground) 22%,transparent);color:inherit}'+
+  '.prg .pr-cards{display:grid;gap:10px;margin:0 0 24px}'+
+  '.prg .pr-cards>.pr-row{border:0;border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);padding:14px 16px;transition:transform .12s,box-shadow .15s}.prg .pr-cards>.pr-row:hover{background:var(--panel-solid,var(--panel));transform:translateY(-1px)}.prg .pr-cards>.pr-row:active{transform:scale(.985)}'+
+  '.prg .pr-cards>.pr-row.pr-redo{box-shadow:inset 4px 0 0 #f97316,var(--card-sh)}'+
+  '.prg .pr-cards .pr-cart{border:0;border-radius:20px;box-shadow:var(--card-sh);background:var(--panel-solid,var(--panel))}'+
+  '.prg .pr-prog{grid-column:2/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:4px}.prg .pr-prog i{height:5px;border-radius:99px;background:var(--sunk)}.prg .pr-prog i.on{background:var(--glow)}.prg .pr-prog.bad i.on{background:var(--bad)}'+
+  '.prg .pr-empty{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:30px 20px;margin:0 0 24px;border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);color:var(--ink-3);font-size:13.5px}.prg .pr-empty .pr-i{width:44px;height:44px;padding:10px;border-radius:50%;background:var(--ok-soft);color:var(--ok)}.prg .pr-empty b{font-size:16px;color:var(--ink)}'+
+  '.prg .pr-back{display:flex;align-items:center;gap:12px;margin:0 0 16px}.prg .pr-back .pr-h2{margin:0;font-size:20px}'+
+  '.prg .pr-backb{display:inline-flex;align-items:center;gap:2px;height:36px;padding:0 14px 0 8px;border:0;border-radius:99px;background:var(--sunk);font:inherit;font-weight:700;font-size:13.5px;color:var(--ink-2);cursor:pointer}.prg .pr-backb .pr-i{width:18px;height:18px}'+
+  '.prg #prLiveBox{border:0;border-radius:22px;box-shadow:var(--card-sh)}.prg #prLiveBox .panel-h{border-bottom:0}'+
+  '@media(max-width:700px){.prg .pr-top{gap:8px}.prg .pr-vseg{flex:1 1 100%;max-width:none;order:-1}.prg .pr-toolsbtn{margin-left:auto}'+
+    '.prg .pr-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 18px;padding:2px 16px 8px;scroll-padding:16px;scrollbar-width:none}.prg .pr-kpi{flex:0 0 62%;scroll-snap-align:start}.prg .pr-kpi.hero{flex-basis:84%}'+
+    '.prg .pr-seg2{margin:0 -16px;padding:2px 16px 6px}.prg .pr-cards>.pr-row{padding:14px}}');
+/* Werkzeug-Blatt (hängt am body, daher ohne .prg) */
+F.css('#prSheet .pr-sheet-w{position:fixed;inset:0;z-index:3000;display:flex;align-items:flex-end;justify-content:center}'+
+  '#prSheet .pr-sheet-bg{position:absolute;inset:0;width:100%;border:0;background:rgba(8,10,16,.45);animation:prFade .2s ease;cursor:pointer}'+
+  '#prSheet .pr-sheet{position:relative;width:min(560px,100%);max-height:88vh;overflow:auto;border-radius:28px 28px 0 0;background:var(--ground);color:var(--ink);padding:10px 18px calc(24px + env(safe-area-inset-bottom,0px));animation:prUp .3s cubic-bezier(.2,.8,.2,1);box-shadow:var(--shadow-pop)}'+
+  '@media(min-width:901px){#prSheet .pr-sheet-w{align-items:center}#prSheet .pr-sheet{border-radius:28px;padding-bottom:22px}}'+
+  '#prSheet .pr-grab{display:block;width:40px;height:5px;border-radius:99px;background:var(--line-2);margin:0 auto 10px}'+
+  '#prSheet .pr-sheet-h{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}#prSheet .pr-sheet-h h2{margin:0;font-size:20px;font-weight:800}'+
+  '#prSheet .pr-x{width:40px;height:40px;border:0;border-radius:50%;background:var(--sunk);display:grid;place-items:center;color:var(--ink-2);cursor:pointer}#prSheet .pr-x .pr-i{width:18px;height:18px}'+
+  '#prSheet .pr-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media(min-width:901px){#prSheet .pr-tgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}'+
+  '#prSheet .pr-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:96px;border:0;border-radius:18px;background:var(--panel-solid,var(--panel));box-shadow:0 1px 2px rgba(17,20,27,.05),0 6px 20px rgba(17,20,27,.06);font:inherit;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;transition:transform .12s}'+
+  '#prSheet .pr-tile:hover{transform:translateY(-2px)}#prSheet .pr-tile:active{transform:scale(.96)}'+
+  '#prSheet .pr-tile em{position:absolute;top:8px;right:8px;font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}'+
+  '@keyframes prUp{from{transform:translateY(100%)}to{transform:none}}@keyframes prFade{from{opacity:0}to{opacity:1}}'+
+  '@media (prefers-reduced-motion:reduce){#prSheet .pr-sheet,#prSheet .pr-sheet-bg,.prg .pr-pill i{animation:none}}');
 })();
