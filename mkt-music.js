@@ -880,6 +880,10 @@ module.exports = function (C) {
     if (p === "/admin/api/mkt/music/catalog" && req.method === "GET") { const f = k => String(u.searchParams.get(k) || ""); let l = all().filter(t => !t.gone).map(publicTrack);
       if (f("brand")) l = l.filter(t => !t.brands.length || t.brands.indexOf(f("brand")) > -1); if (f("mood")) l = l.filter(t => t.mood === f("mood") || t.moods.indexOf(f("mood")) > -1); if (f("source")) l = l.filter(t => t.source === f("source")); if (f("license")) l = l.filter(t => t.licKey === f("license")); if (f("contentId")) l = l.filter(t => t.contentId === f("contentId"));
       C.J(res, 200, { ok: true, tracks: l, cfg: cfgPublic() }); return true; }
+    // ganzer Titel für extern geschnittene Reels (Claude-Wochenauftrag, Simon 03.12.2026) – nur wenn die Lizenz für die Plattformen passt
+    if (p === "/admin/api/mkt/music/file" && req.method === "GET") { const t = byId(String(u.searchParams.get("id") || "")); if (!t || t.gone || !fs.existsSync(t.fileAbs)) throw fail(404, "Titel nicht gefunden");
+      const pfs = String(u.searchParams.get("platforms") || "instagram,facebook,tiktok").split(",").filter(Boolean), why = licenseProblem(t, pfs); if (why) throw fail(403, why);
+      C.sendFile(req, res, t.fileAbs, /\.mp3$/i.test(t.fileAbs) ? "audio/mpeg" : /\.wav$/i.test(t.fileAbs) ? "audio/wav" : "audio/mp4", ""); return true; }
     if (p === "/admin/api/mkt/music/preview" && req.method === "GET") { const t = byId(String(u.searchParams.get("id") || "")); if (!t || t.gone || !fs.existsSync(t.fileAbs)) throw fail(404, "Titel nicht gefunden");
       const pl = u.searchParams.has("off") ? { offset: u.searchParams.get("off"), gainDb: u.searchParams.get("g") } : placeOf(t, { T: 12 }, null);   // ohne Startpunkt: Höhepunkt des Titels
       const f = await previewFile(t, pl.offset, pl.gainDb); C.sendFile(req, res, f, "audio/mp4", ""); return true; }
