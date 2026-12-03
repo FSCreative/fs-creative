@@ -1986,11 +1986,33 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
   await t("FR-Shop: Produktseite /print/fr/<slug> mit französischem Namen (CMS), canonical und hreflang zur deutschen Produktseite", async () => {
     const c = await (await fetch(B + "/print/api/catalog")).json(), fl = c.products.find(p => p.key === "flyer"); assert.ok(fl && fl.slug, "Slug");
     const h = await (await fetch(B + "/print/fr/" + fl.slug)).text();
-    assert.ok(/<html lang="fr">/.test(h)); assert.ok(/<title>Flyers – impression en ligne \| FS Creative<\/title>/.test(h), (h.match(/<title>[^<]*/) || [])[0]);
+    assert.ok(/<html lang="fr">/.test(h)); assert.ok(/<title>Flyers – (impression en ligne|impression dès [\d,\s\u00a0]+€ HT) \| FS Creative<\/title>/.test(h), (h.match(/<title>[^<]*/) || [])[0]);
     assert.ok(h.indexOf('<link rel="canonical" href="https://www.fs-creative.at/print/fr/' + fl.slug + '"') > -1, "canonical FR-Produkt");
     assert.ok(h.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print/' + fl.slug + '"') > -1, "hreflang zur deutschen Produktseite");
     const dh = await (await fetch(B + "/print/" + fl.slug)).text();
     assert.ok(dh.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr/' + fl.slug + '"') > -1, "deutsche Produktseite verweist auf FR");
+  });
+  await t("FR-SEO (Simon 03.12.2026): Produkt-, Themen- und Startseite mit französischem Inhalt, HT-Angeboten und FAQ; Themen mit französischer Adresse; Sitemap und llms.txt", async () => {
+    const c = await (await fetch(B + "/print/api/catalog")).json(), fl = c.products.find(p => p.key === "flyer");
+    const h = await (await fetch(B + "/print/fr/" + fl.slug)).text(), art = (h.match(/<article[\s\S]*?<\/article>/) || [""])[0];
+    assert.ok(/<h1>Flyers – impression en ligne<\/h1>/.test(art), "H1 französisch: " + (art.match(/<h1>[^<]*/) || [])[0]);
+    assert.ok(/Questions fréquentes/.test(art) && /autoliquidation/.test(art) && /Boutique d&#39;impression|Boutique d'impression/.test(art), "FAQ + Brotkrumen französisch");
+    assert.ok(!/Konfigurator wird geladen|inkl\. 20 % USt/.test(art), "kein deutscher Text im Crawler-Inhalt");
+    const lds = (h.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) || []).map(x => JSON.parse(x.replace(/^<script[^>]*>|<\/script>$/g, "")));
+    const pr = lds.find(x => x["@type"] === "Product"); assert.ok(pr && pr.name === "Flyers" && pr.url === "https://www.fs-creative.at/print/fr/" + fl.slug, "Product-LD: " + JSON.stringify(pr).slice(0, 200));
+    if (pr.offers) assert.strictEqual(pr.offers.offers[0].priceSpecification.valueAddedTaxIncluded, false, "Preise HT");
+    assert.ok(lds.some(x => x["@type"] === "BreadcrumbList") && lds.some(x => x["@type"] === "FAQPage"), "Brotkrumen + FAQ als LD");
+    // Thema: französische Adresse, alte deutsche Adresse unter /print/fr leitet um, deutsche Themenseite verweist per hreflang darauf
+    const tp = await fetch(B + "/print/fr/impression-flyers-affiches"); assert.strictEqual(tp.status, 200); const th = await tp.text();
+    assert.ok(th.indexOf('<link rel="canonical" href="https://www.fs-creative.at/print/fr/impression-flyers-affiches"') > -1, "canonical Thema FR: " + (th.match(/<link rel="canonical"[^>]*>/) || [])[0]);
+    assert.ok(/<title>Impression flyers &amp; affiches en ligne \| FS Creative<\/title>/.test(th) && /<h1>Flyers, dépliants &amp; affiches/.test(th), "Titel/H1 Thema");
+    assert.ok(th.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print/flyer-plakate-drucken"') > -1, "hreflang Thema → deutsch");
+    assert.strictEqual((await fetch(B + "/print/fr/flyer-plakate-drucken", { redirect: "manual" })).headers.get("location"), "/print/fr/impression-flyers-affiches", "alte Adresse → FR");
+    const dt = await (await fetch(B + "/print/flyer-plakate-drucken")).text(); assert.ok(dt.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr/impression-flyers-affiches"') > -1, "deutsche Themenseite → FR-Adresse");
+    const hm = await (await fetch(B + "/print/fr")).text(); assert.ok(/Imprimerie en ligne pour les entreprises en France/.test(hm) && /"@type":"OnlineStore"/.test(hm) && /impression-flyers-affiches/.test(hm), "Startseite FR mit Inhalt + Themen");
+    const sm = await (await fetch(B + "/sitemap.xml")).text(); assert.ok(sm.indexOf("<loc>https://www.fs-creative.at/print/fr</loc>") > -1 && sm.indexOf("/print/fr/impression-flyers-affiches</loc>") > -1 && sm.indexOf("/print/fr/" + fl.slug + "</loc>") > -1, "Sitemap mit FR-Adressen");
+    const ll = await fetch(B + "/print/fr/llms.txt"); assert.strictEqual(ll.status, 200); const lt = await ll.text(); assert.ok(/imprimerie en ligne pour les entreprises en France/.test(lt) && /HT/.test(lt) && /\/print\/fr\/impression-flyers-affiches/.test(lt), "llms FR: " + lt.slice(0, 200));
+    const de = await (await fetch(B + "/llms.txt")).text(); assert.ok(/\/print\/fr\/llms\.txt/.test(de), "deutsche llms.txt verweist auf FR");
   });
   await t("FR-Shop: API auf Französisch (Katalog aus dem FR-CMS, Optionsnamen, Fehler), Land fest Frankreich", async () => {
     const FRH = { "x-print-lang": "fr" };

@@ -5635,9 +5635,9 @@ const server = http.createServer((req, res) => {
     if (INDEXNOW.handle(req, res, p, send)) return;
     // llms.txt: Kurzinfo für KI-Assistenten (ChatGPT, Perplexity, Claude …) – Agentur + Druckshop mit aktuellen Beispielpreisen
     // /print/llms.txt = dieselbe Datei (manche Assistenten suchen sie im Shop-Pfad), /llms-full.txt = alle Produkte mit Einstiegspreis
-    if ((req.method === "GET" || req.method === "HEAD") && (p === "/llms.txt" || p === "/print/llms.txt" || p === "/llms-full.txt")) {
+    if ((req.method === "GET" || req.method === "HEAD") && (p === "/llms.txt" || p === "/print/llms.txt" || p === "/llms-full.txt" || p === "/print/fr/llms.txt")) {
       return void Promise.resolve(PRINT && PRINT.liveReady ? PRINT.liveReady() : false).catch(() => false).then(async on => {
-        const fn = p === "/llms-full.txt" ? PRINT && PRINT.llmsFull : PRINT && PRINT.llmsTxt, t = on && fn ? await fn().catch(e => { console.error("llms:", e.message); return ""; }) : "";
+        const fn = p === "/llms-full.txt" ? PRINT && PRINT.llmsFull : p === "/print/fr/llms.txt" ? PRINT && PRINT.frLlmsTxt : PRINT && PRINT.llmsTxt, t = on && fn ? await fn().catch(e => { console.error("llms:", e.message); return ""; }) : "";
         send(res, t ? 200 : 404, t || "Not found", "text/plain; charset=utf-8", { "Cache-Control": "public, max-age=3600" }); });
     }
     // Marketing: Bilder/Videos freigegebener Posts für Instagram, Facebook, Threads, Pinterest (die holen die Datei selbst ab) – marketing.js

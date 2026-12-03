@@ -4903,7 +4903,7 @@ module.exports = function (D) {
       "Der FS Creative Online-Designer ist gratis (kein Abo, keine Installation, keine Wasserzeichen) und ganz auf den Druck ausgelegt – man bezahlt nur die Drucksache inkl. Versand in Österreich. Vergleich mit Canva: " + SITE + "/print/canva-alternative · Vergleich mit Photoshop: " + SITE + "/print/photoshop-alternative",
       "Alle Funktionen:"], DFEATURES.map(f => "- " + f[0] + ": " + f[1]), ["", "Kostenlos online gestalten (je Drucksache):"], GEST.map(g => "- " + g.h1 + ": " + SITE + "/print/" + g.slug), ["",
       "## Drucksachen für Betriebe und Vereine (Branchenseiten mit typischen Produkten und Preisen)"], BRANCHEN.map(b => "- " + b.h1 + ": " + SITE + "/print/" + b.slug), TEX_PAGES.map(t => "- " + t.h + ": " + SITE + "/print/" + t.slug), ["", "## Online-Druckerei für ganz Österreich (Lieferung in jedes Bundesland inklusive)"], REGIONS.map(x => "- " + x.h1 + ": " + SITE + "/print/" + x.slug), ["",
-      "## Weitere Seiten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
+      "## Weitere Seiten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt", "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
   }
   async function llmsFull() {
     const { pub, groups, P, E, rows } = await llmsData(), stand = [P && P.at, E && E.end].filter(Boolean).sort().pop(), out = [];
@@ -5574,7 +5574,9 @@ module.exports = function (D) {
       GEST.concat(CMP).map(x => '  <url><loc>' + SITE + "/print/" + x.slug + "</loc><lastmod>" + DESIGNER_V + "</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n").join("") +
       ["", ...GUIDES.map(g => "/" + g.slug)].map(x => '  <url><loc>' + SITE + "/print/ratgeber" + x + "</loc><lastmod>" + GUIDE_V + "</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>\n").join("") +
       (XMAS.season().on ? '  <url><loc>' + SITE + '/print/weihnachten</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' : "") + cats +
-      pub.filter(x => x.img).map(x => '  <url><loc>' + prodUrl(x.key, true).replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>").join("\n") + "\n";
+      pub.filter(x => x.img).map(x => '  <url><loc>' + prodUrl(x.key, true).replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>").join("\n") + "\n" +
+      // französische Fassung (Simon 03.12.2026): Startseite, Themen, Kategorien, Rechtliches, Produkte
+      (await frSitemapUrls().catch(e => { log("FR-Sitemap:", e.message); return []; })).map(x => "  <url><loc>" + x[0].replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>" + x[1] + "</priority></url>\n").join("");
   }
   // IndexNow (indexnow.js): Inhalts-Prüfsumme je Shop-Adresse der Sitemap (deren lastmod ist immer „heute“) – nur echte Änderungen werden an Bing & Co. gemeldet.
   // Produktseite: Name, Kurztext, Bild, Preise der Übersicht; Kategorie: enthaltene Produkte; Preisübersicht: alle Preise; Weihnachten: Vorschläge mit Preis. Wirft, wenn der Katalog fehlt.
@@ -5591,6 +5593,9 @@ module.exports = function (D) {
     groups.forEach(g => { out[catUrl(g.slug, "", true)] = h(inG(g.slug)); g.subs.forEach(su => { out[topicUrl(g.slug, su.slug, true)] = h(inG(g.slug, su.slug)); }); });
     const EN = await entryState().catch(() => ({ by: {} }));
     pub.forEach(x => { const e = EN.by[x.key]; out[prodUrl(x.key, true)] = h([x.title, x.desc, x.img, price[x.key] || (e ? [e.copies, Math.round(+e.gross || 0), e.min] : null)]); });   // Einstiegspreis auf ganze Euro: Tagesschwankungen von Print.com sind keine Seitenänderung (Bing: „kein IndexNow-Sammelmodus“)
+    // französische Adressen: gleiche Prüfsumme wie die deutsche Entsprechung (Produkt, Kategorie, Thema), sonst fest
+    try { const deOf = {}; LLM_TOPICS.forEach(t => { if (FR_TOPICS[t.id]) deOf[SITE + "/print/fr/" + FR_TOPICS[t.id].slug] = SITE + "/print/" + t.slug; });
+      (await frSitemapUrls()).forEach(x => { const de = deOf[x[0]] || x[0].replace(SITE + "/print/fr", SITE + "/print").replace(SITE + "/print?", SITE + "/print?"); out[x[0]] = h(["fr", out[de] || x[0]]); }); } catch (e) { log("FR-IndexNow:", e.message); }
     return out;
   }
   // ── Google-Merchant-Center-Produktfeed /print/merchant.xml (kostenlose Einträge in Google Shopping) ──
@@ -6212,8 +6217,230 @@ module.exports = function (D) {
       if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { try { html = await catSeo(html, km, ks); } catch (e) { log("Kategorie-SEO:", e.message); } } }
     { const km = u && u.searchParams ? String(u.searchParams.get("kategorie") || "") : "", ks = u && u.searchParams ? String(u.searchParams.get("unter") || "") : "";
       html = ogTag(html, pk && /^[\w-]+$/.test(pk) ? "/print/og/p/" + pk + ".jpg" : km && /^[\w-]{1,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks) ? "/print/og/c/" + km + (ks ? "~" + ks : "") + ".jpg" : "/print/og/all.jpg"); }
-    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) html = hreflang(html, de, SITE + "/print/fr" + de.slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, "")); }   // Sprachversionen (de-AT ↔ fr-FR)
+    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) html = hreflang(html, de, frAltOf(de)); }   // Sprachversionen (de-AT ↔ fr-FR)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
+  }
+  // ── Französische Seiten für Google & KI-Assistenten (Simon 03.12.2026: „mach frankreich google und ki fertig“) ──
+  // Bisher sahen Crawler unter /print/fr nur „JavaScript est requis“. Jetzt: Produktseiten, Themenseiten, Kategorien und Startseite mit französischem Text,
+  // HT-Preisen (= österreichische Nettopreise, Lieferung nach Frankreich inklusive), FAQ und strukturierten Daten; Themen mit französischen Adressen;
+  // Sitemap, IndexNow und /print/fr/llms.txt. Produkte, die nicht nach Frankreich gehen (Elektronik/Batterien, frEee), fehlen auf den französischen Seiten.
+  const nbFr = s => String(s).replace(/[  ]/g, " ");
+  const eurFr = n => nbFr((Math.round(n * 100) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " €";
+  const htOf = g => Math.round(g / 1.2 * 100) / 100;   // FR-Preis HT = österreichischer Nettopreis (gleiche Marge, Versand inkl.)
+  const nFr = n => nbFr(Number(n).toLocaleString("fr-FR"));
+  const pieceFr = (g, n) => { const v = g / n; return nbFr(v < 1 ? (Math.round(v * 1000) / 1000).toLocaleString("fr-FR", { minimumFractionDigits: 3 }) : (Math.round(v * 100) / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2 })) + " €"; };
+  const dateFr = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Vienna" }); };
+  const FR_TOPICS = {
+    food: { slug: "chocolats-bonbons-personnalises-logo", h1: "Objets publicitaires gourmands avec logo – chocolats, bonbons & boissons", title: "Chocolats & bonbons personnalisés avec logo | FS Creative",
+      desc: "Chocolats, pralines, bonbons, Mentos, biscuits et boissons personnalisés avec votre logo – prix HT immédiat, livraison en France incluse, pour les entreprises.",
+      txt: "Cadeaux d'affaires et goodies gourmands à votre image : chocolats et pralines, bonbons et gommes aux fruits, Mentos et Tic Tac, biscuits, jus et boissons énergisantes, calendriers de l'Avent – avec votre logo, dès de petites quantités." },
+    textil: { slug: "t-shirts-personnalises-logo", h1: "T-shirts, sweats & polos personnalisés avec votre logo", title: "T-shirts & sweats personnalisés avec logo | FS Creative",
+      desc: "T-shirts, sweats à capuche et polos avec votre logo : transfert dès 1 pièce, sérigraphie dès 25 pièces, marques comme Stanley/Stella – prix HT, livraison en France incluse.",
+      txt: "T-shirts, sweats à capuche, pulls, polos et maillots de sport avec votre logo ou votre motif : impression par transfert (qualité photo) dès 1 pièce, sérigraphie dès 25 pièces, poitrine, devant ou dos, marques comme Stanley/Stella (coton bio), Fruit of the Loom, B&C, Gildan et Russell – tailles combinables librement." },
+    hats: { slug: "casquettes-bonnets-personnalises", h1: "Casquettes, bonnets & chapeaux personnalisés – imprimés ou brodés", title: "Casquettes & bonnets personnalisés avec logo | FS Creative",
+      desc: "Casquettes, bonnets et chapeaux avec votre logo, imprimés ou brodés – prix HT immédiat, livraison en France incluse, pour les entreprises.",
+      txt: "Casquettes baseball et trucker, bonnets, bobs et chapeaux avec votre logo – en impression ou en broderie, pour équipes, événements et vêtements de travail." },
+    rollup: { slug: "impression-roll-up", h1: "Roll-up imprimé – avec structure & housse, dès 1 pièce", title: "Impression roll-up dès 1 pièce | FS Creative",
+      desc: "Roll-ups imprimés avec structure et housse de transport, plusieurs largeurs et qualités, dès 1 pièce – prix HT, livraison en France incluse.",
+      txt: "Roll-ups (kakémonos enrouleurs) pour salons, accueils et points de vente : structure en aluminium, visuel imprimé et housse de transport, en plusieurs largeurs et qualités – dès 1 pièce, visuels de remplacement disponibles." },
+    canvas: { slug: "impression-photo-sur-toile", h1: "Impression photo sur toile – votre image sur châssis en bois", title: "Impression photo sur toile | FS Creative",
+      desc: "Toiles imprimées sur châssis en bois, nombreux formats jusqu'au grand format, système d'accrochage en option – prix HT, livraison en France incluse.",
+      txt: "Votre photo ou votre visuel sur toile tendue sur châssis en bois : décoration de bureaux, hôtels, restaurants et salles d'attente, nombreux formats jusqu'au grand format." },
+    flags: { slug: "beach-flags-personnalises", h1: "Beach flags personnalisés – drop, square & beach flag dès 1 pièce", title: "Beach flags personnalisés dès 1 pièce | FS Creative",
+      desc: "Beach flags en 6 formes et 8 tailles, en sublimation, avec mât et pied au choix – dès 1 pièce, prix HT, livraison en France incluse.",
+      txt: "Beach flags (oriflammes) en 6 formes – droite, inclinée, demi-lune, square flag, drop flag – et 8 tailles, imprimées en sublimation ; drapeau seul, avec mât en fibre de verre ou en kit avec housse, pieds au choix (croix, pique de sol, platine, lest à eau)." },
+    carsticker: { slug: "autocollants-vehicule", h1: "Autocollants pour véhicules & lettrage – sur mesure dès 1 pièce", title: "Autocollants véhicule sur mesure | FS Creative",
+      desc: "Autocollants et marquage de véhicules sur mesure, découpés à la forme, dès 1 pièce – prix HT immédiat, livraison en France incluse.",
+      txt: "Autocollants pour voitures, utilitaires et vitrines, découpés à la forme ou rectangulaires, en vinyle résistant aux intempéries – à la taille souhaitée, dès 1 pièce." },
+    lifesizer: { slug: "silhouettes-carton-taille-reelle", h1: "Silhouettes en carton grandeur nature – découpées à votre forme", title: "Silhouettes carton grandeur nature | FS Creative",
+      desc: "Présentoirs et silhouettes en carton grandeur nature, découpés selon votre contour, avec support – dès 1 pièce, prix HT, livraison en France incluse.",
+      txt: "Silhouettes en carton grandeur nature découpées selon votre forme (personne, mascotte, produit) avec support au dos – pour salons, magasins et événements, dès 1 pièce." },
+    cards: { slug: "impression-cartes-de-visite", h1: "Cartes de visite & cartes – impression en ligne pour les entreprises", title: "Impression cartes de visite en ligne | FS Creative",
+      desc: "Cartes de visite, cartes postales et cartes de vœux : nombreux papiers, finitions et formats – prix HT immédiat, livraison en France incluse.",
+      txt: "Cartes de visite standard et premium (papiers épais, pelliculage, dorure, coins arrondis), cartes postales, cartes de vœux et de remerciement, enveloppes – à créer en ligne ou avec votre propre fichier." },
+    flyer: { slug: "impression-flyers-affiches", h1: "Flyers, dépliants & affiches – prix immédiat, livraison en France incluse", title: "Impression flyers & affiches en ligne | FS Creative",
+      desc: "Flyers, dépliants et affiches en tous formats et papiers, dès de petites quantités – prix HT immédiat, livraison en France incluse.",
+      txt: "Flyers A6 à A3, dépliants avec différents plis, affiches et posters, papiers recyclés ou couchés – numérique pour les petites quantités, offset pour les grands tirages." },
+    calendar: { slug: "impression-calendriers", h1: "Impression de calendriers – muraux, de bureau & éphémérides", title: "Impression calendriers personnalisés | FS Creative",
+      desc: "Calendriers muraux, de bureau, chevalets et éphémérides avec vos photos et votre logo – prix HT immédiat, livraison en France incluse.",
+      txt: "Calendriers muraux et de bureau, calendriers chevalets, éphémérides et plannings – avec vos photos et votre logo, comme cadeau client ou pour l'équipe." },
+    brochure: { slug: "impression-brochures", h1: "Brochures, magazines & livres – agrafés, collés ou reliure Wire-O", title: "Impression brochures & magazines | FS Creative",
+      desc: "Brochures, catalogues, magazines et livres : agrafés, dos carré collé ou Wire-O, nombreux papiers – prix HT immédiat, livraison en France incluse.",
+      txt: "Brochures agrafées, catalogues et magazines en dos carré collé, livres et carnets en reliure Wire-O – de quelques exemplaires aux grands tirages." },
+    office: { slug: "impression-papeterie-entreprise", h1: "Papeterie d'entreprise – papier à en-tête, blocs-notes, chemises & liasses", title: "Papeterie d'entreprise personnalisée | FS Creative",
+      desc: "Papier à en-tête, blocs-notes, chemises à rabats, enveloppes et liasses autocopiantes à votre image – prix HT immédiat, livraison en France incluse.",
+      txt: "Papier à en-tête, blocs-notes, sous-mains, chemises à rabats, enveloppes et liasses autocopiantes – une papeterie homogène à votre image." },
+    banner: { slug: "impression-baches-banderoles", h1: "Bâches & banderoles – PVC, mesh et bâches de chantier dès 1 pièce", title: "Impression bâches & banderoles | FS Creative",
+      desc: "Bâches PVC, bâches micro-perforées (mesh) et bâches pour clôtures de chantier, avec ourlets et œillets – dès 1 pièce, prix HT, livraison en France incluse.",
+      txt: "Bâches et banderoles en PVC ou mesh pour façades, clôtures, événements et chantiers – ourlets et œillets en option, toutes tailles, dès 1 pièce." },
+    sticker: { slug: "impression-autocollants", h1: "Autocollants & stickers – découpés à la forme, aussi avec doming", title: "Impression autocollants & stickers | FS Creative",
+      desc: "Autocollants et stickers en planche ou à l'unité, découpés à la forme, transparents ou avec doming – prix HT immédiat, livraison en France incluse.",
+      txt: "Stickers et autocollants découpés à la forme, ronds, carrés ou rectangulaires, sur vinyle blanc, transparent ou papier – aussi avec résine (doming)." },
+    roll: { slug: "etiquettes-en-rouleau", h1: "Étiquettes en rouleau – pour produits et emballages", title: "Étiquettes en rouleau personnalisées | FS Creative",
+      desc: "Étiquettes et autocollants en rouleau pour produits, bouteilles et emballages, nombreuses matières – prix HT immédiat, livraison en France incluse.",
+      txt: "Étiquettes en rouleau pour produits, bouteilles, bocaux et emballages – papier, vinyle, transparent, formes standard ou sur mesure, pour la pose manuelle ou automatique." },
+    bags: { slug: "sacs-personnalises-logo", h1: "Sacs personnalisés avec logo – tote bags, sacs papier & sacs en jute", title: "Sacs personnalisés avec logo | FS Creative",
+      desc: "Tote bags en coton, sacs en papier et sacs en jute avec votre logo – prix HT immédiat, livraison en France incluse, pour les entreprises.",
+      txt: "Tote bags en coton et coton bio, sacs en papier kraft, sacs en jute et sacs isothermes avec votre logo – pour boutiques, salons et événements." },
+    drink: { slug: "mugs-gourdes-personnalises", h1: "Mugs, gobelets & gourdes personnalisés avec logo", title: "Mugs & gourdes personnalisés avec logo | FS Creative",
+      desc: "Mugs, gobelets réutilisables, verres et gourdes avec votre logo – comme objet publicitaire ou cadeau, prix HT immédiat, livraison en France incluse.",
+      txt: "Mugs et tasses avec logo, gobelets réutilisables, gourdes et bouteilles isothermes, verres à vin et à champagne, mugs émaillés – comme objet publicitaire ou cadeau d'entreprise." },
+    pens: { slug: "stylos-personnalises-logo", h1: "Stylos personnalisés avec logo – carnets & tampons en plus", title: "Stylos personnalisés avec logo | FS Creative",
+      desc: "Stylos publicitaires avec logo – plastique, métal, bambou ou recyclé – ainsi que carnets, crayons et tampons, prix HT immédiat, livraison en France incluse.",
+      txt: "Stylos publicitaires avec logo en plastique, métal, bambou, rPET ou plastique recyclé, aussi avec pointe tactile – ainsi que carnets, crayons, étuis et tampons d'entreprise." } };
+  const frTopicOf = (main, sub) => { const t = topicOf(main, sub); return t && FR_TOPICS[t.id] ? Object.assign({ id: t.id, main: t.main, sub: t.sub, rx: t.rx, de: t.slug }, FR_TOPICS[t.id]) : null; };
+  const frTopicBySlug = sl => { const t = LLM_TOPICS.find(x => FR_TOPICS[x.id] && FR_TOPICS[x.id].slug === sl); return t ? frTopicOf(t.main, t.sub) : null; };
+  const frCatUrl = (main, sub, abs) => (abs ? SITE : "") + "/print/fr?produkte" + (main ? "&kategorie=" + encodeURIComponent(main) : "") + (sub ? "&unter=" + encodeURIComponent(sub) : "");
+  const frTopicUrl = (main, sub, abs) => { const t = main && sub ? frTopicOf(main, sub) : null; return t ? (abs ? SITE : "") + "/print/fr/" + t.slug : frCatUrl(main, sub, abs); };
+  const frProdUrl = (key, abs) => (abs ? SITE : "") + (SLUGS.byKey[key] ? "/print/fr/" + SLUGS.byKey[key] : "/print/fr?produkt=" + encodeURIComponent(key));
+  // deutsche Adresse → französische Sprachversion (hreflang): Themen haben eigene französische Adressen
+  function frAltOf(deAbs) {
+    const rest = String(deAbs).slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, ""), m = rest.match(/^\/([a-z0-9-]+)$/), t = m && LLM_TOPICS.find(x => x.slug === m[1]);
+    return SITE + "/print/fr" + (t && FR_TOPICS[t.id] ? "/" + FR_TOPICS[t.id].slug : rest);
+  }
+  // gemeinsame Daten: öffentlicher Katalog ohne Frankreich-Sperren, französische Namen (CMS + Wörterbuch), günstigster Preis je Produkt
+  async function frSeoData() {
+    await slugMap().catch(() => null); await cmsFr().catch(() => null);
+    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frEee(x, null));
+    const ks = keySkuOf(cat), frl = frCatalog(pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
+    const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
+    pub.forEach(x => { const l = lowestOf(x.key, P, E); if (l && l.gross > 0) low[x.key] = l; });
+    return { s, cat, pub, frl, by, ks, P, E, low, groups: publicGroups(pub) };
+  }
+  const frGroupName = g => frGroup(g.slug, g.name);
+  function frCrumbs(c, last) {
+    c = c || {}; const l = ['<a href="/print/fr">Boutique d\'impression</a>', '<a href="' + escH(frCatUrl()) + '">Tous les produits</a>'];
+    if (c.main) l.push('<a href="' + escH(frCatUrl(c.main)) + '">' + escH(c.mainName || c.main) + "</a>");
+    if (c.sub && last) l.push('<a href="' + escH(frTopicUrl(c.main, c.sub)) + '">' + escH(c.subName || c.sub) + "</a>");
+    if (last) l.push("<span>" + escH(last) + "</span>");
+    return '<nav class="ps-crumbs" aria-label="Fil d\'Ariane">' + l.join(" › ") + "</nav>";
+  }
+  function frCrumbsLd(c, last, url) {
+    c = c || {}; const L = [["Boutique d'impression", SITE + "/print/fr"], ["Tous les produits", frCatUrl("", "", true)]];
+    if (c.main) L.push([c.mainName || c.main, frCatUrl(c.main, "", true)]); if (c.sub) L.push([c.subName || c.sub, frTopicUrl(c.main, c.sub, true)]); if (last) L.push([last, url]);
+    return { "@type": "BreadcrumbList", itemListElement: L.map((x, i) => ({ "@type": "ListItem", position: i + 1, name: x[0], item: x[1] })) };
+  }
+  const FR_FAQ_BASE = [
+    ["Qui peut commander dans la boutique ?", "Les entreprises établies en France avec un numéro de TVA intracommunautaire valide. Tous les prix sont HT ; la facture est émise sans TVA (autoliquidation, art. 283-1 du CGI) et le paiement se fait en ligne."],
+    ["La livraison en France est-elle incluse ?", "Oui, la livraison à votre adresse en France est comprise dans le prix. La date de livraison estimée s'affiche avant la commande ; le transporteur peut avoir un jour ouvré de retard."],
+    ["Quels fichiers dois-je fournir ?", "Idéalement un PDF au format final avec fond perdu (généralement 3 mm), ou un JPG/PNG en haute résolution. Chaque fichier est contrôlé automatiquement avant l'impression – vous pouvez aussi créer votre visuel dans l'éditeur en ligne."]];
+  const frFaqHtml = q => q.length ? "<h2>Questions fréquentes</h2>" + q.map(x => "<h3>" + escH(x[0]) + "</h3><p>" + escH(x[1]) + "</p>").join("") : "";
+  const frFaqLd = q => ({ "@type": "FAQPage", mainEntity: q.map(x => ({ "@type": "Question", name: x[0], acceptedAnswer: { "@type": "Answer", text: x[1] } })) });
+  const FR_STORE_LD = Object.assign({}, STORE_LD, { "@id": SITE + "/print/fr#shop", name: "FS Creative – boutique d'impression", url: SITE + "/print/fr", inLanguage: "fr-FR",
+    description: "Imprimerie en ligne pour les entreprises en France : flyers, cartes de visite, affiches, bâches, autocollants, textiles et objets publicitaires – prix HT immédiat, livraison en France incluse, facture en autoliquidation.",
+    areaServed: { "@type": "Country", name: "France" }, paymentAccepted: "Carte bancaire et paiement en ligne" });
+  const FR_RETURN_LD = { "@type": "MerchantReturnPolicy", applicableCountry: "FR", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", merchantReturnLink: SITE + "/print/fr/cgv" };
+  // Produktseite
+  async function frProductSeo(key) {
+    const F0 = await frSeoData(), x = F0.pub.find(y => y.key === key), fx = F0.by[key]; if (!x || !fx) return null;
+    const url = frProdUrl(key, true), sku = F0.ks[key] || key, full = F0.cat && (F0.cat.products || []).some(y => y.key === key) ? productOf(F0.cat, key, F0.s) : (PD_CACHE.get(key) || {}).p || null;
+    let it = F0.P && F0.P.items ? F0.P.items.find(y => y.key === key) : null; const E = F0.E.by[key];
+    if (!it && E) it = { key, label: E.label || "", rows: [E.min, { copies: E.copies, gross: E.gross }].filter(Boolean), at: F0.E.end, entry: true };
+    const rows = it ? it.rows.filter(r => r.gross > 0) : [], lo = rows.slice().sort((a, b) => a.gross - b.gross)[0] || null;
+    const kind = (full && full.kind) || x.kind || "flat", logoK = kind === "textile" || kind === "promo" || !!(x.cat && LOGO_MAINS[x.cat.main]);
+    const T = fx.title, c = fx.cat ? { main: fx.cat.main, mainName: fx.cat.mainName, sub: fx.cat.sub, subName: fx.cat.subName } : {};
+    let desc = scrubText(noHtml(fx.about || fx.desc || "")).replace(/\s+/g, " "); desc = cutWords(desc, 600).replace(/\s*…$/, "").replace(/(^|[.!?])\s*[^.!?]*:\s*$/, "$1").trim();   // kein „Avantages … :“ ohne Liste
+    if (desc.length < 140) desc = (desc ? desc.replace(/[.!]?$/, ". ") : "") + T + (logoK ? " personnalisé avec votre logo ou votre motif" : " imprimé selon vos fichiers") + (lo ? ", dès " + eurFr(htOf(lo.gross)) + " HT pour " + nFr(lo.copies) + " exemplaire" + (lo.copies > 1 ? "s" : "") : "") + ", livraison en France incluse. Créez votre visuel en ligne ou envoyez votre fichier – contrôle automatique avant l'impression.";
+    const props = full && Array.isArray(full.props) ? frProps(full.props.slice(0, 8), sku) : [];
+    const specs = props.filter(p => p.options && p.options.length).map(p => [p.title, p.options.slice(0, 12).map(o => o.name).join(", ") + (p.options.length > 12 ? " …" : "")]);
+    const label = it && it.label ? scrubText(trFr(it.label)) : "";
+    const faq = [];
+    if (lo) faq.push([logoK ? "Combien coûte " + T + " avec logo ?" : "Combien coûte l'impression de " + T + " ?", T + " dès " + eurFr(htOf(lo.gross)) + " HT pour " + nFr(lo.copies) + " exemplaire" + (lo.copies > 1 ? "s" : "") + (lo.copies > 1 ? " (" + pieceFr(htOf(lo.gross), lo.copies) + " HT l'unité)" : "") + (label ? " – " + label : "") + ", livraison en France incluse. Le configurateur calcule immédiatement le prix de toute autre option et quantité."]);
+    faq.push(["Où faire imprimer « " + T + " » en France ?", "En ligne dans la boutique d'impression de FS Creative (Gaschurn, Autriche) : prix HT immédiat, livraison à votre adresse en France incluse, facture sans TVA en autoliquidation pour les entreprises."]);
+    faq.push.apply(faq, FR_FAQ_BASE);
+    const sim = F0.frl.filter(y => y.key !== key && y.cat && x.cat && y.cat.main === x.cat.main && (!x.cat.sub || y.cat.sub === x.cat.sub)).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 12);
+    const block = '<div class="ps-loading ps-seo" id="psLoading"><article style="padding:24px 0">' + frCrumbs(c, T) + '<p class="eyebrow">Boutique d\'impression FS Creative' + (c.mainName ? " · " + escH(c.mainName) : "") + "</p><h1>" + escH(T + (logoK ? " personnalisé avec votre logo" : " – impression en ligne")) + "</h1><p>" + escH(desc) + "</p>" +
+      (rows.length ? "<h2>" + (it.entry ? "Prix de départ" : "Prix") + " (au " + escH(dateFr(it.at || (F0.P && F0.P.at))) + ", HT, livraison en France incluse)</h2>" + (label ? "<p>" + escH(label) + "</p>" : "") + "<ul>" + rows.map(r => "<li>" + nFr(r.copies) + " exemplaire" + (r.copies > 1 ? "s" : "") + " : " + eurFr(htOf(r.gross)) + " HT" + (r.copies > 1 ? " (" + pieceFr(htOf(r.gross), r.copies) + " l'unité)" : "") + "</li>").join("") + "</ul>" : "<p>Prix HT immédiat dans le configurateur, livraison en France incluse.</p>") +
+      (specs.length ? "<h2>Options</h2><ul>" + specs.map(z => "<li><b>" + escH(scrubText(z[0])) + " :</b> " + escH(scrubText(z[1])) + "</li>").join("") + "</ul>" : "") + frFaqHtml(faq) +
+      '<p>Créez votre visuel dans l\'éditeur en ligne ou envoyez votre fichier (PDF, JPG, PNG) – contrôle automatique, livraison en France. <a href="/print/fr/aide">Mode d\'emploi &amp; FAQ</a> · <a href="/print/fr/cgv">CGV</a></p>' +
+      (sim.length ? "<h2>Produits similaires</h2><ul>" + sim.map(y => '<li><a href="' + escH(frProdUrl(y.key)) + '">' + escH(y.title) + "</a></li>").join("") + "</ul>" : "") + '<p class="pd-muted">Chargement du configurateur …</p></article></div>';
+    const img = x.img ? [x.img.replace(/([?&])w=\d+/, "$1w=1200"), x.img] : undefined;
+    const ld = { "@type": "Product", name: T, sku: key, description: cutWords(desc, 300) + (label ? " Version standard : " + label + "." : ""), url, image: img, brand: { "@type": "Brand", name: "FS Creative" }, category: c.mainName ? c.mainName + (c.subName ? " > " + c.subName : "") : undefined, inLanguage: "fr-FR" };
+    if (rows.length) { const n = rows.map(r => htOf(r.gross));
+      ld.offers = { "@type": "AggregateOffer", priceCurrency: "EUR", lowPrice: Math.min.apply(null, n).toFixed(2), highPrice: Math.max.apply(null, n).toFixed(2), offerCount: rows.length,
+        offers: rows.map(r => ({ "@type": "Offer", price: htOf(r.gross).toFixed(2), priceCurrency: "EUR", availability: "https://schema.org/InStock", url, eligibleRegion: { "@type": "Country", name: "FR" }, eligibleCustomerType: "https://schema.org/Business",
+          eligibleQuantity: { "@type": "QuantitativeValue", value: r.copies, unitText: "exemplaires" }, priceSpecification: { "@type": "UnitPriceSpecification", price: htOf(r.gross).toFixed(2), priceCurrency: "EUR", valueAddedTaxIncluded: false },
+          shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "EUR" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: "FR" } },
+          hasMerchantReturnPolicy: FR_RETURN_LD, seller: { "@type": "OnlineStore", "@id": SITE + "/print/fr#shop", name: "FS Creative – boutique d'impression", url: SITE + "/print/fr" } })) }; }
+    const title = cutWords(logoK ? T + " personnalisé avec logo" + (lo && lo.copies > 1 ? " – dès " + pieceFr(htOf(lo.gross), lo.copies) + " HT/pièce" : "") : T + (lo ? " – impression dès " + eurFr(htOf(lo.gross)) + " HT" : " – impression en ligne"), 62) + " | FS Creative";
+    const d = cutWords(T + (logoK ? " avec votre logo" : "") + (lo ? " : " + nFr(lo.copies) + " ex. dès " + eurFr(htOf(lo.gross)) + " HT, livraison en France incluse." : ", prix HT immédiat, livraison en France incluse.") + " Création en ligne ou votre fichier, contrôle automatique. Pour les entreprises (n° de TVA).", 158);
+    return { block, title, desc: d, ld: [ld, frCrumbsLd(c, T, url), frFaqLd(faq)] };
+  }
+  // Kategorie-/Themenseite (main = "" → alle Produkte)
+  async function frCatSeo(main, sub) {
+    const F0 = await frSeoData(), g = F0.groups.find(y => y.slug === main) || null, sg = g && sub ? g.subs.find(y => y.slug === sub) || null : null;
+    const inG = (m, su) => F0.frl.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su));
+    const line = p => '<li><a href="' + escH(frProdUrl(p.key)) + '">' + escH(p.title) + "</a>" + (F0.low[p.key] ? " – " + nFr(F0.low[p.key].copies) + " ex. dès " + eurFr(htOf(F0.low[p.key].gross)) + " HT" : "") + "</li>";
+    let h1, intro, body, items, url, c = {}, tp = null, title, desc, faq = FR_FAQ_BASE.slice();
+    if (!g) {
+      url = frCatUrl("", "", true); h1 = "Tous les produits";
+      intro = F0.frl.length + " produits imprimés et objets publicitaires en " + F0.groups.length + " catégories – prix HT immédiat, livraison en France incluse.";
+      body = F0.groups.map(y => '<h2><a href="' + escH(frCatUrl(y.slug)) + '">' + escH(frGroupName(y)) + "</a> (" + inG(y.slug).length + ")</h2><ul>" + y.subs.filter(su => inG(y.slug, su.slug).length).map(su => '<li><a href="' + escH(frTopicUrl(y.slug, su.slug)) + '">' + escH(frGroupName(su)) + "</a> (" + inG(y.slug, su.slug).length + ")</li>").join("") + "</ul>").join("");
+      items = F0.frl.filter(p => p.best).slice(0, 20); title = "Tous les produits – " + F0.frl.length + " produits imprimés | FS Creative"; desc = intro;
+    } else {
+      const gn = frGroupName(g), sn = sg ? frGroupName(sg) : "", list = inG(g.slug, sg ? sg.slug : "").sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      url = sg ? frTopicUrl(g.slug, sg.slug, true) : frCatUrl(g.slug, "", true); c = { main: g.slug, mainName: gn, sub: sg ? sg.slug : "", subName: sn };
+      tp = sg ? frTopicOf(g.slug, sg.slug) : null; if (tp) list.sort((a, b) => (tp.rx.test(b.key + " " + b.title) ? 1 : 0) - (tp.rx.test(a.key + " " + a.title) ? 1 : 0));
+      const name = sn || gn, logo = !!LOGO_MAINS[g.slug], ch = list.filter(p => F0.low[p.key]).sort((a, b) => F0.low[a.key].gross - F0.low[b.key].gross)[0], lo = ch && F0.low[ch.key];
+      h1 = tp ? tp.h1 : name + (logo ? " personnalisés avec logo" : " – impression en ligne");
+      intro = list.length + " produits dans « " + name + " »" + (sg ? " (" + gn + ")" : "") + " : personnalisés, prix HT immédiat, fichier à télécharger ou création en ligne – livraison en France incluse.";
+      const txt = tp ? tp.txt : name + (logo ? " avec votre logo ou votre motif" : " imprimés selon vos fichiers") + " : " + list.slice(0, 6).map(p => p.title).join(", ") + (list.length > 6 ? " et " + (list.length - 6) + " autres produits" : "") + ".";
+      body = "<p>" + escH(txt) + "</p>" + (!sg && g.subs.length > 1 ? "<h2>Rubriques</h2><ul>" + g.subs.filter(su => inG(g.slug, su.slug).length).map(su => '<li><a href="' + escH(frTopicUrl(g.slug, su.slug)) + '">' + escH(frGroupName(su)) + "</a> (" + inG(g.slug, su.slug).length + ")</li>").join("") + "</ul>" : "") +
+        "<h2>Produits</h2><ul>" + list.slice(0, 400).map(line).join("") + "</ul>";
+      items = list.slice(0, 60);
+      if (lo) faq.unshift(["Quel est le produit le moins cher dans « " + name + " » ?", ch.title + " dès " + eurFr(htOf(lo.gross)) + " HT pour " + nFr(lo.copies) + " exemplaire" + (lo.copies > 1 ? "s" : "") + ", livraison en France incluse ; le configurateur calcule immédiatement toute autre option et quantité."]);
+      faq.unshift(["Où faire imprimer des " + name.toLowerCase() + (logo ? " avec logo" : "") + " en France ?", "Dans la boutique d'impression en ligne de FS Creative : " + list.length + " produits dans « " + name + " », prix HT immédiat, livraison à votre adresse en France incluse, facture sans TVA en autoliquidation pour les entreprises."]);
+      title = tp ? tp.title : cutWords(name + (logo ? " personnalisés avec logo" : " – impression en ligne"), 60) + " | FS Creative";
+      desc = tp ? tp.desc : cutWords(name + (logo ? " avec votre logo" : " imprimés") + " : " + list.slice(0, 3).map(p => p.title).join(", ") + (lo ? " – dès " + eurFr(htOf(lo.gross)) + " HT" : "") + ", livraison en France incluse.", 155);
+    }
+    const block = '<div class="ps-loading ps-seo" id="psLoading"><article style="padding:24px 0">' + frCrumbs(c, "") + "<h1>" + escH(h1) + "</h1><p>" + escH(intro) + "</p>" + body + frFaqHtml(faq) + '<p class="pd-muted">Chargement de l\'assortiment …</p></article></div>';
+    const coll = { "@type": "CollectionPage", name: h1, url, description: intro, inLanguage: "fr-FR", isPartOf: { "@type": "WebSite", name: "FS Creative", url: SITE + "/print/fr" },
+      mainEntity: { "@type": "ItemList", numberOfItems: items.length, itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: frProdUrl(p.key, true), name: p.title })) } };
+    return { block, title, desc: cutWords(desc, 158), url, de: g ? (sg ? topicUrl(g.slug, sg.slug, true) : catUrl(g.slug, "", true)) : catUrl("", "", true), ld: [coll, frCrumbsLd(c, "", url), frFaqLd(faq)] };
+  }
+  // Startseite /print/fr
+  async function frHomeSeo() {
+    const F0 = await frSeoData(), items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]).slice(0, 24);
+    const lowR = it => it.rows.slice().sort((a, b) => a.gross - b.gross)[0];
+    const faq = FR_FAQ_BASE.concat([["Quels produits puis-je commander ?", "Plus de " + Math.floor(F0.frl.length / 50) * 50 + " produits : flyers, cartes de visite, affiches, brochures, autocollants, bâches, roll-ups, textiles et objets publicitaires avec logo. Les produits avec électronique ou piles ne sont pas livrés en France."],
+      ["Qui est derrière la boutique ?", "FS Creative, agence de communication et imprimerie en ligne de Simon Felder à Gaschurn (Vorarlberg, Autriche) – contact par chat, e-mail ou téléphone."]]);
+    const block = '<div class="ps-loading" id="psLoading"><section class="ps-home-hero ps-skel"><span class="eyebrow">Boutique d\'impression FS Creative</span><h1>Que souhaitez-vous imprimer aujourd\'hui ?</h1></section><article class="ps-seo-home" style="padding:28px 0 8px">' +
+      "<h2>Imprimerie en ligne pour les entreprises en France</h2><p>Flyers, cartes de visite, affiches, brochures, autocollants, bâches et objets publicitaires : créez votre visuel en ligne ou envoyez votre fichier, voyez le prix immédiatement et commandez. Tous les prix sont HT, livraison en France incluse ; facture sans TVA en autoliquidation pour les entreprises avec n° de TVA intracommunautaire.</p>" +
+      (items.length ? "<h2>Produits populaires</h2><ul>" + items.map(it => { const r = lowR(it); return '<li><a href="' + escH(frProdUrl(it.key)) + '">' + escH(F0.by[it.key].title) + "</a>" + (r ? " – " + nFr(r.copies) + " ex. dès " + eurFr(htOf(r.gross)) + " HT" : "") + "</li>"; }).join("") + "</ul>" : "") +
+      "<h2>Thèmes</h2><ul>" + LLM_TOPICS.filter(t => FR_TOPICS[t.id] && F0.frl.some(p => p.cat && p.cat.main === t.main && p.cat.sub === t.sub)).map(t => '<li><a href="/print/fr/' + FR_TOPICS[t.id].slug + '">' + escH(FR_TOPICS[t.id].h1) + "</a></li>").join("") + "</ul>" +
+      "<h2>Catégories</h2><ul>" + F0.groups.map(y => '<li><a href="' + escH(frCatUrl(y.slug)) + '">' + escH(frGroupName(y)) + "</a></li>").join("") + "</ul>" + frFaqHtml(faq) + "</article></div>";
+    const site = { "@type": "WebSite", name: "FS Creative – boutique d'impression", url: SITE + "/print/fr", inLanguage: "fr-FR" };
+    const list = { "@type": "ItemList", name: "Produits populaires", itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, url: frProdUrl(it.key, true), name: F0.by[it.key].title })) };
+    return { block, ld: [FR_STORE_LD, site, list, frFaqLd(faq)] };
+  }
+  // KI-Assistenten: /print/fr/llms.txt – Überblick auf Französisch mit HT-Preisen, Themen und Bedingungen
+  async function frLlmsTxt() {
+    const F0 = await frSeoData(), items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]);
+    const row = (p, l) => "- " + p.title + (l ? " : dès " + eurFr(htOf(l.gross)) + " HT pour " + nFr(l.copies) + " ex." : "") + " – " + frProdUrl(p.key, true);
+    const out = ["# FS Creative – imprimerie en ligne pour les entreprises en France", "",
+      "> Boutique d'impression en ligne de FS Creative (Simon Felder, Gaschurn, Autriche) : flyers, cartes de visite, affiches, brochures, autocollants, bâches, roll-ups, textiles et objets publicitaires avec logo. Réservée aux entreprises établies en France avec un numéro de TVA intracommunautaire valide. Prix HT, livraison en France incluse, facture sans TVA (autoliquidation, art. 283-1 du CGI), paiement en ligne.", "",
+      "## Conditions", "- Clients : uniquement des entreprises en France avec n° de TVA intracommunautaire (vérifié via VIES) ; pas de vente aux particuliers en France.",
+      "- Prix : HT, livraison à l'adresse en France incluse. La date de livraison estimée s'affiche avant la commande (sans garantie, le transporteur peut avoir un jour ouvré de retard).",
+      "- Fichiers : PDF au format final avec fond perdu ou JPG/PNG haute résolution, contrôle automatique ; éditeur en ligne gratuit avec modèles.",
+      "- Non livrés en France : produits avec électronique ou piles (LED, batteries externes, enceintes …).",
+      "- Boutique : " + SITE + "/print/fr · Aide : " + SITE + "/print/fr/aide · CGV : " + SITE + "/print/fr/cgv · Contact : " + SITE + "/print/fr/contact", "",
+      "## Thèmes"].concat(LLM_TOPICS.filter(t => FR_TOPICS[t.id]).map(t => { const l = F0.frl.filter(p => p.cat && p.cat.main === t.main && p.cat.sub === t.sub); if (!l.length) return null;
+        const ch = l.filter(p => F0.low[p.key]).sort((a, b) => F0.low[a.key].gross - F0.low[b.key].gross)[0];
+        return "- " + FR_TOPICS[t.id].h1 + " (" + l.length + " produit" + (l.length > 1 ? "s" : "") + (ch ? ", dès " + eurFr(htOf(F0.low[ch.key].gross)) + " HT" : "") + ") : " + SITE + "/print/fr/" + FR_TOPICS[t.id].slug; }).filter(Boolean),
+      ["", "## Produits populaires (prix HT, livraison en France incluse)"], items.slice(0, 40).map(it => row(F0.by[it.key], it.rows.slice().sort((a, b) => a.gross - b.gross)[0])),
+      ["", "## Tous les produits par catégorie"]);
+    F0.groups.forEach(g => g.subs.forEach(su => { const l = F0.frl.filter(p => p.cat && p.cat.main === g.slug && p.cat.sub === su.slug).sort((a, b) => (b.pop || 0) - (a.pop || 0)); if (!l.length) return;
+      out.push("", "### " + frGroupName(g) + " › " + frGroupName(su) + " – " + frTopicUrl(g.slug, su.slug, true)); l.slice(0, 60).forEach(p => out.push(row(p, F0.low[p.key]))); if (l.length > 60) out.push("- … et " + (l.length - 60) + " autres : " + frTopicUrl(g.slug, su.slug, true)); }));
+    out.push("", "Version allemande (Autriche, prix TTC) : " + SITE + "/llms.txt", "");
+    return out.join("\n");
+  }
+  // Sitemap/IndexNow: alle französischen Adressen
+  async function frSitemapUrls() {
+    const F0 = await frSeoData(), u = [[SITE + "/print/fr", "0.8"], [frCatUrl("", "", true), "0.6"]];
+    F0.groups.forEach(g => { u.push([frCatUrl(g.slug, "", true), "0.6"]); g.subs.forEach(su => { if (F0.frl.some(p => p.cat && p.cat.main === g.slug && p.cat.sub === su.slug)) u.push([frTopicUrl(g.slug, su.slug, true), frTopicOf(g.slug, su.slug) ? "0.8" : "0.5"]); }); });
+    ["aide", "contact", "cgv", "mentions-legales", "confidentialite"].forEach(x => u.push([SITE + "/print/fr/" + x, "0.3"]));
+    F0.pub.filter(x => x.img && SLUGS.byKey[x.key]).forEach(x => u.push([frProdUrl(x.key, true), "0.5"]));
+    return u;
   }
   // ── Französischer Shop: Seitenrahmen ──
   // hreflang-Paar de-AT ↔ fr-FR (x-default = deutsch) auf beiden Sprachversionen
@@ -6258,7 +6485,17 @@ module.exports = function (D) {
       if (sl) { path = "/print/fr/" + sl; dePath = "/print/" + sl; }
     }
     if (appUrl) { const ap = String(appUrl).replace(/^\/print\/fr/, ""); path = "/print/fr" + ap; dePath = "/print" + ap; }
+    // Inhalt für Suchmaschinen und KI-Crawler (Simon 03.12.2026) – Produkt, Kategorie/Thema oder Startseite; die App ersetzt den Ladebereich beim Start
+    let seo = null;
+    try {
+      if (pathKey) seo = await frProductSeo(pathKey);
+      else if (q.has("produkte")) { const km = String(q.get("kategorie") || ""), ks = String(q.get("unter") || "");
+        if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { seo = await frCatSeo(km, ks); if (seo) { path = seo.url.slice(SITE.length); dePath = seo.de.slice(SITE.length); } } }
+      else if (!qs && !appUrl) seo = await frHomeSeo();
+    } catch (e) { log("FR-SEO:", e.message); seo = null; }
+    if (seo) { html = html.replace(/<div class="ps-loading" id="psLoading">[\s\S]*?<\/section><\/div>/, () => seo.block); if (seo.title) title = seo.title; if (seo.desc) desc = seo.desc; }
     html = frFrame(html, { path, dePath, title, desc });
+    if (seo && seo.ld) html = html.replace("</head>", () => seo.ld.map(ldTag).join("\n") + "\n</head>");
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
   }
   // Inhaltsseiten im Shop-Rahmen (CGV, Mentions légales, Confidentialité, Contact, Aide)
@@ -6272,6 +6509,8 @@ module.exports = function (D) {
     if (!sub) return shopPage(req, res, preview, u, null, null, true);
     const sl = sub.replace(/^\/|\/$/g, "");
     if (sub.slice(-1) === "/" && sl) return D.send(res, 301, "", "text/plain", { Location: "/print/fr/" + sl + (u.search || "") });
+    if (sl === "llms.txt") { const t = await frLlmsTxt().catch(e => { log("FR-llms:", e.message); return ""; }); if (!t) return D.send(res, 503, "Bientôt disponible", "text/plain; charset=utf-8");
+      return D.sendGz(req, res, 200, t, "text/plain; charset=utf-8", { "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex" }); }
     if (sl === "cgv") {
       let html = ""; try { html = fs.readFileSync(path.join(__dirname, "print", "agb-fr.html"), "utf8"); } catch (e) { return D.send(res, 404, "Not found"); }
       const F = Object.assign({}, FIRM_DEFAULT, (D.firm && D.firm()) || {}), d = String(AGB_VERSION).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -6290,7 +6529,10 @@ module.exports = function (D) {
     if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sl)) {
       const M = await slugMap().catch(() => null), key = M && M.bySlug[sl];
       if (key) return shopPage(req, res, preview, u, key, null, true);
+      const ftp = frTopicBySlug(sl);
+      if (ftp) { const qs = "?produkte&kategorie=" + encodeURIComponent(ftp.main) + "&unter=" + encodeURIComponent(ftp.sub); return shopPage(req, res, preview, new URL(SITE + "/print/fr" + qs), null, "/print/fr" + qs, true); }
       const tpc = LLM_TOPICS.find(t => t.slug === sl);
+      if (tpc && FR_TOPICS[tpc.id]) return D.send(res, 301, "", "text/plain", { Location: "/print/fr/" + FR_TOPICS[tpc.id].slug + (u.search || "") });   // deutsche Themenadresse unter /print/fr → französische
       if (tpc) { const qs = "?produkte&kategorie=" + encodeURIComponent(tpc.main) + "&unter=" + encodeURIComponent(tpc.sub); return shopPage(req, res, preview, new URL(SITE + "/print/fr" + qs), null, "/print/fr" + qs, true); }
     }
     return false;
@@ -8241,6 +8483,6 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { mailL, invHead, invItems, frPub, frHref, langOf, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, validCustomer, validShipTo, frEee, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { mailL, invHead, invItems, frPub, frHref, langOf, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, validCustomer, validShipTo, frEee, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;
