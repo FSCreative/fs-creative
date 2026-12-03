@@ -3657,6 +3657,11 @@ module.exports = function (D) {
   // Neutralversand: Absender = Firma und Rechnungsadresse des Kunden, ohne FS-Creative-Logo auf dem Versandetikett
   function neutralSender(o) { const c = o.customer || {};
     return { companyName: clip(c.company, 80), firstName: clip(c.firstName, 60), lastName: clip(c.lastName, 60), fullstreet: clip(c.street, 120), postcode: clip(c.zip, 12), city: clip(c.city, 60), country: c.country || "AT", email: c.email, telephone: pcPhone(c.phone) }; }
+  // nachträglich ergänzte Umschläge (nicht im Kundenpreis): Einkauf erhöhen, Marge senken – Ausgangswerte einmal merken, damit Ändern/Entfernen sauber zurückrechnet
+  function envCost(o, cost) { const p = o.price = o.price || {}; const pu = p.purchase = p.purchase || {};
+    if (p.envBase == null) p.envBase = { margin: +p.margin || 0, total: +pu.total || 0, product: +pu.product || 0 };
+    p.margin = r2(p.envBase.margin - cost); pu.total = r2(p.envBase.total + cost); pu.product = r2(p.envBase.product + cost); p.envCost = cost || undefined;
+    if (!cost) { delete p.envBase; delete p.envCost; } }
   function envItem(o, sender, addr) { const e = o && o.envelope; if (!e || !e.options || !e.options.color) return null; const n = +e.options.copies || +o.copies || 0; if (!(n > 0)) return null;
     return { sku: e.sku || "colored-envelope", customerReference: clip(o.nr + " · Umschläge " + (e.color || ""), 120), options: Object.assign({}, e.options, { copies: n }), senderAddress: sender, shipments: [{ address: addr, copies: n }] }; }
   async function placeOrder(id, by) {
@@ -7719,7 +7724,7 @@ module.exports = function (D) {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt – Umschläge dort direkt ändern" });
           const color = String(b.color || ""); if (color !== ENV_NONE && !ENV_COLORS.some(x => x[0] === color)) return J(res, 400, { ok: false, error: "Farbe unbekannt: " + ENV_COLORS.map(x => x[0]).join(", ") });
-          if (color === ENV_NONE) { const old = o.envelope; delete o.envelope; if (o.sel) delete o.sel.umschlag; o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge"); hist(o, "Umschläge entfernt" + (old ? " (" + old.color + ")" : "")); await store.putOrder(o); return J(res, 200, { ok: true, envelope: null }); }
+          if (color === ENV_NONE) { const old = o.envelope; delete o.envelope; if (o.sel) delete o.sel.umschlag; o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge"); envCost(o, 0); hist(o, "Umschläge entfernt" + (old ? " (" + old.color + ")" : "")); await store.putOrder(o); return J(res, 200, { ok: true, envelope: null }); }
           const prod = await findProduct(o.product.key, null, true); if (!prod) return J(res, 400, { ok: false, error: "Produkt nicht gefunden" });
           const sel0 = Object.assign({}, o.sel); Object.keys(sel0).forEach(k => { if (!prod.props.some(pr => pr.slug === k)) delete sel0[k]; }); sel0.umschlag = color;
           let n; try { n = normalizeSel(prod, { sel: sel0, copies: o.copies, custom: o.custom }); } catch (e) { return J(res, 400, { ok: false, error: e.message }); }
@@ -7727,6 +7732,7 @@ module.exports = function (D) {
           const ep = await findProduct("colored-envelope", null, true), en = envFix(normalizeSel(ep, { sel: { size: ev.size, material: ev.material, color: ev.color }, copies: o.copies }), ev);
           let r; try { en.fresh = true; r = await buyFirst(ep, en, en.pcMore, (o.customer && o.customer.country) || "AT", (o.customer && o.customer.zip) || ""); } catch (e) { return J(res, 400, { ok: false, error: "Print.com: " + e.message }); }
           o.envelope = { sku: "colored-envelope", options: Object.assign({}, r.pcOpts, { copies: o.copies }), color: ev.name, size: ev.sizeName, purchase: { product: r.v.product, shipping: r.v.shipping }, by: "Cockpit" };
+          envCost(o, r2((+r.v.product || 0) + (+r.v.shipping || 0)));   // Einkauf + Marge im Cockpit (Simon 03.12.2026: „wieso ist die Marge gleich?“)
           o.sel = Object.assign({}, o.sel, { umschlag: color }); o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge").concat([["Umschläge", ev.name + " · " + ev.sizeName + " · nassklebend"]]);
           hist(o, "Umschläge " + ev.name + " (" + ev.sizeName + ", " + o.copies + " Stk.) ergänzt – Einkauf ca. " + eurDe(r.v.product) + " + Versand " + eurDe(r.v.shipping) + " (nicht im Kundenpreis)");
           await store.putOrder(o); return J(res, 200, { ok: true, envelope: o.envelope });
