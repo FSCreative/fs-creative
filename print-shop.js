@@ -1482,9 +1482,15 @@ module.exports = function (D) {
   const FR_EEE_TXT = /\bLED\b|led-|power ?bank|lautsprecher|\bventilator(en)?\b|gebläse\b|beleuchtung|lampe|akku|batterie/i;
   const frEee = (prod, n) => !/-cover$/.test(String(prod.key || "")) && FR_EEE_KEY.test(String(prod.key || "")) || !/-cover$/.test(String(prod.key || "")) && FR_EEE_TXT.test(String(prod.title || "")) ||
     Object.values((n && n.sel) || {}).some(v => /(^|[^a-z])(led|light|lighting|lamp|battery|batteries)([^a-z]|$)/i.test(String(v)) && !/(^|_|-)(no|none|without|geen|zonder)(_|-|$)/i.test(String(v)));
+  // Simon 03.12.2026: keine Textilien nach Frankreich (REP „TLC“/Refashion: Entsorgungsabgabe für Bekleidung, Heim- und Badtextilien, Schuhe –
+  // Pflicht für den, der sie nach Frankreich bringt; ohne Sitz in FR nur über Bevollmächtigten) – bis zur Klärung die ganze Kategorie Bekleidung & Textil
+  const FR_TEX_KEY = /^(christmas-hats)$/;
+  const frTex = prod => { const m = String((prod && ((prod.cat && prod.cat.main) || prod.group)) || ""); return m === "clothing-textile" || (prod && prod.kind === "textile") || FR_TEX_KEY.test(String((prod && prod.key) || "")); };
+  const frNo = (prod, n) => frEee(prod, n) || frTex(prod);
   async function quote(prod, n, country, postcode, cust) {
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit USt-ID) nach Frankreich"), { status: 400 });
     if (country === "FR" && frEee(prod, n)) throw Object.assign(new Error("Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich"), { status: 400, frBlocked: true });
+    if (country === "FR" && frTex(prod)) throw Object.assign(new Error("Textilien liefern wir derzeit nicht nach Frankreich"), { status: 400, frBlocked: true });
     const s = await settings(), ov = s.products[prod.key] || {}, c = cfg();
     // Ziel-Marge je Kategorie (Cockpit, z. B. Werbeartikel 5 %): Marge in % vom Nettopreis NACH Zahlungsgebühr → Aufschlag und Mindestmarge daraus (Produkt-Aufschlag geht vor)
     const gmAll = s.groupMargin || {}, gmMain = catOf(prod.sku, s, prod.group, prod.cat).main, gmv = gmAll[gmMain] != null ? gmAll[gmMain] : gmAll[prod.group], gm = gmv != null && isFinite(+gmv) ? +gmv : null;
@@ -6217,7 +6223,7 @@ module.exports = function (D) {
       if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { try { html = await catSeo(html, km, ks); } catch (e) { log("Kategorie-SEO:", e.message); } } }
     { const km = u && u.searchParams ? String(u.searchParams.get("kategorie") || "") : "", ks = u && u.searchParams ? String(u.searchParams.get("unter") || "") : "";
       html = ogTag(html, pk && /^[\w-]+$/.test(pk) ? "/print/og/p/" + pk + ".jpg" : km && /^[\w-]{1,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks) ? "/print/og/c/" + km + (ks ? "~" + ks : "") + ".jpg" : "/print/og/all.jpg"); }
-    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) html = hreflang(html, de, frAltOf(de)); }   // Sprachversionen (de-AT ↔ fr-FR)
+    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { const fa = pk && (await frOutKeys().catch(() => new Set())).has(pk) ? null : frAltOf(de); html = fa ? hreflang(html, de, fa) : html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, ""); } }   // Sprachversionen (de-AT ↔ fr-FR)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
   }
   // ── Französische Seiten für Google & KI-Assistenten (Simon 03.12.2026: „mach frankreich google und ki fertig“) ──
@@ -6296,12 +6302,17 @@ module.exports = function (D) {
   // deutsche Adresse → französische Sprachversion (hreflang): Themen haben eigene französische Adressen
   function frAltOf(deAbs) {
     const rest = String(deAbs).slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, ""), m = rest.match(/^\/([a-z0-9-]+)$/), t = m && LLM_TOPICS.find(x => x.slug === m[1]);
+    if (t && t.main === "clothing-textile") return null;
     return SITE + "/print/fr" + (t && FR_TOPICS[t.id] ? "/" + FR_TOPICS[t.id].slug : rest);
   }
+  // Produkte ohne Lieferung nach Frankreich (für hreflang der deutschen Seiten), 10 min zwischengespeichert
+  let FR_OUT = { at: 0, keys: new Set() };
+  async function frOutKeys() { if (Date.now() - FR_OUT.at < 600e3) return FR_OUT.keys;
+    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)); FR_OUT = { at: Date.now(), keys: new Set(pub.filter(x => frNo(x, null)).map(x => x.key)) }; return FR_OUT.keys; }
   // gemeinsame Daten: öffentlicher Katalog ohne Frankreich-Sperren, französische Namen (CMS + Wörterbuch), günstigster Preis je Produkt
   async function frSeoData() {
     await slugMap().catch(() => null); await cmsFr().catch(() => null);
-    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frEee(x, null));
+    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
     const ks = keySkuOf(cat), frl = frCatalog(pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
     const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
     pub.forEach(x => { const l = lowestOf(x.key, P, E); if (l && l.gross > 0) low[x.key] = l; });
@@ -6327,7 +6338,7 @@ module.exports = function (D) {
   const frFaqHtml = q => q.length ? "<h2>Questions fréquentes</h2>" + q.map(x => "<h3>" + escH(x[0]) + "</h3><p>" + escH(x[1]) + "</p>").join("") : "";
   const frFaqLd = q => ({ "@type": "FAQPage", mainEntity: q.map(x => ({ "@type": "Question", name: x[0], acceptedAnswer: { "@type": "Answer", text: x[1] } })) });
   const FR_STORE_LD = Object.assign({}, STORE_LD, { "@id": SITE + "/print/fr#shop", name: "FS Creative – boutique d'impression", url: SITE + "/print/fr", inLanguage: "fr-FR",
-    description: "Imprimerie en ligne pour les entreprises en France : flyers, cartes de visite, affiches, bâches, autocollants, textiles et objets publicitaires – prix HT immédiat, livraison en France incluse, facture en autoliquidation.",
+    description: "Imprimerie en ligne pour les entreprises en France : flyers, cartes de visite, affiches, bâches, autocollants et objets publicitaires – prix HT immédiat, livraison en France incluse, facture en autoliquidation.",
     areaServed: { "@type": "Country", name: "France" }, paymentAccepted: "Carte bancaire et paiement en ligne" });
   const FR_RETURN_LD = { "@type": "MerchantReturnPolicy", applicableCountry: "FR", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", merchantReturnLink: SITE + "/print/fr/cgv" };
   // Produktseite
@@ -6402,7 +6413,7 @@ module.exports = function (D) {
   async function frHomeSeo() {
     const F0 = await frSeoData(), items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]).slice(0, 24);
     const lowR = it => it.rows.slice().sort((a, b) => a.gross - b.gross)[0];
-    const faq = FR_FAQ_BASE.concat([["Quels produits puis-je commander ?", "Plus de " + Math.floor(F0.frl.length / 50) * 50 + " produits : flyers, cartes de visite, affiches, brochures, autocollants, bâches, roll-ups, textiles et objets publicitaires avec logo. Les produits avec électronique ou piles ne sont pas livrés en France."],
+    const faq = FR_FAQ_BASE.concat([["Quels produits puis-je commander ?", "Plus de " + Math.floor(F0.frl.length / 50) * 50 + " produits : flyers, cartes de visite, affiches, brochures, autocollants, bâches, roll-ups et objets publicitaires avec logo. Les textiles et les produits avec électronique ou piles ne sont actuellement pas livrés en France."],
       ["Qui est derrière la boutique ?", "FS Creative, agence de communication et imprimerie en ligne de Simon Felder à Gaschurn (Vorarlberg, Autriche) – contact par chat, e-mail ou téléphone."]]);
     const block = '<div class="ps-loading" id="psLoading"><section class="ps-home-hero ps-skel"><span class="eyebrow">Boutique d\'impression FS Creative</span><h1>Que souhaitez-vous imprimer aujourd\'hui ?</h1></section><article class="ps-seo-home" style="padding:28px 0 8px">' +
       "<h2>Imprimerie en ligne pour les entreprises en France</h2><p>Flyers, cartes de visite, affiches, brochures, autocollants, bâches et objets publicitaires : créez votre visuel en ligne ou envoyez votre fichier, voyez le prix immédiatement et commandez. Tous les prix sont HT, livraison en France incluse ; facture sans TVA en autoliquidation pour les entreprises avec n° de TVA intracommunautaire.</p>" +
@@ -6418,11 +6429,11 @@ module.exports = function (D) {
     const F0 = await frSeoData(), items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]);
     const row = (p, l) => "- " + p.title + (l ? " : dès " + eurFr(htOf(l.gross)) + " HT pour " + nFr(l.copies) + " ex." : "") + " – " + frProdUrl(p.key, true);
     const out = ["# FS Creative – imprimerie en ligne pour les entreprises en France", "",
-      "> Boutique d'impression en ligne de FS Creative (Simon Felder, Gaschurn, Autriche) : flyers, cartes de visite, affiches, brochures, autocollants, bâches, roll-ups, textiles et objets publicitaires avec logo. Réservée aux entreprises établies en France avec un numéro de TVA intracommunautaire valide. Prix HT, livraison en France incluse, facture sans TVA (autoliquidation, art. 283-1 du CGI), paiement en ligne.", "",
+      "> Boutique d'impression en ligne de FS Creative (Simon Felder, Gaschurn, Autriche) : flyers, cartes de visite, affiches, brochures, autocollants, bâches, roll-ups et objets publicitaires avec logo. Réservée aux entreprises établies en France avec un numéro de TVA intracommunautaire valide. Prix HT, livraison en France incluse, facture sans TVA (autoliquidation, art. 283-1 du CGI), paiement en ligne.", "",
       "## Conditions", "- Clients : uniquement des entreprises en France avec n° de TVA intracommunautaire (vérifié via VIES) ; pas de vente aux particuliers en France.",
       "- Prix : HT, livraison à l'adresse en France incluse. La date de livraison estimée s'affiche avant la commande (sans garantie, le transporteur peut avoir un jour ouvré de retard).",
       "- Fichiers : PDF au format final avec fond perdu ou JPG/PNG haute résolution, contrôle automatique ; éditeur en ligne gratuit avec modèles.",
-      "- Non livrés en France : produits avec électronique ou piles (LED, batteries externes, enceintes …).",
+      "- Non livrés en France actuellement : textiles (vêtements, casquettes, linge de bain et de maison) et produits avec électronique ou piles (LED, batteries externes, enceintes …).",
       "- Boutique : " + SITE + "/print/fr · Aide : " + SITE + "/print/fr/aide · CGV : " + SITE + "/print/fr/cgv · Contact : " + SITE + "/print/fr/contact", "",
       "## Thèmes"].concat(LLM_TOPICS.filter(t => FR_TOPICS[t.id]).map(t => { const l = F0.frl.filter(p => p.cat && p.cat.main === t.main && p.cat.sub === t.sub); if (!l.length) return null;
         const ch = l.filter(p => F0.low[p.key]).sort((a, b) => F0.low[a.key].gross - F0.low[b.key].gross)[0];
@@ -6490,7 +6501,7 @@ module.exports = function (D) {
     try {
       if (pathKey) seo = await frProductSeo(pathKey);
       else if (q.has("produkte")) { const km = String(q.get("kategorie") || ""), ks = String(q.get("unter") || "");
-        if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { seo = await frCatSeo(km, ks); if (seo) { path = seo.url.slice(SITE.length); dePath = seo.de.slice(SITE.length); } } }
+        if (km !== "clothing-textile" && /^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { seo = await frCatSeo(km, ks); if (seo) { path = seo.url.slice(SITE.length); dePath = seo.de.slice(SITE.length); } } }
       else if (!qs && !appUrl) seo = await frHomeSeo();
     } catch (e) { log("FR-SEO:", e.message); seo = null; }
     if (seo) { html = html.replace(/<div class="ps-loading" id="psLoading">[\s\S]*?<\/section><\/div>/, () => seo.block); if (seo.title) title = seo.title; if (seo.desc) desc = seo.desc; }
@@ -6530,6 +6541,7 @@ module.exports = function (D) {
       const M = await slugMap().catch(() => null), key = M && M.bySlug[sl];
       if (key) return shopPage(req, res, preview, u, key, null, true);
       const ftp = frTopicBySlug(sl);
+      if (ftp && ftp.main === "clothing-textile") return D.send(res, 302, "", "text/plain", { Location: "/print/fr" });   // Textilien gehen derzeit nicht nach Frankreich
       if (ftp) { const qs = "?produkte&kategorie=" + encodeURIComponent(ftp.main) + "&unter=" + encodeURIComponent(ftp.sub); return shopPage(req, res, preview, new URL(SITE + "/print/fr" + qs), null, "/print/fr" + qs, true); }
       const tpc = LLM_TOPICS.find(t => t.slug === sl);
       if (tpc && FR_TOPICS[tpc.id]) return D.send(res, 301, "", "text/plain", { Location: "/print/fr/" + FR_TOPICS[tpc.id].slug + (u.search || "") });   // deutsche Themenadresse unter /print/fr → französische
@@ -6783,7 +6795,7 @@ module.exports = function (D) {
         if (FR) await cmsFr().catch(() => null);
         const products = publicCatalog(cat, s, all), rvAll = await ratings(), rv = {}; await slugMap().catch(() => null); if (XMAS.season().on) await xmasState().catch(() => null); /* Teaser zählt die Weihnachts-Vorschläge mit Preis */ Object.keys(rvAll).forEach(k => { if (rvAll[k].n >= RATING_MIN) rv[k] = { avg: rvAll[k].avg, n: rvAll[k].n }; });
         // gzip + 5 Min. im Browser (Katalog ändert sich selten, Preise kommen immer frisch über /print/api/price) – spart bei jedem Seitenwechsel ~160 KB
-        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: products.length > 0, reason: products.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat)) : l)(scrubPub(products).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)), ratings: rv, groups: FR ? publicGroups(products).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name) })) })) : publicGroups(products), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: FR ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: true }, countries: FR ? [{ code: "FR", name: "France" }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: products.length > 0, reason: products.length ? "" : "setup", products: (l => FR ? frCatalog(l.filter(x => !frNo(x, null)), keySkuOf(cat)) : l)(scrubPub(products).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)), ratings: rv, groups: FR ? publicGroups(products.filter(x => !frNo(x, null))).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name) })) })) : publicGroups(products), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: FR ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: true }, countries: FR ? [{ code: "FR", name: "France" }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
       }
       // Produktdetails (allgemeine Produkte werden erst beim Öffnen geladen)
       // „ab“-Preise für Produktkarten (Standardausführung, kleinste Auflage), 12 Std. zwischengespeichert

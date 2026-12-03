@@ -9,6 +9,8 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich": "Nous ne livrons actuellement pas en France les produits avec électronique ou piles",
+"Textilien liefern wir derzeit nicht nach Frankreich": "Nous ne livrons actuellement pas de textiles en France",
 "Rote Punkte korrigieren": "Corriger les points en rouge",
 "Siehe Liste unten – oder Profi-Datencheck buchen.": "Voir la liste ci-dessous – ou réserver le contrôle pro.",
 "Gelbe Hinweise lesen": "Lire les remarques en jaune",

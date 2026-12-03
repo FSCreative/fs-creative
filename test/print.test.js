@@ -2012,6 +2012,14 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const hm = await (await fetch(B + "/print/fr")).text(); assert.ok(/Imprimerie en ligne pour les entreprises en France/.test(hm) && /"@type":"OnlineStore"/.test(hm) && /impression-flyers-affiches/.test(hm), "Startseite FR mit Inhalt + Themen");
     const sm = await (await fetch(B + "/sitemap.xml")).text(); assert.ok(sm.indexOf("<loc>https://www.fs-creative.at/print/fr</loc>") > -1 && sm.indexOf("/print/fr/impression-flyers-affiches</loc>") > -1 && sm.indexOf("/print/fr/" + fl.slug + "</loc>") > -1, "Sitemap mit FR-Adressen");
     const ll = await fetch(B + "/print/fr/llms.txt"); assert.strictEqual(ll.status, 200); const lt = await ll.text(); assert.ok(/imprimerie en ligne pour les entreprises en France/.test(lt) && /HT/.test(lt) && /\/print\/fr\/impression-flyers-affiches/.test(lt), "llms FR: " + lt.slice(0, 200));
+    // Textilien gehen derzeit nicht nach Frankreich (Simon 03.12.2026, REP TLC): nicht im FR-Katalog, kein FR-Preis, Themenseite leitet um, nicht in Sitemap/llms
+    const fc = await (await fetch(B + "/print/api/catalog?lang=fr", { headers: { "x-print-lang": "fr" } })).json();
+    assert.ok(!fc.products.some(p => p.cat && p.cat.main === "clothing-textile") && !fc.groups.some(g => g.slug === "clothing-textile"), "keine Textilien im FR-Katalog");
+    const dc = await (await fetch(B + "/print/api/catalog")).json(), tx = dc.products.find(p => p.cat && p.cat.main === "clothing-textile"); assert.ok(tx, "Textil im deutschen Katalog");
+    assert.strictEqual((await fetch(B + "/print/fr/t-shirts-personnalises-logo", { redirect: "manual" })).status, 302, "Textil-Thema FR → Startseite");
+    assert.ok(sm.indexOf("/print/fr/" + tx.slug + "</loc>") < 0 && sm.indexOf("t-shirts-personnalises-logo") < 0, "Textil nicht in der FR-Sitemap");
+    assert.ok(lt.indexOf("t-shirts-personnalises-logo") < 0 && /textiles/.test(lt), "llms FR: Textilien ausgenommen");
+    const txd = await (await fetch(B + "/print/" + tx.slug)).text(); assert.ok(txd.indexOf('hreflang="fr-FR"') < 0, "deutsche Textilseite ohne FR-Verweis");
     const de = await (await fetch(B + "/llms.txt")).text(); assert.ok(/\/print\/fr\/llms\.txt/.test(de), "deutsche llms.txt verweist auf FR");
   });
   await t("FR-Shop: API auf Französisch (Katalog aus dem FR-CMS, Optionsnamen, Fehler), Land fest Frankreich", async () => {
