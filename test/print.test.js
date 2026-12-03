@@ -2047,6 +2047,16 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.ok(rx.test(h) && /<html lang="fr">/.test(h), p); if (p !== "contact" && p !== "aide") assert.ok(/Version française/.test(h), p + ": Hinweis Sprachfassung");
       assert.ok(!/<!--GTAG_(ON|OFF)-->/.test(h), p + ": Marker entfernt"); }
   });
+  await t("Umschläge zur Karte: Größe passend zum geschlossenen Format, Material nach Farbe, ohne = keine", async () => {
+    const PST = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-env-")) })._test;
+    const sz = (w, h) => (PST.envSizeFor({ w, h }) || [])[2];
+    assert.strictEqual(sz(148, 105), "110_x_156", "A6 quer"); assert.strictEqual(sz(105, 148), "110_x_156", "A6 hoch"); assert.strictEqual(sz(210, 99), "110_x_220", "DIN lang");
+    assert.strictEqual(sz(170, 120), "180_x_130", "Karte medium"); assert.strictEqual(sz(135, 135), "140_x_140"); assert.strictEqual(sz(148, 148), "160_x_160"); assert.strictEqual(sz(210, 148), "156_x_220_a5", "A5"); assert.strictEqual(sz(210, 210), "220_x_220");
+    const e = PST.envOf({ sel: { umschlag: "dark_bleu" }, closed: { w: 148, h: 105 }, size: { w: 297, h: 105 }, copies: 1000 });
+    assert.deepStrictEqual([e.size, e.material, e.color, e.copies, e.name], ["110_x_156", "120gr_hvo", "dark_bleu", 1000, "Dunkelblau"], "gefalzte A6-Karte: geschlossenes Format zählt");
+    assert.strictEqual(PST.envOf({ sel: { umschlag: "metallic_gold" }, size: { w: 148, h: 105 }, copies: 10 }).material, "120gr_metallic");
+    assert.strictEqual(PST.envOf({ sel: { umschlag: "ohne" }, size: { w: 148, h: 105 }, copies: 10 }), null); assert.strictEqual(PST.envOf({ sel: {}, size: { w: 148, h: 105 } }), null);
+  });
   await t("FR-Shop: Wörterbuch (Fragmente, Zahlen, geschützte Namen) und Kundendaten (nur Frankreich + Firma, Sprache am Auftrag)", async () => {
     const I = require(path.join(ROOT, "print", "i18n-fr.js"));
     assert.strictEqual(I.t("Warenkorb"), "Panier"); assert.strictEqual(I.t("500 Stk."), "500 ex.");

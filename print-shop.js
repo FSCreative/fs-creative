@@ -173,7 +173,7 @@ const PUB_MORE = [
 ];
 // Prüfsumme der kuratierten Auswahl (+ Version der Zuordnungslogik): ändert sie sich (Deploy), wird der Katalog sofort neu eingelesen statt erst nach 24 h
 const TEX_AREAS = (() => { try { return JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "print-tex-areas.json"), "utf8")); } catch (e) { return {}; } })();
-const CUR_V = require("crypto").createHash("sha1").update("27" + JSON.stringify(TEX_AREAS) + JSON.stringify(CURATED, (k, v) => v instanceof RegExp ? String(v) : v)).digest("hex").slice(0, 10);
+const CUR_V = require("crypto").createHash("sha1").update("28" + JSON.stringify(TEX_AREAS) + JSON.stringify(CURATED, (k, v) => v instanceof RegExp ? String(v) : v)).digest("hex").slice(0, 10);
 // Textil: Druckpositionen (Reihenfolge = Seitenreihenfolge der Logo-PDF) mit maximaler Druckfläche in mm; Druckarten vereinfacht
 const TEX_POS = [["positions_chest", "Brust links", [100, 100]], ["positions_chest_right", "Brust rechts", [100, 100]], ["positions_front", "Vorne groß", [280, 400]], ["positions_back", "Rücken", [280, 400]], ["positions_sleeve_left", "Ärmel links", [100, 100]], ["positions_sleeve_right", "Ärmel rechts", [100, 100]]];
 // Druckflächen laut Print.com (Produktseite Stanley/Stella Hoodies, geprüft 04.11.2026): vorne 280 × 220 mm (Hoodie: Bauchtasche), Rücken 280 × 400 mm,
@@ -592,6 +592,22 @@ module.exports = function (D) {
   }
   const qtyIn = (r, n) => r.ranges.some(g => n >= g.min && n <= g.max && (n - g.min) % g.step === 0);
   const aliasOf = prod => { const a = {}; prod.props.forEach(pr => (pr.sets || []).forEach(x => { a[x] = pr.slug; })); return a; };
+  /* Umschläge (Simon 03.12.2026, D-261203-FG6P): „Karten mit farbigen Umschlägen“ – bei Print.com sind die Umschläge Zubehör (eigenes Produkt
+     colored-envelope); stock_item des Kartenprodukts ist nur eine interne Lagerangabe. Der Shop bietet die Farbe als Auswahl „Umschläge“ an (nie an Print.com
+     als Kartenoption), rechnet die Umschläge mit ein und bestellt sie als zweiten Posten im selben Auftrag – Größe passend zum (geschlossenen) Kartenformat. */
+  const ENV_NONE = "ohne";
+  const ENV_COLORS = [["white", "Weiß"], ["ivory", "Elfenbein"], ["biotop", "Natur (Biotop)"], ["black", "Schwarz"], ["christmas_red", "Weihnachtsrot"], ["coral_red", "Korallrot"], ["orange", "Orange"],
+    ["golden_yellow", "Goldgelb"], ["yellow", "Gelb"], ["baby_pink", "Rosa"], ["light_blue", "Hellblau"], ["ocean_blue", "Ozeanblau"], ["dark_bleu", "Dunkelblau"], ["green", "Grün"], ["dark_green", "Dunkelgrün"],
+    ["brown", "Braun"], ["metallic_gold", "Metallic Gold"], ["metallic_silver", "Metallic Silber"], ["metallic_extra_white", "Metallic Weiß"], ["metallic_off_white", "Metallic Perlmutt"],
+    ["metallic_ivory", "Metallic Creme"], ["metallic_black", "Metallic Schwarz"], ["metallic_blue", "Metallic Blau"], ["paperwise", "PaperWise (Natur, aus Agrarresten)"]];
+  const ENV_SIZES = [[156, 110, "110_x_156", "156 × 110 mm"], [220, 110, "110_x_220", "220 × 110 mm (DL)"], [180, 130, "180_x_130", "180 × 130 mm"], [140, 140, "140_x_140", "140 × 140 mm"],
+    [160, 160, "160_x_160", "160 × 160 mm"], [220, 156, "156_x_220_a5", "220 × 156 mm (C5)"], [220, 220, "220_x_220", "220 × 220 mm"]];
+  // kleinster Umschlag mit mind. 4 mm Luft je Richtung um die geschlossene Karte
+  function envSizeFor(z) { if (!z || !(z.w > 0) || !(z.h > 0)) return null; const L = Math.max(z.w, z.h), S = Math.min(z.w, z.h);
+    return ENV_SIZES.filter(x => x[0] >= L + 4 && x[1] >= S + 4).sort((a, b) => a[0] * a[1] - b[0] * b[1])[0] || null; }
+  function envOf(n) { const c = n && n.sel && n.sel.umschlag; if (!c || c === ENV_NONE) return null; const col = ENV_COLORS.find(x => x[0] === c); if (!col) return null;
+    const e = envSizeFor(n.closed || n.size); if (!e) return null;
+    return { color: c, name: col[1], size: e[2], sizeName: e[3], material: /^metallic_/.test(c) ? "120gr_metallic" : c === "paperwise" ? "90gr_paperwise_earth_pact_natural" : "120gr_hvo", copies: n.copies }; }
   function parseProduct(c, sku, pd) {
     pd = pd || {};
     const props = Array.isArray(pd.properties) ? pd.properties : [];
@@ -667,6 +683,8 @@ module.exports = function (D) {
     });
     if (!autoExp) { const ix = x => { const i = expose.indexOf(x.slug); return i < 0 ? 999 : i; }; exposed.sort((a, b) => ix(a) - ix(b)); }
     else if (pOrder.length) { const ix = x => { const i = pOrder.indexOf(x.slug); return i < 0 ? 999 : i; }; exposed.sort((a, b) => ix(a) - ix(b)); }
+    if (by.stock_item && by.size && (by.stock_item.options || []).some(o => o && /^e\d{4}[a-z]{2}$/.test(String(o.slug))))   // Karten mit Umschlägen: Farbe wählbar (siehe ENV_COLORS)
+      exposed.push({ slug: "umschlag", title: "Umschläge", options: ENV_COLORS.map(x => ({ slug: x[0], name: x[1], w: null, h: null })).concat([{ slug: ENV_NONE, name: "Ohne Umschläge", w: null, h: null }]), sets: [] });
     if (kind === "banner") {
       if (!cuOpt) throw new Error("keine freie Größe (size: custom)");
       const fin = by.finish_left, have = fin && Array.isArray(fin.options) ? fin.options.map(o => String(o.slug)) : [];
@@ -1303,6 +1321,7 @@ module.exports = function (D) {
       if (pmAlts.length < 2) pmAlts = null;
     }
     const pages = positions ? null : pagesOf(prod, all);
+    { const ev = envOf({ sel, closed, size, copies }), li = labels.findIndex(l => l[0] === "Umschläge"); if (ev && li > -1) labels[li] = ["Umschläge", ev.name + " · " + ev.sizeName + " · nassklebend"]; }
     return { sel, fileSel, copies, urgency, pcOpts, pcMore: variantsOf(prod, pcOpts), labels, pmWanted, pmAlts, sides: positions ? positions.length : pages || sidesOf(all), pages, size, folds, closed, variants, positions, textile: tex, excluded: excl, kind, wish };
   }
 
@@ -1577,6 +1596,19 @@ module.exports = function (D) {
       }
     }
     if (!buy) { const r = await (n.quick ? buyFirst : buyAny)(prod, n, n.pcMore, country, postcode); buy = r.v; n.pcOpts = r.pcOpts; }
+    // Umschläge (ENV_COLORS): zweiter Print.com-Posten colored-envelope – Einkauf und Versand dazu, damit Aufschlag und Mindestmarge auch für die Umschläge gelten
+    n.envPc = null; const ev = envOf(n);
+    if (ev) {
+      const noEnv = () => Object.assign(new Error("Diese Umschlagfarbe gibt es für dieses Format nicht – bitte eine andere Farbe wählen"), { status: 400 });
+      const ep = await findProduct("colored-envelope", s, true).catch(() => null); if (!ep) throw Object.assign(new Error("Umschläge sind gerade nicht verfügbar – bitte später erneut versuchen oder „Ohne Umschläge“ wählen"), { status: 503 });
+      let en; try { en = normalizeSel(ep, { sel: { size: ev.size, material: ev.material, color: ev.color }, copies: ev.copies }); } catch (e) { throw noEnv(); }
+      ["fresh", "quick", "low", "cacheOnly"].forEach(k => { if (n[k] != null) en[k] = n[k]; });
+      let r; try { r = await buyFirst(ep, en, en.pcMore, country, postcode); } catch (e) { if (e.status === 400) throw noEnv(); throw e; }
+      const add = +r.v.product || 0, addShip = +r.v.shipping || 0; n.envPc = Object.assign({}, r.pcOpts);
+      buy = Object.assign({}, buy, { product: r2(buy.product + add), listProduct: buy.listProduct ? r2(buy.listProduct + (+r.v.listProduct || add)) : buy.listProduct, shipping: r2(buy.shipping + addShip), total: r2(buy.total + add + addShip),
+        days: (buy.days || []).map(d => Object.assign({}, d, { ship: r2(d.ship + addShip) })), env: { pcOpts: r.pcOpts, product: r2(add), shipping: r2(addShip), color: ev.name, size: ev.sizeName } });
+      methods = null;   // Preise je Druckverfahren wären ohne Umschläge
+    }
     // Rabatte (Bonusprogramm bzw. Kundenrabatt, Gutschein): auf den ganzen Nettopreis, hintereinander, auf 10 Cent abgerundet
     const dl = (cust && Array.isArray(cust.disc) ? cust.disc : []).filter(d => d && +d.pct > 0).map(d => ({ label: String(d.label || "Rabatt").slice(0, 60), pct: Math.min(50, +d.pct) }));
     const fac = dl.reduce((f, d) => f * (1 - d.pct / 100), 1), bp = dl.length;
@@ -3352,6 +3384,7 @@ module.exports = function (D) {
       price: { net: q.net, vat: q.vat, gross: q.gross, rate: q.rate, taxCase: q.taxCase, taxNote: q.taxNote, deliveryDate: q.deliveryDate, wish: q.wish || undefined, purchase: q.purchase, margin: q.margin, markupPct: q.markupPct, minMarginEur: q.minMarginEur, bonus: q.bonus || undefined },
       payment: { method, status: method === "invoice" ? "invoice" : method === "intern" ? "intern" : "open" }, invoice: {}, printcom: {}, mails: {}, history: [],
       consent: { agbVersion: AGB_VERSION, agbAcceptedAt: nowIso(), faggNotice: true, proofConfirmed: true } };
+    if (n.envPc) { const ev = envOf(n); o.envelope = { sku: "colored-envelope", options: Object.assign({}, n.envPc, { copies: n.copies }), color: ev ? ev.name : "", size: ev ? ev.sizeName : "" }; }
     if (fm && fm.briefId) {   // von FS Creative gestaltet (Gestaltungsanfrage): Grafik-Aufschlag ist Pflicht und nicht abwählbar
       const br = (await briefsGet()).find(x => x.id === fm.briefId), of = br && br.offer;
       if (!of || of.fileId !== (fm && fm.id)) throw fail("Dieses Gestaltungsangebot ist nicht mehr gültig – bitte melde dich bei uns");
@@ -3718,6 +3751,7 @@ module.exports = function (D) {
       const pw0 = o.price && pcWishDate(o), pm0 = o.price && o.price.purchase && o.price.purchase.method, wish0 = pw0 && pm0 && pw0 > today() ? { deliveryDate: pw0, method: pm0 } : null;
       if (wish0) items.forEach(it => Object.assign(it.shipments[0], wish0));
       hist(o, o.motifs.length + " Motive auf " + items.length + " Positionen aufgeteilt (Print.com: höchstens " + mx + " je Position)");
+      { const envIt = envItem(o, sender, addr); if (envIt) items.push(envIt); }
       return { o, fm, items, wish: wish0, split: items.length };
     }
     const items = motifSplit(o) ? o.motifs.map((m, i) => ({ sku: o.product.sku, customerReference: clip(o.nr + " · Motiv " + (i + 1), 120), options: Object.assign({}, o.pcOptions, { copies: m.copies }), fileUrl: pcFileUrl(fbase, m.fileId),
@@ -3729,10 +3763,14 @@ module.exports = function (D) {
     // Auch ohne angeklickten Tag den bezahlten Termin/Versand mitgeben (23.11.2026: Express 25.11. per UPS bezahlt, ohne Angabe nahm Print.com den billigsten Standardversand)
     const pw = o.price && pcWishDate(o), pm = o.price && o.price.purchase && o.price.purchase.method, wish = pw && pm && pw > today() ? { deliveryDate: pw, method: pm } : null;
     if (wish) items.forEach(it => Object.assign(it.shipments[0], wish));
+    const envIt = envItem(o, sender, addr); if (envIt) items.push(envIt);   // Umschläge: eigener Posten ohne Datei, Standardversand (Wunschtermin gilt für die Karten)
     return { o, fm, items, wish };
   }
   // Bei Print.com bestellen – nur per Klick im Cockpit (bzw. Einstellung „automatisch“ für bezahlte Bestellungen).
   // Warenkorb (Simon 13.11.2026): alle noch nicht bestellten Positionen gehen zusammen als EIN Print.com-Auftrag – nie einzeln (sonst zwei Aufträge, doppelter Versand)
+  // Umschläge zur Karte (o.envelope, siehe ENV_COLORS) als eigener Print.com-Posten
+  function envItem(o, sender, addr) { const e = o && o.envelope; if (!e || !e.options || !e.options.color) return null; const n = +e.options.copies || +o.copies || 0; if (!(n > 0)) return null;
+    return { sku: e.sku || "colored-envelope", customerReference: clip(o.nr + " · Umschläge " + (e.color || ""), 120), options: Object.assign({}, e.options, { copies: n }), senderAddress: sender, shipments: [{ address: addr, copies: n }] }; }
   async function placeOrder(id, by) {
     const o0 = await store.getOrder(id); if (!o0) throw new Error("Bestellung nicht gefunden");
     // Schon bei Print.com (z. B. mit dem ganzen Warenkorb in einem Auftrag) → nie ein zweites Mal senden.
@@ -3768,6 +3806,7 @@ module.exports = function (D) {
         o.status = "ordered"; stamp(o); hist(o, "Bei Print.com bestellt (" + (by || "Cockpit") + ")" + (orderNumber ? " – Auftrag " + orderNumber : "") + (multi ? " · ganzer Warenkorb in einem Auftrag (" + nrs.join(", ") + ")" : "") + (o.motifs && o.motifs.length > 1 ? " · " + o.motifs.length + (motifSplit(o) ? " Motive als eigene Positionen (Offsetdruck)" : " Motive als eigene Designs") : ""));
         if (needsBack(x.fm, o) && !motifDesigns(o, base)) hist(o, "1-seitige PDF bei beidseitigem Druck – weiße Rückseite für Print.com ergänzt");
         if (o.cover && o.cover.fileId) hist(o, "Umschlag als Seite 1 in die Druckdatei für Print.com übernommen");
+        if (o.envelope && o.envelope.options) hist(o, "Umschläge " + (o.envelope.color || "") + " (" + (o.envelope.size || o.envelope.options.size) + ", " + (o.envelope.options.copies || o.copies) + " Stk.) als eigener Posten mitbestellt");
         if (!orderNumber) hist(o, "Print.com-Antwort ohne Auftragsnummer: " + clip(JSON.stringify(j), 400));
         { const mine = rItems.filter(i => i && String(i.customerReference || "").indexOf(o.nr) === 0), tot = mine.reduce((a, i) => a + (+i.grandTotal || 0), 0);
           if (mine.length && mine.length === x.items.length && mine.every(i => +i.grandTotal > 0)) setActualPurchase(o, tot, mine.length > 1 ? mine.length + " Positionen" : ""); }
@@ -5880,8 +5919,12 @@ module.exports = function (D) {
   let VHIST = null, vhistP = null;
   function vhistLoad() { if (VHIST) return Promise.resolve(VHIST); return vhistP = vhistP || store.getMeta("print_visits_hist").catch(() => null).then(m => { vhistP = null; VHIST = VHIST || { days: (m && m.days) || {} }; return VHIST; }); }
   function vhistAdd(date, n, ch, onlyNew, co) { if (!date) return; vhistLoad().then(h => { if (onlyNew && h.days[date]) return; h.days[date] = { n: +n || 0, ch: ch && Object.keys(ch).length ? ch : null, co: co && Object.keys(co).length ? co : null }; const keep = {}; Object.keys(h.days).sort().slice(-400).forEach(k => { keep[k] = h.days[k]; }); h.days = keep; return store.setMeta("print_visits_hist", { days: keep }); }).catch(() => {}); }
-  function visitCount(ip, ua, o, cc) { VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
-    if (!v.ids.has(id) && v.ids.size < 100000) { v.ids.add(id); v.dirty = true; let c = "ohne Angabe"; try { if (o) c = originOf(o, ua).channel || c; } catch (e) {} v.ch = v.ch || {}; if (v.ch[c] || Object.keys(v.ch).length < 60) v.ch[c] = (v.ch[c] || 0) + 1;
+  // Simon 03.12.2026 („51 Anfragen aus China?“): offensichtliche Bots (Headless-Browser, Crawler, Skripte) nicht als Besucher zählen;
+  // Stichprobe der letzten neuen Besucher (Land, Browser-Kennung gekürzt, Sprache, Herkunft, Seite) fürs Cockpit – nur im Speicher, keine IP
+  const BOT_UA = /headless|bot\b|bot\/|crawl|spider|slurp|bytespider|petalbot|python|curl|wget|go-http|java\/|okhttp|axios|node-fetch|phantom|puppeteer|playwright|selenium|lighthouse|pagespeed|gtmetrix|scrapy|httpclient|preview|facebookexternalhit|embedly|whatsapp|telegram|discord/i;
+  const VSAMPLE = [];
+  function visitCount(ip, ua, o, cc, al, path) { if (BOT_UA.test(String(ua || "")) || !ua) { VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), bot: true }); if (VSAMPLE.length > 300) VSAMPLE.shift(); return; } VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
+    if (!v.ids.has(id) && v.ids.size < 100000) { v.ids.add(id); v.dirty = true; let c = "ohne Angabe"; try { if (o) c = originOf(o, ua).channel || c; } catch (e) {} VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), ch: c }); if (VSAMPLE.length > 300) VSAMPLE.shift(); v.ch = v.ch || {}; if (v.ch[c] || Object.keys(v.ch).length < 60) v.ch[c] = (v.ch[c] || 0) + 1;
       /* Simon 03.12.2026: Land der Besucher aus der Cloudflare-Kopfzeile CF-IPCountry – nur der Ländercode, keine IP gespeichert */
       const k = /^[A-Z]{2}$/.test(cc || "") && cc !== "XX" ? (cc === "T1" ? "TOR" : cc) : "??"; v.co = v.co || {}; if (v.co[k] || Object.keys(v.co).length < 120) v.co[k] = (v.co[k] || 0) + 1; livePush(); } }).catch(() => {}); }
   // Simon 16.11.2026: Besucherstand alle 5 min speichern (vorher alle 30 s). Die Kennungen (gehasht, wechseln täglich) bleiben dabei, damit nach einem
@@ -6746,7 +6789,7 @@ module.exports = function (D) {
           if (FUN_SEEN.size < 50000 || FUN_SEEN.has(sid)) FUN_SEEN.set(sid, { at: Date.now(), r: cur.r, max: cur.max, ord: cur.ord, left: !!cur.left || !!b.bye });
           if (b.bye) { funLeave(cur); LIVE.delete(sid); } else LIVE.set(sid, cur); }
         if (LIVE.size > 5000) liveGc();
-        if (sid.length >= 8 && !b.bye) visitCount(ip, req.headers["user-agent"], b.o && typeof b.o === "object" ? b.o : null, String(req.headers["cf-ipcountry"] || "").toUpperCase());
+        if (sid.length >= 8 && !b.bye) visitCount(ip, req.headers["user-agent"], b.o && typeof b.o === "object" ? b.o : null, String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"], b.path);
         livePush();
         // echte Zahlen für „Gerade sehen sich X weitere … an“ / „Diese Woche N× bestellt“ (nur zählen, keine Personendaten)
         const pr0 = clip(String(b.prod || ""), 60); let same = 0, week = 0;
@@ -7619,7 +7662,7 @@ module.exports = function (D) {
         req.on("close", () => LIVE_SUBS.delete(res)); return;
       }
       if (p === "/admin/api/print/visits" && req.method === "GET") { await visitsLoad().catch(() => null); const h = await vhistLoad().catch(() => ({ days: {} }));
-        return J(res, 200, { ok: true, days: h.days, today: VISITS ? { date: VISITS.date, n: VISITS.ids.size, ch: VISITS.ch || {}, co: VISITS.co || {} } : null }); }
+        return J(res, 200, { ok: true, sample: u.searchParams.get("sample") === "1" ? VSAMPLE.slice(-150) : undefined, days: h.days, today: VISITS ? { date: VISITS.date, n: VISITS.ids.size, ch: VISITS.ch || {}, co: VISITS.co || {} } : null }); }
       if (p === "/admin/api/print/live" && req.method === "GET") { await visitsLoad().catch(() => null); await vhistLoad().catch(() => null); liveGc(); const ls = liveState();
         // „Bestellt“ = echte Bestellungen (je Warenkorb einmal, bezahlt bzw. auf Rechnung) statt gezählter Browser-Tabs (Simon 10.11.2026: 61 statt ~31)
         if (ls.funnel && !ls.funnel.real) { REAL_ORD.at = 0; realOrd(); if (REAL_ORD.p) await REAL_ORD.p; if (REAL_ORD.n != null) { ls.funnel.ordered = REAL_ORD.n; ls.funnel.real = true; } }
@@ -8120,6 +8163,23 @@ module.exports = function (D) {
         /* Fremdauftrag übernehmen (Simon 30.11.2026, Kessl-Hütte: Shirts direkt bei Print.com bestellt, Feuerzeuge anderswo): Auftrag nur zur Übersicht in „In Arbeit“,
            intern (keine Mails, keine Shop-Rechnung – Rechnung läuft separat), Einkauf + Verkauf für Umsatz/Marge. Wird nie bei Print.com bestellt (Status in_production);
            mit Print.com-Nummer holt die Statusabfrage Produktion/Versand/Tracking wie bei Shop-Aufträgen. */
+        // Umschläge nachträglich setzen/ändern (Simon 03.12.2026, D-261203-FG6P: „nimm blau, das zur Karte passt“) – nur vor der Print.com-Bestellung; Farbe "ohne" entfernt sie
+        if (op === "envelope") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt – Umschläge dort direkt ändern" });
+          const color = String(b.color || ""); if (color !== ENV_NONE && !ENV_COLORS.some(x => x[0] === color)) return J(res, 400, { ok: false, error: "Farbe unbekannt: " + ENV_COLORS.map(x => x[0]).join(", ") });
+          if (color === ENV_NONE) { const old = o.envelope; delete o.envelope; if (o.sel) delete o.sel.umschlag; hist(o, "Umschläge entfernt" + (old ? " (" + old.color + ")" : "")); await store.putOrder(o); return J(res, 200, { ok: true, envelope: null }); }
+          const prod = await findProduct(o.product.key, null, true); if (!prod) return J(res, 400, { ok: false, error: "Produkt nicht gefunden" });
+          const sel0 = Object.assign({}, o.sel); Object.keys(sel0).forEach(k => { if (!prod.props.some(pr => pr.slug === k)) delete sel0[k]; }); sel0.umschlag = color;
+          let n; try { n = normalizeSel(prod, { sel: sel0, copies: o.copies, custom: o.custom }); } catch (e) { return J(res, 400, { ok: false, error: e.message }); }
+          const ev = envOf(n); if (!ev) return J(res, 400, { ok: false, error: "Kein passender Umschlag für dieses Format" });
+          const ep = await findProduct("colored-envelope", null, true), en = normalizeSel(ep, { sel: { size: ev.size, material: ev.material, color: ev.color }, copies: o.copies });
+          let r; try { en.fresh = true; r = await buyFirst(ep, en, en.pcMore, (o.customer && o.customer.country) || "AT", (o.customer && o.customer.zip) || ""); } catch (e) { return J(res, 400, { ok: false, error: "Print.com: " + e.message }); }
+          o.envelope = { sku: "colored-envelope", options: Object.assign({}, r.pcOpts, { copies: o.copies }), color: ev.name, size: ev.sizeName, purchase: { product: r.v.product, shipping: r.v.shipping }, by: "Cockpit" };
+          o.sel = Object.assign({}, o.sel, { umschlag: color }); o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge").concat([["Umschläge", ev.name + " · " + ev.sizeName + " · nassklebend"]]);
+          hist(o, "Umschläge " + ev.name + " (" + ev.sizeName + ", " + o.copies + " Stk.) ergänzt – Einkauf ca. " + eurDe(r.v.product) + " + Versand " + eurDe(r.v.shipping) + " (nicht im Kundenpreis)");
+          await store.putOrder(o); return J(res, 200, { ok: true, envelope: o.envelope });
+        }
         if (op === "adopt") {
           const c = b.customer || {}, num = v => Math.round((parseFloat(String(v == null ? "" : v).replace(",", ".")) || 0) * 100) / 100;
           const pc = String(b.pc || "").trim(), title = clip(b.title, 120), buy = num(b.purchaseNet), rev = num(b.revenueNet), rate = b.rate == null ? 20 : num(b.rate);
@@ -8498,6 +8558,6 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { mailL, invHead, invItems, frPub, frHref, langOf, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, validCustomer, validShipTo, frEee, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { envOf, envSizeFor, mailL, invHead, invItems, frPub, frHref, langOf, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, validCustomer, validShipTo, frEee, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;
