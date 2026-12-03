@@ -9,6 +9,9 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Einschweißen": "Mise sous film",
+"Nicht versiegeln": "Sans mise sous film",
+"Auf der glatten, glänzenden Oberfläche dieser beliebten Papiersorte kommen Farben und Fotodetails gut zur Geltung. Die Papiersorte ist besonders beliebt für Werbematerialien und Hochglanzbroschüren.": "Sur la surface lisse et brillante de ce papier très apprécié, les couleurs et les détails photo ressortent particulièrement bien. Ce papier est très utilisé pour les supports publicitaires et les brochures brillantes.",
 "Simon Leonhard Felder": "Simon Leonhard\u00a0Felder",
 "Simon Felder": "Simon Felder",
 "Gaschurn im Montafon, Vorarlberg": "Gaschurn (Montafon, Vorarlberg, Autriche)",
