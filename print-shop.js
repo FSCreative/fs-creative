@@ -3636,6 +3636,7 @@ module.exports = function (D) {
       const pw0 = o.price && pcWishDate(o), pm0 = o.price && o.price.purchase && o.price.purchase.method, wish0 = pw0 && pm0 && pw0 > today() ? { deliveryDate: pw0, method: pm0 } : null;
       if (wish0) items.forEach(it => Object.assign(it.shipments[0], wish0));
       hist(o, o.motifs.length + " Motive auf " + items.length + " Positionen aufgeteilt (Print.com: höchstens " + mx + " je Position)");
+      if (o.printCoupon && items[0]) items[0].printCoupon = o.printCoupon;
       { const envIt = envItem(o, sender, addr); if (envIt) items.push(envIt); }
       return { o, fm, items, wish: wish0, split: items.length };
     }
@@ -3648,6 +3649,7 @@ module.exports = function (D) {
     // Auch ohne angeklickten Tag den bezahlten Termin/Versand mitgeben (23.11.2026: Express 25.11. per UPS bezahlt, ohne Angabe nahm Print.com den billigsten Standardversand)
     const pw = o.price && pcWishDate(o), pm = o.price && o.price.purchase && o.price.purchase.method, wish = pw && pm && pw > today() ? { deliveryDate: pw, method: pm } : null;
     if (wish) items.forEach(it => Object.assign(it.shipments[0], wish));
+    if (o.printCoupon && items[0]) items[0].printCoupon = o.printCoupon;   // Print.com-Gutschein (Simon 03.12.2026) – laut API je Position, nur an der ersten
     const envIt = envItem(o, sender, addr); if (envIt) items.push(envIt);   // Umschläge: eigener Posten ohne Datei, Standardversand (Wunschtermin gilt für die Karten)
     return { o, fm, items, wish };
   }
@@ -7720,6 +7722,14 @@ module.exports = function (D) {
            intern (keine Mails, keine Shop-Rechnung – Rechnung läuft separat), Einkauf + Verkauf für Umsatz/Marge. Wird nie bei Print.com bestellt (Status in_production);
            mit Print.com-Nummer holt die Statusabfrage Produktion/Versand/Tracking wie bei Shop-Aufträgen. */
         // Umschläge nachträglich setzen/ändern (Simon 03.12.2026, D-261203-FG6P: „nimm blau, das zur Karte passt“) – nur vor der Print.com-Bestellung; Farbe "ohne" entfernt sie
+        // Print.com-Gutscheincode für diesen Auftrag (Simon 03.12.2026: „NPRI-…“ mitschicken) – nur vor der Bestellung; leer = entfernen
+        if (op === "coupon") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt" });
+          const code = String(b.code || "").trim().toUpperCase(); if (code && !/^[A-Z0-9-]{3,40}$/.test(code)) return J(res, 400, { ok: false, error: "Code ungültig" });
+          if (code) { o.printCoupon = code; hist(o, "Print.com-Gutscheincode " + code + " hinterlegt – wird beim Bestellen mitgeschickt"); } else { delete o.printCoupon; hist(o, "Print.com-Gutscheincode entfernt"); }
+          await store.putOrder(o); return J(res, 200, { ok: true, printCoupon: o.printCoupon || null });
+        }
         if (op === "envelope") {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt – Umschläge dort direkt ändern" });
