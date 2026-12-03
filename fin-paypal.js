@@ -33,7 +33,7 @@ module.exports = function (D) {
   async function sync() {
     if (STATE.running) return STATE.last; STATE.running = true; STATE.error = "";
     try {
-      await L.load(); const acc = await account(), today = new Date().toISOString().slice(0, 10), items = [];
+      await L.load(); const acc = await account(), today = new Date().toISOString().slice(0, 10), items = [], skipped = [];   /* skipped: übersprungene Buchungen für die Kontrolle (Simon 03.12.2026: 1.500 € Abweichung) */
       let from = acc.paypalSince;
       // Transaction Search: max. 31 Tage je Abfrage, Daten ca. 3 Std. verzögert
       while (from <= today) {
@@ -44,9 +44,10 @@ module.exports = function (D) {
           pages = +j.total_pages || 1;
           for (const t of (j.transaction_details || [])) {
             const ti = t.transaction_info || {}, id = ti.transaction_id, code = String(ti.transaction_event_code || "");
-            if (!id || (ti.transaction_status && ti.transaction_status !== "S")) continue;                       // nur abgeschlossene
-            if (/^T15/.test(code)) continue;                                                                     // Einbehalt/Freigabe: kein echter Geldfluss
-            if (((ti.transaction_amount || {}).currency_code || "EUR") !== "EUR") continue;                      // Fremdwährung: EUR-Umrechnungsbuchung zählt
+            const skip = why => { if (skipped.length < 80) skipped.push({ date: day(ti.transaction_initiation_date), code, status: ti.transaction_status || "", amount: (ti.transaction_amount || {}).value, cur: (ti.transaction_amount || {}).currency_code, why }); };
+            if (!id || (ti.transaction_status && ti.transaction_status !== "S")) { skip("nicht abgeschlossen"); continue; }   // nur abgeschlossene
+            if (/^T15/.test(code)) { skip("Einbehalt/Freigabe"); continue; }                                     // Einbehalt/Freigabe: kein echter Geldfluss
+            if (((ti.transaction_amount || {}).currency_code || "EUR") !== "EUR") { skip("Fremdwährung"); continue; }   // Fremdwährung: EUR-Umrechnungsbuchung zählt
             const gross = r2(+(ti.transaction_amount || {}).value || 0), fee = r2(+(ti.fee_amount || {}).value || 0), d = day(ti.transaction_initiation_date || ti.transaction_updated_date);
             if (!gross || !d) continue;
             const pi = t.payer_info || {}, pn = pi.payer_name || {}, nm = pn.alternate_full_name || [pn.given_name, pn.surname].filter(Boolean).join(" ") || pi.email_address || "";
@@ -73,7 +74,7 @@ module.exports = function (D) {
       if (bal != null) { acc.paypalApiBalance = bal; acc.paypalDiff = r2(bal - mine().reduce((a, x) => a + (+x.amount || 0), 0)); }
       acc.paypalApiAt = new Date().toISOString(); await L.save("CheckAccount", acc);
       const post = after ? await after().catch(() => ({})) : {};
-      STATE.last = { at: acc.paypalApiAt, added: imp.added || 0, dup: imp.dup || 0, fees: items.filter(x => x.fee).length, balance: bal, diff: acc.paypalDiff, post }; STATE.at = STATE.last.at; return STATE.last;
+      STATE.last = { at: acc.paypalApiAt, big: items.filter(x => Math.abs(x.amount) >= 500).map(x => ({ date: x.date, amount: x.amount, name: x.name, ref: x.ref })).slice(0, 40), skipped: skipped.filter(x => Math.abs(+x.amount || 0) >= 50).slice(0, 40), added: imp.added || 0, dup: imp.dup || 0, fees: items.filter(x => x.fee).length, balance: bal, diff: acc.paypalDiff, post }; STATE.at = STATE.last.at; return STATE.last;
     } catch (e) { STATE.error = e.message; throw e; } finally { STATE.running = false; }
   }
   function status() { const c = cfg(); return { configured: !!(c.id && c.secret), at: STATE.at, running: STATE.running, last: STATE.last, error: STATE.error }; }
