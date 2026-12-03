@@ -2093,6 +2093,12 @@ module.exports = function (D) {
      Bild-Infos der Original-Datei (info.images: Pixel, mm, dpi je Platzierung) einordnen: echtes Kundenbild mit wenig dpi → genau benennen (Seite, Pixel, mm);
      alle Bilder ≥ 150 dpi → Meldung stammt aus unseren Randstreifen (Beschnitt ergänzt/Ränder gezogen) → nur Hinweis. Ohne Infos bleibt die Meldung, wie sie ist. */
   const LOWRES_RX = /resolution less than or equal to \d+ ppi|Bilder unter 150 ppi|geringer Auflösung|resolution between 149 and 224 ppi/i;
+  // Großformat (Simon 03.12.2026): Print.com warnt pauschal unter 225 ppi – bei Produkten mit Shop-Vorgabe ≤ 150 dpi (Canvas, Banner, große Plakate)
+  // sind 150–224 dpi mehr als genug → dieser Hinweis entfällt (zu wenig Auflösung unter 150 dpi meldet der Shop weiterhin selbst)
+  const MIDRES_RX = /resolution between 149 and 224 ppi|mit 150–224 dpi in der Kundendatei/i;
+  const bigFmt = prod => !!prod && +prod.dpi > 0 && +prod.dpi <= 150;
+  const dropMidRes = (list, prod) => bigFmt(prod) && Array.isArray(list) ? list.filter(c => !(c && /Erweiterte Prüfung/.test(c.text || "") && MIDRES_RX.test(c.text || ""))) : list;
+  const bigFmtKey = k => typeof k === "string" && !!k;
   function lowResJudge(list, info, m) {
     const imgs = ((info && info.images) || []).filter(i => i && i.dpi > 0 && Math.max(i.w, i.h) > 64);
     if (!imgs.length || !Array.isArray(list) || !list.some(c => c && PF_RX.test(c.text || "") && LOWRES_RX.test(c.text || ""))) return list;
@@ -2120,7 +2126,8 @@ module.exports = function (D) {
         meta.preflight.errors.forEach(t => meta.checks.push({ level: "error", text: "Erweiterte Prüfung: " + pfTr(scrubText(t)) }));
         meta.checks = pfNorm(meta.checks);
         // Warnungen (z. B. „feine schwarze Linie nicht auf Überdrucken“) nur in der Cockpit-Kontrolle – beim Kunden wären sie irreführend; Fehler sieht auch der Kunde
-        meta.preflight.warnings.forEach(t => meta.checks.push({ level: "warn", admin: true, text: "Erweiterte Prüfung (Print.com): " + scrubText(t) }));
+        const prodPf = bigFmtKey(meta.product) ? await findProduct(meta.product).catch(() => null) : null;
+        meta.preflight.warnings.filter(t => !(bigFmt(prodPf) && MIDRES_RX.test(t))).forEach(t => meta.checks.push({ level: "warn", admin: true, text: "Erweiterte Prüfung (Print.com): " + scrubText(t) }));
         await store.putFile(meta);
       }
     } catch (e) { log("Preflight:", e.message); }
@@ -7481,7 +7488,7 @@ module.exports = function (D) {
           if (m && m.spotRev && m.spotRev.k === spK) spot = m.spotRev.r;
           else if (m && m.id && (m.bytes || 0) < 150e6) { try { const data = await store.fileData(fid); if (data) { spot = await spotReview(Buffer.from(data), prodX, o.sel); m.spotRev = { k: spK, r: spot }; await store.putFile(m).catch(() => {}); } } catch (e) { log("Sonderfarben-Prüfung", fid, e.message); } }
           const srcInfo = await infoOf(m.src || fid).catch(() => null), effDpi = m.dpi ? Math.round(m.dpi / Math.max(0.05, +(m.place && m.place.scale) || 1)) : 0;
-          const ck = (m.checks || []).filter(c => !((m.bleedFix || freeCutOf(prodX, o.sel)) && (BLEED_RX.test(c.text || "") || CUT_BLEED_RX.test(c.text || ""))));
+          const ck = dropMidRes((m.checks || []).filter(c => !((m.bleedFix || freeCutOf(prodX, o.sel)) && (BLEED_RX.test(c.text || "") || CUT_BLEED_RX.test(c.text || "")))), prodX);
           const hemMm = sleeveMm(o.sel); let rec = FILEINFO.recommend(srcInfo, { dpi: (prodX && prodX.dpi) || 300, size: m.size || o.size, bleed: m.bleed != null ? +m.bleed : +(o.bleed || 0), safe: safeMm, sides: m.sides || 1, effDpi,
             noBleed: ck.some(c => BLEED_RX.test(c.text || "")), hem: hemMm ? "Tunnelsaum " + hemMm / 10 + " cm: in diesem Bereich steckt die Stange – keine Texte/Logos hinein." : /eyelet|oese|öse/i.test(JSON.stringify(o.sel || {})) ? "Ösen sitzen im Rand – Texte und Logos nicht in die Ecken bzw. an den Rand legen." : "" });
           if (spot) rec = rec.filter(r => r.title !== "Technische Farben");
@@ -7493,7 +7500,7 @@ module.exports = function (D) {
         const docs = mot ? await Promise.all(o.motifs.map((m, i) => dv(m.fileId, "Motiv " + (i + 1) + " · " + m.copies + " Stk.", i))) : o.fileId ? [await dv(o.fileId, "Druckdatei", null)] : [];
         const allF = Array.from(new Set([o.fileId].concat((o.motifs || []).map(m => m.fileId), (o.fileHistory || []).map(h => h.old), (o.fileHistory || []).map(h => h.new), (o.pool || []).map(x => x.fid)).filter(Boolean))).slice(0, 60), pagesOf = {};
         const upAt = {}; for (const f of allF) { const mm = await store.fileMeta(f).catch(() => null); if (mm) { pagesOf[f] = +mm.pages || 1; if (mm.createdAt) upAt[f] = mm.createdAt; } }   // Uploaddatum je Datei (Studio-Sortierung)
-        return J(res, 200, { ok: true, docs, pagesOf, upAt, order: o, file: fm ? { id: fm.id, name: fm.name, kind: fm.kind, bytes: fm.bytes, pages: fm.pages, checks: fm.checks, preflight: fm.preflight || null, dpi: fm.dpi || null, src: !!fm.src } : null, statusText: STATUS_DE[o.status] || o.status, progress: progressOf(o), autoSend: (await settings()).autoSend });
+        return J(res, 200, { ok: true, docs, pagesOf, upAt, order: Object.assign({}, o, { fileChecks: dropMidRes(o.fileChecks, prodX) }), file: fm ? { id: fm.id, name: fm.name, kind: fm.kind, bytes: fm.bytes, pages: fm.pages, checks: dropMidRes(fm.checks, prodX), preflight: fm.preflight || null, dpi: fm.dpi || null, src: !!fm.src } : null, statusText: STATUS_DE[o.status] || o.status, progress: progressOf(o), autoSend: (await settings()).autoSend });
       }
       // Print.com-Sortiment (nur lesend): alle Produkte bzw. ein Produkt mit Eigenschaften – zum Auswählen fürs Shop-Sortiment
       if (p === "/admin/api/print/pcproducts" && req.method === "GET") {
