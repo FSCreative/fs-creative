@@ -9,6 +9,30 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Simon Leonhard Felder": "Simon Leonhard\u00a0Felder",
+"Simon Felder": "Simon Felder",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn (Montafon, Vorarlberg, Autriche)",
+"Text hinzufügen": "Ajouter du texte",
+"Formen & Linien": "Formes & lignes",
+"Linie": "Ligne",
+"Gestrichelte Linie": "Ligne pointillée",
+"Rahmen": "Cadre",
+"Linie anlegen": "Créer une ligne",
+"QR-Code einfügen": "Insérer un QR code",
+"Farbe vom Bildschirm aufnehmen (Pipette)": "Prélever une couleur à l'écran (pipette)",
+"Sperren": "Verrouiller",
+"Duplizieren": "Dupliquer",
+"Platzhalter: Logo ist noch leer": "Emplacement : le logo est encore vide",
+"Platzhalter: Bild ist noch leer": "Emplacement : l'image est encore vide",
+"Sehr leuchtende Bildschirmfarbe": "Couleur d'écran très vive",
+"– im Druck (CMYK) wirkt sie etwas matter.": "– à l'impression (CMJN), elle paraît un peu plus terne.",
+"Hintergründe und randlose Bilder bis zum äußeren Rand (Beschnitt) ziehen. Farben werden für den Druck in CMYK umgerechnet.": "Étendez les fonds et images à fond perdu jusqu'au bord extérieur (fond perdu). Les couleurs sont converties en CMJN pour l'impression.",
+"– Texte & Logos innerhalb": "– textes & logos à l'intérieur",
+"Vorschau": "Aperçu",
+"Vorlagen": "Modèles",
+"Formen": "Formes",
+"Ebenen": "Calques",
+"Vorlagen für": "Modèles pour",
 "Wir sind für dich da – Website, Grafik und Druck.": "Nous sommes là pour vous – sites web, graphisme et impression.",
 "Datenschutzhinweise": "Protection des données",
 "Neue Unterhaltung starten": "Nouvelle conversation",
@@ -5747,9 +5771,9 @@
       if (e.tagName === "A" && API.hrefFix) { var hr = e.getAttribute("href"); if (hr && hr.charAt(0) === "/") { var h2 = API.hrefFix(hr); if (h2 !== hr) e.setAttribute("href", h2); } } };
     var walk = function (node) {
       if (node.nodeType === 3) { if (!blocked(node.parentNode)) txt(node); return; }
-      if (node.nodeType !== 1) return; if (node.tagName === "svg" && !node.hasAttribute("data-noi18n") && !blocked(node.parentNode)) { el(node); return; } if (blocked(node)) return;
+      if (node.nodeType !== 1) return; if ((node.tagName === "svg" || node.tagName === "TEXTAREA") && !node.hasAttribute("data-noi18n") && !blocked(node.parentNode)) { el(node); return; } if (blocked(node)) return;
       el(node);
-      var w = document.createTreeWalker(node, 5, { acceptNode: function (x) { if (x.nodeType !== 1) return 1; if (SKIP[x.tagName] || x.isContentEditable || x.hasAttribute("data-noi18n")) { if (x.tagName === "svg" && !x.hasAttribute("data-noi18n")) el(x); return 2; } return 1; } }), x;
+      var w = document.createTreeWalker(node, 5, { acceptNode: function (x) { if (x.nodeType !== 1) return 1; if (SKIP[x.tagName] || x.isContentEditable || x.hasAttribute("data-noi18n")) { if ((x.tagName === "svg" || x.tagName === "TEXTAREA") && !x.hasAttribute("data-noi18n")) el(x); return 2; } return 1; } }), x;
       while ((x = w.nextNode())) { if (x.nodeType === 3) txt(x); else el(x); }
     };
     walk(rootEl);
@@ -5757,7 +5781,7 @@
       for (var i = 0; i < ms.length; i++) { var m = ms[i];
         if (m.type === "childList") for (var j = 0; j < m.addedNodes.length; j++) walk(m.addedNodes[j]);
         else if (m.type === "characterData") { if (!blocked(m.target.parentNode)) txt(m.target); }
-        else if (m.type === "attributes" && !blocked(m.target.tagName === "svg" ? m.target.parentNode : m.target)) el(m.target); }
+        else if (m.type === "attributes" && !blocked(m.target.tagName === "svg" || m.target.tagName === "TEXTAREA" ? m.target.parentNode : m.target)) el(m.target); }
     }).observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR.concat(["href"]) });
   }
   var API = { lang: "fr", D: D, t: t, html: html, protect: protect, observe: observe, norm: norm, hrefFix: null };
