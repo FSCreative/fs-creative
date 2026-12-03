@@ -1249,11 +1249,11 @@ module.exports = function (D) {
       positions = positions.map(p => ({ slug: p.slug, title: p.title, area: p.area }));
     } else {
       copies = parseInt(input.copies, 10);
-      if (!(copies > 0 && copies <= 1e6)) throw bad("Ungültige Auflage");
+      if (!(copies > 0 && copies <= 1e6)) throw bad("Ungültige Anzahl");
       // Probedruck/Muster (Option „sample“, z. B. Kartensets): Print.com liefert ihn nur als 1 Stück – sonst „nicht lieferbar“ (Simon 06.11.2026)
       if (/^sample_/.test(String(sel.sample || ""))) copies = 1;
-      else if (prod.qty && prod.qty.length) { if (!prod.qty.some(r => qtyIn(r, copies))) throw bad("Diese Auflage ist nicht möglich – bitte eine der vorgeschlagenen Mengen bzw. einen passenden Schritt wählen"); }
-      else if (prod.tiers.indexOf(copies) < 0) throw bad("Ungültige Auflage");
+      else if (prod.qty && prod.qty.length) { if (!prod.qty.some(r => qtyIn(r, copies))) throw bad("Diese Anzahl ist nicht möglich – bitte eine der vorgeschlagenen Mengen bzw. einen passenden Schritt wählen"); }
+      else if (prod.tiers.indexOf(copies) < 0) throw bad("Ungültige Anzahl");
     }
     if (prod.custom && (kind === "banner" || sel.size === "custom")) {   // freie Größe: Eingabe in cm (Banner) bzw. mm, an Print.com immer mm
       const cu = objOf(input.custom), C = prod.custom, f = C.unit === "cm" ? 10 : 1, u = v => v >= 10000 ? String(Math.round(v / 100) / 10).replace(".", ",") + " m" : C.unit === "cm" ? v / 10 + " cm" : v + " mm";   // große Grenzen in Metern
@@ -1273,7 +1273,7 @@ module.exports = function (D) {
     const motN = Array.isArray(input.motifs) ? input.motifs.length : +input.motifs || 0;
     if (motN > 1 && prod.auto && Array.isArray(prod.auto.printingmethod)) { const ok = (pmOnly ? pmOnly.printingmethod : prod.auto.printingmethod.map(String)).filter(pm => pm !== "offset"); if (ok.length) pmOnly = { printingmethod: ok }; }
     const r = resolveSel(prod, sel, extra, pmOnly), all = r.all; let excl = r.excluded;
-    if (pmOnly && all.printingmethod != null && pmOnly.printingmethod.indexOf(String(all.printingmethod)) < 0) throw bad("Diese Auflage ist mit dem gewählten Druckverfahren nicht möglich");
+    if (pmOnly && all.printingmethod != null && pmOnly.printingmethod.indexOf(String(all.printingmethod)) < 0) throw bad("Diese Anzahl ist mit dem gewählten Druckverfahren nicht möglich");
     let variants = null;
     if (tex) {   // Textil: Größen-Mix als variants (je Größe gleiche Farbe), jede Größe gegen die Ausschlussregeln prüfen
       variants = tex.sizes.map(x => Object.assign({ textile_sizes: x.slug }, all.color_textile != null ? { color_textile: all.color_textile } : {}, { copies: x.n }));
@@ -3311,9 +3311,9 @@ module.exports = function (D) {
     else if (Array.isArray(input.motifs) && input.motifs.length > 1 && (prod.kind || "flat") === "flat") {
       const ms = input.motifs.slice(0, MAX_MOTIFS); let sum = 0; const list = [];
       for (let i = 0; i < ms.length; i++) { const c = Math.max(1, parseInt(ms[i].copies, 10) || 0); sum += c; list.push({ fm: await chk(ms[i].fileId, ms[i].fileToken, "Motiv " + (i + 1)), copies: c }); }
-      if (sum !== n.copies) throw fail("Die Stückzahlen der Motive (" + sum + ") ergeben nicht die Gesamtauflage (" + n.copies + ")");
+      if (sum !== n.copies) throw fail("Die Stückzahlen der Motive (" + sum + ") ergeben nicht die Gesamtanzahl (" + n.copies + ")");
       // Print.com-Grenze je Produkt (maxDesigns, z. B. Kartensets 1, Aufkleber 5) – D-261113-6F8J
-      if (prod.maxDesigns && list.length > prod.maxDesigns) throw fail(prod.maxDesigns === 1 ? "Bei diesem Produkt ist nur ein Motiv je Auflage möglich – für weitere Motive bitte jeweils eine eigene Position in den Warenkorb legen" : "Bei diesem Produkt sind höchstens " + prod.maxDesigns + " Motive je Auflage möglich");
+      if (prod.maxDesigns && list.length > prod.maxDesigns) throw fail(prod.maxDesigns === 1 ? "Bei diesem Produkt ist nur ein Motiv je Position möglich – für weitere Motive bitte jeweils eine eigene Position in den Warenkorb legen" : "Bei diesem Produkt sind höchstens " + prod.maxDesigns + " Motive je Position möglich");
       const { PDFDocument } = require("pdf-lib"); const doc = await PDFDocument.create(); const pageMap = []; let pg = 1;
       for (let i = 0; i < list.length; i++) { const src = await PDFDocument.load(await store.fileData(list[i].fm.id)); const pages = await doc.copyPages(src, src.getPageIndices()); pages.forEach(x => doc.addPage(x));
         pageMap.push({ page: pages.length > 1 ? pg + "–" + (pg + pages.length - 1) : String(pg), title: "Motiv " + (i + 1) + " (" + list[i].copies + " Stk.)", motif: i + 1, copies: list[i].copies }); pg += pages.length; }
@@ -4387,7 +4387,7 @@ module.exports = function (D) {
     const sys = ["So funktioniert der Druckshop (aus dem System):",
       "- Bestellung online über den Konfigurations-Link; Menge, Ausführung und Lieferzeit lassen sich dort ändern, der Preis wird sofort neu berechnet. Preise inkl. Versand innerhalb Österreichs (Lieferung nur nach Österreich, an jede Adresse – die Lieferadresse gibt man beim Bestellen an).",
       "- Bezahlung online per Kreditkarte, Apple Pay oder EPS; Firmen mit gültiger UID-Nummer auch auf Rechnung. PayPal nicht anbieten.",
-      "- Mehrere Motive/Sorten (z. B. Visitenkarten für mehrere Personen, Flyer in 2 Varianten): im Konfigurator unter „Motive“ bis zu " + MAX_MOTIFS + " Motive in EINER Bestellung, die Gesamtmenge wird frei auf die Motive aufgeteilt. Berechnet wird die Gesamtmenge (z. B. 2 × 500 = Preis für 1.000 Stück), ohne Aufpreis je Motiv – deutlich günstiger als einzelne Bestellungen. Manche Produkte erlauben nur wenige oder ein Motiv je Auflage, dann je Motiv eine eigene Position.",
+      "- Mehrere Motive/Sorten (z. B. Visitenkarten für mehrere Personen, Flyer in 2 Varianten): im Konfigurator unter „Motive“ bis zu " + MAX_MOTIFS + " Motive in EINER Bestellung, die Gesamtmenge wird frei auf die Motive aufgeteilt. Berechnet wird die Gesamtmenge (z. B. 2 × 500 = Preis für 1.000 Stück), ohne Aufpreis je Motiv – deutlich günstiger als einzelne Bestellungen. Manche Produkte erlauben nur wenige oder ein Motiv je Position, dann je Motiv eine eigene Position.",
       "- Druckdaten: PDF (oder JPG/PNG) beim Bestellen hochladen, automatischer Datencheck (Format, Beschnitt, Auflösung) sofort beim Hochladen. Optional Profi-Datencheck um " + PRO_CHECK_GROSS + " €: ein Profi (ich) sieht sich die Daten vor dem Druck persönlich an. Datencheck mit Grafikaufbereitung um " + GRAPHIC_CHECK_GROSS + " €: ich mache die Datei druckfertig, der Kunde gibt vor dem Druck frei.",
       "- Fortlaufende Nummerierung (Option „Aufsteigende Nummerierung“, z. B. Gutscheine, Lose, Eintrittskarten): Startnummer frei wählbar, max. 7 Ziffern; Position und Farbe (Schwarz oder Rot) legt man in der PDF als überdruckende Sonderfarbe „Nummerierung“ an. Nummerierung geht nur mit EINEM Design je Position – mehrere Designs = je Design eine eigene Position im Warenkorb, jede mit eigener Startnummer (z. B. 001, 101, 201). Bei Nummerierung gibt es keinen PDF-Proof, und die Reihenfolge der gelieferten Nummern ist nicht garantiert.",
       "- Personalisierung aus Excel (Namen/Daten je Stück): der Kunde schickt die Excel-Liste an uns, die Weitergabe an die Druckerei erledigt Simon.",
@@ -4439,7 +4439,7 @@ module.exports = function (D) {
       (it.labels || []).slice(0, 8).forEach(l => L.push("- " + l[0] + ": " + l[1]));
       it.variants.forEach(v => {
         if (v.sep > 1) { const one = r.company ? eurDe(v.net) + " netto" : eurDe(v.gross) + " inkl. 20 % USt", all = r.company ? eurDe(v.net * v.sep) + " netto (" + eurDe(v.gross * v.sep) + " inkl. 20 % USt)" : eurDe(v.gross * v.sep) + " inkl. 20 % USt";
-          L.push("", v.sep + " Motive à " + thd(v.copies) + " Stück: je Motiv " + one + ", zusammen " + all + ", inkl. Versand innerhalb Österreichs", v.link, (v.pers ? (sie ? "Mit Nummerierung geht ein Design je Position – bitte über den Link je Design eine Position in den Warenkorb legen; jede bekommt ihre eigene Startnummer (z. B. 001, 101, 201)." : "Mit Nummerierung geht ein Design je Position – leg bitte über den Link je Design eine Position in den Warenkorb; jede bekommt ihre eigene Startnummer (z. B. 001, 101, 201).") : sie ? "Bei diesem Produkt geht ein Motiv je Auflage – bitte über den Link je Motiv eine Position in den Warenkorb legen." : "Bei diesem Produkt geht ein Motiv je Auflage – leg bitte über den Link je Motiv eine Position in den Warenkorb."));
+          L.push("", v.sep + " Motive à " + thd(v.copies) + " Stück: je Motiv " + one + ", zusammen " + all + ", inkl. Versand innerhalb Österreichs", v.link, (v.pers ? (sie ? "Mit Nummerierung geht ein Design je Position – bitte über den Link je Design eine Position in den Warenkorb legen; jede bekommt ihre eigene Startnummer (z. B. 001, 101, 201)." : "Mit Nummerierung geht ein Design je Position – leg bitte über den Link je Design eine Position in den Warenkorb; jede bekommt ihre eigene Startnummer (z. B. 001, 101, 201).") : sie ? "Bei diesem Produkt geht ein Motiv je Position – bitte über den Link je Motiv eine Position in den Warenkorb legen." : "Bei diesem Produkt geht ein Motiv je Position – leg bitte über den Link je Motiv eine Position in den Warenkorb."));
           if (v.date && (!dmin || v.date < dmin)) dmin = v.date; return; }
         const pr = r.company ? eurDe(v.net) + " netto (" + eurDe(v.gross) + " inkl. 20 % USt)" : eurDe(v.gross) + " inkl. 20 % USt";
         if (v.label) { L.push("", v.label + ": " + thd(v.copies) + " Stück, " + pr + ", inkl. Versand innerhalb Österreichs", v.link); if (v.date && (!dmin || v.date < dmin)) dmin = v.date; return; }
@@ -8125,7 +8125,7 @@ module.exports = function (D) {
           if (prod.maxDesigns && N > prod.maxDesigns) throw new Error("Print.com erlaubt bei diesem Produkt höchstens " + prod.maxDesigns + " Motive je Auflage");
           if (o.copies < N) throw new Error("Auflage " + o.copies + " reicht nicht für " + N + " Motive (mindestens 1 Stück je Motiv)");
           let copies = Array.isArray(b.copies) && b.copies.length === N ? b.copies.map(x => Math.max(1, parseInt(x, 10) || 0)) : Array.from({ length: N }, (x, i) => Math.floor(o.copies / N) + (i < o.copies % N ? 1 : 0));
-          if (copies.reduce((a, x) => a + x, 0) !== o.copies) throw new Error("Die Stückzahlen je Motiv (" + copies.reduce((a, x) => a + x, 0) + ") ergeben nicht die Auflage (" + o.copies + ")");
+          if (copies.reduce((a, x) => a + x, 0) !== o.copies) throw new Error("Die Stückzahlen je Motiv (" + copies.reduce((a, x) => a + x, 0) + ") ergeben nicht die Gesamtanzahl (" + o.copies + ")");
           const n = norm(slug, N); n.fresh = true;
           if (n.excluded || (slug && String(n.sel.size) !== slug)) throw new Error("Diese Kombination bietet Print.com nicht an");
           const q = await quote(prod, n, sh.country, sh.zip, cust);

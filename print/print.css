@@ -790,6 +790,8 @@ html.light .ps-ddl{box-shadow:0 24px 60px rgba(18,20,28,.18),0 2px 6px rgba(18,2
 .ps-mns{display:flex;flex-wrap:wrap;gap:6px}
 .ps-mn{min-width:46px;height:42px;padding:0 12px;border-radius:11px;border:1px solid var(--ps-line2);background:var(--ps-field);color:var(--text);font-weight:700;cursor:pointer}
 .ps-mn:hover{border-color:var(--accent)}.ps-mn.on{border-color:var(--accent);background:var(--ps-chipon);box-shadow:inset 0 0 0 1px var(--accent)}
+.ps-mot-say{margin:8px 0 2px;font-size:14px;color:var(--ink,#1d1d1f)}
+.ps-mot-say b{font-weight:700}
 .ps-msplit{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
 .ps-ms{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;border:1px solid var(--ps-line2);background:var(--ps-ddz)}
 .ps-ms span{font-weight:600;font-size:13.5px;white-space:nowrap}.ps-ms input{width:100%;min-width:0;height:36px;border-radius:9px;border:1px solid var(--ps-line2);background:var(--ps-field);color:inherit;text-align:right;padding:0 8px;font-size:15px}.ps-ms small{color:var(--text-dim)}
@@ -2623,3 +2625,22 @@ html.light .ps-kft{color:#c2410c}
 .ps-sumlist .ps-sl-d .ps-dayadj:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
 /* FR-Shop: kein Newsletter (Simon 02.12.2026) */
 html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt{display:none!important}
+
+/* Studio kundenfreundlicher (Simon 03.12.2026) */
+.ps-stu-qty{font-style:normal;font-size:13px;font-weight:700;background:#fff;color:#11131a;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.ps-stu-view{flex-wrap:wrap;gap:8px 14px;align-items:center}
+.ps-stu-view .ps-cb{color:#2b3140;font-size:13.5px}
+.ps-stu-view .ps-stu-bgt button{font-size:12.5px;padding:6px 12px}
+.ps-stu-guide{list-style:none;margin:0;padding:12px 14px;border-radius:16px;border:1px solid var(--ps-line2);background:var(--ps-card);display:grid;gap:10px}
+.ps-stu-guide li{display:flex;gap:10px;align-items:flex-start}
+.ps-stu-guide li i{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12.5px;font-weight:700;background:#e9ecf2;color:#5a6274}
+.ps-stu-guide li span{display:flex;flex-direction:column;font-size:14px;line-height:1.35}
+.ps-stu-guide li small{font-size:12.5px;color:var(--text-dim)}
+.ps-stu-guide li.done i{background:#30d158;color:#fff}
+.ps-stu-guide li.warn i{background:#ffd60a;color:#3a2f00}
+.ps-stu-guide li.bad i{background:#ff453a;color:#fff}
+.ps-stu-guide li.next i{background:var(--accent,#0a84ff);color:#fff}
+@media (max-width:900px){.ps-stu-qty{font-size:12px}}
+@media (max-width:760px){.ps-stu-view .ps-stu-bgt{display:none}}
+.ps-stu-view.v3 .ps-stu-edg,.ps-stu-view.v3 .ps-stu-bgt{display:none}
+@media (max-width:900px){.ps-stu-body{grid-template-rows:auto auto}.ps-stu-mid{min-height:auto}}
