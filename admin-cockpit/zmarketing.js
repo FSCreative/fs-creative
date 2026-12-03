@@ -59,7 +59,7 @@ F.css(
 '.mk-hist{list-style:none;margin:0;padding:0}'+
 '.mk-hist li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 18px;border-top:1px solid var(--line);cursor:pointer;font-size:13.5px}'+
 '.mk-hist li>span:first-child{min-width:0;overflow-wrap:anywhere}'+
-'.mk-hist li:hover{background:var(--hover)} .mk-hist li[aria-current="true"]{background:var(--glow-soft);box-shadow:inset 3px 0 0 var(--glow)}'+
+'.mk-hist li:hover{background:var(--sunk)} .mk-hist li[aria-current="true"]{background:var(--glow-soft);box-shadow:inset 3px 0 0 var(--glow)}'+
 '.mk-hist .s{color:var(--ink-2);font-size:12.5px}'+
 '.mk-brands{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}'+
 '.mk-b{padding:14px 16px;display:grid;gap:10px;align-content:start}'+
@@ -73,10 +73,10 @@ F.css(
 '.mk-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}'+
 '.mk-imp{display:flex;gap:10px;align-items:center;flex-wrap:wrap}'+
 '.mk-igg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-height:60vh;overflow:auto}'+
-'.mk-igm{display:grid;gap:4px;text-align:left;border:1px solid var(--line);border-radius:12px;padding:6px;background:var(--sunk);font:inherit;color:inherit;cursor:pointer}'+
-'.mk-igm:hover{border-color:var(--line-2);background:var(--hover)} .mk-igm img,.mk-igph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--sunk);display:block}'+
+'.mk-igm{display:grid;gap:4px;text-align:left;border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:16px;padding:6px;background:var(--sunk);font:inherit;color:inherit;cursor:pointer;transition:transform .12s,box-shadow .15s}.mk-igm:active{transform:scale(.97)}'+
+'.mk-igm:hover{box-shadow:inset 0 0 0 1px var(--line-2);background:var(--panel)} .mk-igm img,.mk-igph{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--sunk);display:block}'+
 '.mk-igm .c{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere} .mk-igm .s{font-size:11.5px;color:var(--ink-2)}'+
-'.mk-rules{display:grid;gap:9px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}'+
+'.mk-rules{display:grid;gap:9px;padding:14px 16px;border:0;border-radius:16px;background:var(--sunk)}'+
 '.mk-rules label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}'+
 '.mk-rules label.dis{color:var(--ink-3)} .mk-rules label.dis span{font-size:12.5px}'+
 '.mk-rules .f.mk-n{width:64px;padding:4px 8px} .mk-rules .f.mk-w{width:220px;padding:4px 8px}'+
@@ -84,18 +84,55 @@ F.css(
 '.mk-loc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;margin:6px 0}'+
 '@media(max-width:640px){.mk-loc{grid-template-columns:minmax(0,1fr) auto;padding-bottom:8px;border-bottom:1px solid var(--line)}.mk-loc .f{grid-column:1}.mk-loc .btn{grid-column:2;grid-row:1/3;align-self:center}}'+
 '.mk-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;max-height:55vh;overflow:auto}'+
-'.mk-li{position:relative;border-radius:10px;overflow:hidden;background:var(--sunk);aspect-ratio:4/5}'+
+'.mk-li{position:relative;border-radius:14px;overflow:hidden;background:var(--sunk);aspect-ratio:4/5}'+
 '.mk-li img,.mk-li video{width:100%;height:100%;object-fit:cover;display:block}'+
 '.mk-li .btn{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.55);color:#fff;border:0}'+
 '.mk-li .d{position:absolute;left:0;right:0;bottom:0;padding:16px 8px 6px;font-size:11px;line-height:1.3;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.7))}'+
 '.mk-li .t{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:99px;padding:2px 8px}'+
-'.mk-cols input[type=color]{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--field);padding:2px}'+
+'.mk-cols input[type=color]{width:100%;height:40px;border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:12px;background:var(--sunk);padding:3px}'+
 /* Reiter mit Symbol und Zähler; Hinweise mit Symbol; Plattform-Symbole in Texten */
 '.mk-tabs button{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.mk-tabs button svg{width:16px;height:16px;flex:none}'+
-'.mk-tabs .count{margin-left:0;font-size:11px;line-height:17px;padding:0 6px}'+
 '.mk-note{display:flex;gap:10px;align-items:flex-start;min-width:0;flex:1 1 260px}.mk-note>svg{width:17px;height:17px;flex:none;margin-top:1px;color:var(--glow-ink)}.mk-note>span{min-width:0;text-wrap:pretty}'+
-':where(:root[data-theme="glas"]) .mk-intro{color:var(--ink-2);text-shadow:0 1px 12px rgba(0,0,0,.65)}'+
+'.mk-intro{color:var(--ink-2)}'+
 '.mk-pfi{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}.mk-pfi svg{width:15px;height:15px;flex:none}'
+);
+/* ── Neues Design Marketing (Simon 03.12.2026: Druckshop-Konzept für alle Seiten): Reiter als Chips (zz-kopf.js), Karten ohne Rahmen mit weichem Schatten,
+   Gewinner als hervorgehobene Fläche, frühere Auslosungen als Liste mit Symbol-Kachel und Status-Pille, Marken als Karten. Gilt nur in .view-mkt. ── */
+F.css(
+'.view-mkt .mk-tabs{margin-bottom:18px!important}'+
+'.view-mkt .mk-form{padding:6px 18px 18px;gap:14px}'+
+'.view-mkt .mk-go{padding-top:6px;border-top:1px solid var(--line);margin-top:2px;padding-top:14px}'+
+'.view-mkt .mk-go .btn.primary{min-height:46px;padding:0 20px;font-size:15px;border-radius:14px}'+
+'.view-mkt textarea.f.mk-ta{min-height:210px}'+   /* gegen die allgemeine Feldhöhe aus zz-neu.js */
+'.view-mkt .mk-count{padding:12px 14px;border-radius:16px;background:var(--sunk)}'+
+'.view-mkt .mk-chips span{background:var(--panel);font-weight:600}'+
+'.view-mkt .mk-res{padding:6px 18px 18px;gap:16px}'+
+'.view-mkt .mk-win{padding:16px 18px;border-radius:18px;background:var(--glow-soft)}'+
+'.view-mkt .mk-win .k{color:var(--glow-ink)}'+
+'.view-mkt .mk-vid video,.view-mkt .mk-spin{border-radius:18px;box-shadow:var(--card-sh)}'+
+'.view-mkt .mk-vacts .btn{min-height:42px}'+
+'.view-mkt .mk-meta{padding:10px 14px;border-radius:14px;background:var(--sunk)}'+
+'.view-mkt .mk-histh{padding:16px 18px 6px}.view-mkt .mk-histh h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em}'+
+'.view-mkt .mk-hist{padding:0 8px 8px}'+
+'.view-mkt .mk-hist li{display:flex;align-items:center;gap:12px;padding:11px 10px;border-top:1px solid var(--line);border-radius:14px;transition:background .15s,transform .12s}'+
+'.view-mkt .mk-hist li:first-child{border-top:0}'+
+'.view-mkt .mk-hist li:hover{background:var(--sunk)}.view-mkt .mk-hist li:active{transform:scale(.985)}'+
+'.view-mkt .mk-hist li[aria-current="true"]{background:var(--glow-soft);box-shadow:none}'+
+'.view-mkt .mk-hi{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;background:var(--glow-soft);color:var(--glow)}.view-mkt .mk-hi svg{width:20px;height:20px}'+
+'.view-mkt .mk-hist li[aria-current="true"] .mk-hi{background:var(--panel)}'+
+'.view-mkt .mk-ht{flex:1;min-width:0;display:grid;gap:2px}.view-mkt .mk-ht b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.view-mkt .mk-ht span{font-size:13px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.view-mkt .mk-pill{flex:none;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}'+
+'.view-mkt .mk-pill.ok{background:var(--ok-soft);color:var(--ok)}.view-mkt .mk-pill.bad{background:var(--bad-soft);color:var(--bad)}.view-mkt .mk-pill.warn{background:var(--warn-soft);color:var(--warn)}'+
+'.view-mkt .mk-empty{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:18px 8px}.view-mkt .mk-empty .mk-hi{width:52px;height:52px;border-radius:50%}'+
+'.view-mkt #mkRes{display:grid;gap:16px;align-content:start}'+
+'.view-mkt .mk-brands{gap:12px}'+
+'.view-mkt .mk-b{padding:16px 18px;gap:12px}'+
+'.view-mkt .mk-b .lg{border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:14px}'+
+'.view-mkt .mk-b .row-between b{font-size:17px;font-weight:800;letter-spacing:-.01em}'+
+'.view-mkt .mk-sw i{border-radius:8px}'+
+'@media (max-width:900px){.view-mkt .mk-go .btn.primary{flex:1 1 100%;justify-content:center;min-height:50px}.view-mkt .mk-vid video,.view-mkt .mk-spin{width:min(240px,100%)}}'+
+'@media (prefers-reduced-motion:reduce){.view-mkt .mk-hist li,.mk-igm{transition:none}.view-mkt .mk-hist li:active,.mk-igm:active{transform:none}}'
 );
 
 /* ---------- Laden ---------- */
@@ -166,8 +203,9 @@ function vidHtml(d){
 function resHtml(){
   var ds=ST.draws||[], d=ds.find(function(x){ return x.id===UI.mktSel; })||ds[0];
   var hist=ds.length?'<ul class="mk-hist">'+ds.map(function(x){ var st=x.video&&x.video.status;
-    return '<li data-act="mksel:'+esc(x.id)+'" aria-current="'+(d&&x.id===d.id)+'"><span><b>'+esc(x.brandName)+'</b> · '+esc(x.winners.map(function(w,i){ return fullOf(x,"w",i,w); }).join(", "))+'<br><span class="s">'+new Date(x.at).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+' · '+x.count.toLocaleString("de-AT")+' Teilnahmen</span></span><span class="s">'+(st==="fertig"?"Video fertig":st==="fehler"?"Fehler":"Video …")+'</span></li>'; }).join("")+'</ul>':'';
-  if(!d) return '<section class="panel"><div class="panel-h"><h2>Ergebnis</h2></div><div class="mk-res"><p class="muted" style="margin:0">Noch keine Auslosung. Teilnehmer einfügen und auslosen – danach erscheint hier das Video zum Herunterladen.</p></div></section>';
+    /* neues Design: Symbol-Kachel, Marke · Gewinner fett, Datum und Teilnahmen grau, Video-Status als Pille */
+    return '<li data-act="mksel:'+esc(x.id)+'" aria-current="'+(d&&x.id===d.id)+'"><span class="mk-hi" aria-hidden="true">'+F.svg("mgift")+'</span><span class="mk-ht"><b>'+esc(x.brandName)+' · '+esc(x.winners.map(function(w,i){ return fullOf(x,"w",i,w); }).join(", "))+'</b><span class="s">'+new Date(x.at).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+' · '+x.count.toLocaleString("de-AT")+' Teilnahmen</span></span><span class="mk-pill '+(st==="fertig"?"ok":st==="fehler"?"bad":"warn")+'">'+(st==="fertig"?"Video fertig":st==="fehler"?"Fehler":"Video …")+'</span></li>'; }).join("")+'</ul>':'';
+  if(!d) return '<section class="panel"><div class="panel-h"><h2>Ergebnis</h2></div><div class="mk-res"><div class="mk-empty"><span class="mk-hi" aria-hidden="true">'+F.svg("mgift")+'</span><p class="muted" style="margin:0">Noch keine Auslosung. Teilnehmer einfügen und auslosen – danach erscheint hier das Video zum Herunterladen.</p></div></div></section>';
   return '<section class="panel"><div class="panel-h"><h2>Ergebnis</h2><span class="muted small">'+new Date(d.at).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"})+'</span></div><div class="mk-res">'+
     '<div class="mk-win"><span class="k">'+esc(d.brandName)+' · '+(d.winners.length>1?d.winners.length+" Gewinner":"Gewonnen hat")+'</span>'+(d.winners.length>1?'<ol class="w" style="font-size:20px">'+d.winners.map(function(w,i){ return '<li>'+esc(fullOf(d,"w",i,w))+kdTag(d,"w",i)+'</li>'; }).join("")+'</ol>':'<span class="w">'+esc(fullOf(d,"w",0,d.winners[0]))+kdTag(d,"w",0)+'</span>')+
     (d.backups&&d.backups.length?'<span class="muted small">Ersatz, falls sich niemand meldet: '+d.backups.map(function(w,i){ return esc(fullOf(d,"b",i,w))+kdTag(d,"b",i); }).join(" → ")+'</span>':'')+
@@ -175,7 +213,7 @@ function resHtml(){
     vidHtml(d)+
     '<div class="mk-meta"><span>'+d.count.toLocaleString("de-AT")+' gültige Teilnahmen'+(d.dupes?' · '+d.dupes+' doppelte entfernt':'')+(d.excluded?' · '+d.excluded+' ausgeschlossen':'')+'</span><span>Prüfsumme der Liste: <code>'+esc(d.hash.slice(0,24))+'…</code></span></div>'+
     '<div><button type="button" class="btn sm danger" data-act="mkdel:'+esc(d.id)+'">'+F.svg("trash")+' Auslosung löschen</button></div>'+
-    '</div>'+(ds.length>1?'<div class="panel-h" style="border-top:1px solid var(--line);border-bottom:0"><h2>Frühere Auslosungen</h2></div>'+hist:'')+'</section>';
+    '</div></section>'+(ds.length>1?'<section class="panel"><div class="mk-histh"><h2>Frühere Auslosungen</h2></div>'+hist+'</section>':'');
 }
 // Vor- und Nachname (kochdu, nur im Cockpit) – ältere Auslosungen haben nur den Vornamen
 function fullOf(d,kind,i,w){ var f=kind==="b"?d.backupFull:d.winnerFull; return f&&f[i]?f[i]:w; }
@@ -395,7 +433,7 @@ F.mktTab=function(t){ TABS.push(t); TABS.sort(function(a,b){ return a.order-b.or
 F.mktTab({id:"gewinnspiel",label:"Gewinnspiel",icon:"mgift",order:2,sub:"Fair auslosen und ein Video für Reel, Story und TikTok bekommen",render:function(){ return gwHtml(); }});
 F.mktTab({id:"marken",label:"Marken",icon:"tag",order:4,sub:"Profile deiner Apps",render:function(){ return brandsHtml(); }});
 function tabCount(t){ try{ return t.count?(+t.count()||0):0; }catch(e){ return 0; } }
-function tabBtn(t,on){ var n=tabCount(t); return '<button type="button" data-act="mktab:'+t.id+'" aria-current="'+on+'">'+(t.icon?F.svg(t.icon):'')+'<span>'+t.label+'</span>'+(n?'<span class="count"'+(t.countTitle?' title="'+esc(t.countTitle(n))+'"':'')+'>'+n+'</span>':'')+'</button>'; }
+function tabBtn(t,on){ var n=tabCount(t); return '<button type="button" data-act="mktab:'+t.id+'" aria-current="'+on+'">'+(t.icon?F.svg(t.icon):'')+'<span>'+t.label+'</span>'+(n?'<b'+(t.countTitle?' title="'+esc(t.countTitle(n))+'"':'')+'>'+n+'</b>':'')+'</button>'; }
 /* Zähler eines Reiters ohne Neuaufbau der Seite nachziehen (z. B. wenn ungelesene Kommentare nachgeladen sind) */
 F.mktTabPaint=function(id){ var t=TABS.find(function(x){ return x.id===id; }), b=document.querySelector('.mk-tabs [data-act="mktab:'+id+'"]'); if(!t||!b) return; b.outerHTML=tabBtn(t,b.getAttribute("aria-current")==="true"); };
 F.mktState=function(){ return ST; };

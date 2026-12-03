@@ -128,11 +128,12 @@ F.action("mvki",function(v){
     .then(function(j){ K.openVoucherWith(m,a,j.beleg,null,{dupes:j.dupes}); K.load(true); }).catch(K.fail);
 });
 
+/* Neues Design (03.12.2026): KI-Kasten im Beleg-Dialog als ruhige Fläche (Radius 16, ohne Rahmen), Dubletten-Hinweis als rote Fläche, Kennzeichen als Pillen */
 F.css([
-".kireason{font-size:13.5px;color:var(--ink-2);text-wrap:pretty;overflow-wrap:anywhere}",
-".kidupe{border-left:3px solid var(--bad);padding:4px 8px;background:var(--bad-soft);border-radius:6px;font-size:13px;overflow-wrap:anywhere}",
-".kibox{border:1px solid var(--line);border-radius:11px;padding:10px 12px;display:grid;gap:6px;background:var(--sunk)}",
-".kibox svg,.kiatt svg{width:14px;height:14px;vertical-align:-2px}",
-".att .kiatt{border:0;background:none;padding:0 8px;color:var(--info)}"
+".kireason{font-size:13.5px;color:var(--ink-2);line-height:1.5;text-wrap:pretty;overflow-wrap:anywhere}",
+".kidupe{border-left:0;padding:9px 12px;background:var(--bad-soft);border-radius:12px;font-size:13px;overflow-wrap:anywhere}.kidupe b{color:var(--bad)}",
+".kibox{border:0;border-radius:16px;padding:12px 14px;display:grid;gap:8px;background:var(--sunk)}.kibox .row-between>b{display:inline-flex;align-items:center;gap:6px;font-weight:800}.kibox .tag{border-radius:99px}.kibox .notice{border-radius:12px;padding:9px 12px}",
+".kibox svg,.kiatt svg{width:14px;height:14px;vertical-align:-2px}.kibox .row-between>b svg{color:var(--glow)}",
+".att .kiatt{border:0;background:none;padding:0 8px;color:var(--glow);cursor:pointer;border-radius:8px;transition:background .15s}.att .kiatt:hover{background:var(--glow-soft)}"
 ].join("\n"));
 })();

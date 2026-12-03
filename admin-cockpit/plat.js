@@ -19,15 +19,16 @@ function prStats(){ if(!PRS) return null; var y=String(F.D.year), m=new Date().t
   var open=PRS.filter(function(o){ return o.status==="invoice_requested"||(o.status==="pending_payment"&&o.payment!=="mollie"); });
   return { n:l.length, gross:sum(l,"gross"), net:sum(l,"net"), margin:sum(l,"margin"), mN:lm.length, mGross:sum(lm,"gross"), mMargin:sum(lm,"margin"), open:sum(open,"gross"), last:PRS.slice().sort(function(a,b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0,8), all:l }; }
 F.prStats=prStats; F.loadPrint=loadPrint;   /* auch für die Finanzen-Übersicht (zfin.js) */
-function vDruck(){ var st=prStats(); if(!st) return '<div class="panel empty"><span class="spin"></span> Druckshop-Zahlen werden geladen …</div>';
+function vDruck(){ var st=prStats(); if(!st) return F.nk.empty("printer","Druckshop-Zahlen werden geladen …","Einen Moment – die Bestellungen kommen gleich.","glow");
   var by={}; st.all.forEach(function(o){ var k=o.product||o.title||"Sonstiges"; by[k]=(by[k]||0)+(+o.gross||0); });
   var top=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }).slice(0,6);
-  return '<div class="kpis">'+kpi("Umsatz "+esc(F.D.year),'<span class="money">'+eur0(st.gross)+'</span>',"brutto · "+eur0(st.net)+" netto")+kpi("Marge "+esc(F.D.year),'<span class="money">'+eur0(st.margin)+'</span>',num(st.n)+" Bestellungen")+
+  return '<div class="kpis">'+kpi("Umsatz "+esc(F.D.year),'<span class="money">'+eur0(st.gross)+'</span>',"brutto · "+eur0(st.net)+" netto",{cls:"hero"})+kpi("Marge "+esc(F.D.year),'<span class="money">'+eur0(st.margin)+'</span>',num(st.n)+" Bestellungen")+
     kpi("Dieser Monat",'<span class="money">'+eur0(st.mGross)+'</span>',num(st.mN)+" Bestellungen · Marge "+eur0(st.mMargin))+kpi("Offen (auf Rechnung)",'<span class="money">'+eur0(st.open)+'</span>',"noch nicht bezahlt",{vcls:st.open>0.005?"warn-t":""})+'</div>'+
     (top.length?'<section class="panel"><div class="panel-h"><h2>Umsatz nach Produkt</h2><span class="muted">'+esc(F.D.year)+' · brutto</span></div><div class="panel-b">'+top.map(function(k){ return '<div class="row" style="justify-content:space-between"><span>'+esc(k)+'</span><span class="money">'+eur(by[k])+'</span></div>'; }).join("")+'</div></section>':'')+
-    '<section class="panel"><div class="panel-h"><h2>Letzte Bestellungen</h2><button class="btn" data-go="print">Druckshop öffnen</button></div><div class="panel-b">'+(st.last.length?st.last.map(function(o){ return '<div class="row" style="justify-content:space-between;gap:12px"><span>'+esc(o.nr)+' · '+esc(o.customer||"")+' <span class="muted">'+esc(o.statusText||o.status)+'</span></span><span class="money">'+eur(o.gross)+'</span></div>'; }).join(""):'<div class="muted">Noch keine Bestellungen.</div>')+'</div></section>'+
+    '<section class="panel"><div class="panel-h"><h2>Letzte Bestellungen</h2><button class="btn" data-go="print">Druckshop öffnen</button></div><div class="panel-b">'+(st.last.length?'<div class="nk-group pl-in">'+st.last.map(function(o){ return '<div class="nk-card noic"><span class="nk-t"><b>'+esc(o.customer||o.nr||"Bestellung")+'</b><span class="nk-sub">'+esc(o.nr||"")+(o.product?' · '+esc(o.product):'')+'</span></span><span class="nk-rt"><b class="money">'+eur(o.gross)+'</b>'+F.nk.pill(esc(o.statusText||o.status),PR_TONE[o.status]||"glow")+'</span></div>'; }).join("")+'</div>':F.nk.empty("box","Noch keine Bestellungen","Sobald im Shop bestellt wird, steht es hier.","glow").replace('class="nk-empty"','class="nk-empty flat"'))+'</div></section>'+
     '<p class="muted small">Die Druckshop-Rechnungen sind im Gesamtumsatz unter Finanzen bereits enthalten.</p>'; }
 var BUSY={};                                // laufende Aktionen (Doppelklick-Schutz)
+var PR_TONE={delivered:"ok",shipped:"ok",paid:"ok",problem:"bad",rejected:"bad",payment_failed:"bad",pending_payment:"warn",invoice_requested:"warn"};   /* Status-Pillen Druckshop-Bestellungen (neues Design) */
 
 F.css(
 '.pl-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}'+
@@ -128,7 +129,7 @@ function ext(url,label){ return '<a class="btn" href="'+esc(url)+'" target="_bla
 function okRes(j){ return j&&!j.error&&j.ok!==false; }
 function num(n){ return (+n||0).toLocaleString("de-AT"); }
 function kpi(k,v,s,opts){ opts=opts||{}; var tag=opts.act?'button':'div';
-  return '<'+tag+' class="panel kpi'+(opts.cls?" "+opts.cls:"")+'"'+(opts.act?' data-act="'+opts.act+'"':'')+'><span class="k">'+k+'</span><span class="v num'+(opts.vcls?" "+opts.vcls:"")+'">'+v+'</span>'+(s?'<span class="s">'+s+'</span>':'')+'</'+tag+'>'; }
+  return '<'+tag+' class="panel kpi'+(opts.cls?" "+opts.cls:"")+'"'+(opts.act?' data-act="'+opts.act+'"':'')+'><span class="k">'+k+'</span><span class="v num'+(opts.vcls?" "+opts.vcls:"")+'">'+v+'</span>'+(opts.prog!=null?'<u class="pl-prog" aria-hidden="true"><s style="width:'+Math.max(0,Math.min(100,+opts.prog||0)).toFixed(1)+'%"></s></u>':'')+(s?'<span class="s">'+s+'</span>':'')+'</'+tag+'>'; }
 F.platKpi=kpi;
 function sevTag(l){ if(!l) return ""; var m={bezahlt:"ok",offen:"warn",ueberfaellig:"bad",entwurf:"grey",fehlt:"bad",manuell:"grey",alt:"grey",neu:"info",sonst:"grey",storniert:"grey"}; return '<span class="tag '+(m[l.state]||"grey")+'">'+esc(l.label||"")+'</span>'; }
 function invLine(l){
@@ -244,13 +245,41 @@ function sums(){
   return out;
 }
 
+/* „Braucht dich“ im Überblick (neues Design, Simon 03.12.2026): nur echte offene Punkte aus vorhandenen Daten –
+   Prüfpunkte der Plattformen (dieselben wie im jeweiligen Reiter unter „Zur Prüfung“), vergangene Blitzdings-Buchungen ohne Rechnung,
+   fällige/zu erstattende VALUERO-Gebühren, gesperrte Objekte, fehlende Verbindungen und offene Skikaiser-Einträge. Je Eintrag ein Klick zum Reiter. */
+var PL_IC={kochdu:"truck",kantineur:"wallet",blitz:"zap",valuero:"building",ski:"snow",druck:"printer",hg:"snow"};
+function platIssues(){
+  var p=P(), out=[], per={}, t=(F.D&&F.D.today)||"";
+  var add=function(id,tone,icon,tt,sub,n){ out.push({tone:tone,icon:icon,t:tt,sub:sub,act:"pltab:"+id}); if(n){ per[id]=(per[id]||0)+n; if(tone==="bad") per[id+"Bad"]=1; } };
+  var ck=function(id,name,fn){ var rows=[]; try{ rows=fn()||[]; }catch(e){ rows=[]; } var b=0,w=0; rows.forEach(function(r){ if(r.lvl==="bad") b++; else if(r.lvl==="warn") w++; });
+    if(b+w) add(id,b?"bad":"warn",b?"alertCircle":"check",esc(name)+": "+(b+w)+(b+w===1?" Punkt":" Punkte")+" zur Prüfung",(b?b+" dringend":"")+(b&&w?" · ":"")+(w?w+" prüfen":""),b+w); };
+  var off=function(id,name){ add(id,"bad","plug","Keine Verbindung zu "+name,"Statistik antwortet nicht – Zugangsdaten in Railway prüfen",1); };
+  if(p.kochdu) ck("kochdu","kochdu",function(){ return koChecks(p.kochdu); }); else off("kochdu","kochdu");
+  if(p.kantineur) ck("kantineur","Kantineur",function(){ return kaChecks(p.kantineur); }); else off("kantineur","Kantineur");
+  ck("blitz","Blitzdings",function(){ return bzChecks(p.blitzdings||null); }); if(!p.blitzdings) off("blitz","Blitzdings");
+  var past=items("blitzdings").filter(function(x){ return (+x.unbilled||0)>0.005&&x.date&&x.date<t; });
+  if(past.length) add("blitz","warn","euro",past.length+(past.length===1?" Blitzdings-Buchung":" Blitzdings-Buchungen")+" ohne Rechnung",eur(past.reduce(function(a,x){ return a+(+x.unbilled||0); },0))+" · vergangen, noch nicht verrechnet",past.length);
+  if(p.valuero){ var va=items("valuero"), vo=va.reduce(function(a,x){ return a+(+x.unbilled||0); },0), vr=va.reduce(function(a,x){ return a+(+x.refund||0); },0), bl=va.filter(function(x){ return x.blocked; });
+    if(vr>0.005) add("valuero","bad","alertCircle","VALUERO: zu viel verrechnet",eur(vr)+" · Gutschrift prüfen",1);
+    if(vo>0.005) add("valuero","warn","euro","VALUERO: Gebühren fällig",eur(vo)+" verrechnen",1);
+    if(bl.length) add("valuero","warn","lock","VALUERO: Abrechnung gesperrt",bl.map(function(x){ return esc(x.name||x.key); }).join(", "),bl.length);
+  } else off("valuero","VALUERO");
+  var ski=F.D&&F.D.skikaiser;
+  if(ski&&ski.configured&&(ski.error||!ski.totals)) add("ski","warn","plug","Skikaiser liefert gerade keine Daten","Statistik prüfen",1);
+  else { var so=F.skikaiserOffen?F.skikaiserOffen():0; if(so) add("ski","glow","message","Skikaiser: "+so+" zu erledigen","Feedback, neue Spielernamen und Abstürze",so); }
+  var ord={bad:0,warn:1,glow:2}; out.sort(function(a,b){ return (ord[a.tone]||0)-(ord[b.tone]||0); });
+  return {needs:out,per:per};
+}
+
 /* ---------- Überblick ---------- */
 function vUeb(){
   var p=P(), s=sums(), fsc=fscRevenue(), nc=newCounts();
   var paidAll=s.reduce(function(a,x){return a+x.paid;},0)+(fsc?fsc.paid:0), openAll=s.reduce(function(a,x){return a+x.open;},0)+(fsc?fsc.open:0);
   var refund=(s.find(function(x){return x.id==="valuero";})||{}).refund||0;
   var ka=p.kantineur, ski=F.D.skikaiser, ps=prStats();
-  var card=function(id,title,sub,figs,extra){ return '<button class="panel pl-card" data-act="pltab:'+id+'"><div class="pl-t"><h3>'+title+'</h3><span class="muted">'+sub+'</span></div><dl class="pl-fig">'+figs.map(function(f){ return '<dt>'+f[0]+'</dt><dd'+(f[2]?' class="'+f[2]+'"':'')+'>'+f[1]+'</dd>'; }).join("")+'</dl>'+(extra||"")+'</button>'; };
+  var iss=platIssues(), per=iss.per;
+  var card=function(id,title,sub,figs,extra){ return '<button class="panel pl-card" data-act="pltab:'+id+'"><div class="pl-t">'+F.nk.ic(PL_IC[id]||"plat","glow")+'<span class="pl-tt"><h3>'+title+'</h3><span class="muted">'+sub+'</span></span>'+(per[id]?F.nk.pill(per[id]+" offen",per[id+"Bad"]?"bad":"warn"):'')+'</div><dl class="pl-fig">'+figs.map(function(f){ return '<dt>'+f[0]+'</dt><dd'+(f[2]?' class="'+f[2]+'"':'')+'>'+f[1]+'</dd>'; }).join("")+'</dl>'+(extra||"")+'</button>'; };
   var off=function(n){ return '<div class="muted">Keine Verbindung zu '+n+'.</div>'; };
   var badge=function(k){ return nc[k]?'<span class="tag glow">'+nc[k]+' neu</span>':''; };
   var ko=p.kochdu, kt=ko&&ko.totals||{}, bz=p.blitzdings, br=bz&&bz.revenue||{}, va=items("valuero");
@@ -259,17 +288,17 @@ function vUeb(){
     (ka?card("kantineur","Kantineur","Vereinskasse",[["Eingenommen",money(c2e(ka.revenueGrossCents))],["MRR",money(c2e(ka.mrrCents))],["Aktive Abos",num((ka.subscribers||{}).active)]].concat(ka.trial?[["In Testzeit (Demo)",num(ka.trial.running)+(ka.trial.endingSoon?' <span class="muted">· '+num(ka.trial.endingSoon)+' enden bald</span>':'')]]:[])):'<div class="panel pl-card"><h3>Kantineur</h3>'+off("Kantineur")+'</div>')+
     (bz?card("blitz","Blitzdings",'Fotobox &amp; 360° '+badge("blitz"),[["Bezahlt",money(c2e(br.paidCents))],["Offen",money(c2e(br.openCents),br.openCents>0?"warn-t":"")],["Anstehend",num((bz.bookings||{}).upcomingCount!=null?bz.bookings.upcomingCount:(bz.upcoming||[]).length)]]):'<div class="panel pl-card"><h3>Blitzdings</h3>'+off("Blitzdings")+'</div>')+
     (p.valuero?card("valuero","VALUERO",'Tourismus &amp; Hosting '+badge("valuero"),[["Verrechnet "+esc(F.D.year),money(va.reduce(function(a,x){return a+vaYear(x);},0))],["Offen",money(va.reduce(function(a,x){return a+x.unbilled;},0),"warn-t")]].concat(refund>0.005?[["Zu erstatten",money(refund,"bad-t")]]:[])):'<div class="panel pl-card"><h3>VALUERO</h3>'+off("den VALUERO-Objekten")+'</div>')+
-    (fsc?'<button class="panel pl-card" data-go="web"><div class="pl-t"><h3>FS Creative</h3><span class="muted">Websites</span></div><dl class="pl-fig"><dt>Bezahlt</dt><dd>'+money(fsc.paid)+'</dd><dt>Offen</dt><dd>'+money(fsc.open,fsc.open>0.005?"warn-t":"")+'</dd></dl><span class="pl-note">Hosting, Domains &amp; Mail '+esc(F.D.year)+'</span></button>':'')+
+    (fsc?'<button class="panel pl-card" data-go="web"><div class="pl-t">'+F.nk.ic("web","glow")+'<span class="pl-tt"><h3>FS Creative</h3><span class="muted">Websites</span></span></div><dl class="pl-fig"><dt>Bezahlt</dt><dd>'+money(fsc.paid)+'</dd><dt>Offen</dt><dd>'+money(fsc.open,fsc.open>0.005?"warn-t":"")+'</dd></dl><span class="pl-note">Hosting, Domains &amp; Mail '+esc(F.D.year)+'</span></button>':'')+
     (ski&&ski.configured&&ski.totals?card("ski","Skikaiser","In-App-Käufe",[["Erlös",money(c2e(ski.totals.proceedsCents))],["Käufe",num(ski.totals.count)]]):card("ski","Skikaiser","In-App-Käufe",[],'<span class="pl-note">'+(ski&&ski.configured?"Statistik antwortet gerade nicht.":"Noch nicht verbunden. Hier steht, was die App liefern muss.")+'</span>'))+
     (ps?card("druck","Druckshop","Online-Druck",[["Umsatz",money(ps.gross)],["Marge",money(ps.margin)],["Bestellungen",num(ps.n)]]):card("druck","Druckshop","Online-Druck",[],'<span class="pl-note">Zahlen werden geladen …</span>'));
   var rows=s.filter(function(x){return x.id!=="ski"&&x.id!=="hg";}).map(function(x){ return {label:x.label,right:'<span class="money">'+eur0(x.paid)+' bezahlt'+(x.open>0.005?' · '+eur0(x.open)+' offen':'')+'</span>',parts:[[x.paid,"a","Bezahlt "+eur(x.paid)],[x.open,"b","Offen "+eur(x.open)]]}; });
   return '<div class="kpis">'+
-      kpi("Bezahlt gesamt",'<span class="money">'+eur0(paidAll)+'</span>',"alle Plattformen"+(fsc?" + Websites":"")+" · "+esc(F.D.year))+
+      kpi("Bezahlt gesamt",'<span class="money">'+eur0(paidAll)+'</span>',"alle Plattformen"+(fsc?" + Websites":"")+" · "+esc(F.D.year)+(paidAll+openAll>0.005?" · "+Math.round(paidAll/(paidAll+openAll)*100)+" % bezahlt":""),{cls:"hero",prog:paidAll+openAll>0.005?paidAll/(paidAll+openAll)*100:null})+
       kpi("Offen gesamt",'<span class="money">'+eur0(openAll)+'</span>',"noch nicht bezahlt bzw. verrechnet",{vcls:openAll>0.005?"warn-t":""})+
       kpi("Kantineur MRR",'<span class="money">'+(ka?eur0(c2e(ka.mrrCents)):"—")+'</span>',ka?'<span class="money">'+eur0(c2e(ka.mrrCents)*12)+'</span> pro Jahr':"keine Verbindung",{act:"pltab:kantineur"})+
       (refund>0.005?kpi("Zu erstatten",'<span class="money">'+eur0(refund)+'</span>',"VALUERO: mehr verrechnet als angefallen",{act:"pltab:valuero",vcls:"bad-t"})
         :kpi("Neue Buchungen",num((nc.kochdu||0)+(nc.blitz||0)+(nc.valuero||0)),"seit deinem letzten Besuch"))+
-    '</div>'+
+    '</div>'+F.nk.needs(iss.needs)+F.nk.h2("Plattformen",esc(F.D.year))+
     '<div class="pl-cards">'+cards+'</div>'+
     sec("Bezahlt vs. offen je Plattform",'<span class="muted">'+esc(F.D.year)+'</span>',rows.length?hbars(rows,[["Bezahlt","ok"],["Offen","warn"]]):'<div class="empty">Noch keine Plattform-Daten.</div>');
 }
@@ -277,7 +306,7 @@ function vUeb(){
 /* ---------- kochdu ---------- */
 function vKochdu(){
   var ko=P().kochdu;
-  if(!ko) return '<div class="panel empty">Keine Verbindung zu kochdu. Prüfe KOCHDU_STATS_URL und KOCHDU_STATS_TOKEN in Railway.</div>';
+  if(!ko) return F.nk.empty("plug","Keine Verbindung zu kochdu","Prüfe KOCHDU_STATS_URL und KOCHDU_STATS_TOKEN in Railway.","warn");
   var t=ko.totals||{}, rs=(ko.restaurants||[]).slice(), n=ko.nutzer||{};
   var bo=t.barOrders, oo=t.onlineOrders; if(bo==null&&oo==null){ bo=0; oo=0; rs.forEach(function(r){ bo+=+r.barOrders||0; oo+=+r.onlineOrders||0; }); }
   var open=c2e(t.barOpenCents), settled=c2e(t.barSettledCents), online=c2e(t.onlineProvisionCents);
@@ -303,7 +332,7 @@ function vKochdu(){
   return (sevOk?'':'<div class="notice"><span>Die Buchhaltung antwortet gerade nicht. „Verrechnen“ markiert dann nur als verrechnet, ohne Rechnung.</span><button class="btn" data-act="reload">Neu laden</button></div>')+
     checkSec("Zur Prüfung",koChecks(ko))+
     '<div class="kpis">'+
-      kpi("Bestellungen",num((+bo||0)+(+oo||0)),num(bo)+" bar · "+num(oo)+" online")+
+      kpi("Bestellungen",num((+bo||0)+(+oo||0)),num(bo)+" bar · "+num(oo)+" online",{cls:"hero"})+
       kpi("Bar-Gebühren offen",'<span class="money">'+eur(open)+'</span>',t.barDueCents!=null&&+t.barDueCents>0?"Rückstand "+eur(c2e(t.barDueCents))+" (Zur Prüfung) · Rest am 1. automatisch":"wird am 1. automatisch verrechnet (Monatsrechnung)",{vcls:t.barDueCents!=null&&+t.barDueCents>0?"warn-t":""})+
       kpi("Bar-Gebühren verrechnet",'<span class="money">'+eur(settled)+'</span>',"bereits abgerechnet",{vcls:"ok-t"})+
       kpi("Online-Gebühren",'<span class="money">'+eur(online)+'</span>',"automatisch einbehalten")+
@@ -458,7 +487,7 @@ function kaPaySec(k){
 }
 function vKantineur(){
   var k=P().kantineur;
-  if(!k) return '<div class="panel empty">Keine Verbindung zu Kantineur. Prüfe KANTINEUR_STATS_URL und KANTINEUR_STATS_TOKEN in Railway.</div>';
+  if(!k) return F.nk.empty("plug","Keine Verbindung zu Kantineur","Prüfe KANTINEUR_STATS_URL und KANTINEUR_STATS_TOKEN in Railway.","warn");
   var sub=k.subscribers||{}, bp=sub.byPlan||{}, cs=(k.canteens||{}).byStatus||{}, mrr=c2e(k.mrrCents);
   var planObj=function(x){ return (x&&typeof x==="object")?x:{active:+x||0,paying:0,sponsored:0,mrrCents:0}; };
   var keys=Object.keys(KA_PLANS).concat(Object.keys(bp).filter(function(x){return !KA_PLANS[x];}));
@@ -469,7 +498,7 @@ function vKantineur(){
   var tones=["ok","info","glow","warn","bad","ink-3"];
   var cks=kaChecks(k), ckBad=cks.filter(function(r){ return r.lvl==="bad"; }).length, ckWarn=cks.filter(function(r){ return r.lvl==="warn"; }).length, ki=k.invoices||null;
   return '<div class="kpis"'+(k.trial||ckBad||ckWarn?' style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"':'')+'>'+
-      kpi("Umsatz diesen Monat",'<span class="money">'+eur(c2e(k.thisMonthGrossCents))+'</span>',"automatisch über die Plattform",{vcls:"ok-t"})+
+      kpi("Umsatz diesen Monat",'<span class="money">'+eur(c2e(k.thisMonthGrossCents))+'</span>',"automatisch über die Plattform",{vcls:"ok-t",cls:"hero"})+
       kpi("Aktive Abos",num(sub.active),num(sub.paying)+" zahlend · "+num(spon)+" gesponsert")+
       kpi("Umsatz / Monat (MRR)",'<span class="money">'+eur(mrr)+'</span>','<span class="money">'+eur(mrr*12)+'</span> pro Jahr'+(spon?" · "+spon+"× Gutschein gratis":""),{vcls:"ok-t"})+
       kpi("Eingenommen "+esc(F.D.year),'<span class="money">'+eur(c2e(k.revenueGrossCents))+'</span>',k.revenueNetCents?'netto <span class="money">'+eur(c2e(k.revenueNetCents))+'</span>':"brutto, fließt in die Gesamt-Einnahmen")+
@@ -530,7 +559,7 @@ F.action("plbaccept",function(id){
 function vBlitz(){
   var bz=P().blitzdings;
   var kal=F.blitzKal?F.blitzKal():"";   /* Verfügbarkeitskalender + Buchung anlegen (blitz-kal.js) */
-  if(!bz) return bzStatusNote()+'<div class="panel empty">Keine Verbindung zu Blitzdings. Prüfe BLITZDINGS_STATS_URL und BLITZDINGS_STATS_TOKEN in Railway.</div>'+checkSec("Zur Prüfung",bzChecks(null))+kal;
+  if(!bz) return bzStatusNote()+F.nk.empty("plug","Keine Verbindung zu Blitzdings","Prüfe BLITZDINGS_STATS_URL und BLITZDINGS_STATS_TOKEN in Railway.","warn")+checkSec("Zur Prüfung",bzChecks(null))+kal;
   var r=bz.revenue||{}, bk=bz.bookings||{}, ups=(bz.upcoming||[]).slice().sort(function(a,b){ return String(a.eventDate||"").localeCompare(String(b.eventDate||"")); });
   var sevOk=!!F.D.sev;
   var list=ups.map(function(b){
@@ -557,7 +586,7 @@ function vBlitz(){
         '</div></div></div>';
   }).join("");
   return bzStatusNote()+'<div class="kpis">'+
-      kpi("Bezahlt",'<span class="money">'+eur(c2e(r.paidCents))+'</span>',num(bk.paidCount)+" bezahlte Buchungen",{vcls:"ok-t"})+
+      kpi("Bezahlt",'<span class="money">'+eur(c2e(r.paidCents))+'</span>',num(bk.paidCount)+" bezahlte Buchungen",{vcls:"ok-t",cls:"hero",prog:(+r.paidCents||0)+(+r.openCents||0)>0?(+r.paidCents||0)/((+r.paidCents||0)+(+r.openCents||0))*100:null})+
       kpi("Offen",'<span class="money">'+eur(c2e(r.openCents))+'</span>',num(bk.openCount)+" offen",{vcls:r.openCents>0?"warn-t":""})+
       kpi("Anstehende Termine",num(bk.upcomingCount!=null?bk.upcomingCount:ups.length),"ab heute")+
       kpi("Diesen Monat bezahlt",'<span class="money">'+eur(c2e(r.thisMonthPaidCents))+'</span>',r.refundedCents?'<span class="money">'+eur(c2e(r.refundedCents))+'</span> erstattet':"seit Monatsanfang")+
@@ -632,7 +661,7 @@ F.action("plbinv",function(id){
 /* ---------- VALUERO ---------- */
 function vValuero(){
   var va=P().valuero;
-  if(!va) return '<div class="panel empty">Keine Verbindung zu den VALUERO-Objekten (Antonhaus, Alpinappart).</div>';
+  if(!va) return F.nk.empty("plug","Keine Verbindung zu VALUERO","Die VALUERO-Objekte (Antonhaus, Alpinappart) antworten gerade nicht.","warn");
   var objs=va.objects||[], sevOk=!!F.D.sev, tOpen=0,tPaid=0,tTot=0,tRef=0;
   var cards=objs.map(function(o){
     var it=item("valuero:"+o.key)||{invoiced:0,unbilled:0,refund:0}, prov=c2e(o.provisionCents), settled=vaYear(it), open=+it.unbilled||0, refund=+it.refund||0;
@@ -662,7 +691,7 @@ function vValuero(){
     (miss.length?'<div class="notice"><span><b>Gebührendaten fehlen:</b> '+miss.map(function(x){ return esc(x.name)+(x.last&&x.last.nr?" (zuletzt "+esc(x.last.nr)+")":""); }).join(" · ")+' – kein Verrechnen und keine Erstattung, bis die Daten wieder da sind.</span><button class="btn" data-act="reload">Neu laden</button></div>':'')+
     (nl.length?'<div class="notice"><span><b>Auf der Partner-Plattform, aber nicht für die Abrechnung freigegeben:</b> '+nl.map(function(h){ return esc(h.name||h.key)+(h.billingStartSuggestion?" (Start-Vorschlag "+esc(h.billingStartSuggestion.slice(5,7)+"/"+h.billingStartSuggestion.slice(0,4))+")":""); }).join(" · ")+' – wird nicht verrechnet.</span></div>':'')+
     '<div class="kpis">'+
-      kpi("Fällige Gebühren",'<span class="money">'+eur(tOpen)+'</span>',"abgelaufene Zeiträume, nach Aufenthalt",{vcls:tOpen>0.005?"warn-t":""})+
+      kpi("Fällige Gebühren",'<span class="money">'+eur(tOpen)+'</span>',"abgelaufene Zeiträume, nach Aufenthalt",{vcls:tOpen>0.005?"warn-t":"",cls:"hero"})+
       kpi("Verrechnet "+esc(F.D.year),'<span class="money">'+eur(tPaid)+'</span>',"Rechnungen "+esc(F.D.year)+", ohne Stornos",{vcls:"ok-t"})+
       kpi("Gebühren gesamt",'<span class="money">'+eur(tTot)+'</span>',num(objs.reduce(function(a,o){return a+(+o.feeBookings||0);},0))+" Buchungen")+
       (tRef>0.005?kpi("Zu erstatten",'<span class="money">'+eur(tRef)+'</span>',"mehr verrechnet als angefallen",{vcls:"bad-t"}):kpi("Objekte",num(objs.length),"Antonhaus, Alpinappart …"))+
@@ -745,11 +774,11 @@ F.action("pltab",function(t){ var x=String(t).split("~"); t=x[0]; if(!TABS.some(
   if(t==="blitz"&&x[1]&&F.actions.bkshow) F.actions.bkshow(x[1]); });   /* blitz~<id>: Buchung gleich öffnen */
 function vPlat(){
   var tab=F.UI.plat, nc=newCounts(), p=P();
-  var subnav='<nav class="subnav pl-sub" aria-label="Plattformen">'+TABS.map(function(t){ var n=nc[TAB2SEEN[t[0]]]; return '<button type="button" data-act="pltab:'+t[0]+'" aria-current="'+(t[0]===tab)+'">'+t[1]+(n?'<span class="count">'+n+'</span>':'')+'</button>'; }).join("")+'</nav>';
+  var subnav='<nav class="subnav pl-sub" aria-label="Plattformen">'+TABS.map(function(t){ var n=nc[TAB2SEEN[t[0]]]||(t[0]==="ski"&&F.skikaiserOffen?F.skikaiserOffen():0); return '<button type="button" data-act="pltab:'+t[0]+'" aria-current="'+(t[0]===tab)+'">'+t[1]+(n?'<b>'+n+'</b>':'')+'</button>'; }).join("")+'</nav>';
   var src={kochdu:p.kochdu,kantineur:p.kantineur,blitz:p.blitzdings,valuero:p.valuero}[tab];
   var right=(LINKS[tab]?ext(LINKS[tab][0],LINKS[tab][1]+" öffnen"):'')+(tab!=="ueb"&&tab!=="ski"&&tab!=="hg"&&tab!=="druck"?(F.actions.fin?'<button class="btn" data-act="fin:inv">Rechnungen</button>':'<button class="btn" data-go="geld">Finanzen</button>'):'');
   var subs={ueb:"Alle eigenen Produkte für "+esc(F.D.year)+" auf einen Blick.",druck:"Online-Druckshop · Umsatz und Marge aus den Bestellungen.",kochdu:"Bestellplattform · Bar-Gebühren rechnet kochdu monatlich selbst ab, Online-Provisionen behält Mollie ein.",kantineur:"Vereinskasse · Abos werden automatisch abgerechnet.",blitz:"Fotobox & 360° · Verfügbarkeit, Buchungen, Zahlungen und Rechnungen.",valuero:"Vermittlungsgebühren je Objekt · Abrechnung per Rechnung.",ski:"App mit In-App-Käufen (Einmalkäufe).",hg:"Idle-Game für iOS mit Edelweiß-Paketen (Einmalkäufe)."};
-  var body=tab==="kochdu"?vKochdu():tab==="kantineur"?vKantineur():tab==="blitz"?vBlitz():tab==="valuero"?vValuero():tab==="ski"?(F.skikaiserView?F.skikaiserView():'<div class="panel empty">Skikaiser-Modul fehlt.</div>'):tab==="druck"?vDruck():tab==="hg"?(F.huettengaudiView?F.huettengaudiView():'<div class="panel empty">Hüttengaudi-Modul fehlt.</div>'):vUeb();
+  var body=tab==="kochdu"?vKochdu():tab==="kantineur"?vKantineur():tab==="blitz"?vBlitz():tab==="valuero"?vValuero():tab==="ski"?(F.skikaiserView?F.skikaiserView():F.nk.empty("snow","Skikaiser-Modul fehlt","","warn")):tab==="druck"?vDruck():tab==="hg"?(F.huettengaudiView?F.huettengaudiView():F.nk.empty("snow","Hüttengaudi-Modul fehlt","","warn")):vUeb();
   return F.head("Plattformen",subs[tab]+(src&&src.fetchedAt?' <span class="muted">· '+esc(stamp(src.fetchedAt))+'</span>':''),right?'<div class="row wrap pl-head-r">'+right+'</div>':'')+subnav+body;
 }
 F.view({id:"plat",label:"Plattformen",short:"Plattf.",icon:"plat",order:70,
@@ -768,4 +797,54 @@ F.searcher(function(q){
   if(["druckshop","druck"].some(function(n){ return n.indexOf(q)===0; })) out.push({group:"Plattformen",label:"Druckshop",sub:"Umsatz & Marge",act:"pltab:druck"});
   return out.slice(0,8);
 });
+/* ── Neues Design Plattformen (Simon 03.12.2026: „alles in dem Stil wie der Druckshop“) ──
+   Reiter als Chips (aktiv = var(--ink) gefüllt, Zähler als Plakette), Haupt-Kachel Indigo mit Fortschritt, Kacheln ohne Rahmen,
+   Plattform-Karten mit Symbol-Kachel und Status-Pille, Termine/Objekte/Prüfpunkte als ruhige Zeilen, Datums-Kachel rund. Skikaiser/Hüttengaudi laufen im selben Container. */
+F.css(
+'.view-plat .subnav.pl-sub{gap:8px;margin:2px 0 16px;padding:2px 2px 6px}'+
+'.view-plat .subnav.pl-sub>button{height:38px;min-height:38px;padding:0 14px;border:0;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);color:var(--ink-2);font-size:14px;font-weight:700}'+
+'.view-plat .subnav.pl-sub>button[aria-current="true"],.view-plat .subnav.pl-sub>button[aria-current="true"]:hover{background:var(--ink);color:var(--ground);box-shadow:none}'+
+'.view-plat .subnav.pl-sub>button b{min-width:20px;height:20px;font-family:var(--f-body);font-size:11px;font-weight:800}'+
+'.view-plat .kpis{gap:12px;margin-bottom:20px}'+
+'.view-plat .kpis:has(>.kpi.hero){grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}'+
+'.view-plat .kpi{border:0;border-radius:22px;box-shadow:var(--card-sh);padding:16px 18px;align-content:start;transition:transform .12s,box-shadow .15s}'+
+'.view-plat button.kpi:hover{box-shadow:var(--card-sh-hi)}.view-plat button.kpi:active{transform:scale(.97)}'+
+'.view-plat .kpi .k{font-size:13px;font-weight:600;color:var(--ink-3);text-transform:none;letter-spacing:0}'+
+'.view-plat .kpi .v{font-family:var(--f-body);font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}'+
+'.view-plat .kpi .s{font-size:12.5px}'+
+'.view-plat .kpi.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px rgba(79,91,213,.28)}'+
+'.view-plat .kpi.hero .k,.view-plat .kpi.hero .s{color:#fff;opacity:.9}.view-plat .kpi.hero .v,.view-plat .kpi.hero .v *,.view-plat .kpi.hero .s *{color:#fff!important}'+
+'.view-plat .kpi .pl-prog{display:block;height:6px;margin:6px 0 2px;border-radius:99px;background:var(--sunk);overflow:hidden}.view-plat .kpi .pl-prog s{display:block;height:100%;border-radius:99px;background:var(--ok)}'+
+'.view-plat .kpi.hero .pl-prog{background:rgba(255,255,255,.25)}.view-plat .kpi.hero .pl-prog s{background:#fff}'+
+'.view-plat .panel .kpi.panel{box-shadow:none;background:var(--sunk);border-radius:16px}'+
+'.view-plat .pl-cards{gap:12px;margin-bottom:22px}'+
+'.view-plat .pl-card{border:0;border-radius:20px;box-shadow:var(--card-sh);padding:16px;gap:10px;transition:transform .12s,box-shadow .15s}'+
+'.view-plat .pl-card:hover{border-color:transparent;box-shadow:var(--card-sh-hi)}.view-plat button.pl-card:active{transform:scale(.985)}'+
+'.view-plat .pl-card .pl-t{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px}'+
+'.view-plat .pl-card .pl-tt{display:grid;gap:1px;min-width:0}.view-plat .pl-card .pl-tt .muted{text-align:left;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.view-plat .pl-card h3{font-size:15px;font-weight:700}'+
+'.view-plat .pl-fig{border-top:1px solid var(--line);padding-top:10px}.view-plat .pl-fig dd{font-family:var(--f-body);font-weight:700}'+
+'.view-plat .pl-quote{border:0;border-radius:20px;box-shadow:var(--card-sh);margin-bottom:20px}.view-plat .pl-quote .bar{height:8px;border-radius:99px}.view-plat .pl-quote .bar i{border-radius:99px}'+
+'.view-plat .pl-track{height:10px}'+
+'.view-plat .pl-ck{padding:12px 18px;border-bottom-color:var(--line)}.view-plat .pl-ck.bad{background:color-mix(in srgb,var(--bad-soft) 70%,transparent)}'+
+'.view-plat .pl-ck>.tag,.view-plat .pl-bk .tag,.view-plat .pl-objh .tag,.view-plat .pl-tbl .tag{border-radius:99px;border:0}'+
+'.view-plat .pl-bk{padding:14px 18px}'+
+'.view-plat .pl-date{border:0;border-radius:14px;background:var(--glow-soft);color:var(--glow);padding:7px 0}.view-plat .pl-date b{font-family:var(--f-body);font-weight:800}.view-plat .pl-date span{color:inherit;opacity:.85;font-weight:700}'+
+'.view-plat .pl-bk .pl-amt{font-family:var(--f-body);font-weight:800}'+
+'.view-plat .pl-objh .pl-tog h3{font-size:15px;font-weight:700}'+
+'.view-plat .pl-refund,.view-plat .pl-block{border-radius:14px}'+
+'.view-plat .pl-months table{border:0;border-radius:14px;background:var(--sunk)}'+
+'.view-plat .pl-docs .pl-doc{border:0;border-radius:18px;background:var(--sunk);transition:transform .12s}.view-plat .pl-docs .pl-doc:active{transform:scale(.98)}'+
+'.view-plat .nk-group.pl-in{box-shadow:none;background:none;margin:0 -18px -8px;border-radius:0}.view-plat .nk-group.pl-in>.nk-card{padding:12px 18px}'+
+'.view-plat .panel .empty{color:var(--ink-3);text-align:center}'+
+'.view-plat .pl-note{margin-top:4px}'+
+'@media (max-width:900px){'+
+  '.view-plat .kpi .v{font-size:24px}'+
+  '.view-plat .kpi.hero{flex-basis:84%}'+
+  '.view-plat .subnav.pl-sub{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}'+
+  '.view-plat .subnav.pl-sub>button{height:40px;min-height:40px}'+
+  '.view-plat .pl-card{padding:14px}'+
+'}'+
+'@media (prefers-reduced-motion:reduce){.view-plat .kpi,.view-plat .pl-card,.view-plat .pl-doc{transition:none}.view-plat button.kpi:active,.view-plat button.pl-card:active{transform:none}}'
+);
 })();

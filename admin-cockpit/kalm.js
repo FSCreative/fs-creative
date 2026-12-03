@@ -7,94 +7,100 @@ var F=window.FSC, esc=F.esc, UI=F.UI;
 function A(){ return F.kalApi; }
 UI.kmView=UI.kmView||F.ls("fsc_kal_mview")||"agenda";
 var HOUR=56;
-var GL=':root[data-theme="glas"] ';
 var DOW=["Mo","Di","Mi","Do","Fr","Sa","So"];
 
+/* Neues Design (03.12.2026, Druckshop-Stil): Segment Liste/Tag/Monat, Kennzahlen + „Braucht dich“ über der Liste,
+   Liste als Karten je Tag, „heute“ als getönter Kreis (gewählter Tag gefüllt), Termine als getönte Blöcke mit weichen Ecken */
 F.css(
-'.kmapp,.kmstrip,.kmonthx,.kagd,.kday,.ktadd,.kmtabs{display:none}'+
+'.kmapp,.kmstrip,.kmonthx,.kagd,.kday,.ktadd,.kmtabs,.kmseg{display:none}'+
 '@media (max-width:900px){'+
   '.view-kal{margin-top:-16px}'+
   '.view-kal>.head,.view-kal>.kal-top{display:none}'+
   '.kmapp{display:flex}'+
-  '.kmapp .mapp-t b{font-size:21px;text-transform:capitalize}'+
-  '.kmtoday{position:relative;width:40px;height:40px;border-radius:50%;border:0;background:var(--sunk);color:var(--ink);display:grid;place-items:center;flex:none}'+
-  '.kmtoday svg{width:22px;height:22px}.kmtoday b{position:absolute;top:15px;left:0;right:0;font:700 10px/1 var(--f-mono);text-align:center}'+
-  '.kmbadge{position:absolute;top:-2px;right:-2px;min-width:17px;height:17px;border-radius:99px;background:var(--glow);color:var(--on-glow);font:700 10px/17px var(--f-mono);padding:0 4px;text-align:center}'+
-  /* Wochenleiste */
-  /* Kopfleiste wie die übrigen klebenden Handy-Leisten (Tokens --glass-bar/--bar-blur; enthält keine fixierten Elemente) */
-  '.kmhead{position:sticky;top:0;z-index:20;margin-inline:calc(-1*clamp(16px,4vw,44px));background:var(--glass-bar,color-mix(in srgb,var(--ground) 90%,transparent));backdrop-filter:var(--bar-blur,saturate(1.6) blur(14px));-webkit-backdrop-filter:var(--bar-blur,saturate(1.6) blur(14px));border-bottom:1px solid var(--line)}'+
-  GL+'.kmhead{border-bottom-color:var(--glass-line,var(--line))}'+'.kmhead .mapp{position:static;margin:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}'+'.kmstrip{display:block;touch-action:pan-y}'+
+  '.kmapp .mapp-t b{font-size:21px;font-weight:800;letter-spacing:-.01em;text-transform:capitalize}'+
+  '.kmtoday{position:relative;width:44px;height:44px;border-radius:50%;border:0;background:var(--sunk);color:var(--ink);display:grid;place-items:center;flex:none;transition:transform .12s}'+
+  '.kmtoday:active{transform:scale(.94)}'+
+  '.kmtoday svg{width:22px;height:22px}.kmtoday b{position:absolute;top:17px;left:0;right:0;font:800 10px/1 var(--f-body);font-variant-numeric:tabular-nums;text-align:center}'+
+  '.kmbadge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:99px;background:var(--bad);color:#fff;font:800 10.5px/18px var(--f-body);padding:0 5px;text-align:center}'+
+  /* Kopfleiste (klebend) mit Wochenleiste */
+  '.kmhead{position:sticky;top:0;z-index:20;margin-inline:calc(-1*var(--kx-g,16px));background:color-mix(in srgb,var(--ground) 90%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid var(--line)}'+
+  '.kmhead .mapp{position:static;margin:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}'+
+  '.kmstrip{display:block;touch-action:pan-y}'+
+  /* Ansicht-Umschalter (Segment) */
+  '.kmseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:12px 0 4px;border-radius:14px;background:var(--sunk)}'+
+  '.kmseg button{height:44px;border:0;border-radius:10px;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink-3);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}'+
+  '.kmseg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}'+
   '.kmdows,.kmweek,.kmgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 6px}'+
-  '.kmdows span{text-align:center;font-size:11px;font-weight:600;color:var(--ink-3);padding:2px 0 4px;text-transform:uppercase;letter-spacing:.04em}'+
+  '.kmdows span{text-align:center;font-size:11px;font-weight:700;color:var(--ink-3);padding:2px 0 4px;text-transform:uppercase;letter-spacing:.04em}'+
   '.kmweek{padding-bottom:8px;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .22s}'+
-  '.kmd{border:0;background:none;color:var(--ink);display:grid;justify-items:center;gap:3px;padding:2px 0;font:inherit}'+
-  '.kmd .n{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:600}'+
+  '.kmd{border:0;background:none;color:var(--ink);display:grid;justify-items:center;gap:3px;padding:2px 0;font:inherit;cursor:pointer}'+
+  '.kmd .n{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;transition:background .15s,color .15s}'+
   '.kmd.out .n{color:var(--ink-3)}'+
-  '.kmd.today .n{color:var(--glow);font-weight:800}'+
-  '.kmd.sel .n{background:var(--glow);color:var(--on-glow)}'+
+  '.kmd.today .n{background:var(--glow-soft);color:var(--glow);font-weight:800}'+
+  '.kmd.sel .n,.kmd.today.sel .n{background:var(--glow);color:var(--on-glow);font-weight:800}'+
   '.kmd .dots{display:flex;gap:2px;height:5px}.kmd .dots i{width:5px;height:5px;border-radius:50%;background:var(--c)}'+
-  '.kmgrid{padding-bottom:6px}.kmgrid .kmd .n{width:34px;height:34px;font-size:15px}'+
-  '.kmgrab{display:block;width:38px;height:5px;border-radius:99px;background:var(--line);margin:2px auto 6px;border:0}'+
-  /* Agenda */
-  '.kagd{display:block;margin-inline:calc(-1*clamp(16px,4vw,44px))}'+
-  '.kagd-h{position:sticky;top:var(--kst,120px);z-index:5;padding:10px 16px 6px;font-size:13px;font-weight:700;color:var(--ink-2);background:var(--ground);text-transform:none}'+
+  '.kmgrid{padding-bottom:6px}.kmgrid .kmd .n{width:36px;height:36px;font-size:15px}'+
+  '.kmgrab{display:block;width:40px;height:5px;border-radius:99px;background:var(--line-2);margin:2px auto 6px;border:0;cursor:pointer}'+
+  /* Liste (Agenda): Kennzahlen oben, dann eine Karte je Tag */
+  '.kagd{display:block;margin-inline:calc(-1*var(--kx-g,16px));padding-bottom:8px}'+
+  '.kx-top{padding:6px var(--kx-g,16px) 4px}.kx-top .kx-needs{margin:0 0 6px}'+
+  '.kagd-h{position:sticky;top:var(--kst,120px);z-index:5;display:flex;align-items:baseline;gap:8px;padding:14px var(--kx-g,16px) 8px;font-size:15px;font-weight:800;color:var(--ink);background:var(--ground);text-transform:none}'+
   '.kagd-h.today{color:var(--glow)}'+
-  /* Alpenglas: Liste leicht abgedunkelt über dem Foto, Tageszeilen fast deckend (kein Blur je Zeile) */
-  GL+'.kagd{background:color-mix(in srgb,var(--ground) 42%,transparent)}'+GL+'.kagd-h{background:color-mix(in srgb,var(--panel-solid,var(--ground)) 94%,transparent);border-bottom:1px solid var(--line)}'+
-  '.kagd-h small{font-weight:500;color:var(--ink-3);margin-left:6px}'+
-  '.kai{display:grid;grid-template-columns:62px 4px minmax(0,1fr);gap:12px;align-items:stretch;width:100%;border:0;background:none;padding:10px 16px;text-align:left;color:var(--ink);font:inherit}'+
-  '.kai:active{background:var(--hover,var(--sunk))}'+
-  '.kai .t{display:grid;align-content:start;font-size:13.5px;font-weight:600;line-height:1.35}.kai .t small{font-weight:500;color:var(--ink-3);font-size:12px}'+
-  '.kai .bar{display:block;border-radius:3px;background:var(--c);min-height:38px}'+
-  '.kai .m{display:grid;min-width:0;gap:1px}.kai .m b{font-size:15.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.kai .m b svg{width:13px;height:13px;vertical-align:-1px;margin-right:4px}.kai .m small{color:var(--ink-3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '.kagd-h small{font-weight:600;font-size:13px;color:var(--ink-3)}'+
+  '.kagd-c{margin:0 var(--kx-g,16px) 4px;border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}'+
+  '.kagd-d.today .kagd-c{box-shadow:inset 0 0 0 1.5px var(--glow),var(--card-sh)}'+
+  '.kai{display:grid;grid-template-columns:54px 4px minmax(0,1fr);gap:12px;align-items:stretch;width:100%;min-height:56px;border:0;border-top:1px solid var(--line);background:none;padding:12px 16px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;transition:background .15s}'+
+  '.kai:first-child{border-top:0}'+
+  '.kai:active{background:var(--sunk)}'+
+  '.kai .t{display:grid;align-content:start;font-size:13.5px;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}.kai .t small{font-weight:500;color:var(--ink-3);font-size:12px}'+
+  '.kai .bar{display:block;border-radius:99px;background:var(--c);min-height:38px}'+
+  '.kai .m{display:grid;min-width:0;gap:2px}.kai .m b{font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.kai .m b svg{width:13px;height:13px;vertical-align:-1px;margin-right:4px}.kai .m small{color:var(--ink-3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
   '.kai.late .m b{color:var(--bad)}'+
-  '.kai-none{padding:6px 16px 12px;color:var(--ink-3);font-size:14px}'+
-  '.kagd-more{display:block;margin:12px auto 24px;border:0;background:var(--sunk);color:var(--ink-2);font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border-radius:99px}'+
-  /* Tag */
-  '.kday{display:block;margin-inline:calc(-1*clamp(16px,4vw,44px));touch-action:pan-y}'+
-  '.kday-h{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 6px}'+
-  '.kday-h b{font-size:15px;text-transform:capitalize}'+
+  '.kai-none{padding:15px 16px;color:var(--ink-3);font-size:14px}'+
+  '.kagd-more{display:block;margin:16px auto 24px;min-height:44px;border:0;background:var(--sunk);color:var(--ink-2);font:inherit;font-weight:700;font-size:14px;padding:0 18px;border-radius:99px;cursor:pointer}'+
+  /* Tag (Stundenraster) */
+  '.kday{display:block;margin-inline:calc(-1*var(--kx-g,16px));touch-action:pan-y}'+
+  '.kday-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px}'+
+  '.kday-h b{font-size:17px;font-weight:800;letter-spacing:-.01em;text-transform:capitalize}'+
   '.kday-all{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px 64px}'+
-  '.kday-all button{border:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink);border-radius:6px;padding:4px 8px;font:inherit;font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '.kday-all button{border:0;background:color-mix(in srgb,var(--c) 18%,var(--panel));box-shadow:inset 3px 0 0 var(--c);color:var(--ink);border-radius:10px;padding:6px 10px 6px 12px;min-height:34px;font:inherit;font-size:13px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}'+
   '.kgridd{position:relative;margin-left:56px;margin-right:12px;border-top:1px solid var(--line)}'+
   '.kgridd .hr{height:'+HOUR+'px;border-bottom:1px solid var(--line);position:relative}'+
-  '.kgridd .hr span{position:absolute;left:-50px;top:-8px;width:42px;text-align:right;font:500 11.5px/1 var(--f-mono);color:var(--ink-3)}'+
-  GL+'.kday-all button{background:color-mix(in srgb,var(--c) 26%,transparent)}'+'.kday-all button svg,.kev b svg{width:12px;height:12px;vertical-align:-1px;margin-right:3px}'+
-  '.kev{position:absolute;border:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 22%,var(--panel-solid,var(--panel)));color:var(--ink);border-radius:8px;padding:4px 7px;text-align:left;font:inherit;font-size:13px;line-height:1.3;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.08)}'+
-  GL+'.kev{background:color-mix(in srgb,var(--c) 30%,var(--panel-solid,var(--panel)))}'+
-  '.kev b{display:block;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kev small{display:block;color:var(--ink-2);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '.kgridd .hr span{position:absolute;left:-50px;top:-8px;width:42px;text-align:right;font:600 11.5px/1 var(--f-body);font-variant-numeric:tabular-nums;color:var(--ink-3)}'+
+  '.kday-all button svg,.kev b svg{width:12px;height:12px;vertical-align:-1px;margin-right:3px}'+
+  '.kev{position:absolute;border:0;background:color-mix(in srgb,var(--c) 20%,var(--panel));box-shadow:inset 3px 0 0 var(--c),0 0 0 1px var(--panel);color:var(--ink);border-radius:10px;padding:5px 8px 5px 11px;text-align:left;font:inherit;font-size:13px;line-height:1.3;overflow:hidden;cursor:pointer}'+
+  '.kev:active{background:color-mix(in srgb,var(--c) 30%,var(--panel))}'+
+  '.kev b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kev small{display:block;color:var(--ink-2);font-size:11.5px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
   '.know{position:absolute;left:-6px;right:0;height:2px;background:var(--bad);z-index:3}.know:before{content:"";position:absolute;left:-4px;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--bad)}'+
-  /* Monat */
-  '.view-kal .kmonthwrap>.panel{border-radius:0;border-inline:0;margin-inline:calc(-1*clamp(16px,4vw,44px))}'+
-  GL+'.view-kal .kmonthwrap>.panel{background:color-mix(in srgb,var(--ground) 45%,var(--panel))}'+
+  /* Monat: Raster ohne Karte, Tagesliste darunter als Karte */
+  '.view-kal .kmonthwrap>.panel{border-radius:0;margin-inline:calc(-1*var(--kx-g,16px));box-shadow:none;background:transparent}'+
   '.view-kal .kmonthwrap .kcal-h,.view-kal .kmonthwrap .klegend{display:none}'+
+  '.view-kal .kmonthwrap .kagenda{margin:8px var(--kx-g,16px) 16px;border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}'+
+  '.view-kal .kmonthwrap .kagenda .empty{border-top:1px solid var(--line)}'+
   /* Blätter (Dialoge) von unten */
   '.modal:has(.dialog.ksheet){place-items:end stretch;padding:0}'+
-  '.dialog.ksheet{width:100%;max-width:none;max-height:92vh;border-radius:20px 20px 0 0;padding:10px 18px calc(18px + env(safe-area-inset-bottom,0px));animation:ksheetu .24s cubic-bezier(.2,.8,.2,1)}'+
-  '.dialog.ksheet:before{content:"";display:block;width:38px;height:5px;border-radius:99px;background:var(--line);margin:0 auto 8px}'+
-  '@keyframes ksheetu{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}'+
+  '.dialog.ksheet{width:100%;max-width:none;max-height:92vh;border-radius:28px 28px 0 0;padding:10px 18px calc(20px + env(safe-area-inset-bottom,0px));animation:ksheetu .3s cubic-bezier(.2,.8,.2,1)}'+
+  '.dialog.ksheet:before{content:"";display:block;width:40px;height:5px;border-radius:99px;background:var(--line-2);margin:0 auto 10px}'+
+  '@keyframes ksheetu{from{transform:translateY(100%)}to{transform:none}}'+
   '.dialog.ksheet input.f,.dialog.ksheet textarea.f,.dialog.ksheet select.f{font-size:16px}'+
-  /* To-Dos */
+  /* To-Dos (Altbestand: Sprungziele führen nach „Aufträge“) */
   '.kmtabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 0 10px}.kmtabs::-webkit-scrollbar{display:none}.kmtabs .chip{flex:none;padding:7px 14px;font-size:14px}'+
   '.view-kal .kmtodo .kpis,.view-kal .kmtodo .kadd,.view-kal .kmtodo .kprog{display:none}'+
-  '.view-kal .kmtodo>.panel{border-radius:0;border-inline:0;margin-inline:calc(-1*clamp(16px,4vw,44px));background:var(--ground)}'+
-  GL+'.view-kal .kmtodo>.panel{background:color-mix(in srgb,var(--ground) 42%,transparent)}'+
-  '.view-kal .ktodo{grid-template-columns:28px minmax(0,1fr) auto;gap:12px;padding:12px 16px;background:var(--ground);position:relative;transition:transform .25s cubic-bezier(.2,.8,.2,1)}'+
+  '.view-kal .kmtodo>.panel{border-radius:20px;box-shadow:var(--card-sh);background:var(--panel);overflow:hidden}'+
+  '.view-kal .ktodo{grid-template-columns:28px minmax(0,1fr) auto;gap:12px;padding:12px 16px;background:var(--panel);position:relative;transition:transform .25s cubic-bezier(.2,.8,.2,1)}'+
   '.view-kal .ktodo .del{display:none}'+
   '.view-kal .ktodo input{appearance:none;-webkit-appearance:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink-3);display:grid;place-items:center;transition:.15s}'+
-  GL+'.view-kal .ktodo{background:transparent}'+GL+'.view-kal .ktsw .ktodo{background:var(--panel-solid,var(--ground))}'+   /* deckend nur beim Wischen (deckt den farbigen Hintergrund ab) */
   '.view-kal .ktodo input:checked{background:var(--ok);border-color:var(--ok)}.view-kal .ktodo input:checked:after{content:"✓";color:var(--on-glow);font-size:14px;font-weight:800}'+
-  '.view-kal .ktodo .todo-t{font-size:15.5px}'+
+  '.view-kal .ktodo .todo-t{font-size:15px}'+
   '.ktsw{position:relative;overflow:hidden}.ktsw-bg{position:absolute;inset:0;display:flex;align-items:center;padding:0 24px;color:var(--on-glow);font-weight:700;gap:8px}'+
   '.ktsw-bg.l{background:var(--bad);justify-content:flex-end}.ktsw-bg.r{background:var(--ok);justify-content:flex-start}'+
   '.ktadd{display:flex;gap:8px;position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:24;padding:8px 12px;background:color-mix(in srgb,var(--ground) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}'+
-  GL+'.ktadd{background:var(--glass-bar,var(--glass-strong));backdrop-filter:var(--bar-blur,var(--glass-blur));-webkit-backdrop-filter:var(--bar-blur,var(--glass-blur));border-top-color:var(--glass-line,var(--line))}'+
   '.ktadd input{flex:1;border-radius:99px;height:44px;font-size:16px;padding-inline:16px}'+
   '.ktadd input[type=date]{flex:0 0 46px;width:46px;padding:0 8px;color:transparent}.ktadd input[type=date]::-webkit-datetime-edit{display:none}'+
   '.ktadd button{border-radius:99px;width:44px;height:44px;padding:0;display:grid;place-items:center;background:var(--glow);border:0;color:var(--on-glow);font-size:24px}'+
   '.view-kal .kmtodo{padding-bottom:70px}'+
 '}'+
-'@media (prefers-reduced-motion:reduce){.dialog.ksheet{animation:none}.kmweek,.view-kal .ktodo{transition:none}}'
+'@media (prefers-reduced-motion:reduce){.dialog.ksheet{animation:none}.kmweek,.view-kal .ktodo,.kmseg button,.kmd .n,.kai{transition:none}.kmtoday:active{transform:none}}'
 );
 
 /* ---------- Hilfen ---------- */
@@ -129,10 +135,11 @@ function agendaHtml(map){
   for(var i=0;i<span;i++){
     var k=a.addDays(start,i), list=map[k]||[];
     if(!list.length&&k!==t&&k!==s) continue;
-    out+='<div class="kagd-d" data-kmagd="'+k+'"><div class="kagd-h'+(k===t?" today":"")+'">'+esc(dayLabel(k))+(list.length>1?'<small>'+list.length+' Einträge</small>':'')+'</div>'+
-      (list.length?list.map(itemHtml).join(""):'<div class="kai-none">Keine Termine</div>')+'</div>';
+    out+='<div class="kagd-d'+(k===t?" today":"")+'" data-kmagd="'+k+'"><div class="kagd-h'+(k===t?" today":"")+'">'+esc(dayLabel(k))+(list.length>1?'<small>'+list.length+' Einträge</small>':'')+'</div>'+
+      '<div class="kagd-c">'+(list.length?list.map(itemHtml).join(""):'<div class="kai-none">Keine Termine</div>')+'</div></div>';
   }
-  return '<div class="kagd" id="kagd">'+out+'<button type="button" class="kagd-more" data-act="kmmore">Weitere Wochen laden</button></div>';
+  var top=a.kpisHtml?'<div class="kx-top">'+a.kpisHtml("kmtoday")+(a.needsHtml?a.needsHtml():'')+'</div>':'';
+  return '<div class="kagd" id="kagd">'+top+out+'<button type="button" class="kagd-more" data-act="kmmore">Weitere Wochen laden</button></div>';
 }
 
 /* ---------- Tag (Stundenraster) ---------- */
@@ -172,14 +179,15 @@ F.kalMobile=function(){
   }
   var map=a.calItems(), v=UI.kmView, title=new Date(s+"T12:00:00").toLocaleDateString("de-AT",{month:"long",year:s.slice(0,4)===a.today().slice(0,4)?undefined:"numeric"});
   var td=new Date().getDate();
-  var bar='<div class="mapp kmapp"><button type="button" class="mapp-t" data-act="kmexpand"><b>'+esc(title)+' '+F.svg("m_chev")+'</b><span>'+(a.CAL.ready?(a.CAL.loading?"aktualisiert …":({agenda:"Agenda",day:"Tag",month:"Monat"}[v])):"lädt …")+'</span></button>'+
+  var bar='<div class="mapp kmapp"><button type="button" class="mapp-t" data-act="kmexpand"><b>'+esc(title)+' '+F.svg("m_chev")+'</b><span>'+(a.CAL.ready?(a.CAL.loading?"aktualisiert …":({agenda:"Liste",day:"Tag",month:"Monat"}[v])):"lädt …")+'</span></button>'+
     '<button type="button" class="kmtoday" data-act="kmtoday" aria-label="Heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg><b>'+td+'</b></button>'+
     '<button type="button" class="mapp-i" data-act="kmview" aria-label="Ansicht wechseln"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>'+
     (function(){ var T=(F.D&&F.D.auftraege&&F.D.auftraege.tasks)||[], d=a.today(), n=T.filter(function(x){ return x.status!=="erledigt"&&x.due&&x.due<=d; }).length;
       return '<button type="button" class="mapp-i" data-go="auftraege" aria-label="Aufgaben (Aufträge)" style="position:relative">'+F.svg("todo")+(n?'<span class="kmbadge">'+n+'</span>':'')+'</button></div>'; })();
+  var seg='<div class="kmseg" role="group" aria-label="Ansicht">'+[["agenda","Liste"],["day","Tag"],["month","Monat"]].map(function(o){ return '<button type="button" data-act="kmset:'+o[0]+'" aria-pressed="'+(v===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div>';
   var body;
-  if(v==="month") body='<div class="kmhead">'+bar+'</div><div class="kmonthwrap">'+a.vCal()+'</div>';
-  else body='<div class="kmhead" id="kmhead">'+bar+'<div class="kmstrip" id="kmstrip">'+stripHtml(map)+'</div></div>'+(v==="day"?dayHtml(map):agendaHtml(map));
+  if(v==="month") body='<div class="kmhead">'+bar+'</div>'+seg+'<div class="kmonthwrap">'+a.vCal()+'</div>';
+  else body='<div class="kmhead" id="kmhead">'+bar+'<div class="kmstrip" id="kmstrip">'+stripHtml(map)+'</div></div>'+seg+(v==="day"?dayHtml(map):agendaHtml(map));
   return body+'<button type="button" class="mfab" data-act="newevent:'+s+'" aria-label="Neuer Termin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>';
 };
 /* Nach dem Aufbau: Agenda/Tag an die richtige Stelle scrollen, Wochenleiste beim Scrollen mitführen */
@@ -190,7 +198,9 @@ F.kalMobileAfter=function(){
   document.documentElement.style.setProperty("--kst",off+"px");
   if(UI.kmView==="day"&&jump){ jump=false; var g=document.getElementById("kgridd"); if(g){ var d=new Date(), h=sel()===A().today()?Math.max(0,d.getHours()-1):7; setTimeout(function(){ window.scrollTo(0,g.getBoundingClientRect().top+window.scrollY+h*HOUR-off-10); },0); } }
   if(UI.kmView==="agenda"){
-    if(jump){ jump=false; var el=document.querySelector('[data-kmagd="'+sel()+'"]'); if(el) setTimeout(function(){ window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+window.scrollY-off)); },0); }
+    if(jump){ jump=false; var el=document.querySelector('[data-kmagd="'+sel()+'"]'), first=document.querySelector("[data-kmagd]");
+      if(el&&el===first&&sel()===A().today()) setTimeout(function(){ window.scrollTo(0,0); },0);
+      else if(el) setTimeout(function(){ window.scrollTo(0,Math.max(0,el.getBoundingClientRect().top+window.scrollY-off)); },0); }
     if(OBS) OBS.disconnect();
     if(window.IntersectionObserver){
       OBS=new IntersectionObserver(function(ents){
@@ -214,9 +224,11 @@ F.listen("click","[data-kmday]",function(el){ var k=el.getAttribute("data-kmday"
 F.action("kmtoday",function(){ UI.kmExpand=false; jumpTo(A().today()); });
 F.action("kmexpand",function(){ if(UI.kmView==="month"){ F.actions.kmview(); return; } UI.kmExpand=!UI.kmExpand; F._forceRender=true; F.render(); });
 F.action("kmmore",function(){ UI.kmMore=(UI.kmMore||0)+60; F._forceRender=true; F.render(); });
+function setView(v){ UI.kmView=v; F.ls("fsc_kal_mview",v); UI.kmExpand=false; jump=true; F._forceRender=true; F.render(); window.scrollTo(0,0); }
+F.action("kmset",function(v){ if(v==="agenda"||v==="day"||v==="month") setView(v); });
 F.action("kmview",function(){
-  var set=function(v){ return function(){ UI.kmView=v; F.ls("fsc_kal_mview",v); UI.kmExpand=false; jump=true; F._forceRender=true; F.render(); window.scrollTo(0,0); }; };
-  if(F.M&&F.M.ctx) F.M.ctx(0,0,[{label:(UI.kmView==="agenda"?"✓ ":"")+"Agenda",act:set("agenda")},{label:(UI.kmView==="day"?"✓ ":"")+"Tag",act:set("day")},{label:(UI.kmView==="month"?"✓ ":"")+"Monat",act:set("month")}],"Ansicht");
+  var set=function(v){ return function(){ setView(v); }; };
+  if(F.M&&F.M.ctx) F.M.ctx(0,0,[{label:(UI.kmView==="agenda"?"✓ ":"")+"Liste",act:set("agenda")},{label:(UI.kmView==="day"?"✓ ":"")+"Tag",act:set("day")},{label:(UI.kmView==="month"?"✓ ":"")+"Monat",act:set("month")}],"Ansicht");
   else set(UI.kmView==="agenda"?"day":UI.kmView==="day"?"month":"agenda")();
 });
 /* Neu zeichnen, wenn die Breite die Handy-Grenze überschreitet */

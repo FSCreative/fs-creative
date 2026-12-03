@@ -82,21 +82,14 @@ F.view({id:"geld",label:"Finanzen",short:"Finanzen",icon:"geld",order:30,mobile:
   }
 });
 F.css(
-'.todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}'+
-'.todo button{display:grid;gap:4px;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:16px 18px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);transition:transform .12s ease,box-shadow .12s ease}'+
-'.todo button:hover{transform:translateY(-2px);box-shadow:0 8px 22px color-mix(in srgb,var(--glow) 18%,transparent)}'+
-'@media (prefers-reduced-motion:reduce){.todo button{transition:none}.todo button:hover{transform:none}}'+
-'.todo .n{font-size:28px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}'+
-'.todo .l{font-weight:650}.todo .h{font-size:13px;color:var(--ink-3);text-wrap:pretty}'+
-'.todo .warn{border-color:var(--warn);background:var(--warn-soft)}.todo .bad{border-color:var(--bad);background:var(--bad-soft)}.todo .info{border-color:var(--info);background:var(--info-soft)}'+
-'.todo-ok{padding:18px;border-radius:var(--r);background:var(--ok-soft);font-weight:650}'+
-'.bill{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:14px}'+
-'.bill .c{border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px;background:var(--sunk);min-width:0}'+
+/* Neues Design (03.12.2026): Posten „Zu verrechnen“ als ruhige Karten ohne Rahmen; „Braucht dich“/Kennzahlen nutzen .fz-* aus zfin.js */
+'.bill{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;padding:6px 16px 16px}'+
+'.bill .c{border:0;border-radius:18px;padding:16px;display:grid;gap:8px;background:var(--sunk);min-width:0}'+
 '.bill .c .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}'+
-'.bill .c .amt{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums}'+
-'.bill .c .nm{font-weight:650;overflow-wrap:anywhere}.bill .c .sb{font-size:13px;color:var(--ink-3);text-wrap:pretty}'+
+'.bill .c .amt{font-size:22px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}'+
+'.bill .c .nm{font-size:15px;font-weight:700;overflow-wrap:anywhere}.bill .c .sb{font-size:13px;color:var(--ink-3);text-wrap:pretty}'+
 '.bill .c .ac{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}'+
-'details.abg>summary{cursor:pointer;padding:14px 18px;font-weight:650;list-style:none;display:flex;justify-content:space-between;align-items:center}'+
+'details.abg>summary{cursor:pointer;padding:16px 18px;font-size:17px;font-weight:800;list-style:none;display:flex;justify-content:space-between;align-items:center}'+
 'details.abg>summary::-webkit-details-marker{display:none}details.abg>summary:after{content:"▾";color:var(--ink-3)}details.abg[open]>summary:after{content:"▴"}'
 );
 F.action("sdign",function(key){
@@ -130,13 +123,15 @@ function renderUebersicht(){
   var drafts=sev?sev.invoices.filter(function(i){return i.status===100&&i.src!=="print";}):[], over=sev?sev.invoices.filter(function(i){return i.overdue;}):[];   /* Druck-Entwürfe warten auf den Druckauftrag */
   var vdr=sev&&sev.vouchers?sev.vouchers.drafts||0:0, unass=sev?sev.unassigned||0:0;
   var tiles=[];
-  if(over.length) tiles.push('<button class="bad" data-act="sdtab:rechnungen|overdue"><span class="n">'+over.length+'</span><span class="l">Überfällig</span><span class="h">'+eur0(over.reduce(function(s,i){return s+i.open;},0))+' – erinnern oder mahnen</span></button>');
-  if(drafts.length) tiles.push('<button class="info" data-act="sdtab:rechnungen|draft"><span class="n">'+drafts.length+'</span><span class="l">Entwürfe senden</span><span class="h">'+eur0(drafts.reduce(function(s,i){return s+i.gross;},0))+' warten auf Versand</span></button>');
-  if(unass) tiles.push('<button class="info" data-act="sdtab:bank"><span class="n">'+unass+'</span><span class="l">Bankumsätze zuordnen</span><span class="h">mit Vorschlägen</span></button>');
-  if(vdr) tiles.push('<button data-act="sdtab:belege|draft"><span class="n">'+vdr+'</span><span class="l">Beleg-Entwürfe</span><span class="h">prüfen & fertig markieren</span></button>');
+  /* „Braucht dich“ (neues Design 03.12.2026): Symbol-Kachel je Art, Titel fett, Unterzeile grau, Pfeil – Klassen .fz-* aus zfin.js */
+  var need=function(tone,icon,title,sub,act){ return '<button type="button" class="fz-need" data-act="'+act+'"><span class="fz-need-i '+tone+'">'+F.svg(icon)+'</span><span class="fz-need-t"><b>'+title+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'; };
+  if(over.length) tiles.push(need("bad","alertCircle",over.length+" überfällig",eur0(over.reduce(function(s,i){return s+i.open;},0))+' – erinnern oder mahnen',"sdtab:rechnungen|overdue"));
+  if(drafts.length) tiles.push(need("glow","send",drafts.length+" Entwürfe senden",eur0(drafts.reduce(function(s,i){return s+i.gross;},0))+' warten auf Versand',"sdtab:rechnungen|draft"));
+  if(unass) tiles.push(need("warn","bank",unass+" Bankumsätze zuordnen","mit Vorschlägen","sdtab:bank"));
+  if(vdr) tiles.push(need("glow","beleg",vdr+" Beleg-Entwürfe","prüfen &amp; fertig markieren","sdtab:belege|draft"));
   /* Überzahlte Rechnungen (eigene Buchhaltung): Differenz zuordnen – Mahnspesen, Zinsen, Trinkgeld, weitere Rechnung oder Guthaben */
   var ovp=sev&&sev.local?sev.invoices.filter(function(i){ return F.overToAssign?F.overToAssign(i):i.over>0.005&&!i.cancelled; }):[];   /* ohne gewollt überzahlte Mollie-Connect-Sammelrechnungen */
-  if(ovp.length) tiles.push('<button class="info" data-act="'+(ovp.length===1?"overpay:"+esc(ovp[0].id):"fin:inv:paid")+'"><span class="n">'+ovp.length+'</span><span class="l">Überzahlung zuordnen</span><span class="h">'+(ovp.length===1?esc(ovp[0].nr||"")+" · ":"")+eur(ovp.reduce(function(s,i){return s+i.over;},0))+' – woher kommt die Differenz?</span></button>');
+  if(ovp.length) tiles.push(need("warn","euro",ovp.length+" Überzahlung zuordnen",(ovp.length===1?esc(ovp[0].nr||"")+" · ":"")+eur(ovp.reduce(function(s,i){return s+i.over;},0))+' – woher kommt die Differenz?',(ovp.length===1?"overpay:"+esc(ovp[0].id):"fin:inv:paid")));
   var bal=sev?sev.accounts.reduce(function(s,a){return s+(+a.balance||0);},0):null;
   var cm=String(new Date().getFullYear())===String(D.year)?new Date().getMonth():-1;
   var card=function(x){
@@ -163,16 +158,16 @@ function renderUebersicht(){
   return F.head("Finanzen","Was ansteht, auf einen Blick. Rechnungen, Bank, Belege und Kontakte findest du in den Reitern darunter.",'<button class="btn" data-act="voucher">'+F.svg("beleg")+'Beleg erfassen</button><button class="btn primary" data-act="newinvoice">'+F.svg("plus")+'Neue Rechnung</button>')+subnav()+
     (D.sevConfigured&&!sev?'<div class="notice">Die Buchhaltungsdaten konnten gerade nicht geladen werden. Die Plattform-Zahlen stimmen, der Abgleich mit Rechnungen folgt beim nächsten Laden. <button class="btn" data-act="reload">Neu laden</button></div>':'')+
     (mig.count?'<div class="notice"><span>Aus dem früheren Dashboard sind <b>'+mig.count+' VALUERO-Abrechnungen</b> ('+eur(mig.sum)+') noch nicht am Server gespeichert.</span><button class="btn primary" data-act="migrate">Übernehmen</button></div>':'')+
-    '<section><div class="sec-t">Zu tun</div>'+(tiles.length?'<div class="todo">'+tiles.join("")+'</div>':'<div class="todo-ok">Alles erledigt 🎉 Keine Entwürfe, nichts überfällig.</div>')+'</section>'+
-    '<div class="kpis">'+
-      '<div class="panel kpi"><span class="k">Umsatz '+esc(D.year)+'</span><span class="v num">'+(sev?eur0(sev.revenueYear):"—")+'</span><span class="s">gestellte Rechnungen, brutto</span></div>'+
-      '<button class="panel kpi" data-act="sdtab:rechnungen|open"><span class="k">Offen</span><span class="v num">'+(sev?eur0(sev.openSum):"—")+'</span><span class="s">'+(sev?sev.openCount+" Rechnungen":"")+'</span></button>'+
-      '<button class="panel kpi" data-act="sdtab:rechnungen|overdue"><span class="k">Überfällig</span><span class="v num'+(sev&&sev.overdueSum?" bad-t":"")+'">'+(sev?eur0(sev.overdueSum):"—")+'</span><span class="s">'+(sev?sev.overdueCount+" Rechnungen":"")+'</span></button>'+
-      '<button class="panel kpi" data-act="sdtab:bank"><span class="k">Bank</span><span class="v num'+(bal!=null&&bal<0?" bad-t":"")+'">'+(bal==null?"—":eur0(bal))+'</span><span class="s">'+(sev?sev.accounts.length+" Konten":"")+'</span></button>'+
+    (tiles.length?'<section class="fz-needs"><h2 class="fz-h2">Braucht dich</h2><div class="fz-needs-l">'+tiles.join("")+'</div></section>':'<div class="fz-needs-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>')+
+    '<div class="fz-kpis">'+
+      '<button type="button" class="fz-kpi hero" tabindex="-1"><span>Umsatz '+esc(D.year)+'</span><b class="num">'+(sev?eur0(sev.revenueYear):"—")+'</b><i>gestellte Rechnungen, brutto</i></button>'+
+      '<button type="button" class="fz-kpi" data-act="sdtab:rechnungen|open"><span>Offen</span><b class="num">'+(sev?eur0(sev.openSum):"—")+'</b><i>'+(sev?sev.openCount+" Rechnungen":"")+'</i></button>'+
+      '<button type="button" class="fz-kpi'+(sev&&sev.overdueSum?" bad":"")+'" data-act="sdtab:rechnungen|overdue"><span>Überfällig</span><b class="num">'+(sev?eur0(sev.overdueSum):"—")+'</b><i>'+(sev?sev.overdueCount+" Rechnungen":"")+'</i></button>'+
+      '<button type="button" class="fz-kpi'+(bal!=null&&bal<0?" bad":"")+'" data-act="sdtab:bank"><span>Bank</span><b class="num">'+(bal==null?"—":eur0(bal))+'</b><i>'+(sev?sev.accounts.length+" Konten":"")+'</i></button>'+
     '</div>'+
     '<section class="panel" id="zuVerrechnen"><div class="panel-h"><h2>Zu verrechnen</h2><span class="muted">'+(zu.length?eur(ab.totals.unbilled)+' · '+zu.length+' Posten':'')+'</span></div>'+
       bzListNote(ab)+
-      (zu.length?'<div class="bill">'+zu.map(card).join("")+'</div>':'<div class="sd-empty"><b>Nichts offen 🎉</b>Alle Leistungen sind verrechnet.</div>')+
+      (zu.length?'<div class="bill">'+zu.map(card).join("")+'</div>':'<div class="fz-empty ok">'+F.svg("checkCircle")+'<span><b>Nichts offen</b> – alle Leistungen sind verrechnet.</span></div>')+
       (ign.length?'<div style="padding:0 16px 14px"><button class="link" data-act="sdshowign">'+(F.UI.showIgn?"Ausgeblendete verbergen":ign.length+" ausgeblendet · anzeigen")+'</button>'+(F.UI.showIgn?'<div class="sd-list sd-box" style="margin-top:8px">'+ign.map(function(x){ return '<div class="sd-row" style="cursor:default"><div><div class="t">'+esc(x.name)+'</div><div class="s">'+eur(x.ignored.amount)+' · ausgeblendet am '+de(String(x.ignored.at||"").slice(0,10))+'</div></div><div class="r"><button class="btn" data-act="sdunign:'+esc(x.key)+'">Wieder einblenden</button></div></div>'; }).join("")+'</div>':'')+'</div>':'')+
     '</section>'+
     (sev?'<section class="panel"><div class="panel-h"><h2>Umsatz je Monat</h2><span class="muted">laut Rechnungen</span></div><div class="chart">'+F.barChart(sev.byMonth,{highlight:cm,label:"Umsatz je Monat"})+'</div></section>':'')+
@@ -233,11 +228,13 @@ function renderPrognose(){
   // ohne Privates, Steuerzahlungen (USt/ESt) und Umbuchungen – die sind keine Betriebsausgaben
   var SC=window.FSC_STEUER, costIst=0; if(st){ st.vouchers.forEach(function(v){ if(v.cd==="C"&&v.status>=100&&String(v.date||"").slice(0,4)===String(yr)) costIst+=SC?SC.lines(v).reduce(function(a,l){ return a+(SC.nonBiz(l)?0:l.net); },0):v.net; }); }
   var costTotal=costIst>0?costIst/((mNow+dayFrac)/12):0;
-  return '<div class="kpis">'+
-    '<div class="panel kpi"><span class="k">Prognose Umsatz '+yr+'</span><span class="v num money">'+eur0(total)+'</span><span class="s">brutto, alle Quellen</span></div>'+
-    '<div class="panel kpi"><span class="k">Davon schon da</span><span class="v num money">'+eur0(tIst)+'</span><span class="s">'+Math.round(tIst/Math.max(1,total)*100)+' % der Prognose</span></div>'+
-    '<div class="panel kpi"><span class="k">Noch erwartet</span><span class="v num money">'+eur0(tRest)+'</span><span class="s">bis 31.12.</span></div>'+
-    '<div class="panel kpi"><span class="k">Vorjahr '+(yr-1)+'</span><span class="v num money">'+(prevTotal?eur0(prevTotal):"—")+'</span><span class="s">'+(prevTotal?((total-prevTotal>=0?"+":"")+Math.round((total/prevTotal-1)*100)+" % erwartet"):"keine Vorjahresdaten")+'</span></div>'+
+  /* Neues Design (03.12.2026): Prognose als Haupt-Kachel mit Balken „davon schon da“, daneben die Kacheln – gleiche Werte wie bisher */
+  var pct=Math.round(tIst/Math.max(1,total)*100);
+  return '<div class="fz-kpis">'+
+    '<div class="fz-kpi hero"><span>Prognose Umsatz '+yr+'</span><b class="num money">'+eur0(total)+'</b><i>brutto, alle Quellen</i><u aria-hidden="true"><s style="width:'+Math.max(0,Math.min(100,pct))+'%"></s></u><i>'+pct+' % sind schon da</i></div>'+
+    '<div class="fz-kpi"><span>Davon schon da</span><b class="num money">'+eur0(tIst)+'</b><i>'+pct+' % der Prognose</i></div>'+
+    '<div class="fz-kpi"><span>Noch erwartet</span><b class="num money">'+eur0(tRest)+'</b><i>bis 31.12.</i></div>'+
+    '<div class="fz-kpi"><span>Vorjahr '+(yr-1)+'</span><b class="num money">'+(prevTotal?eur0(prevTotal):"—")+'</b><i>'+(prevTotal?((total-prevTotal>=0?"+":"")+Math.round((total/prevTotal-1)*100)+" % erwartet"):"keine Vorjahresdaten")+'</i></div>'+
   '</div>'+
   '<section class="panel"><div class="panel-h"><h2>Verlauf '+yr+'</h2><span class="muted">volle Balken = Ist, blasse = Prognose (Rechnungen)</span></div><div class="chart">'+progChart(cur,chartVals,mNow)+'</div></section>'+
   '<section class="panel"><div class="panel-h"><h2>So setzt sich die Prognose zusammen</h2></div><div class="scroll"><table><thead><tr><th>Quelle</th><th class="r">Ist bis heute</th><th class="r">Erwartet bis Jahresende</th><th class="r">Summe</th></tr></thead><tbody>'+

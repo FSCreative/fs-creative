@@ -45,8 +45,22 @@ function cur(){ var L=(ST&&ST.links)||[]; return L.find(function(l){ return l.id
 function extOf(n){ var e=(String(n).split(".").pop()||"").toLowerCase(); if(e===n.toLowerCase()) e="";
   var c=/^pdf$/.test(e)?"pdf":/^(jpe?g|png|gif|webp|heic|tiff?|bmp|svg)$/.test(e)?"img":/^(zip|rar|7z|gz|tar)$/.test(e)?"zip":/^(docx?|xlsx?|pptx?|txt|csv|odt)$/.test(e)?"doc":/^(ai|eps|psd|indd|cdr|afdesign|afphoto)$/.test(e)?"vec":"";
   return '<span class="up-ext '+c+'" aria-hidden="true">'+esc((e||"?").slice(0,4).toUpperCase())+'</span>'; }
-function tabHtml(l){ return '<button type="button" class="up-tab" data-act="upsel:'+esc(l.id)+'" aria-current="'+(cur()&&cur().id===l.id)+'"><b>'+(hasNew(l)?'<span class="up-new" title="Neue Dateien"></span>':'')+esc(l.title)+'</b>'+
-  '<small>'+l.count+' Datei'+(l.count===1?'':'en')+(l.count?' · '+hb(l.bytes):'')+(l.active?'':' · geschlossen')+'</small><small>'+(l.lastAt?'zuletzt '+dt(l.lastAt):'angelegt '+de(String(l.createdAt).slice(0,10)))+'</small></button>'; }
+/* Link-Karte (neues Design 03.12.2026): Symbol-Kachel, Titel, Dateien/Größe, Status-Pille „neu“ bzw. „geschlossen“ */
+function tabHtml(l){ return '<button type="button" class="up-tab" data-act="upsel:'+esc(l.id)+'" aria-current="'+(cur()&&cur().id===l.id)+'">'+F.nk.ic(hasNew(l)?"upload":"cloud",hasNew(l)?"warn":l.active?"glow":"",true)+'<span class="up-tt"><b>'+(hasNew(l)?'<span class="up-new" title="Neue Dateien"></span>':'')+esc(l.title)+'</b>'+
+  '<small>'+l.count+' Datei'+(l.count===1?'':'en')+(l.count?' · '+hb(l.bytes):'')+(l.active?'':' · geschlossen')+'</small><small>'+(l.lastAt?'zuletzt '+dt(l.lastAt):'angelegt '+de(String(l.createdAt).slice(0,10)))+'</small></span>'+(hasNew(l)?F.nk.pill("neu","warn"):l.active?'':F.nk.pill("geschlossen",""))+'</button>'; }
+/* Kennzahlen (Speicher als Haupt-Kachel mit Balken) und „Braucht dich“: neue Uploads, offene Korrekturen, unbeantwortete Kunden-Nachrichten */
+function kpiHtml(L,tot){
+  var files=L.reduce(function(a,l){ return a+(+l.count||0); },0), act=L.filter(function(l){ return l.active; }).length, mk=L.reduce(function(a,l){ return a+((l.marks&&+l.marks.open)||0); },0), cap=ST.free!=null?tot+(+ST.free||0):0;
+  return F.nk.kpis([
+    {lbl:"Speicher belegt",val:hb(tot),sub:ST.free!=null?"frei: "+hb(ST.free)+(cap?" · "+Math.round(tot/cap*100)+" % belegt":""):"freier Speicher unbekannt",prog:cap?tot/cap*100:null},
+    {lbl:"Geteilte Ordner",val:String(L.length),sub:act+" offen"+(L.length-act?" · "+(L.length-act)+" geschlossen":"")},
+    {lbl:"Dateien",val:String(files),sub:"in allen Ordnern"},
+    {lbl:"Korrekturen offen",val:String(mk),sub:mk?"vom Kunden im Aktuellen Stand":"nichts offen",tone:mk?"warn":""}]); }
+function needsHtml(L){ var it=[];
+  L.filter(isNew).forEach(function(l){ it.push({tone:"warn",icon:"upload",t:"Neue Dateien: "+esc(l.title),sub:l.count+" Datei"+(l.count===1?"":"en")+(l.lastAt?" · zuletzt "+dt(l.lastAt):""),act:"upsel:"+l.id}); });
+  L.forEach(function(l){ var ms=l.msgs||[], m=ms[ms.length-1]; if(m&&m.by!=="fs") it.push({tone:"glow",icon:"message",t:"Nachricht vom Kunden: "+esc(l.title),sub:esc(String(m.text||"").slice(0,90))+" · "+dt(m.at),act:"upsel:"+l.id}); });
+  L.forEach(function(l){ var o=l.marks&&+l.marks.open; if(o) it.push({tone:"bad",icon:"edit",t:o+(o===1?" Korrektur":" Korrekturen")+" offen: "+esc(l.title),sub:"im Aktuellen Stand – abhaken oder antworten",act:"upsel:"+l.id}); });
+  return F.nk.needs(it.slice(0,6)); }
 function headHtml(l){ var part=(l.files||[]).filter(function(f){ return !f.done; });
   return '<section class="panel up-head"><div><p class="up-kick">Geteilter Ordner'+(l.active?'':' · geschlossen')+'</p><h2>'+esc(l.title)+'</h2>'+
     '<div class="up-meta">'+l.count+' Datei'+(l.count===1?'':'en')+(l.count?' · '+hb(l.bytes):'')+(part.length?' · '+part.length+' unvollständig':'')+(l.lastAt?' · zuletzt '+dt(l.lastAt):'')+' · angelegt '+de(String(l.createdAt).slice(0,10))+(l.expires?' · offen bis '+de(String(l.expires).slice(0,10)):'')+'</div>'+
@@ -157,7 +171,8 @@ function render(){
   if(!ST.ok) return F.head("FS Cloud","")+'<div class="notice"><span>'+esc(ST.error)+'</span><button type="button" class="btn sm" data-act="upreload">Erneut</button></div>';
   var L=ST.links||[], tot=L.reduce(function(a,l){ return a+l.bytes; },0);
   return F.head("FS Cloud",'Kunden laden über einen Link Dateien hoch – ohne Anmeldung, beliebig viele und groß'+(ST.free!=null?' · Speicher frei: '+hb(ST.free):'')+(tot?' · belegt: '+hb(tot):''),'<button type="button" class="btn primary" data-act="upnew">'+F.svg("plus")+' Neuer geteilter Ordner</button>')+
-    (L.length?'<div class="up-tabs">'+L.map(tabHtml).join("")+'</div>'+linkView(cur()):'<div class="panel"><div class="muted" style="padding:20px">Noch keine geteilten Ordner. Lege einen an und schick dem Kunden den Link.</div></div>');
+    kpiHtml(L,tot)+(L.length?needsHtml(L):'')+
+    (L.length?F.nk.h2("Geteilte Ordner",L.length+(L.length===1?" Link":" Links"))+'<div class="up-tabs">'+L.map(tabHtml).join("")+'</div>'+linkView(cur()):F.nk.empty("cloud","Noch keine geteilten Ordner","Lege einen an und schick dem Kunden den Link.","glow",'<button type="button" class="btn primary" data-act="upnew">'+F.svg("plus")+' Neuer geteilter Ordner</button>'));
 }
 function link(id){ return ((ST&&ST.links)||[]).find(function(l){ return l.id===id; })||null; }
 function post(body,msg){ return F.api("/admin/api/uploads",{body:body}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return null; } if(msg) F.toast(msg); load(); return j; }); }
@@ -246,4 +261,20 @@ F.view({id:"uploads",label:"FS Cloud",short:"Cloud",icon:"upload",order:37,count
 if(F.whenIdle) F.whenIdle(function(){ if(!ST) load(); },F.current==="uploads"?0:20000); else setTimeout(load,4000);   // Zähler nachrangig (Simon 16.11.2026)
 /* offen auf „FS Cloud“: alle 30 s (neue Nachrichten im Chat), sonst alle 10 Min. (vorher 2, Energie – Simon 16.11.2026); nie während du tippst (Eingabe bliebe zwar erhalten, aber der Fokus ginge verloren) */
 var tick=0; setInterval(function(){ tick++; var a=document.activeElement; if(document.visibilityState!=="visible"||(a&&a.getAttribute&&a.getAttribute("data-updraft"))) return; if(F.current==="uploads"||tick%20===0) load(); },30000);
+/* ── Neues Design FS Cloud (03.12.2026): Kennzahlen, „Braucht dich“, Links als Karten mit Symbol-Kachel und Pille, Flächen weich statt Rahmen ── */
+F.css('.view-uploads .up-tabs{gap:10px;margin-bottom:20px}'+
+  '.view-uploads .up-tab{grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:14px 16px;border:0;border-radius:20px;box-shadow:var(--card-sh);background:var(--panel-solid,var(--panel));transition:transform .12s,box-shadow .15s}'+
+  '.view-uploads .up-tab:hover{box-shadow:var(--card-sh-hi)}.view-uploads .up-tab:active{transform:scale(.98)}.view-uploads .up-tab[aria-current="true"]{box-shadow:0 0 0 2px var(--glow),var(--card-sh)}'+
+  '.view-uploads .up-tt{display:grid;gap:2px;min-width:0}.view-uploads .up-tt b{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.view-uploads .up-tab .nk-pill{align-self:start}'+
+  '.view-uploads .up-kick{color:var(--glow);letter-spacing:.02em;text-transform:none;font-size:12.5px}.view-uploads .up-head h2{font-weight:800;letter-spacing:-.01em}'+
+  '.view-uploads .up-url code{border-radius:10px;padding:6px 10px}.view-uploads .up-acts .btn{border-radius:99px}'+
+  '.view-uploads .up-tree button{border-radius:12px;padding:8px 10px}.view-uploads .up-tree button[aria-current="true"]{background:var(--glow-soft);color:var(--glow)}'+
+  '.view-uploads .up-hd{text-transform:none;letter-spacing:0;font-size:12px}.view-uploads .up-f,.view-uploads .up-d{border-radius:12px;border-bottom-color:var(--line);padding:9px 8px}'+
+  '.view-uploads .up-ext{width:34px;height:26px;border-radius:8px}'+
+  '.view-uploads .up-drop{border-radius:18px;border-color:var(--line-2);background:var(--sunk);padding:26px 14px}.view-uploads .up-drop:hover{border-color:var(--glow);background:var(--glow-soft)}'+
+  '.view-uploads .up-prog,.view-uploads .up-msg{border-radius:12px}'+
+  '.view-uploads .up-stand{border:0;border-radius:16px;background:var(--warn-soft)}.view-uploads .up-mk{border:0;border-radius:16px;background:var(--bad-soft)}.view-uploads .up-mk-i{border:0;border-radius:12px;background:var(--panel-solid,var(--panel))}'+
+  '.view-uploads .up-b{border-radius:18px 18px 18px 6px}.view-uploads .up-b.me{background:var(--glow-soft);border-radius:18px 18px 6px 18px}'+
+  '@media(max-width:700px){.view-uploads .up-tabs{grid-template-columns:minmax(0,1fr)}.view-uploads .up-acts .btn,.view-uploads .up-r .btn{min-height:40px}.view-uploads .up-tree button{min-height:44px}}'+
+  '@media (prefers-reduced-motion:reduce){.view-uploads .up-tab{transition:none}.view-uploads .up-tab:active{transform:none}}');
 })();

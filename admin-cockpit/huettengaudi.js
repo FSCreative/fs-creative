@@ -23,7 +23,10 @@ F.css(
 '.hg-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;color:var(--ink-2)}'+
 '#hgEinst textarea.f{min-height:64px}'+
 '.hg-status .tag{flex:none}'+
-'#hgUpBar{accent-color:var(--glow)}'
+'#hgUpBar{accent-color:var(--glow)}'+
+/* neues Design (03.12.2026): Segment-Zähler als Plakette, Welten-Zeilen ruhiger */
+'.view-plat .hg-seg{max-width:520px}.view-plat .hg-seg em{font-style:normal;display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;vertical-align:1px}'+
+'.view-plat .hg-st i{border-radius:4px 4px 0 0}.view-plat .hg-status .tag{border-radius:99px}'
 );
 
 /* ---------- Hilfen (wie skikaiser.js) ---------- */
@@ -84,16 +87,18 @@ function aufgaben(s){
 }
 function kennzahlen(s,liste){
   var u=s.users||{}, t=s.totals||{}, nFb=liste.filter(function(a){ return a.art==="fb"; }).length, nErr=liste.length-nFb;
+  /* neues Design: Erlös als Indigo-Haupt-Kachel, „Zu erledigen“ führt zum Reiter */
   return '<div class="kpis">'+
+    kpi("Erlös "+esc(F.D.year),'<span class="money">'+eur(c2e(t.proceedsCents))+'</span>',num(t.count)+" Käufe, nach Store-Gebühr",{vcls:"ok-t",cls:"hero"})+
     kpi("Downloads",num(u.gesamt),"neu: "+num(u.neuHeute)+" heute · "+num(u.neu7)+" in 7 Tagen")+
     kpi("Aktive Spieler",num(u.aktiv7),"letzte 7 Tage · heute "+num(u.aktivHeute))+
-    kpi("Erlös "+esc(F.D.year),'<span class="money">'+eur(c2e(t.proceedsCents))+'</span>',num(t.count)+" Käufe, nach Store-Gebühr",{vcls:"ok-t"})+
-    kpi("Zu erledigen",num(liste.length),liste.length?[nFb?num(nFb)+" Feedback":"",nErr?num(nErr)+" Fehler":""].filter(Boolean).join(" · "):"alles erledigt",{vcls:liste.length?"warn-t":""})+
+    kpi("Zu erledigen",num(liste.length),liste.length?[nFb?num(nFb)+" Feedback":"",nErr?num(nErr)+" Fehler":""].filter(Boolean).join(" · "):"alles erledigt",{vcls:liste.length?"warn-t":"",act:"hgtab:todo"})+
   '</div>';
 }
 function reiter(akt,offen){
-  var T=[["todo","Zu erledigen"+(offen?" ("+offen+")":"")],["zahlen","Zahlen"],["einst","Einstellungen"]];
-  return '<div class="seg sk-seg">'+T.map(function(t){ return '<button type="button" data-act="hgtab:'+t[0]+'" aria-pressed="'+(t[0]===akt)+'">'+t[1]+'</button>'; }).join("")+'</div>';
+  /* 3 Ansichten → Segment-Umschalter (nk-seg aus search.js), Zähler als Plakette */
+  var T=[["todo","Zu erledigen",offen],["zahlen","Zahlen"],["einst","Einstellungen"]];
+  return '<div class="nk-seg sk-seg hg-seg" role="group" aria-label="Hüttengaudi">'+T.map(function(t){ return '<button type="button" data-act="hgtab:'+t[0]+'" aria-pressed="'+(t[0]===akt)+'">'+t[1]+(t[2]?' <em>'+t[2]+'</em>':'')+'</button>'; }).join("")+'</div>';
 }
 /* Notschalter, die Geld kosten, wenn man sie vergisst – oben sichtbar halten */
 function hinweis(s){
@@ -121,10 +126,11 @@ function technik(x){
   return [x.meldung||"", x.stack||"", [x.modell,x.os].filter(Boolean).join(" · "), x.szene?"Ort im Spiel: "+x.szene:"",
     (x.erstmals?"Zuerst "+dt(x.erstmals):"")+(x.zuletzt?(x.erstmals?" · ":"")+"Zuletzt "+dt(x.zuletzt):"")].filter(Boolean).join("\n");
 }
-function zeile(titel,wann,inhalt,knoepfe,ic,ton){ return '<li><div class="sk-t"><b'+(ton?' class="'+ton+'"':'')+'>'+(ic?F.svg(ic):'')+titel+'</b><span class="muted">'+wann+'</span></div><div class="sk-c">'+inhalt+'</div><div class="sk-b">'+knoepfe+'</div></li>'; }
+/* Zeile mit Symbol-Kachel links (neues Design 03.12.2026; Ton info → glow) */
+function zeile(titel,wann,inhalt,knoepfe,ic,ton){ return '<li>'+F.nk.ic(ic||"message",{bad:"bad",warn:"warn",ok:"ok"}[ton]||"glow")+'<div class="sk-t"><b'+(ton?' class="'+ton+'"':'')+'>'+titel+'</b><span class="muted">'+wann+'</span></div><div class="sk-c">'+inhalt+'</div><div class="sk-b">'+knoepfe+'</div></li>'; }
 function tabTodo(s,liste){
   var hint='<p class="sk-hint">Feedback aus dem Spiel, Abstürze und Programmfehler. Einmal erledigt, verschwindet der Eintrag.</p>';
-  if(!liste.length) return hint+'<section class="panel"><div class="empty">Nichts zu tun – alles erledigt.</div></section>';
+  if(!liste.length) return hint+F.nk.empty("checkCircle","Nichts zu tun – alles erledigt","Neues Feedback, Abstürze und Programmfehler erscheinen hier.");
   var z=liste.slice(0,F.UI.hgAlle?300:30).map(function(a){
     var x=a.x;
     if(a.art==="fb") return zeile("Feedback",esc(ART[x.art]||"Nachricht")+" · "+esc(ago(a.datum)),'<p>'+esc(x.text)+'</p><span class="muted">'+esc(geraet(x))+'</span>',

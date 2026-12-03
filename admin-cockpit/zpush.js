@@ -8,6 +8,21 @@ if(F.icons&&!F.icons.bell) F.icons.bell='<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 
 var ok=("serviceWorker" in navigator)&&("PushManager" in window)&&("Notification" in window);
 var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
 var TOP=[["mail","Neue Mails im Posteingang"],["lead","Neue Anfragen (Website)"],["fin","Finanzen (Mahnungen, Zahllast, Belege)"],["mkt","Marketing (gepostet oder Fehler beim Posten)"],["wa","WhatsApp (neue Nachrichten)"]];
+var TIC={mail:"inbox",lead:"user",fin:"wallet",mkt:"send",wa:"whatsapp"};
+/* ── Neues Design (03.12.2026) für die Mitteilungs-Dialoge (hier und znotify.js „Hinweise am PC“): Schalter-Zeilen in Karten, Status-Pillen ──
+   Liegt hier, weil znotify.js am Handy gar nicht lädt. Nur Klassen .nt-… im Dialog, sonst nichts. */
+F.css('.nt-form{gap:14px}.nt-form .nt-h{font-size:20px;font-weight:800;letter-spacing:-.01em;margin:0}'+
+  '.nt-pills{display:flex;flex-wrap:wrap;gap:6px}'+
+  '.nt-list{border-radius:18px;background:var(--sunk);overflow:hidden}'+
+  '.nt-row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-top:1px solid var(--line);cursor:pointer;transition:background .15s}.nt-row:first-child{border-top:0}.nt-row:hover{background:color-mix(in srgb,var(--panel) 50%,transparent)}'+
+  '.nt-t{flex:1;min-width:0;display:grid;gap:1px}.nt-t b{font-size:14.5px;font-weight:700}.nt-t span{font-size:12.5px;color:var(--ink-3)}'+
+  '.nt-sw{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:46px;height:28px;margin:0;border-radius:99px;background:var(--line-2);cursor:pointer;transition:background .2s}'+
+  '.nt-sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}'+
+  '.nt-sw:checked{background:var(--ok)}.nt-sw:checked::after{transform:translateX(18px)}.nt-sw:focus-visible{outline:none;box-shadow:0 0 0 3px var(--glow-soft)}'+
+  '.nt-help{margin:0;padding:12px 14px;border-radius:16px;background:var(--sunk)}'+
+  '.nt-devs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}'+
+  '.nt-form .fsd-btns .btn.primary{border-radius:99px}'+
+  '@media (prefers-reduced-motion:reduce){.nt-sw,.nt-sw::after,.nt-row{transition:none}}');
 function b64u(s){ var p="=".repeat((4-s.length%4)%4), b=atob((s+p).replace(/-/g,"+").replace(/_/g,"/")), a=new Uint8Array(b.length); for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
 var REG=null;
 function reg(){ if(!REG) REG=navigator.serviceWorker.register("/admin/sw.js",{scope:"/admin/"}).catch(function(e){ REG=null; throw e; }); return REG; }
@@ -31,10 +46,11 @@ function sheet(){
   if(!ok){ F.modal('<div class="stackf"><div class="row-between"><h2 style="font-size:19px">Mitteilungen</h2>'+F.btnClose()+'</div><p class="muted">Dieser Browser kann keine Mitteilungen empfangen.'+(/iPhone|iPad/.test(navigator.userAgent)?' Am iPhone: in Safari auf <b>Teilen → Zum Home-Bildschirm</b> tippen und das Cockpit von dort öffnen (ab iOS 16.4).':'')+'</p></div>',"narrow"); return; }
   current().then(function(sub){ return F.api("/admin/api/push"+(sub?"?endpoint="+encodeURIComponent(sub.endpoint):"")).then(function(j){ return {sub:sub,j:j||{}}; }); }).then(function(o){
     var mine=o.sub&&o.j.mine, tp=mine?mine.topics:["mail","lead","fin"], on=!!mine&&Notification.permission==="granted";
-    F.modal('<form data-form="pushcfg" class="stackf"><div class="row-between"><h2 style="font-size:19px">Mitteilungen (Push)</h2>'+F.btnClose()+'</div>'+
+    F.modal('<form data-form="pushcfg" class="stackf nt-form"><div class="row-between"><h2 class="nt-h">Mitteilungen (Push)</h2>'+F.btnClose()+'</div>'+
+      '<div class="nt-pills"><span class="nk-pill dot '+(on?"ok":"")+'">'+(on?"Auf diesem Gerät aktiv":"Auf diesem Gerät aus")+'</span><span class="nk-pill">'+esc(device())+'</span></div>'+
       '<p class="muted" style="margin:0">'+(on?'Auf diesem Gerät aktiv.':'Auf diesem Gerät noch aus.')+(!mobile?' Push meldet sich auch, wenn das Cockpit geschlossen ist'+(standalone?' (App und Browser zählen als eigene Geräte).':' – in der installierten App bitte dort extra einschalten.'):'')+(/iPhone|iPad/.test(navigator.userAgent)&&!standalone?' Am iPhone gehen Mitteilungen nur, wenn das Cockpit vom Home-Bildschirm geöffnet ist.':'')+'</p>'+
-      TOP.map(function(t){ return '<label class="row small" style="gap:10px;min-height:40px"><input type="checkbox" name="t_'+t[0]+'"'+(tp.indexOf(t[0])>-1?" checked":"")+' style="width:20px;height:20px"> '+esc(t[1])+'</label>'; }).join("")+
-      ((o.j.devices||[]).length?'<p class="muted small" style="margin:0">Aktive Geräte: '+o.j.devices.map(function(d){ return esc(d.device); }).join(", ")+'</p>':'')+
+      '<div class="nt-list">'+TOP.map(function(t){ return '<label class="nt-row"><span class="nk-ic sm glow" aria-hidden="true">'+F.svg(TIC[t[0]]||"bell")+'</span><span class="nt-t"><b>'+esc(t[1])+'</b></span><input type="checkbox" class="nt-sw" name="t_'+t[0]+'"'+(tp.indexOf(t[0])>-1?" checked":"")+'></label>'; }).join("")+'</div>'+
+      ((o.j.devices||[]).length?'<div class="nt-devs"><span class="muted small">Aktive Geräte:</span>'+o.j.devices.map(function(d){ return '<span class="nk-pill">'+esc(d.device)+'</span>'; }).join("")+'</div>':'')+
       '<div class="fsd-btns" style="justify-content:flex-end;flex-wrap:wrap">'+(on?'<button type="button" class="btn" data-act="pushtest">Test senden</button><button type="button" class="btn" data-act="pushoff">Ausschalten</button>':'')+'<button type="submit" class="btn primary">'+(on?"Speichern":"Mitteilungen einschalten")+'</button></div><div class="err" id="pushErr"></div></form>',"narrow");
   });
 }

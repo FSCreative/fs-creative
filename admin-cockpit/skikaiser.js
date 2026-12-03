@@ -168,9 +168,8 @@ F.css(
 '.sk-todo .sk-t .muted{padding-left:23px}'+
 /* Reiter: nie mitten im Wort umbrechen; am Handy waagrecht wischbar */
 '.sk-seg button{white-space:nowrap}'+
-/* Alpenglas: Hinweistexte direkt auf dem Bergfoto (nicht in einer Glasfläche) brauchen helle Schrift mit Schatten */
-':where(:root[data-theme="glas"]) :is(.sk-hint,.sk-pn):not(.panel *){color:var(--ink);text-shadow:0 1px 12px rgba(0,0,0,.65)}'+
-'@media (max-width:600px){.sk-seg{overflow-x:auto;scrollbar-width:none}.sk-seg::-webkit-scrollbar{display:none}.sk-seg button{flex:1 0 auto;padding:8px 12px}}'+
+/* Reiter sind Chips (nk-chips aus search.js) – am Handy wischbar, über die volle Breite */
+'@media (max-width:700px){.sk-seg.nk-chips{max-width:none}}'+
 '.sk-foot{padding:12px 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px}'+
 '@media (max-width:900px){.sk-todo>li{grid-template-columns:minmax(0,1fr)}.sk-todo .sk-b{justify-content:flex-start}.sk-card .row2{grid-template-columns:1fr}.sk-tbl td,.sk-tbl th{padding:8px 12px}}'
 );
@@ -192,21 +191,23 @@ function aufgaben(s){
 function kennzahlen(s,offen){
   var u=s.users||{}, a=u.aktiv||{}, t=s.totals||{}, ios=0, and=0;
   (u.byPlatform||[]).forEach(function(p){ if(p.platform==="ios") ios=+p.installs||0; else if(p.platform==="android") and=+p.installs||0; });
+  /* neues Design: Erlös als Indigo-Haupt-Kachel, „Zu erledigen“ führt zum Reiter */
   return '<div class="kpis">'+
+    kpi("Erlös "+esc(F.D.year),'<span class="money">'+eur(c2e(t.proceedsCents))+'</span>',num(t.count)+" Käufe, nach Store-Gebühr",{vcls:"ok-t",cls:"hero"})+
     kpi("Downloads",num(+u.total||0),"iPhone "+num(ios)+" · Android "+num(and))+
     kpi("Aktive Spieler",num(a.woche),"letzte 7 Tage · heute "+num(a.heute))+
-    kpi("Erlös "+esc(F.D.year),'<span class="money">'+eur(c2e(t.proceedsCents))+'</span>',num(t.count)+" Käufe, nach Store-Gebühr",{vcls:"ok-t"})+
-    kpi("Zu erledigen",num(offen),offen?"im ersten Reiter":"alles erledigt",{vcls:offen?"warn-t":""})+
+    kpi("Zu erledigen",num(offen),offen?"Feedback, Namen, Abstürze":"alles erledigt",{vcls:offen?"warn-t":"",act:"sktab:todo"})+
   '</div>';
 }
 function reiter(akt,offen){
-  var T=[["todo","Zu erledigen"+(offen?" ("+offen+")":"")],["zahlen","Zahlen"],["rang","Rangliste"],["einst","Einstellungen"]];
-  return '<div class="seg sk-seg">'+T.map(function(t){ return '<button type="button" data-act="sktab:'+t[0]+'" aria-pressed="'+(t[0]===akt)+'">'+t[1]+'</button>'; }).join("")+'</div>';
+  var T=[["todo","Zu erledigen",offen],["zahlen","Zahlen"],["rang","Rangliste"],["einst","Einstellungen"]];
+  return '<div class="nk-chips sk-seg" role="group" aria-label="Skikaiser">'+T.map(function(t){ return '<button type="button" data-act="sktab:'+t[0]+'" aria-pressed="'+(t[0]===akt)+'">'+t[1]+(t[2]?'<em class="bad">'+t[2]+'</em>':'')+'</button>'; }).join("")+'</div>';
 }
-function zeile(titel,wann,inhalt,knoepfe,ic,ton){ return '<li><div class="sk-t"><b'+(ton?' class="'+ton+'"':'')+'>'+(ic?F.svg(ic):'')+titel+'</b><span class="muted">'+wann+'</span></div><div class="sk-c">'+inhalt+'</div><div class="sk-b">'+knoepfe+'</div></li>'; }
+/* Zeile mit Symbol-Kachel links (neues Design 03.12.2026; Ton info → glow) */
+function zeile(titel,wann,inhalt,knoepfe,ic,ton){ return '<li>'+F.nk.ic(ic||"message",{bad:"bad",warn:"warn",ok:"ok"}[ton]||"glow")+'<div class="sk-t"><b'+(ton?' class="'+ton+'"':'')+'>'+titel+'</b><span class="muted">'+wann+'</span></div><div class="sk-c">'+inhalt+'</div><div class="sk-b">'+knoepfe+'</div></li>'; }
 function tabTodo(s,liste){
   var hint='<p class="sk-hint">Feedback aus dem Spiel, neue Spielernamen für die Rangliste und Abstürze. Einmal erledigt, verschwindet der Eintrag.</p>';
-  if(!liste.length) return hint+'<section class="panel"><div class="empty">Nichts zu tun – alles erledigt.</div></section>';
+  if(!liste.length) return hint+F.nk.empty("checkCircle","Nichts zu tun – alles erledigt","Neues Feedback, neue Spielernamen und Abstürze erscheinen hier.");
   var z=liste.slice(0,F.UI.skAlle?300:30).map(function(a){
     var x=a.x;
     if(a.art==="fb") return zeile("Feedback",esc(ART[x.art]||"Nachricht")+" · "+ago(a.datum),'<p>'+esc(x.text)+'</p><span class="muted">'+esc(geraet(x))+'</span>','<button type="button" class="btn primary" data-act="skfb:'+esc(x.id)+'">'+F.svg("checkCircle")+' Erledigt</button>',"message");
@@ -286,6 +287,8 @@ F.action("skcfg",function(arg,el){
   steuer("config",{ankuendigung:{aktiv:c("skAnkAn"),de:v("skAnkDe"),en:v("skAnkEn")},mindestVersion:mv,storeUrl:v("skStore"),ranglisteAktiv:c("skRlAn")},"Gespeichert – gilt beim nächsten App-Start",el);
 });
 
+/* Anzahl offener Einträge (Feedback, Namen, Abstürze) – für „Braucht dich“ und den Reiter-Zähler in plat.js */
+F.skikaiserOffen=function(){ var s=F.D&&F.D.skikaiser; if(!s||!s.configured||s.error||!s.totals) return 0; try{ return aufgaben(s).length; }catch(e){ return 0; } };
 F.skikaiserView=function(){
   var s=F.D.skikaiser;
   if(!s||!s.configured) return emptyState();
@@ -299,4 +302,21 @@ F.skikaiserView=function(){
   var body=tab==="zahlen"?tabZahlen(s):tab==="rang"?tabRang(s):tab==="einst"?tabEinst(s):tabTodo(s,liste);
   return kennzahlen(s,liste.length)+reiter(tab,liste.length)+body;
 };
+/* ── Neues Design Skikaiser/Hüttengaudi (Simon 03.12.2026): Zu-erledigen-Liste mit Symbol-Kachel, Karten/Felder/Code ohne Rahmen, runde Pillen ── */
+F.css(
+'.view-plat .sk-seg.nk-chips{max-width:none;margin:0 0 14px}'+
+'.view-plat .sk-hint{font-size:14px;color:var(--ink-3)}'+
+'.view-plat .sk-todo>li{grid-template-columns:42px minmax(150px,170px) minmax(0,1fr) auto;gap:6px 14px;padding:14px 18px;border-bottom-color:var(--line)}'+
+'.view-plat .sk-todo .sk-t b{font-size:15px;font-weight:700}.view-plat .sk-todo .sk-t .muted{padding-left:0;font-size:12.5px}'+
+'.view-plat .sk-todo .sk-c p{font-size:14.5px}'+
+'.view-plat .sk-card{border:0}.view-plat .sk-card h3{font-size:17px;font-weight:800}'+
+'.view-plat .sk-code{border:0;border-radius:12px}'+
+'.view-plat .sk-var{border:0;border-radius:14px;background:var(--sunk)}'+
+'.view-plat .sk-tbl .pill{border-radius:99px}'+
+'.view-plat .sk-recent li{padding:11px 18px}.view-plat .sk-recent .nm{font-weight:700}'+
+'.view-plat .sk-g{border-radius:6px 6px 0 0}.view-plat .sk-share{height:5px}'+
+'.view-plat .sk-empty>div>.tag{border-radius:99px}'+
+'@media (max-width:900px){.view-plat .sk-todo>li{grid-template-columns:42px minmax(0,1fr)}.view-plat .sk-todo .sk-c,.view-plat .sk-todo .sk-b{grid-column:2}}'+
+'@media (max-width:520px){.view-plat .sk-todo .sk-c,.view-plat .sk-todo .sk-b{grid-column:1/-1}}'
+);
 })();

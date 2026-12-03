@@ -62,7 +62,7 @@ var NAV=[
 function groupOf(p){ for(var i=0;i<NAV.length;i++){ var n=NAV[i]; if(n.id===p) return n.id; if(n.sub&&n.sub.some(function(s){return s[0]===p;})) return n.id; } return p; }
 function sidebar(){
   var cur=UI.fin, g=groupOf(cur.split(":")[0]);
-  return '<nav class="fsd-nav glass" aria-label="Finanzen"><button type="button" class="fsd-search" data-act="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Suchen<kbd>⌘K</kbd></button>'+NAV.map(function(n){
+  return '<nav class="fsd-nav" aria-label="Finanzen"><button type="button" class="fsd-search" data-act="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Suchen<kbd>⌘K</kbd></button>'+NAV.map(function(n){
     if(n.sep) return '<div class="fsd-sep">'+esc(n.sep)+'</div>';
     var on=g===n.id;
     return '<button type="button" class="fsd-i'+(on?" on":"")+'" data-act="fin:'+n.id+'">'+ic(n.icon)+'<span>'+esc(n.label)+(n.id==="review"&&F.reviewCount&&F.reviewCount()?' <b class="rv-cnt">'+F.reviewCount()+'</b>':'')+'</span></button>'+
@@ -214,22 +214,38 @@ function pageDash(){
   if(sev.unassigned) tasks.push(["open",sev.unassigned+" Bankumsätze","noch nicht zugeordnet"]);
   if(sev.vouchers&&sev.vouchers.drafts) tasks.push(["vou:draft",sev.vouchers.drafts+" Beleg-Entwürfe","prüfen & abschließen"]);
   extraTasks().forEach(function(t){ if(t[0]==="review") tasks.unshift(t); else tasks.push(t); });
+  /* Neues Design (03.12.2026): „Braucht dich“ oben, Jahreszahlen als Haupt-Kachel + Kacheln – gleiche Werte wie bisher, nur anders angeordnet */
+  var op=sev.invoices.filter(function(i){ return i.type!=="MA"&&i.type!=="SR"&&!i.cancelled&&(i.status===200||i.status===750); }), nf=function(i){ return i.gross?i.open*(i.net/i.gross):i.open; };
+  var due=op.filter(function(i){return i.overdue;}).reduce(function(a,i){return a+nf(i);},0), notdue=op.filter(function(i){return !i.overdue;}).reduce(function(a,i){return a+nf(i);},0), tot=due+notdue||1;
+  var invSum=paid+open+over, paidPct=invSum>0.005?Math.round(paid/invSum*100):0;
+  var kpi=function(act0,lbl,val,sub,cls,extra){ return '<button type="button" class="fz-kpi'+(cls?" "+cls:"")+'"'+(act0?' data-act="'+act0+'"':' tabindex="-1"')+'><span>'+lbl+'</span><b class="num">'+val+'</b><i>'+sub+'</i>'+(extra||"")+'</button>'; };
+  var kpis='<div class="fz-kpis">'+
+    '<button type="button" class="fz-kpi hero" data-act="fin:inv"><span>Umsatz '+esc(y)+' · netto</span><b class="num">'+(vd&&vd.ok?eur(tr):'…')+'</b><i>'+(vd&&vd.ok?'brutto '+eur(trG)+' · ':'')+'Rechnungen ohne Stornierte + Einnahme-Belege</i>'+
+      (invSum>0.005?'<u aria-hidden="true"><s style="width:'+Math.min(100,paidPct)+'%"></s></u><i>'+paidPct+' % der Rechnungen '+esc(y)+' bezahlt ('+eur0(paid)+')</i>':'')+'</button>'+
+    kpi("fin:inv:open","Offene Forderungen · netto",eur(due+notdue),'brutto '+eur(op.reduce(function(a,i){return a+i.open;},0))+(due>0.005?' · <strong class="bad-t">fällig '+eur(due)+'</strong>':''),due>0.005?"warn":"",
+      '<span class="fz-bar2" aria-hidden="true"><em style="width:'+(due/tot*100)+'%;background:var(--bad)"></em><em style="width:'+(notdue/tot*100)+'%;background:var(--warn)"></em></span>')+
+    kpi("","Ergebnis · netto",(vd&&vd.ok?eur0(tr-te):'…'),"Erträge minus Aufwand und Abschreibung",vd&&vd.ok?(tr-te<0?"bad":"ok"):"")+
+    kpi("fin:bank","Konto",eur(bal),"Gesamtsaldo · "+accs.length+(accs.length===1?" Konto":" Konten"),bal<0?"bad":"")+'</div>';
   return head("Übersicht","Jahr "+esc(y),'<button class="btn" data-act="voucher">'+ic("vou")+'Ausgabe erfassen</button><button class="btn primary" data-act="newinvoice">'+ic("plus")+'Rechnung schreiben</button>')+
-    platTiles()+'<div class="fsd-grid">'+
-      (function(){ var op=sev.invoices.filter(function(i){ return i.type!=="MA"&&i.type!=="SR"&&!i.cancelled&&(i.status===200||i.status===750); }), nf=function(i){ return i.gross?i.open*(i.net/i.gross):i.open; };
-        var due=op.filter(function(i){return i.overdue;}).reduce(function(a,i){return a+nf(i);},0), notdue=op.filter(function(i){return !i.overdue;}).reduce(function(a,i){return a+nf(i);},0), tot=due+notdue||1;
-        return '<section class="fsd-card fsd-kpi"><div class="fsd-ch"><b>Umsatz</b><span class="muted">netto · '+esc(y)+'</span></div><div class="fsd-big">'+(vd&&vd.ok?eur(tr):'…')+'</div><div class="fsd-bigl">'+(vd&&vd.ok?'brutto '+eur(trG)+' · ':'')+'Rechnungen ohne Stornierte + Einnahme-Belege</div><button type="button" class="fsd-acc" data-act="fin:inv"><span>Rechnungen</span><b class="fsd-go">'+ic("right")+'</b></button></section>'+
-          '<section class="fsd-card fsd-kpi"><div class="fsd-ch"><b>Offene Forderungen</b><span class="muted">netto</span></div><div class="fsd-big">'+eur(due+notdue)+'</div><div class="muted" style="font-size:12px">brutto '+eur(op.reduce(function(a,i){return a+i.open;},0))+'</div><div class="fsd-bar2"><i style="width:'+(due/tot*100)+'%;background:var(--bad)"></i><i style="width:'+(notdue/tot*100)+'%;background:var(--warn)"></i></div>'+
-          '<div class="fsd-dl" style="margin-top:8px"><span><i style="background:var(--bad)"></i><em>Fällige Rechnungen</em><b>'+eur(due)+'</b></span><span><i style="background:var(--warn)"></i><em>Offene Rechnungen</em><b>'+eur(notdue)+'</b></span></div></section>'; })()+
+    needsHtml(tasks)+kpis+'<div class="fsd-grid">'+
       '<section class="fsd-card span2 fch"><div class="fsd-ch"><b>Ertrag / Aufwand</b><span class="muted">netto · '+esc(y)+(vd?'':' · lädt …')+'</span></div>'+
         '<div class="fch-sum"><div><span><i style="background:var(--ok)"></i>Erträge</span><b>'+eur0(tr)+'</b></div><div><span><i style="background:var(--bad)"></i>Aufwand</span><b>'+eur0(te-afa.reduce(function(a,b){return a+b;},0))+'</b></div><div><span><i style="background:var(--warn)"></i>Abschreibung</span><b>'+eur0(afa.reduce(function(a,b){return a+b;},0))+'</b></div><div><span><i style="background:var(--glow)"></i>Ergebnis</span><b class="'+(tr-te<0?"bad-t":"ok-t")+'">'+eur0(tr-te)+'</b></div></div>'+
         '<div class="fch-tip" id="fchTip">'+chart.tip+'</div>'+chart.svg+'</section>'+
-      '<section class="fsd-card"><div class="fsd-ch"><b>Zu erledigen</b></div>'+(tasks.length?tasks.map(function(t){ return '<button type="button" class="fsd-task" data-act="'+esc(t[3]||"fin:"+t[0])+'"><b>'+esc(t[1])+'</b><span>'+esc(t[2])+'</span><i>'+ic("right")+'</i></button>'; }).join(""):'<div class="sd-empty">Du hast keine offenen Aufgaben. 🎉</div>')+'</section>'+
       '<section class="fsd-card"><div class="fsd-ch"><b>Aufwand</b><span class="muted">nach Kategorie</span></div><div class="fsd-dn">'+donut(catArr.slice(0,6),cols,eur0(te))+'<div class="fsd-dl">'+catArr.slice(0,6).map(function(c,k){ return '<span title="'+esc(c[0])+'"><i style="background:'+cols[k%cols.length]+'"></i><em>'+esc(c[0])+'</em><b>'+eur0(c[1])+'</b></span>'; }).join("")+'</div></div></section>'+
       '<section class="fsd-card"><div class="fsd-ch"><b>Rechnungen</b><span class="muted">'+esc(y)+'</span></div><div class="fsd-dn">'+donut([["Bezahlt",paid],["Offen",open],["Überfällig",over]],["var(--ok)","var(--warn)","var(--bad)"],eur0(paid+open+over))+'<div class="fsd-dl"><span><i style="background:var(--ok)"></i><em>Bezahlt</em><b>'+eur0(paid)+'</b></span><span><i style="background:var(--warn)"></i><em>Offen</em><b>'+eur0(open)+'</b></span><span><i style="background:var(--bad)"></i><em>Überfällig</em><b>'+eur0(over)+'</b></span></div></div></section>'+
       '<section class="fsd-card"><div class="fsd-ch"><b>Konto</b></div><div class="fsd-big">'+eur(bal)+'</div><div class="fsd-bigl">Gesamtsaldo</div>'+accs.map(function(a){ return '<button type="button" class="fsd-acc" data-act="fin:bank:'+esc(a.id)+'"><span title="'+esc(a.name)+'">'+esc(a.name)+'</span><b'+(a.balance<0?' class="bad-t"':'')+'>'+(a.balance==null?"—":eur(a.balance))+'</b></button>'; }).join("")+'</section>'+
-    '</div>';
+    '</div>'+platTiles();
 }
+/* „Braucht dich“ (neues Design 03.12.2026, wie im Druckshop): je Aufgabe eine farbige Symbol-Kachel, Titel fett, Unterzeile grau, Pfeil rechts.
+   Aufgaben = dieselben wie bisher unter „Zu erledigen“ ([Schlüssel, Titel, Unterzeile, Aktion]) – nichts wird hier neu berechnet */
+var NEED_IC={review:["warn","tag"],inv:["glow","mail"],"inv:due":["bad","alertCircle"],open:["warn","bank"],vou:["glow","vou"],dun:["bad","mail"],valuero:["warn","alertCircle"],abgl:["warn","sync"],uva:["warn","building"]};
+function needRow(t){ var k=String(t[0]||""), m=NEED_IC[k]||NEED_IC[k.split(":")[0]]||["glow","right"], tone=k==="uva"&&/^überfällig/.test(String(t[2]||""))?"bad":m[0];
+  return '<button type="button" class="fz-need" data-act="'+esc(t[3]||"fin:"+k)+'"><span class="fz-need-i '+tone+'">'+ic(m[1])+'</span><span class="fz-need-t"><b>'+esc(t[1])+'</b><span>'+esc(t[2])+'</span></span>'+ic("right")+'</button>'; }
+function needsHtml(tasks){
+  if(!tasks.length) return '<div class="fz-needs-ok">'+ic("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  return '<section class="fz-needs"><h2 class="fz-h2">Braucht dich</h2><div class="fz-needs-l">'+tasks.map(needRow).join("")+'</div></section>'; }
+/* freundlicher leerer Zustand: Symbol im Kreis + Satz */
+function fzEmpty(t,icon){ return '<div class="fz-empty'+(icon&&icon!=="checkCircle"?"":" ok")+'">'+ic(icon||"checkCircle")+'<span>'+t+'</span></div>'; }
 
 /* ---------- Rechnungen ---------- */
 function pageInv(kind){
@@ -248,7 +264,7 @@ function pageInv(kind){
   }).join("");
   return head(kind==="dun"?"Mahnungen":"Rechnungen",'Offene Rechnungen: '+eur(openSum),'<button class="btn primary" data-act="newinvoice">'+ic("plus")+'Rechnung schreiben</button>')+(kind==="dun"?remDraftsCard()+dunCard():'')+
     '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+tabs("fin:"+(kind==="dun"?"dun":"inv"),f,[["all","Alle"],["draft","Entwurf"],["open","Offen"],["part","Teilbezahlt"],["due","Fällig"],["locked","Festgeschrieben"],["paid","Bezahlt"]])+search("inv","Suchen …")+'</div>'+
-    '<div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th class="c-due">Fälligkeit</th><th class="c-nr">Rechnungsnr.</th><th>Kunde</th><th class="c-date">Datum</th><th class="r">Betrag (brutto)</th><th class="r">Offen (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="empty">Keine Rechnungen in dieser Ansicht.</td></tr>')+'</tbody></table></div>'+pager(list.length,per)+'</section>';
+    '<div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th class="c-due">Fälligkeit</th><th class="c-nr">Rechnungsnr.</th><th>Kunde</th><th class="c-date">Datum</th><th class="r">Betrag (brutto)</th><th class="r">Offen (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="empty">'+fzEmpty("Keine Rechnungen in dieser Ansicht.","inv")+'</td></tr>')+'</tbody></table></div>'+pager(list.length,per)+'</section>';
 }
 /* Rechnung als eigene Seite */
 var DET={};
@@ -356,7 +372,7 @@ function pageVou(){
   var rows=list.slice(pg*per,(pg+1)*per).map(function(v){ return '<tr class="fsd-row" data-act="sdvou:'+esc(v.id)+'"'+(v.hasDoc&&v.docId&&F.vouDocUrl?' data-prefetch-doc="'+esc(F.vouDocUrl(v))+'"':'')+'><td>'+vp(v)+'</td><td class="m nowrap">'+(v.status===50?'– – –':de(v.date))+'</td><td><div class="k-who">'+kAv(v.supplier)+'<div><div class="sub fsd-who" style="max-width:260px" title="'+esc(v.supplier||"")+'">'+esc(v.supplier||"—")+'</div><div class="sub" style="max-width:260px" title="'+esc(v.desc||"")+'">'+esc(v.desc||"")+'</div></div></div></td><td class="r nowrap">'+(v.cd==="D"?"":"-")+eur(v.gross)+'</td><td class="r nowrap c-open">'+eur(v.open||0)+'</td><td class="c-cat">'+(v.category?'<span class="fsd-chip" title="'+esc(v.category)+'">'+esc(v.category)+'</span>':'')+'</td><td>'+docBadge(v)+'</td></tr>'; }).join("");
   return head("Belege","",'<button class="btn" data-act="sdvoureload">'+ic("sync")+'Aktualisieren</button><button class="btn primary" data-act="voucher">'+ic("plus")+'Ausgabe erfassen</button>')+feeNote(all)+
     '<div class="fsd-vou"><aside class="fsd-card fsd-cats">'+catHtml+'</aside><section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+tabs("fin:vou",f,[["all","Alle"],["draft","Entwurf"],["open","Offen"],["paid","Bezahlt"],["nodoc","Ohne Belegdatei",nodocN]])+search("vou","Suchen …")+'</div>'+
-    (f==="nodoc"?mdocPanel(q)+'</section></div>':'<div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th>Belegdatum</th><th>Lieferant / Kunde</th><th class="r">Betrag (Brutto)</th><th class="r c-open">Offen (Brutto)</th><th class="c-cat">Kategorie</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="empty">Keine Belege in dieser Ansicht.</td></tr>')+'</tbody></table></div>'+pager(list.length,per)+'</section></div>');
+    (f==="nodoc"?mdocPanel(q)+'</section></div>':'<div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th>Belegdatum</th><th>Lieferant / Kunde</th><th class="r">Betrag (Brutto)</th><th class="r c-open">Offen (Brutto)</th><th class="c-cat">Kategorie</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="empty">'+fzEmpty("Keine Belege in dieser Ansicht.","vou")+'</td></tr>')+'</tbody></table></div>'+pager(list.length,per)+'</section></div>');
 }
 F.action("fvcat",function(k){ UI.fvcat=k; UI.fpg=0; F.render(); });
 
@@ -691,11 +707,11 @@ function pageBank(mode){
     var conn='<details class="k-conn"'+(UI.kConn||freeWarn?' open':'')+' data-kconn><summary><b>Abgleich &amp; Verbindungen</b><span class="muted">George, Mollie, PayPal · Saldo-Kontrolle, Freigabe, Mollie-Abgleich</span>'+(nDiff?'<span class="k-st bad">'+nDiff+(nDiff===1?" Abweichung":" Abweichungen")+'</span>':'')+(nSw?'<span class="k-st sw">'+nSw+' in Schwebe</span>':'')+(freeWarn?'<span class="k-st bad">Freigabe läuft ab</span>':'')+'</summary><div class="k-connb"><div class="fsd-btns" style="margin:0 0 12px;flex-wrap:wrap">'+connBtns+'</div>'+moBox+moSum+'</div></details>';
     return head(title,MO&&MO.at?"Mollie zuletzt abgerufen: "+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):"",allSyncBtn()+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+'Kontoauszug importieren</button>')+
       kontenCards(accs,acc,"bank",false)+conn+txSpot(spotSrc,false)+
-      '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||'<div class="empty">Keine Umsätze.</div>')+'</div>'+pager(list.length,per)+'</section>';
+      '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||fzEmpty(mode==="open"?"Alles zugeordnet – nichts offen.":"Keine Umsätze.",mode==="open"?"checkCircle":"bank"))+'</div>'+pager(list.length,per)+'</section>';
   }
   return head(title,mode==="open"?list.length+" Umsätze ohne Zuordnung":(MO&&MO.at?"Mollie zuletzt abgerufen: "+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):""),(MO&&MO.configured?'<button class="btn" data-act="fmollie">'+ic("sync")+'Mollie abrufen</button>':'')+(EB&&EB.sessions&&EB.sessions.length&&mode==="bank"?'<button class="btn" data-act="febsync">'+ic("sync")+'George abrufen</button>':'')+(PP&&PP.configured&&mode==="bank"?'<button class="btn" data-act="fpaypal">'+ic("sync")+'PayPal abrufen</button>':'')+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+'Kontoauszug importieren</button><button class="btn" data-act="ftxreload">'+ic("sync")+'Aktualisieren</button>'+(EB&&EB.sessions&&EB.sessions.length&&mode==="bank"?EB.sessions.map(function(x){ return '<button class="btn" data-act="febdisc:'+esc(x.bank)+'" title="Verbindung zu '+esc(x.bank)+' trennen">George trennen</button>'; }).join(""):''))+moBox+moSum+
     (mode==="kasse"?'':kontenCards(accs,acc,mode==="open"?"open":"bank",false))+txSpot(spotSrc,false)+
-    '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+(mode==="kasse"?accTabs:'')+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||'<div class="empty">Keine Umsätze.</div>')+'</div>'+pager(list.length,per)+'</section>';
+    '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+(mode==="kasse"?accTabs:'')+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||fzEmpty(mode==="open"?"Alles zugeordnet – nichts offen.":"Keine Umsätze.",mode==="open"?"checkCircle":"bank"))+'</div>'+pager(list.length,per)+'</section>';
 }
 /* Doppelzahlung + Rückzahlung bzw. Guthaben-Rückzahlung wieder lösen (stellt einen entfernten Korrektur-Umsatz wieder her) */
 function txUndo(t,mob){
@@ -1046,7 +1062,7 @@ F.action("fmore",function(){ F.modal('<div class="stackf"><div class="row-betwee
 F.action("fmgo",function(k){ F.closeModal(); F.actions.fin(k); });
 function scanInput(cls,label){ return '<label class="'+cls+'">'+ic("cam")+(label?'<span>'+label+'</span>':'')+'<input type="file" class="fsd-scan" accept="image/*,application/pdf" capture="environment" multiple hidden></label>'; }
 F.listen("change",".fsd-scan",function(el){ var fs=el.files; if(fs&&fs.length){ if(F.KI&&F.KI.scan) F.KI.scan(fs); else F.toast("Beleg-Scan ist gerade nicht verfügbar",true); } el.value=""; });
-function mRow(act,title,sub,amt,right,cls){ return '<button type="button" class="fsm-row'+(cls?" "+cls:"")+'" data-act="'+act+'">'+(/^(fin:invd|sdvou|fin:od|sdinv)/.test(act)?kAv(title):'')+'<span class="fsm-l"><b title=""'+esc(title||"")+'">'+esc(title||"—")+'</b><span>'+sub+'</span></span><span class="fsm-r"><b>'+amt+'</b>'+(right||"")+'</span></button>'; }
+function mRow(act,title,sub,amt,right,cls){ return '<button type="button" class="fsm-row'+(cls?" "+cls:"")+'" data-act="'+act+'">'+(/^(fin:invd|sdvou|fin:od|sdinv)/.test(act)?kAv(title):'')+'<span class="fsm-l"><b title="'+esc(title||"")+'">'+esc(title||"—")+'</b><span>'+sub+'</span></span><span class="fsm-r"><b>'+amt+'</b>'+(right||"")+'</span></button>'; }
 function mDash(){
   if(!sevOk()) return noSev();
   var sev=F.D.sev, ab=F.D.abgleich.totals, accs=(sev.accounts||[]).filter(function(a){ return Math.abs(+a.balance||0)>0.004||/george|erste|kochdu|fs creative$|paypal|mollie/i.test(a.name||""); });
@@ -1055,12 +1071,12 @@ function mDash(){
   var fg=yearFig(), res=fg.tr-fg.te, mx=Math.max.apply(null,fg.rev.concat(fg.exp.map(function(v,k){ return v+fg.afa[k]; })).concat([1])), cm=new Date().getFullYear()===+fg.y?new Date().getMonth():11;
   var bars=fg.rev.map(function(v,k){ var e=fg.exp[k]+fg.afa[k]; return '<div class="fsm-bar'+(k>cm?" fut":"")+'" title="'+"JFMAMJJASOND"[k]+'"><i style="height:'+Math.round(v/mx*100)+'%"></i><u style="height:'+Math.round(e/mx*100)+'%"></u><span>'+"JFMAMJJASOND"[k]+'</span></div>'; }).join("");
   var rcN=F.reviewCount?F.reviewCount():0;
-  var todo=[rcN?mRow("fin:review",rcN+(rcN===1?" Vorschlag":" Vorschläge")+" zur Prüfung","bestätigen oder ablehnen – nichts wird automatisch gebucht","",ic("right"),"rv-hot"):"",dr.length?mRow("fin:inv:draft",dr.length+(dr.length===1?" Rechnungsentwurf":" Rechnungsentwürfe"),"noch nicht versendet","",ic("right")):"",
-     od.length?mRow("fin:inv:due",od.length+" Rechnungen überfällig",eur0(od.reduce(function(a,i){return a+i.open;},0))+" offen – erinnern oder mahnen","",ic("right")):"",
-     sev.unassigned?mRow("fin:open",sev.unassigned+" Bankumsätze zuordnen","Rechnung, Beleg oder privat","",ic("right")):"",
-     sev.vouchers&&sev.vouchers.drafts?mRow("fin:vou:draft",sev.vouchers.drafts+" Beleg-Entwürfe","prüfen & abschließen","",ic("right")):"",
-     ""].join("")+
-     extraTasks().filter(function(t){ return t[0]!=="review"; }).map(function(t){ return mRow(t[3]||"fin:"+t[0],t[1],esc(t[2]),"",ic("right")); }).join("");
+  /* „Braucht dich“ (neues Design 03.12.2026): dieselben Aufgaben wie bisher unter „Zu erledigen“, je Art eine Symbol-Kachel */
+  var todo=[rcN?["review",rcN+(rcN===1?" Vorschlag":" Vorschläge")+" zur Prüfung","bestätigen oder ablehnen – nichts wird automatisch gebucht"]:null,dr.length?["inv:draft",dr.length+(dr.length===1?" Rechnungsentwurf":" Rechnungsentwürfe"),"noch nicht versendet"]:null,
+     od.length?["inv:due",od.length+" Rechnungen überfällig",eur0(od.reduce(function(a,i){return a+i.open;},0))+" offen – erinnern oder mahnen"]:null,
+     sev.unassigned?["open",sev.unassigned+" Bankumsätze zuordnen","Rechnung, Beleg oder privat"]:null,
+     sev.vouchers&&sev.vouchers.drafts?["vou:draft",sev.vouchers.drafts+" Beleg-Entwürfe","prüfen & abschließen"]:null].filter(Boolean)
+     .concat(extraTasks().filter(function(t){ return t[0]!=="review"; }));
   var P=(F.D&&F.D.platforms)||{}, c=function(v){ return eur0((+v||0)/100); }, plat=[];
   if(P.blitzdings&&P.blitzdings.revenue) plat.push(mRow("platgo:blitzdings","Blitzdings",((P.blitzdings.bookings||{}).upcomingCount||0)+" Buchungen kommend · offen "+c(P.blitzdings.revenue.openCents),c(P.blitzdings.revenue.paidCents),"<span class='fsm-s'>bezahlt</span>"));
   if(P.kochdu&&P.kochdu.totals){ var t=P.kochdu.totals; plat.push(mRow("platgo:kochdu","kochdu","Provisionen · bar offen "+c(t.barOpenCents),c((+t.onlineProvisionCents||0)+(+t.barProvisionCents||0)),"<span class='fsm-s'>gesamt</span>")); }
@@ -1068,12 +1084,13 @@ function mDash(){
   var psm=F.prStats&&F.prStats(); if(!psm&&F.loadPrint&&!C.busy.pr){ C.busy.pr=1; F.loadPrint().then(function(r){ C.busy.pr=0; if(r&&F.current==="geld") F.render(); }); } if(psm) plat.push(mRow("platgo:druck","Druckshop",psm.n+" Bestellungen · Marge "+eur0(psm.margin),eur0(psm.gross),"<span class='fsm-s'>Umsatz</span>"));
   [["skikaiser","Skikaiser"]].forEach(function(g){ var d=F.D&&F.D[g[0]]; if(d&&d.configured) plat.push(mRow("platgo:"+g[0],g[1],((d.users||{}).total||(d.users||{}).gesamt||0)+" Spieler",c((d.totals||{}).proceedsCents),"<span class='fsm-s'>Erlöse</span>")); });
   return '<div class="fsm-quick">'+scanInput("fsm-q fsm-q1","Scannen")+'<button type="button" class="fsm-q" data-act="newinvoice">'+ic("inv")+'<span>Rechnung</span></button><button type="button" class="fsm-q" data-act="voucher">'+ic("vou")+'<span>Ausgabe</span></button></div>'+
-    '<section class="fsm-card fsm-hero"><div class="fsm-hh"><span>'+esc(fg.y)+' bis heute</span><button type="button" class="link small" data-act="fin:steuer">Steuern →</button></div>'+
-      '<div class="fsm-h3"><div><span>Umsatz netto</span><b>'+(fg.ready?eur0(fg.tr):"…")+'</b><i>brutto '+(fg.ready?eur0(fg.trG):"…")+'</i></div><div><span>Ausgaben</span><b>'+(fg.ready?eur0(fg.te):"…")+'</b><i>inkl. Abschreibung</i></div><div><span>Gewinn</span><b class="'+(res<0?"bad-t":"ok-t")+'">'+(fg.ready?eur0(res):"…")+'</b><i>vor Steuern</i></div></div>'+
+    needsHtml(todo)+
+    '<section class="fz-hero"><div class="fz-hh"><span>'+esc(fg.y)+' bis heute · netto</span><button type="button" class="fz-hl" data-act="fin:steuer">Steuern'+ic("right")+'</button></div>'+
+      '<span class="fz-hk">Umsatz netto</span><b class="num fz-hb">'+(fg.ready?eur0(fg.tr):"…")+'</b><i class="fz-hs">brutto '+(fg.ready?eur0(fg.trG):"…")+'</i>'+
+      '<div class="fz-h2c"><div><span>Ausgaben</span><b class="num">'+(fg.ready?eur0(fg.te):"…")+'</b><i>inkl. Abschreibung</i></div><div><span>Gewinn</span><b class="num">'+(fg.ready?eur0(res):"…")+'</b><i>vor Steuern</i></div></div>'+
       '<div class="fsm-bars">'+bars+'</div><div class="fsm-leg"><span><i class="g"></i>Umsatz</span><span><i class="r"></i>Ausgaben</span></div></section>'+
-    (todo?'<section class="fsm-card fsm-todo"><h3>Zu erledigen</h3>'+todo+'</section>':'<section class="fsm-card"><p class="fsm-empty" style="padding:6px 0">Alles erledigt. 🎉</p></section>')+
-    '<div class="fsm-tiles">'+'<button type="button" class="fsm-tile glass" data-act="fin:inv:open"><span>Offen (netto)</span><b>'+eur0(nt(op))+'</b><i>'+op.length+' Rechnungen</i></button>'+
-      '<button type="button" class="fsm-tile glass'+(od.length?" bad":"")+'" data-act="fin:inv:due"><span>Überfällig (netto)</span><b>'+eur0(nt(od))+'</b><i>'+od.length+' Rechnungen</i></button></div>'+
+    '<div class="fsm-tiles">'+'<button type="button" class="fsm-tile" data-act="fin:inv:open"><span>Offen (netto)</span><b class="num">'+eur0(nt(op))+'</b><i>'+op.length+' Rechnungen</i></button>'+
+      '<button type="button" class="fsm-tile'+(od.length?" bad":"")+'" data-act="fin:inv:due"><span>Überfällig (netto)</span><b class="num">'+eur0(nt(od))+'</b><i>'+od.length+' Rechnungen</i></button></div>'+
     '<section class="fsm-card"><h3>Konten</h3>'+accs.map(function(a){ return mRow("fin:bank:"+esc(a.id),a.name,"","<span class='"+((+a.balance||0)<0?"bad-t":"")+"'>"+eur(+a.balance||0)+"</span>",""); }).join("")+'</section>'+
     (plat.length?'<section class="fsm-card"><h3>Plattformen '+esc(fg.y)+'</h3>'+plat.join("")+'</section>':'')+
     '<section class="fsm-card"><h3>Letzte Rechnungen</h3>'+sev.invoices.slice().sort(function(a,b){return (+b.id||0)-(+a.id||0);}).slice(0,5).map(mInvRow).join("")+'<button type="button" class="fsm-more" data-act="fin:inv">Alle Rechnungen</button></section>';
@@ -1113,7 +1130,7 @@ function mInv(kind){
     {label:"Alle",val:String(base.length),sub:"Rechnungen",act:pre+"all",on:f==="all"}]);
   var rows=mGrouped(list,list.slice(pg*per,(pg+1)*per),function(i){return i.date;},function(i){ return i.type==="SR"?-Math.abs(i.gross):i.gross; },mInvRowL);
   return (kind==="dun"?'<div class="fsm-wide">'+remDraftsCard()+dunCard()+'</div>':'')+chips+mSearch("inv","Rechnung, Kunde, Betrag …")+
-    '<section class="fsm-card flush fsm-list">'+(rows||'<p class="fsm-empty">Keine Rechnungen'+(f!=="all"||q?" in dieser Ansicht":"")+'.</p>')+pager(list.length,per)+'</section>'+
+    '<section class="fsm-card flush fsm-list">'+(rows||fzEmpty('Keine Rechnungen'+(f!=="all"||q?" in dieser Ansicht":"")+'.',"inv"))+pager(list.length,per)+'</section>'+
     '<button type="button" class="fsm-fab" data-act="newinvoice" aria-label="Rechnung schreiben">'+ic("plus")+'</button>';
 }
 function mInvDetail(id){
@@ -1186,7 +1203,7 @@ function mVou(){
   var feeH=feeNote(all);
   return top+feeH+chips+
     '<div class="fsm-filt">'+mSearch("vou","Lieferant, Betrag …")+'<select class="f" data-fvsel="1" aria-label="Kategorie"><option value="">Alle Kategorien</option>'+Object.keys(cats).sort().map(function(k){ return '<option'+(k===cat?" selected":"")+' value="'+esc(k)+'">'+esc(k)+' ('+cats[k]+')</option>'; }).join("")+'</select></div>'+
-    (f==="nodoc"?'<section class="fsm-card">'+mdocPanel(q)+'</section>':'<section class="fsm-card flush fsm-list">'+(mGrouped(list,list.slice(pg*per,(pg+1)*per),function(v){return v.date;},sg,row,function(s){ return (s>0?"+":"")+eur0(s); })||'<p class="fsm-empty">Keine Belege'+(f!=="all"||q||cat?" in dieser Ansicht":"")+'.</p>')+pager(list.length,per)+'</section>')+
+    (f==="nodoc"?'<section class="fsm-card">'+mdocPanel(q)+'</section>':'<section class="fsm-card flush fsm-list">'+(mGrouped(list,list.slice(pg*per,(pg+1)*per),function(v){return v.date;},sg,row,function(s){ return (s>0?"+":"")+eur0(s); })||fzEmpty('Keine Belege'+(f!=="all"||q||cat?" in dieser Ansicht":"")+'.',"vou"))+pager(list.length,per)+'</section>')+
     scanInput("fsm-fab","");
 }
 F.action("ffeecat",function(v){ var ids=String(v).split(",").filter(Boolean); if(!ids.length) return; F.toast("Ordne "+ids.length+" Beleg"+(ids.length===1?"":"e")+" zu …");
@@ -1236,7 +1253,7 @@ function mBank(mode){
   var page=list.slice(pg*per,(pg+1)*per), dsum=txDaySums(list), lastDay=null, grouped=/^(date|old)$/.test(txF().s)?page.map(function(t){ var h=t.date!==lastDay?'<div class="kl-day"><span>'+esc(txDay(t.date))+'</span><b class="'+((dsum[t.date||""]||0)<0?"bad-t":"ok-t")+'">'+((dsum[t.date||""]||0)>0?"+":"")+eur(dsum[t.date||""]||0)+'</b></div>':''; lastDay=t.date; return h+row(t); }).join(""):page.map(row).join("");
   return kontenCards(accs,acc,cur,true,used)+mChips(chips)+txSpot(spotSrc,true)+(mode==="bank"?mSync():'')+
     '<div class="fsm-filt fsm-filt3">'+mSearch("tx","Name, Zweck, Betrag …")+'<div class="fsm-fb">'+transitBtn(true)+'<button type="button" class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button></div></div>'+txFilterBar(true)+
-    '<section class="fsm-card flush fsm-list"><div class="kl m">'+(grouped||'<p class="fsm-empty">'+(mode==="open"?"Alles zugeordnet. 🎉":"Keine Umsätze.")+'</p>')+'</div>'+pager(list.length,per)+'</section>';
+    '<section class="fsm-card flush fsm-list"><div class="kl m">'+(grouped||(mode==="open"?fzEmpty("Alles zugeordnet – nichts offen."):fzEmpty("Keine Umsätze.","bank")))+'</div>'+pager(list.length,per)+'</section>';
 }
 function mobile(){
   var p=UI.fin.split(":")[0], id=UI.fin.split(":")[1], body;
@@ -1301,8 +1318,7 @@ F.css(
 '.fsd-dn{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 18px;align-items:center}.fsd-donut{width:140px;height:140px;flex:none}.fsd-dn>.fsd-dl{flex:1 1 180px}'+
 '.fsd-dl span{white-space:nowrap}.fsd-dl span>i{flex:none}.fsd-dl em{font-style:normal;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}'+
 '.fsd-dl{display:grid;gap:7px;font-size:12px;color:var(--sd-ink2);min-width:0}.fsd-dl span{display:flex;align-items:center;gap:4px;min-width:0}.fsd-dl b{margin-left:auto;padding-left:8px;color:var(--sd-ink);font-weight:500;white-space:nowrap}'+
-'.fsd-task{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--sd-line);background:none;padding:10px 0;cursor:pointer;row-gap:2px;color:var(--sd-ink)}.fsd-task:first-of-type{border-top:0;padding-top:0}.fsd-task b{font-weight:500;font-size:14px;grid-column:1}.fsd-task span{font-size:12px;color:var(--sd-mut2);grid-column:1;text-wrap:pretty}.fsd-task i{grid-column:2;grid-row:1/span 2;align-self:center;display:grid;color:var(--sd-mut)}.fsd-task i svg{width:16px;height:16px}.fsd-task:hover b,.fsd-task:hover i{color:var(--glow)}'+
-'.fsd-bar2{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--sd-line);margin-top:10px}.fsd-bar2 i{display:block;height:100%}.fsd-grid>.fsd-kpi{min-height:0}'+
+'.fsd-bar2{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--sd-line);margin-top:10px}.fsd-bar2 i{display:block;height:100%}'+
 '.fsd-big{font-size:20px;font-weight:600}.fsd-bigl{font-size:11px;color:var(--sd-mut2);margin:2px 0 10px;padding-bottom:10px;border-bottom:1px solid var(--sd-line)}'+
 '.fsd-acc{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:0;background:none;padding:6px 0;font-size:13px;cursor:pointer;color:var(--sd-ink);text-align:left}.fsd-acc span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fsd-acc b{flex:none;white-space:nowrap}.fsd-acc:hover span{color:var(--glow)}.fsd-go{display:grid}.fsd-go svg{width:16px;height:16px}'+
 '.fsd-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border-bottom:1px solid var(--sd-line)}'+
@@ -1350,7 +1366,7 @@ F.css(
 '.fsm-head h1{font-size:24px;font-weight:600;letter-spacing:-.4px;margin:0;color:var(--ink);text-wrap:balance}'+
 '.fsm-nav{display:flex;gap:6px;overflow-x:auto;padding:6px 16px 10px;margin-bottom:12px;scrollbar-width:none;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--glass-bar,color-mix(in srgb,var(--ground) 90%,transparent));backdrop-filter:var(--bar-blur,blur(14px));-webkit-backdrop-filter:var(--bar-blur,blur(14px));border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}.fsm-nav::-webkit-scrollbar{display:none}'+
 '.fsm-nav button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:7px 14px;min-height:36px;font-size:14px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.fsm-nav button svg{width:15px;height:15px}'+
-'.fsm-nav button[aria-current]{background:var(--glow);border-color:var(--glow);color:var(--on-glow)}'+
+'.fsm-nav button[aria-current]{background:var(--ink);border-color:var(--ink);color:var(--ground)}'+
 '.fsm-body{padding:0 12px;display:grid;gap:12px}'+
 '.fsm-sync{display:grid;gap:10px;margin:0 0 12px}.fsm-st{display:grid;gap:2px}.fsm-st b{font-size:15px}.fsm-st .muted{font-size:12.5px}.fsm-sb{display:flex;flex-wrap:wrap;gap:8px}.fsm-sb .btn{flex:1 1 auto;justify-content:center;min-height:40px}'+
 '.fsm-saccs{display:grid;gap:6px}.fsm-sacc{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:13.5px}.fsm-sacc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
@@ -1368,10 +1384,9 @@ F.css(
 '.mo-x{padding:0}.mo-x>summary{list-style:none;cursor:pointer}.mo-x>summary::-webkit-details-marker{display:none}.mo-line{display:grid;grid-template-columns:minmax(140px,1.3fr) minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:12px 16px;font-size:13px}.mo-line .num{text-align:right}.mo-x .mo-body{padding:0 16px 14px;border-top:1px solid var(--sd-line)}@media(max-width:700px){.mo-line{grid-template-columns:1fr auto}.mo-line>span.muted{grid-column:1/-1;order:3}}'+
 '.mo-row.gone,tr.gone{opacity:.3;pointer-events:none;transition:opacity .2s}'+
 '.fsm-quick{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px}.fsm-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:64px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer}.fsm-q svg{width:22px;height:22px}.fsm-q1{background:var(--glow);border-color:var(--glow);color:var(--on-glow)}'+
-'.fsm-hero{display:grid;gap:12px}.fsm-hh{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--ink-3)}.fsm-h3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fsm-h3 div{display:grid;gap:1px;min-width:0}.fsm-h3 span{font-size:11.5px;color:var(--ink-3)}.fsm-h3 b{font-size:clamp(15px,4.4vw,18px);font-weight:650;letter-spacing:-.3px;white-space:nowrap}.fsm-h3 i{font-style:normal;font-size:11px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.fsm-bars{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:84px;align-items:end}.fsm-bar{position:relative;height:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px;padding-bottom:14px}.fsm-bar i,.fsm-bar u{display:block;width:42%;border-radius:3px 3px 0 0;min-height:1px}.fsm-bar i{background:var(--ok)}.fsm-bar u{background:var(--bad)}.fsm-bar.fut{opacity:.35}.fsm-bar span{position:absolute;bottom:0;font-size:10px;color:var(--ink-3)}'+
 '.fsm-leg{display:flex;gap:14px;font-size:11.5px;color:var(--ink-3)}.fsm-leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}.fsm-leg .g{background:var(--ok)}.fsm-leg .r{background:var(--bad)}'+
-'.fsm-todo{border-color:color-mix(in srgb,var(--glow) 35%,transparent);background:var(--bad-soft)}.fsm-todo .fsm-row{background:transparent}.fsm-r svg{width:18px;height:18px;color:var(--ink-3)}.fsm-s{font-size:11.5px;color:var(--ink-3)}'+
+'.fsm-r svg{width:18px;height:18px;color:var(--ink-3)}.fsm-s{font-size:11.5px;color:var(--ink-3)}'+
 '.fsm-mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.fsm-mbtn{min-height:48px;border-radius:12px;border:1px solid var(--line-2);background:var(--sunk);font:inherit;font-size:14px;font-weight:500;text-align:left;padding:8px 12px;color:inherit;text-wrap:balance}.fsm-mbtn:active{background:var(--sd-hov)}.fsm-msec{margin-top:4px}'+
 '.fsm-more{width:100%;border:0;background:none;color:var(--glow);font-weight:500;padding:12px 0 2px;font-size:14px}.fsm-empty{color:var(--ink-3);text-align:center;padding:18px 0;margin:0}'+
 '.fsm-tabs{overflow-x:auto;scrollbar-width:none}.fsm-tabs .fsd-tabs{flex-wrap:nowrap}.fsm-tabs .fsd-tabs button{flex:none;font-size:13px;padding:7px 12px}'+
@@ -1424,20 +1439,7 @@ F.css(
 '@media (max-width:700px){.mo-row{grid-template-columns:56px minmax(0,1fr) auto}.mo-row>span.muted{grid-column:2;font-size:12px}}'+
 '.fsm .fsd-pager{gap:10px}.fsm .fsd-pager button{width:44px;height:44px}'+
 '.fsd-tc{container:fsdt/inline-size}.fsd-t .fsd-who{hyphens:auto}.fsd-t td>.sub{width:0;min-width:100%}.fsd-t td.r>.sub,.fsd-t td>.sub.fsd-who{width:auto;min-width:0}.fsd-t td.r>.sub{max-width:none}body .fsd .fsd-t th.r{text-align:right}'+
-'@container fsdt (max-width:900px){.fsd-t .c-nr,.fsd-t .c-date,.fsd-t .c-cat{display:none}}@container fsdt (max-width:700px){.fsd-t .c-due,.fsd-t .c-open{display:none}.fsd-t td,body .fsd .fsd-t th{padding-left:10px;padding-right:10px}}'+
-/* Alpenglas: Foto bleibt sichtbar – Seite durchsichtig, Finanz-Menü als Glaskarte (Klasse .glass, Blur macht die Shell),
-   Zeilen ohne eigene Füllung, Monatsköpfe/PDF deckend, Eingaben dunkel. Hell/Dunkel bleiben wie bisher. */
-':root[data-theme="glas"] .fsd{--sd-bg:transparent;--sd-side:var(--rail);--sd-tip:var(--sunk);--sd-btn:var(--sunk);--sd-mh:var(--panel-solid);--sd-strip:var(--glass-bar,var(--glass-strong))}'+
-':root[data-theme="glas"] .fsd:not(.fsm)>.fsd-nav{margin:14px 0 14px 14px;top:calc(var(--top-h,72px) + 14px);height:calc(100vh - var(--top-h,72px) - 28px);border:1px solid var(--glass-line);border-radius:var(--r);box-shadow:var(--glass-hi)}'+
-':root[data-theme="glas"] body .fsd .btn{border-radius:99px}:root[data-theme="glas"] body .fsd .btn:not(.primary):hover{background:var(--active)}:root[data-theme="glas"] .fsd-i.on{background:var(--active)}:root[data-theme="glas"] .fsd-search{background:var(--field);border:1px solid var(--line)}'+
-':root[data-theme="glas"] .fsd-card,:root[data-theme="glas"] .fsm-card{border-radius:var(--r)}'+
-/* Knöpfe direkt auf dem Foto (nicht in einer Karte): dunkleres Glas, damit die Schrift auch über Schnee lesbar bleibt */
-':root[data-theme="glas"] body .fsd :is(.fsd-head,.fsd-dhead,.fsm-acts,.fsm-acts1,.fsm-fb,.fsm-filt) .btn:not(.primary){background:color-mix(in srgb,var(--panel-solid) 62%,transparent);border-color:var(--glass-line)}'+
-':root[data-theme="glas"] body .fsd :is(.fsd-head,.fsd-dhead,.fsm-acts,.fsm-acts1,.fsm-fb,.fsm-filt) .btn:not(.primary):hover{background:color-mix(in srgb,var(--panel-solid) 78%,transparent)}'+
-':root[data-theme="glas"] .fsd-tabs button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink)}'+
-':root[data-theme="glas"] .fsm-nav{border-bottom-color:var(--glass-line)}'+
-':root[data-theme="glas"] .fsm::before{backdrop-filter:var(--bar-blur,var(--glass-blur));-webkit-backdrop-filter:var(--bar-blur,var(--glass-blur))}'+
-':root[data-theme="glas"] .fsm-fab{box-shadow:0 10px 28px color-mix(in srgb,var(--glow) 30%,transparent),var(--glass-hi)}'
+'@container fsdt (max-width:900px){.fsd-t .c-nr,.fsd-t .c-date,.fsd-t .c-cat{display:none}}@container fsdt (max-width:700px){.fsd-t .c-due,.fsd-t .c-open{display:none}.fsd-t td,body .fsd .fsd-t th{padding-left:10px;padding-right:10px}}'
 );
 /* Belege: Rechtsklick auf eine Zeile → Öffnen / Löschen (nur ohne Zahlung und nicht festgeschrieben) */
 F.listen("contextmenu",'tr.fsd-row[data-act^="sdvou:"]',function(el,e){
@@ -1470,7 +1472,7 @@ F.css('.fsd .fsd-head h1{font-size:26px;font-weight:600;letter-spacing:-.5px}.fs
   '.k-av{background:hsl(var(--h) 55% 92%);color:hsl(var(--h) 55% 32%)}@media(prefers-color-scheme:dark){.k-av{background:hsl(var(--h) 35% 26%);color:hsl(var(--h) 70% 82%)}}');
 
 /* „Beträge ausblenden“ auch in den neuen Ansichten (Konten, Spotlight, Umsatzliste, Finanzamt, Druck) */
-F.css('body.priv .k-bal,body.priv .k-st,body.priv .kl-a b,body.priv .kl-day b,body.priv .k-net,body.priv .k-io b,body.priv .k-bar b,body.priv .fsm-r b,body.priv .fsm-sacc b,body.priv .fsm-chip b,body.priv .fsm-mh b,body.priv .fsm-dh b,'+
+F.css('body.priv .fz-kpi>b,body.priv .fz-kpi>i,body.priv .fz-hb,body.priv .fz-hs,body.priv .fz-h2c b,body.priv .fsm-tile b,body.priv .fx-k b,body.priv .fx-big,body.priv .fx-qz,body.priv .fsd-big,body.priv .fsd-amt b,body.priv .pt-big,body.priv .k-bal,body.priv .k-st,body.priv .kl-a b,body.priv .kl-day b,body.priv .k-net,body.priv .k-io b,body.priv .k-bar b,body.priv .fsm-r b,body.priv .fsm-sacc b,body.priv .fsm-chip b,body.priv .fsm-mh b,body.priv .fsm-dh b,'+
   'body.priv .fa-k b,body.priv .fa-qz,body.priv .fa-qd,body.priv .fa-p b,body.priv .mo-line b.num,body.priv .mo-k b,body.priv .mo-acc b.num,body.priv .fin-auto .amt,body.priv .k-conn .num,'+
   'body.priv .pr-kpi:nth-child(3) b,body.priv .pr-kpi:nth-child(4) b,body.priv .prlv-t.warn b,body.priv .pr-row .num b,body.priv .pr-row .num .muted,body.priv .prlv-fr small{filter:blur(7px)}');
 /* Vorschlag direkt am offenen Umsatz (Simon 10.11.2026: „kommt nirgends als Vorschlag“): bester Treffer des Servers (gleicher Betrag/Name) mit „Verbinden“ */
@@ -1480,4 +1482,95 @@ function txSug(t){ var st=F.sevState, b=st&&st.bank; if(t.status!==100||!b||!b.o
   return '<div class="kl-sug"><span>'+ic("link")+'Vorschlag: <b>'+esc(s.label.length>70?s.label.slice(0,70)+"…":s.label)+'</b> <span class="muted">'+esc(s.sub||"")+'</span></span><button type="button" class="btn sm primary" data-act="ftxsug:'+esc(t.id)+'|'+esc(s.kind)+'|'+esc(s.id)+'">Verbinden</button></div>'; }
 F.action("ftxsug",function(v){ var p=String(v).split("|"); F.api("/admin/api/sev/bank-op",{body:p[1]==="invoice"?{op:"invoice",invoiceId:p[2],txId:p[0]}:{op:"voucher",voucherId:p[2],txId:p[0]}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Verbinden fehlgeschlagen",true); return; }
   var st=F.sevState; if(st&&st.bank) st.bank.transactions=st.bank.transactions.filter(function(t){ return t.id!==p[0]; }); if(F.finAfterBook) F.finAfterBook(); F.toast("Verbunden"); F.load(true); F.render(); }); });
+/* ── Neues Design Finanzen (Simon 03.12.2026: „alles im Druckshop-Stil“): Karten ohne Rahmen mit weichem Schatten, „Braucht dich“ oben,
+   Haupt-Kachel (Indigo) + Kacheln, Reiter und Filter als Chips, Listen als Karten mit Status-Pillen, Symbol-Kacheln 42 px.
+   Nur Darstellung – Aktionen, Werte, Berechnungen und Abläufe bleiben unverändert. Hell und dunkel über die gemeinsamen Farb-Tokens. ── */
+F.css(
+  /* Kopf, Karten, Überschriften */
+  '.fsd-main{gap:18px}.fsd .fsd-head h1,.fsd .fsd-dhead h1{font-size:26px;font-weight:800;letter-spacing:-.025em}.fsd .fsd-dhead h1{font-size:22px}.fsm-head h1{font-size:24px;font-weight:800;letter-spacing:-.025em}'+
+  '.fsd .fsd-card,.fsd .panel{border:0;border-radius:20px;box-shadow:var(--card-sh)}.fsm .fsm-card{border:0;border-radius:20px;box-shadow:var(--card-sh)}'+
+  '.fsd .fsd-ch{align-items:center}.fsd .fsd-ch b,.fsd .fsd-ctitle,.fsm .fsm-card h3{font-size:17px;font-weight:800;letter-spacing:-.01em}.fsm .fsm-card h3{margin:0 0 8px}'+
+  /* Knöpfe: ruhige Nebenaktionen, eine gefüllte Hauptaktion, Druck-Rückmeldung */
+  'body .fsd .btn,body .fsd .btn:not(.primary){border-radius:12px;font-weight:700;border-color:transparent;box-shadow:0 0 0 1px var(--line);transition:transform .12s ease,background .15s ease,box-shadow .15s ease}'+
+  'body .fsd .btn:not(.primary):hover{background:var(--sunk)}body .fsd .btn:active{transform:scale(.97)}'+
+  'body .fsd .btn.primary,body[data-view] .fsd .btn.primary{font-weight:700;box-shadow:0 6px 16px color-mix(in srgb,var(--sd-pri) 28%,transparent)!important}'+
+  'body .fsd .btn.sm,body .fsd:not(.fsm) .btn.sm{font-weight:700;border-radius:10px}'+
+  '.fsd .fsd-head .btn,.fsd .fsd-dhead .btn,.fsd .k-tools .btn,.fsd .fsm-sb .btn,.fsd .kl-x .btn{border-radius:12px}'+
+  'body .fsm .fsm-acts1 .btn{border-radius:14px}body .fsm .fsm-acts .btn{border-radius:14px}'+
+  /* Finanz-Menü links */
+  '.fsd-nav{padding:16px 14px;gap:3px}.fsd-search{height:40px;border-radius:12px;padding:0 12px}'+
+  '.fsd-i{border-radius:12px;padding:9px 10px;font-weight:600;transition:background .15s,color .15s}.fsd-i.on{background:var(--glow-soft);color:var(--glow-ink,var(--ink));font-weight:800}.fsd-i.on svg{color:var(--glow)}'+
+  '.fsd-sub button{font-weight:600}.fsd-sub button.on{font-weight:800;border-left-color:var(--glow)}.fsd-sep{font-weight:700}'+
+  /* Reiter/Filter als Chips (aktiv = Tinte gefüllt, Zähler als Plakette) */
+  '.fsd .fsd-tabs{background:none;padding:2px 2px 4px;gap:8px;border-radius:0}'+
+  '.fsd .fsd-tabs button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--sunk);color:var(--ink-2);font-size:13.5px;font-weight:700;box-shadow:none;transition:background .15s,color .15s,transform .12s}'+
+  '.fsd .fsd-tabs button:hover{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}.fsd .fsd-tabs button:active{transform:scale(.97)}'+
+  '.fsd .fsd-tabs button[aria-pressed=true]{background:var(--ink);color:var(--ground);box-shadow:none}'+
+  '.fsd .fsd-tabs .n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:color-mix(in srgb,var(--ink) 11%,transparent);color:inherit;font-size:11px;font-weight:800}.fsd .fsd-tabs button[aria-pressed=true] .n{background:color-mix(in srgb,var(--ground) 22%,transparent)}'+
+  '.fsd .chips{display:flex;gap:8px;flex-wrap:wrap}.fsd .chips .chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--sunk);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:none;transition:background .15s,color .15s,transform .12s}'+
+  '.fsd .chips .chip:active{transform:scale(.97)}.fsd .chips .chip[aria-pressed=true]{background:var(--ink);color:var(--ground)}'+
+  /* Listen: Gruppe in einer Karte mit feinen Trennlinien, Symbol-Kachel 42 px, Titel fett, Betrag rechts, Status als Pille */
+  '.fsd .fsd-bar{border-bottom:1px solid var(--line);padding:12px 16px}.fsd .fsd-q{border-radius:12px}'+
+  '.fsd .fsd-t td{height:64px;border-bottom-color:var(--line)}.fsd .fsd-t tbody tr:last-child td{border-bottom:0}.fsd .fsd-t .fsd-who{font-weight:700;font-size:15px}.fsd .fsd-t td.r{font-weight:700}'+
+  '.fsm .fsm-row .k-av,.fsd .kl-r>.k-av,.fsd .fsd-t .k-who .k-av{width:42px;height:42px;border-radius:14px;font-size:13px}.fsd .k-who{gap:12px}'+
+  ':root[data-theme="dark"] .k-av{background:hsl(var(--h) 35% 26%);color:hsl(var(--h) 70% 82%)}:root[data-theme="light"] .k-av{background:hsl(var(--h) 55% 92%);color:hsl(var(--h) 55% 32%)}'+
+  '.fsd .fsd-pill{padding:3px 10px;font-size:12px;font-weight:700;line-height:18px}.fsd-pill.open{color:var(--warn)}.fsd-pill.due{color:var(--bad)}.fsd-pill.paid{color:var(--ok)}.fsd-pill.draft,.fsd-pill.part{color:var(--glow-ink,var(--glow))}.fsd-pill.grey{color:var(--ink-3)}'+
+  '.fsd .fsd-chip{border-radius:99px;padding:2px 9px;font-weight:600}.fsd-pager button{border-radius:12px}.fsd-back{width:40px;height:40px;border-radius:12px}.fsd-amt b,.fsm-amt{font-weight:800}'+
+  '.fsd .fsd-cats{padding:8px}.fsd .fsd-cat{border-radius:12px}.fsd .fsd-cat.on{background:var(--glow-soft)}.fsd .fsd-cat.on b{font-weight:700}'+
+  /* Kennzahlen: Haupt-Kachel + Kacheln */
+  '.fz-kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px}'+
+  '.fz-kpi{display:grid;align-content:start;gap:4px;min-width:0;text-align:left;border:0;border-radius:22px;padding:16px 18px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);color:var(--ink);font:inherit;cursor:pointer;transition:transform .12s,box-shadow .15s}'+
+  '.fz-kpi[tabindex="-1"],div.fz-kpi{cursor:default}button.fz-kpi:not([tabindex="-1"]):hover{box-shadow:var(--card-sh-hi,var(--card-sh));transform:translateY(-1px)}button.fz-kpi:not([tabindex="-1"]):active{transform:scale(.97)}'+
+  '.fz-kpi>span{font-size:13px;font-weight:600;color:var(--ink-3)}.fz-kpi>b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}'+
+  '.fz-kpi>i{font-style:normal;font-size:12.5px;color:var(--ink-3);text-wrap:pretty}.fz-kpi strong{font-weight:800}'+
+  '.fz-kpi.warn{background:var(--warn-soft)}.fz-kpi.warn>b{color:var(--warn)}.fz-kpi.warn>span,.fz-kpi.warn>i{color:var(--ink-2)}.fz-kpi.ok>b{color:var(--ok)}.fz-kpi.bad>b{color:var(--bad)}'+
+  '.fz-kpi.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 28px color-mix(in srgb,#4f5bd5 30%,transparent)}.fz-kpi.hero>span,.fz-kpi.hero>i{color:inherit;opacity:.9}'+
+  '.fz-kpi.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden;text-decoration:none}.fz-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
+  '.fz-bar2{display:flex;height:6px;margin-top:8px;border-radius:99px;overflow:hidden;background:var(--sunk)}.fz-bar2 em{display:block;height:100%}'+
+  '@container fsdw (max-width:1180px){.fz-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.fz-kpi.hero{grid-column:1/-1}}'+
+  /* „Braucht dich“ */
+  '.fz-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}'+
+  '.fz-needs-l{border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);overflow:hidden}'+
+  '.fz-need{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px 16px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .12s}'+
+  '.fz-need:first-child{border-top:0}.fz-need:hover{background:var(--sunk)}.fz-need:active{transform:scale(.985)}.fz-need>svg{width:18px;height:18px;flex:none;color:var(--ink-3)}'+
+  '.fz-need-i{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center}.fz-need-i svg{width:20px;height:20px}'+
+  '.fz-need-i.bad{background:var(--bad-soft);color:var(--bad)}.fz-need-i.warn{background:var(--warn-soft);color:var(--warn)}.fz-need-i.glow{background:var(--glow-soft);color:var(--glow)}.fz-need-i.ok{background:var(--ok-soft);color:var(--ok)}'+
+  '.fz-need-t{flex:1;min-width:0;display:grid;gap:1px}.fz-need-t b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fz-need-t span{font-size:13px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '.fz-needs-ok{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;justify-self:start;width:max-content;max-width:100%;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.fz-needs-ok svg{width:18px;height:18px;flex:none}'+
+  /* leere Zustände: Symbol im Kreis + Satz */
+  '.fz-empty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 18px;text-align:center;color:var(--ink-3);font-size:14px;font-weight:500;text-wrap:pretty}'+
+  '.fz-empty svg{width:44px;height:44px;padding:11px;box-sizing:border-box;border-radius:50%;background:var(--sunk);color:var(--ink-3)}.fz-empty.ok svg{background:var(--ok-soft);color:var(--ok)}td.empty .fz-empty{padding:18px 8px}'+
+  /* Plattform-Kacheln, Konten, Umsätze */
+  '.fsm .pt{border:0;border-radius:18px;box-shadow:var(--card-sh)}.pt-big{font-weight:800}.pt-h b{font-weight:800}'+
+  '.fsd .k-head h2{font-weight:800}.fsd .k-seg{border-radius:12px;padding:4px}.fsd .k-seg button{border-radius:9px;font-weight:700}.fsd .k-card{border-radius:18px}.fsd .k-card .k-in{border-radius:18px}'+
+  '.fsd .k-spot,.fsd .k-conn{border:0;border-radius:20px;box-shadow:var(--card-sh)}.fsd .k-grid.list{border:0;border-radius:20px;box-shadow:var(--card-sh)}'+
+  '.fsd em.in{background:var(--ok)}.fsd em.out{background:var(--warn)}'+
+  /* Spotlight-Überschriften („Größte Ausgaben“) teilen sich die Klasse .k-st mit der Saldo-Pille der Kontokarten – hier wieder als ruhige Überschrift (war hell auf hell) */
+  '.fsd .k-spot .k-st{display:block;width:auto;margin:0 0 8px;padding:0;border-radius:0;background:none;color:var(--ink-2);font-size:12.5px;font-weight:700}'+
+  '.fsd .kl{gap:8px}.fsd .kl-r{border:0;border-radius:16px;box-shadow:0 0 0 1px var(--line)}.fsd .kl-r:hover{box-shadow:0 0 0 1px var(--line-2),var(--card-sh)}'+
+  '.fsd .kl-r.open{background:color-mix(in srgb,var(--warn-soft) 55%,var(--panel-solid,var(--panel)));box-shadow:inset 4px 0 0 var(--warn),0 0 0 1px color-mix(in srgb,var(--warn) 30%,transparent)}'+
+  '.fsd .kl-m b{font-size:15px;font-weight:700}.fsd .kl-a b{font-weight:800}.fsd .kl-day{font-weight:700}.fsd .kl-m .kl-sug{background:var(--glow-soft);border-color:color-mix(in srgb,var(--glow) 28%,transparent)}'+
+  '.fsd .kl-chip{border:0;box-shadow:0 0 0 1px var(--line);font-weight:600}'+
+  /* Handy: Schnellaktionen, Jahreskarte (Indigo), Kacheln, Kennzahl-Chips, Listenzeilen */
+  '.fsm-quick{gap:10px}.fsm-q{border:0;border-radius:18px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);height:72px;font-weight:700;transition:transform .12s}.fsm-q:active{transform:scale(.97)}'+
+  '.fsm-q1{background:var(--glow);color:var(--on-glow);box-shadow:0 8px 20px color-mix(in srgb,var(--glow) 30%,transparent)}'+
+  '.fz-hero{display:grid;gap:4px;padding:18px;border-radius:22px;background:#4f5bd5;color:#fff;box-shadow:0 10px 28px color-mix(in srgb,#4f5bd5 30%,transparent)}'+
+  '.fz-hh{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12.5px;font-weight:600}.fz-hh>span{opacity:.9}'+
+  '.fz-hl{display:inline-flex;align-items:center;gap:2px;min-height:34px;padding:0 6px 0 12px;border:0;border-radius:99px;background:rgba(255,255,255,.18);color:#fff;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}.fz-hl svg{width:16px;height:16px}.fz-hl:active{transform:scale(.97)}'+
+  '.fz-hk{font-size:13px;font-weight:600;opacity:.9;margin-top:6px}.fz-hb{font-size:30px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.fz-hs{font-style:normal;font-size:12.5px;opacity:.88}'+
+  '.fz-h2c{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px;padding-top:10px;border-top:1px solid rgba(255,255,255,.22)}.fz-h2c div{display:grid;gap:1px;min-width:0}.fz-h2c span{font-size:12px;opacity:.88}.fz-h2c b{font-size:18px;font-weight:800;white-space:nowrap}.fz-h2c i{font-style:normal;font-size:11.5px;opacity:.8}'+
+  '.fz-hero .fsm-bars{margin-top:8px}.fz-hero .fsm-bar i{background:#fff}.fz-hero .fsm-bar u{background:rgba(255,255,255,.42)}.fz-hero .fsm-bar span{color:rgba(255,255,255,.85)}.fz-hero .fsm-leg{color:rgba(255,255,255,.9)}.fz-hero .fsm-leg .g{background:#fff}.fz-hero .fsm-leg .r{background:rgba(255,255,255,.42)}'+
+  '.fsm-tiles{gap:12px}.fsm-tile{border:0;border-radius:20px;box-shadow:var(--card-sh);background:var(--panel-solid,var(--panel));padding:14px 16px;font:inherit;cursor:pointer;transition:transform .12s}.fsm-tile:active{transform:scale(.97)}.fsm-tile span{font-weight:600}.fsm-tile b{font-size:22px;font-weight:800;letter-spacing:-.02em}.fsm-tile.bad{background:var(--bad-soft)}'+
+  '.fsm-chips{padding:2px 12px 8px}.fsm .fsm-chip{border:0;border-radius:18px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);padding:11px 14px;transition:transform .12s}.fsm .fsm-chip:active{transform:scale(.97)}'+
+  '.fsm .fsm-chip>span{font-weight:600}.fsm .fsm-chip b{font-size:19px;font-weight:800}'+
+  '.fsm .fsm-chip.on{background:var(--ink);color:var(--ground);box-shadow:none}.fsm .fsm-chip.on>span,.fsm .fsm-chip.on>i{color:color-mix(in srgb,var(--ground) 75%,transparent)}'+
+  '.fsm .fsm-chip.bad:not(.on){background:var(--bad-soft)}.fsm .fsm-chip.bad:not(.on)>b{color:var(--bad)}.fsm .fsm-chip.warn:not(.on){background:var(--warn-soft)}.fsm .fsm-chip.warn:not(.on)>b{color:var(--warn)}.fsm .fsm-chip.static{background:var(--sunk);box-shadow:none}'+
+  '.fsm-row{min-height:66px;transition:background .15s}.fsm .fsm-l b{font-weight:700}.fsm .fsm-r b{font-weight:700;font-variant-numeric:tabular-nums}.fsm-more{font-weight:700}'+
+  '.fsm .fsm-search .fsd-q.f{border:0;border-radius:14px;background:var(--sunk)}.fsm .fsm-filt select.f{border:0;border-radius:14px;background:var(--sunk)}'+
+  '.fsm-scan{border-radius:20px}.fsm-scanbtn{border-radius:14px;font-weight:700}.fsm-hbtn{border:0;background:var(--sunk)}.fsm-fab{transition:transform .12s}.fsm-fab:active{transform:scale(.95)}'+
+  '.fsm-mbtn{border:0;border-radius:14px;background:var(--sunk);font-weight:700;transition:transform .12s}.fsm-mbtn:active{transform:scale(.97)}'+
+  '@media (max-width:900px){.fsm-body{gap:14px}.fz-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -12px;padding:2px 12px 8px;scroll-padding:12px;scrollbar-width:none}.fz-kpis::-webkit-scrollbar{display:none}.fz-kpi{flex:0 0 64%;scroll-snap-align:start}.fz-kpi.hero{flex-basis:84%}.fsd .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.fsd .chips::-webkit-scrollbar{display:none}.fsd .chips .chip{flex:none;height:40px}.fsd .fsd-tabs{flex-wrap:nowrap}.fsd .fsd-tabs button{height:40px}}'+
+  '@media (prefers-reduced-motion:reduce){.fz-kpi,.fz-need,.fz-hl,.fsm-q,.fsm-tile,.fsm-mbtn,.fsm-fab,.fsm .fsm-chip,.fsd .fsd-tabs button,.fsd .chips .chip,body .fsd .btn{transition:none}'+
+    'button.fz-kpi:active,button.fz-kpi:hover,.fz-need:active,.fz-hl:active,.fsm-q:active,.fsm-tile:active,.fsm-mbtn:active,.fsm-fab:active,.fsm .fsm-chip:active,.fsd .fsd-tabs button:active,.fsd .chips .chip:active,body .fsd .btn:active{transform:none}}'
+);
 })();

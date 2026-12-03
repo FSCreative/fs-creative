@@ -83,7 +83,9 @@ K.invoiceFromProposal=function(d){
   return K.invoiceDraft({text:d.text||"",leadId:d.leadId||undefined,mailId:d.mailId||undefined},{}).catch(function(e){ var er=document.getElementById("kiInvErr"); if(er) er.textContent=e.message; else F.toast(e.message,true); });
 };
 F.css([
-".kiinv summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--info);display:inline-flex;gap:6px;align-items:center}.kiinv summary svg{width:15px;height:15px}",
-".kiinv{border:1px dashed var(--line);border-radius:11px;padding:8px 12px}"
+/* Neues Design (03.12.2026): KI-Ausfüllen als ruhige Akzent-Fläche (Radius 16, ohne gestrichelten Rahmen) */
+".kiinv summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--glow);display:inline-flex;gap:8px;align-items:center;min-height:32px}.kiinv summary svg{width:16px;height:16px}",
+".kiinv{border:0;border-radius:16px;padding:8px 14px;background:var(--glow-soft)}.kiinv[open]{padding-bottom:14px}.kiinv textarea.f,.kiinv input.f{background:var(--panel-solid,var(--panel))}",
+"@media (max-width:900px){.kiinv summary{min-height:44px}}"
 ].join("\n"));
 })();

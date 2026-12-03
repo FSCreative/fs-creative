@@ -6,7 +6,7 @@
    Uhr, Text und Schnellknöpfen Platz ist. Autos und Postbus fahren auf der Dorfstraße, Gondeln am Seil (nur CSS-transform,
    läuft im Compositor; nachts stehen die Gondeln, Autos fahren mit Licht).
    Wetter aus F.D.weather (Sonne, Wolken, Regen, Schnee, Nebel, Gewitter, Schneefallgrenze) und Tageszeit nach dem echten
-   Sonnenstand über Gaschurn (Nacht, Dämmerung, Morgen-/Abendlicht, Tag mit wandernder Sonne). Alle Farben als CSS-Variablen je Darstellung (Hell/Alpenglas/Dunkel).
+   Sonnenstand über Gaschurn (Nacht, Dämmerung, Morgen-/Abendlicht, Tag mit wandernder Sonne). Alle Farben als CSS-Variablen je Darstellung (Hell/Dunkel).
    Hängt sich an .ag-hero, ohne heute.js zu ändern. „Bewegung reduzieren“ → Standbild. */
 (function(){
 "use strict";
@@ -37,7 +37,7 @@ function css(v){ var r=Math.round(v[0]), g=Math.round(v[1]), b=Math.round(v[2]);
 function mix(a,b,k){ var x=rgba(a), y=rgba(b); return css([x[0]+(y[0]-x[0])*k, x[1]+(y[1]-x[1])*k, x[2]+(y[2]-x[2])*k, x[3]+(y[3]-x[3])*k]); }
 function grey(a,k,dk){ var x=rgba(a), l=x[0]*.3+x[1]*.55+x[2]*.15; var v=[x[0]+(l-x[0])*k, x[1]+(l-x[1])*k, x[2]+(l-x[2])*k, x[3]]; if(dk){ v[0]*=1-dk; v[1]*=1-dk; v[2]*=1-dk; } return css(v); }
 
-/* Paletten je Darstellung (light = Hell, dark = Alpenglas und Dunkel) und Tageszeit */
+/* Paletten je Darstellung (light = Hell, dark = Dunkel) und Tageszeit */
 var PAL={
   light:{
     day:{s1:"#b9d1ec",s2:"#d5e3f2",s3:"#ebf0f6",hz:"#cad7e7",
@@ -778,7 +778,7 @@ function build(st){
 }
 
 /* ---------- Zustand ---------- */
-function theme(){ var t=document.documentElement.getAttribute("data-theme"); if(t==="light") return "light"; if(t==="glas"||t==="dark") return t; return F.isDark&&F.isDark()?"dark":"light"; }
+function theme(){ var t=document.documentElement.getAttribute("data-theme"); if(t==="light") return "light"; if(t==="dark") return t; return F.isDark&&F.isDark()?"dark":"light"; }
 function state(){ var w=F.D&&F.D.weather||{}, ic=/^(sun|cloudSun|cloud|rain|snow|fog|storm)$/.test(w.icon)?w.icon:"cloud", s=sky(), sl=+w.snowLine;
   sl=isFinite(sl)&&sl>0?Math.round(sl/50)*50:0;
   /* fresh = Schneefallgrenze (frischer Schnee, auch auf Bäumen und Autos); schneit es ohne Angabe, dann bis ins Tal.
@@ -883,7 +883,7 @@ function maskSvg(W,H,R,rects,mob,th){
   if(rf) for(i=0;i<=8;i++){ var t2=i/8, e2=1-t2*t2*t2*(t2*(t2*6-15)+10); st+='<stop offset="'+((rs+rf*t2)/W).toFixed(4)+'" stop-color="#fff" stop-opacity="'+e2.toFixed(3)+'"/>'; }
   var pad=mob?8:14, blur=mob?9:16, k="";
   rects.forEach(function(q){ k+='<rect x="'+(q[0]-pad).toFixed(1)+'" y="'+(q[1]-pad*.6).toFixed(1)+'" width="'+(q[2]-q[0]+pad*2).toFixed(1)+'" height="'+(q[3]-q[1]+pad*1.2).toFixed(1)+'" rx="'+pad+'"/>'; });
-  /* oben weich ins Freie: im Glas länger (Übergang ins Foto), im Hellen kürzer */
+  /* oben weich ins Freie: im Dunkeln länger, im Hellen kürzer */
   var vf=th==="light"?Math.min(.16,44/H):Math.min(.2,56/H);
   for(i=0;i<=8;i++){ var u=i/8, ev=u*u*u*(u*(u*6-15)+10); sv+='<stop offset="'+(u*vf).toFixed(4)+'" stop-color="#fff" stop-opacity="'+ev.toFixed(3)+'"/>'; }
   for(i=0;i<=8;i++){ var w2=i/8, eb=1-w2*w2*w2*(w2*(w2*6-15)+10); sv+='<stop offset="'+(1-bf/H+w2*bf/H).toFixed(4)+'" stop-color="#fff" stop-opacity="'+eb.toFixed(3)+'"/>'; }
@@ -926,9 +926,9 @@ F.css(
 ".alp-mob .alp-slb,.alp-mob .alp-sll{display:none!important}"+
 ".alp-sll{left:0;top:0;width:100%;height:100%;display:block;overflow:visible}"+
 ".alp-sll path{fill:none;stroke:var(--a-sl);stroke-width:calc(1px / var(--sc,1));stroke-dasharray:calc(4px / var(--sc,1)) calc(3px / var(--sc,1))}"+
-/* heller (im Glas dunkler) Saum unter jedem Strich: auf Schnee wie auf dunklem Wald lesbar */
+/* heller (im Dunkeln dunkler) Saum unter jedem Strich: auf Schnee wie auf dunklem Wald lesbar */
 ".alp-sll path.h{stroke:rgba(255,255,255,.6);stroke-width:calc(2.6px / var(--sc,1));stroke-dasharray:calc(5px / var(--sc,1)) calc(2px / var(--sc,1));stroke-dashoffset:calc(.5px / var(--sc,1))}"+
-":root[data-theme='glas'] .alp-sll path.h,:root[data-theme='dark'] .alp-sll path.h{stroke:rgba(8,14,26,.35)}"+
+":root[data-theme='dark'] .alp-sll path.h{stroke:rgba(8,14,26,.35)}"+
 /* Dorf */
 ".ag-alp .k-pl,.ag-alp .k-chu{fill:var(--a-pl)}.ag-alp .k-chu{fill:var(--a-ch)}.ag-alp .k-pls{fill:var(--a-pls)}.ag-alp .k-wd{fill:var(--a-wd)}.ag-alp .k-wdk{fill:var(--a-wdk)}"+
 ".ag-alp .k-rf{fill:var(--a-rf)}.ag-alp .k-rfs{fill:none;stroke:var(--a-rf)}.ag-alp .k-rfl{fill:none;stroke:var(--a-rfl)}.ag-alp .k-rs{fill:none;stroke:var(--a-ms);stroke-linecap:round}.ag-alp .k-rsf{fill:var(--a-ms)}"+
@@ -991,7 +991,7 @@ F.css(
 /* Schneefallgrenze */
 ".alp-slb{right:12px;margin-top:-22px;padding:2px 8px;border-radius:99px;font:600 11px/1.45 var(--f-body);letter-spacing:.02em;white-space:nowrap;"+
   "color:var(--ink-2);background:color-mix(in srgb,var(--panel-solid,#fff) 70%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}"+
-":root[data-theme='glas'] .alp-slb,:root[data-theme='dark'] .alp-slb{color:#eef3fa;background:rgba(10,18,30,.42)}.alp-slb.up:after{content:' ↑';opacity:.7}"+
+":root[data-theme='dark'] .alp-slb{color:#eef3fa;background:rgba(10,18,30,.42)}.alp-slb.up:after{content:' ↑';opacity:.7}"+
 "@keyframes alpTw{0%,100%{opacity:.35}50%{opacity:1}}"+
 "@keyframes alpDrift{from{transform:translateX(0)}to{transform:translateX(calc(100% + 420px))}}"+
 "@keyframes alpFlash{0%,86%,100%{opacity:0}87%{opacity:.85}88%{opacity:.1}89.5%{opacity:.6}92%{opacity:0}}"+

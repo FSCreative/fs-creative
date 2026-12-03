@@ -18,6 +18,17 @@ function ibanFmt(v){ return String(v||"").replace(/(.{4})/g,"$1 ").trim(); }
 /* gleiche Prüfung wie am Server (Prüfziffer mod 97) – für die Anzeige im Formular */
 function ibanOk(v){ var s=String(v||"").replace(/[\s-]/g,"").toUpperCase(); if(!/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(s)) return false; var r=(s.slice(4)+s.slice(0,4)).replace(/[A-Z]/g,function(c){ return String(c.charCodeAt(0)-55); }), m=0; for(var i=0;i<r.length;i+=7) m=Number(String(m)+r.slice(i,i+7))%97; return m===1; }
 function today(){ return (F.D&&F.D.today)||F.ymd(); }
+/* Neues Design (03.12.2026): Initialen-Kachel je Empfänger (Farbe aus dem Namen, wie in den Finanz-Listen) */
+function av(n){ var t=String(n||"").replace(/[^A-Za-zÄÖÜäöüß0-9 ]/g," ").trim(), w=t.split(/\s+/).filter(Boolean), h=0; for(var i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))%360; return '<span class="k-av pay-av" style="--h:'+h+'" aria-hidden="true">'+esc(((w[0]?w[0][0]:"?")+(w[1]?w[1][0]:"")).toUpperCase())+'</span>'; }
+/* „Braucht dich“: nur Aufträge, bei denen wirklich etwas zu tun ist (überfällig, abgelehnt, in George bestätigen, unvollständig) – Klassen .fz-* aus zfin.js */
+function needs(all,t){ var it=[], add=function(tone,ic,ti,sub,act){ it.push('<button type="button" class="fz-need" data-act="'+act+'"><span class="fz-need-i '+tone+'">'+F.svg(ic)+'</span><span class="fz-need-t"><b>'+esc(ti)+'</b><span>'+esc(sub)+'</span></span>'+F.svg("chevR")+'</button>'); };
+  all.forEach(function(o){ var late=o.date&&o.date<t&&["bereit","entwurf"].indexOf(o.status)>-1, nm=o.name||"ohne Empfänger";
+    if(o.status==="abgelehnt") add("bad","alertCircle","Abgelehnt: "+nm,eur(o.amount)+" – prüfen und neu freigeben","payedit:"+esc(o.id));
+    else if(late) add("bad","clock","Überfällig: "+nm,eur(o.amount)+" · fällig am "+F.de(o.date),"payedit:"+esc(o.id));
+    else if(o.status==="bank") add("warn","pay","In George bestätigen: "+nm,eur(o.amount)+" · Freigabe wartet in der George-App","payedit:"+esc(o.id));
+    else if(o.status==="entwurf") add("warn","edit","Unvollständig: "+nm,eur(o.amount)+" · Daten ergänzen","payedit:"+esc(o.id)); });
+  if(!it.length) return '<div class="fz-needs-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  return '<section class="fz-needs"><h2 class="fz-h2">Braucht dich</h2><div class="fz-needs-l">'+it.join("")+'</div></section>'; }
 function list(){ var o=(PAY&&PAY.orders)||[]; if(UI.payF==="offen") return o.filter(function(x){ return ["entwurf","bereit","bank","ausgefuehrt","abgelehnt"].indexOf(x.status)>-1; }); if(UI.payF==="bezahlt") return o.filter(function(x){ return x.status==="bezahlt"; }); return o; }
 function head(t,sub,btns){ return '<div class="fsd-head"><div><h1>'+t+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="fsd-btns">'+(btns||"")+'</div></div>'; }
 
@@ -34,7 +45,7 @@ F.payPage=function(){
   var rows=L.map(function(o){ var s=ST[o.status]||[o.status,"grey"], late=o.date&&o.date<t&&["bereit","entwurf"].indexOf(o.status)>-1, canSel=OPENST[o.status]&&!(o.problems||[]).length;
     return '<div class="pay-r" data-act="payedit:'+esc(o.id)+'" role="button" tabindex="0">'+
       '<span class="pay-ck" data-noact>'+(canSel?'<input type="checkbox" data-paysel="'+esc(o.id)+'"'+(SEL[o.id]?" checked":"")+' aria-label="Für SEPA-Datei auswählen">':'')+'</span>'+
-      '<span class="pay-who"><b title="'+esc(o.name||"")+'">'+esc(o.name||"—")+'</b><small class="pay-iban" title="'+esc(ibanFmt(o.iban))+'">'+esc(ibanFmt(o.iban)||"IBAN fehlt")+'</small></span>'+
+      '<span class="pay-who">'+av(o.name)+'<span class="pay-wt"><b title="'+esc(o.name||"")+'">'+esc(o.name||"—")+'</b><small class="pay-iban" title="'+esc(ibanFmt(o.iban))+'">'+esc(ibanFmt(o.iban)||"IBAN fehlt")+'</small></span></span>'+
       '<span class="pay-why"><span title="'+esc(o.reference?"Ref. "+o.reference:(o.text||""))+'">'+esc(o.reference?"Ref. "+o.reference:(o.text||"—"))+'</span>'+((o.problems||[]).length?'<small class="bad-t" title="'+esc(o.problems[0])+'">'+esc(o.problems[0])+'</small>':o.source&&o.source.kind==="mail"?'<small title="'+esc(o.source.subject||"aus Mail")+'">'+F.svg("post")+esc(o.source.subject||"aus Mail")+(o.voucherId?' · '+F.svg("beleg")+'Beleg angelegt':'')+'</small>':o.voucherId?'<small>'+F.svg("beleg")+'Beleg angelegt</small>':'')+'</span>'+
       '<span class="pay-when'+(late?" bad-t":"")+'">'+(o.date?esc(F.de(o.date)):'<span class="muted">sofort</span>')+'</span>'+
       '<span class="pay-amt"><b class="num">'+eur(o.amount)+'</b><span class="fsd-pill '+s[1]+'">'+esc(s[0])+'</span></span>'+
@@ -43,9 +54,9 @@ F.payPage=function(){
         (o.status==="bank"?'<small class="muted">in George bestätigen</small>':'')+'</span></div>'; }).join("");
   return head("Zahlungsaufträge",open.length?open.length+" offen · "+eur(sum):"Überweisungen erfassen und in George freigeben",
       (sel.length?'<button class="btn" data-act="paysepa">'+F.svg("download")+'SEPA-Datei ('+sel.length+')</button>':'')+'<button class="btn primary" data-act="paynew">'+F.svg("plus")+'Überweisung anlegen</button>')+
-    info+chips+
+    needs(all,t)+info+chips+
     (L.length?'<div class="fsd-card flush pay-l">'+rows+'</div>'
-      :'<div class="sd-empty">'+(UI.payF==="offen"?"Keine offenen Überweisungen. Im Postfach bei einer Rechnung auf „Überweisung anlegen“ (Kartensymbol) klicken – die KI füllt alles aus.":"Keine Einträge.")+'</div>');
+      :'<div class="fsd-card"><div class="fz-empty'+(UI.payF==="offen"?" ok":"")+'">'+F.svg(UI.payF==="offen"?"checkCircle":"pay")+'<span>'+(UI.payF==="offen"?"Keine offenen Überweisungen. Im Postfach bei einer Rechnung auf „Überweisung anlegen“ (Kartensymbol) klicken – die KI füllt alles aus.":"Keine Einträge.")+'</span></div></div>');
 };
 
 /* ---------- Erfassen / Bearbeiten ---------- */
@@ -179,9 +190,10 @@ F.feed(function(){ var o=((PAY&&PAY.orders)||[]), t=today(), due=o.filter(functi
   if(!PAY&&F.current==="heute"&&!busy&&Date.now()-at>300000) load();
   return due.length?[{id:"pay-due-"+due.length,rank:2,sev:due.some(function(x){ return x.date<t; })?"bad":"warn",icon:"euro",tag:["warn","Überweisung"],t:due.length===1?"Überweisung fällig: "+due[0].name+" · "+eur(due[0].amount):due.length+" Überweisungen fällig · "+eur(due.reduce(function(s,x){ return s+x.amount; },0)),d:"bis "+F.de(due.map(function(x){ return x.date; }).sort()[0])+" – in George freigeben",acts:[["Ansehen","fin:pay","primary"]]}]:[]; });
 
-F.css('form[data-form="paysave"] .grid2{align-items:end}.pay-bel{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}.pay-bel.off .pay-belf{opacity:.45;pointer-events:none}.pay-belf{display:grid;gap:10px}.pay-info{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:var(--warn-soft);color:var(--ink);font-size:13.5px;line-height:1.45}.pay-info.ok{background:var(--ok-soft)}.pay-info svg{width:18px;height:18px;flex:none;margin-top:1px}'+
+F.css('form[data-form="paysave"] .grid2{align-items:end}.pay-bel{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}.pay-bel.off .pay-belf{opacity:.45;pointer-events:none}.pay-belf{display:grid;gap:10px}.pay-info{display:flex;gap:10px;align-items:flex-start;padding:13px 16px;border-radius:16px;background:var(--warn-soft);color:var(--ink);font-size:13.5px;line-height:1.45}.pay-info.ok{background:var(--ok-soft)}.pay-info svg{width:18px;height:18px;flex:none;margin-top:1px}'+
   '.pay-l{display:grid}'+
-  '.pay-r{display:grid;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1.2fr) 92px 128px auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer}.pay-r:first-child{border-top:0}.pay-r:hover{background:var(--hover,var(--sunk))}'+
+  '.pay-r{display:grid;grid-template-columns:28px minmax(0,1.3fr) minmax(0,1.2fr) 92px 156px auto;gap:12px;align-items:center;min-height:68px;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer;transition:background .15s}.pay-r:first-child{border-top:0}.pay-r:hover{background:var(--hover,var(--sunk))}'+
+  '.pay-who{display:flex!important;align-items:center;gap:12px}.pay-wt{display:grid;min-width:0}.pay-r .pay-av{width:42px;height:42px;border-radius:14px;font-size:13px;flex:none}.pay-who b{font-size:15px;font-weight:700}.pay-amt b{font-weight:800}'+
   '.pay-r small{display:block;font-size:12.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pay-r small svg{width:13px;height:13px;vertical-align:-2px;margin-right:4px}.pay-iban{font-variant-numeric:tabular-nums;letter-spacing:.01em}.pay-who,.pay-why{min-width:0;display:grid}.pay-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pay-why>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
   '.pay-src{margin:0;display:flex;gap:6px;align-items:flex-start}.pay-src svg{width:15px;height:15px;flex:none;margin-top:2px}.pay-src span{min-width:0;overflow-wrap:anywhere}'+
   '.pay-when{font-size:13.5px;white-space:nowrap;font-variant-numeric:tabular-nums}.pay-amt{display:grid;justify-items:end;gap:3px}.pay-amt b{font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}'+

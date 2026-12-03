@@ -69,18 +69,14 @@ F.css(
   '.view{margin-top:-16px}'+
   /* klebende Kopfzeile mit eigenem Glas (--glass-bar/--bar-blur: hell/dunkel wie bisher, Alpenglas durchscheinend) */
   '.mh{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20;margin:0 calc(-1*clamp(16px,4vw,44px)) 6px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:var(--glass-bar);backdrop-filter:var(--bar-blur);-webkit-backdrop-filter:var(--bar-blur);border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}'+
-  ':where(:root[data-theme="glas"]) .mh{border-bottom-color:var(--glass-line);box-shadow:inset 0 -1px 0 rgba(0,0,0,.12)}'+
-  ':where(:root[data-theme="glas"]) .mh-t b{text-shadow:0 1px 12px rgba(0,0,0,.25)}'+
   '.mh-t{flex:1;min-width:0;display:grid;gap:1px}'+
   '.mh-t b{font-size:22px;letter-spacing:-.015em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--f-display)}'+
   '.mh-t b .tag{font-size:12px;vertical-align:3px}'+
   '.mh-t span{font-size:12.5px;color:var(--ink-3);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'+
   '.mh-i{width:40px;height:40px;border-radius:50%;border:0;background:var(--sunk);color:var(--ink);display:grid;place-items:center;flex:none}.mh-i svg{width:20px;height:20px}'+
-  ':where(:root[data-theme="glas"]) .mh-i{width:44px;height:44px;background:var(--panel-2);border:1px solid var(--glass-line);box-shadow:var(--glass-hi)}'+
   '.view-post .mh,.view-kal .mh,.view-post .mfabx,.view-kal .mfabx{display:none!important}'+
   /* Haupt-Aktion als Pillen-Knopf */
   '.mfabx{display:inline-flex;align-items:center;gap:8px;position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:25;height:54px;padding:0 20px 0 16px;border-radius:18px;border:0;background:var(--btn-pri);color:var(--btn-pri-ink);font:inherit;font-weight:700;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.25);text-decoration:none;transition:transform .25s cubic-bezier(.2,.8,.2,1)}'+
-  ':where(:root[data-theme="glas"]) .mfabx{border-radius:27px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.5),0 0 24px rgba(159,240,255,.18)}'+
   '.mfabx svg{width:20px;height:20px}.mfabx:active{transform:scale(.95)}'+
   'body:has(.toast.on) .mfabx{transform:translateY(-64px)}'+
   'main{padding-bottom:150px}'+
@@ -104,7 +100,6 @@ F.css(
   '@keyframes msheetu{from{transform:translateY(60px);opacity:.4}to{transform:none;opacity:1}}'+
   '.modal .dialog input.f,.modal .dialog textarea.f,.modal .dialog select.f{font-size:16px}'+
   '.modal .dialog .foot{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom,0px));background:var(--glass-strong);padding:10px 0 4px;margin-bottom:-4px}'+
-  ':where(:root[data-theme="glas"]) .modal .dialog:not(.sheetdlg){border-radius:26px 26px 0 0}'+
   /* Detail-Seitenleisten im Vollbild */
   '.drawer{width:100%!important;border-left:0;padding-top:calc(14px + env(safe-area-inset-top,0px))}'+
   /* Blatt-Listen (Aktionen, Mehr) */
@@ -117,8 +112,6 @@ F.css(
   '.mtile .mt-i{position:relative;width:52px;height:52px;border-radius:16px;background:var(--sunk);display:grid;place-items:center}'+
   '.mtile .mt-i svg{width:24px;height:24px}'+
   '.mtile[aria-current="page"] .mt-i{background:var(--glow);color:var(--on-glow)}'+
-  ':where(:root[data-theme="glas"]) .mtile .mt-i{border:1px solid var(--glass-line);box-shadow:var(--glass-hi)}'+
-  ':where(:root[data-theme="glas"]) .mtile[aria-current="page"] .mt-i{border-color:var(--glow);box-shadow:0 0 18px rgba(159,240,255,.35)}'+
   '.mtile:active .mt-i{transform:scale(.92)}.mtile .mt-i{transition:transform .3s cubic-bezier(.3,1.6,.5,1)}'+
   '.mconn{display:flex;align-items:center;gap:10px;width:100%;border:1px solid color-mix(in srgb,var(--bad) 45%,transparent);background:var(--bad-soft);color:var(--ink);border-radius:14px;padding:12px 14px;font:inherit;font-weight:600;text-align:left}'+
   '.mconn svg{width:20px;height:20px;flex:none;color:var(--bad)}.mconn svg:last-child{margin-left:auto;color:var(--ink-3)}.mconn span{flex:1;min-width:0}'+
@@ -252,7 +245,6 @@ F.css(
 '.gptr{display:none}'+
 '@media (max-width:900px){'+
   '.gptr{display:grid;place-items:center;position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;z-index:60;width:40px;height:40px;border-radius:50%;background:var(--glass-strong);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);color:var(--glow);box-shadow:0 4px 14px rgba(0,0,0,.2);transform:translate(-50%,-60px);opacity:0;transition:transform .25s,opacity .25s;pointer-events:none}'+
-  ':where(:root[data-theme="glas"]) .gptr{border:1px solid var(--glass-line);box-shadow:var(--glass-hi),0 8px 24px rgba(0,0,0,.3)}'+
   '.gptr svg{width:20px;height:20px;transition:transform .2s}.gptr.ready svg{transform:rotate(180deg)}.gptr.spin svg{animation:mspin .8s linear infinite}'+
   '@keyframes mspin{to{transform:rotate(360deg)}}'+
   '.gsw{position:relative;overflow:hidden}'+
@@ -260,14 +252,10 @@ F.css(
   '.gbg.r{justify-content:flex-start}.gbg.l{justify-content:flex-end}'+
   '.gbg.c-r{background:var(--m-blue,#0f6cbd)}.gbg.c-l{background:var(--m-red,#d13438)}.gbg.c-l2{background:#8a6d1f}.gbg.c-g{background:#5c5c5c}'+
   /* Alpenglas: helle Akzentfarben → dunkle Schrift; Braun/Grau durch Tokens ersetzt */
-  ':where(:root[data-theme="glas"]) .gbg.c-r{background:var(--glow);color:var(--on-glow)}:where(:root[data-theme="glas"]) .gbg.c-l{background:var(--bad);color:var(--ground)}'+
-  ':where(:root[data-theme="glas"]) .gbg.c-l2{background:var(--warn);color:var(--ground)}:where(:root[data-theme="glas"]) .gbg.c-g{background:var(--panel-solid);color:var(--ink)}'+
   '.gbg span{transition:transform .18s}.gbg.go span{transform:scale(1.12)}'+
   '.gsw.out{transition:height .22s ease,opacity .22s ease}'+
   '.view-heute .item,.sd-row,.sd-tx{background:var(--panel)}'+
   /* Glas: Zeilen durchsichtig, deckend nur während des Wischens (verdeckt die farbige Aktion darunter) */
-  ':where(:root[data-theme="glas"]) :is(.view-heute .item,.sd-row,.sd-tx){background:transparent}'+
-  ':where(:root[data-theme="glas"]) .gsw>:is(.item,.sd-row,.sd-tx){background:var(--panel-solid)}'+
   '.view-heute .item [data-snooze]{display:none}'+
   /* Karten statt Tabellen */
   '.scroll:has(table.mcards){overflow:visible}'+
@@ -325,19 +313,11 @@ F.css(
   '.view-geld .mh-t span,.view-kunden .mh-t span,.view-web .mh-t span,.view-plat .mh-t span,.view-ki .mh-t span{display:none}'+
   /* flache, ruhige Flächen */
   '.view{gap:18px}'+
-  ':where(:root:not([data-theme="glas"])) .panel{border:0!important;box-shadow:none!important;border-radius:14px}'+
-  ':where(:root[data-theme="glas"]) .panel{border-radius:20px}'+   /* Glas: Rand und Lichtkante bleiben (aus dem Shell-CSS) */
   '.panel-h{border-bottom:0;padding:14px 16px 6px}'+
   '.panel-h h2{font-size:16px}'+
   '.panel-h .muted{font-size:12px}'+
   /* Kennzahlen: hell/dunkel Haarlinien-Raster; Glas: einzelne Karten mit echtem Rand (gestapelte Transparenz würde sonst tönen) */
-  ':where(:root:not([data-theme="glas"])) .kpis{gap:1px!important;background:var(--line);border-radius:14px;overflow:hidden}'+
-  ':where(:root:not([data-theme="glas"])) .kpis>:is(.kpi,.panel){border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--panel)}'+
-  ':where(:root[data-theme="glas"]) .kpis{gap:8px!important;background:none}'+
-  ':where(:root[data-theme="glas"]) .kpis>:is(.kpi,.panel){border-radius:16px!important}'+
   '.kpi .v{font-size:20px}.kpi .k{letter-spacing:.04em}'+
-  ':where(:root:not([data-theme="glas"])) .todo button{background:var(--panel)!important;border:0!important;box-shadow:none!important}'+
-  ':where(:root[data-theme="glas"]) .todo button{background:var(--sunk)!important;border:1px solid var(--line)!important;box-shadow:none!important;-webkit-backdrop-filter:none;backdrop-filter:none}'+
   '.todo button{position:relative;padding-left:26px!important}'+
   '.todo button:before{content:"";position:absolute;left:12px;top:19px;width:7px;height:7px;border-radius:50%;background:var(--ink-3)}'+
   '.todo button.bad:before{background:var(--bad)}.todo button.warn:before{background:var(--warn)}.todo button.info:before{background:var(--glow)}'+
@@ -347,7 +327,6 @@ F.css(
   '.sd-tools{border-bottom:0}'+
   '.notice{border-radius:12px}'+
   'details.abg{background:var(--panel)}'+
-  ':where(:root[data-theme="glas"]) details.abg{background:var(--sunk)}'+
   '.chart{padding:4px 12px 10px}'+
   /* Kein Zoom: iOS zoomt bei Feldern unter 16px hinein und bleibt dort */
   'html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}'+

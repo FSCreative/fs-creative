@@ -264,8 +264,6 @@ F.css(
 '.w-st{display:grid;gap:4px;justify-items:start;min-width:0}'+
 '.w-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}'+
 '.w-det{padding:2px 18px 16px;border-bottom:1px solid var(--line);background:var(--ground)}'+
-/* Alpenglas: Detailzeile als abgedunkelte Mulde im Glas-Panel, Karten darin als verschachtelte Boxen */
-':root[data-theme="glas"] .w-det{background:color-mix(in srgb,var(--ground) 32%,transparent)}:root[data-theme="glas"] .w-card{background:var(--sunk)}'+
 '.w-cd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding-top:12px}'+
 '.w-card{border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:12px 14px;display:grid;gap:6px;align-content:start;min-width:0}'+
 '.w-card h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-family:var(--f-body)}'+
@@ -307,7 +305,7 @@ F.css(
 '.w-org .w-m.ok{color:var(--ok,#30d158)}.w-org-x{font-size:12.5px;margin-top:6px}.w-org-r.hd{background:var(--surface);border-radius:12px;padding:12px}'
 );
 
-function chip(act,k,cur,label,n){ return '<button class="chip" data-act="'+act+':'+k+'" aria-pressed="'+(cur===k)+'">'+label+(n!=null?' · '+n:'')+'</button>'; }
+function chip(act,k,cur,label,n){ return '<button type="button" class="chip" data-act="'+act+':'+k+'" aria-pressed="'+(cur===k)+'">'+label+(n!=null?'<em>'+n+'</em>':'')+'</button>'; }
 function hit(txt){ var q=(U.q||"").toLowerCase().trim(); return !q||String(txt||"").toLowerCase().indexOf(q)>-1; }
 function siteName(s){ return '<div class="w-site"><span class="dot '+upDot(s)+'" title="'+upTitle(s)+'"></span><div><button class="w-name" data-act="wsite:'+esc(s.key)+'">'+esc(s.name)+'</button>'+
   (s.url?'<a class="w-url" href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.url.replace(/^https:\/\//,""))+(s.domain?"":" (Railway)")+' ↗</a>':'<span class="w-url">ohne Domain</span>')+
@@ -319,14 +317,27 @@ function viewsTitle(x){ var ds=(S&&S.totals&&S.totals.viewsDays)||[], v=x.viewsD
 function kpisTech(){
   var t=(S&&S.totals)||{}, rw=(S&&S.railway)||null, rt=(rw&&rw.totals)||{}, cfOff=S&&S.configured===false;
   var ds=F.D.sites||[], rwFail=S?(+rt.failed||0):(F.D.railwayFailed||0);
-  var k=function(act,label,val,sub,cls){ return '<button class="panel kpi" data-act="'+act+'"><span class="k">'+label+'</span><span class="v num'+(cls?" "+cls:"")+'">'+val+'</span><span class="s">'+sub+'</span></button>'; };
-  return '<div class="w-kpis'+(U.tab==="bill"?" w-hidem":"")+'">'+
-    k("wtab:cf","Websites online",S?(cfOff?"—":num(t.online)):num(ds.filter(function(s){return s.up;}).length),S?(cfOff?"Cloudflare-Token fehlt":"von "+num(t.sites)+" Websites"):"lade Cloudflare …",S&&!cfOff&&t.online<t.sites?"warn-t":"")+
-    k("wtab:cf","Seitenaufrufe (7 T)",S&&!cfOff?(t.views7d!=null?num(t.views7d):"…"):"—",t.views7d!=null?"echte Besucher · ohne Bots":"wird gezählt …")+
-    k("wtab:cf","Requests (7 Tage)",S&&!cfOff?num(t.requests7d):"—","alle Anfragen inkl. Bots & Dateien")+
-    k("wtab:cf","Bedrohungen geblockt",S&&!cfOff?num(t.threats7d):"—","letzte 7 Tage",S&&t.threats7d>0?"warn-t":"")+
-    k("wtab:rw","Railway-Projekte",rw&&rw.configured?num(+rt.projects||projects().length):(S?"—":"…"),rw&&rw.configured?num(+rt.services||0)+" Services"+(rwFail?" · "+rwFail+" mit Fehler":" · alles grün")+((+rt.deploying)?" · "+rt.deploying+" im Deploy":""):(S?"Railway-Token fehlt":"lade Railway …"),rwFail?"bad-t":"")+
-  '</div>';
+  /* Neues Design: Haupt-Kachel „Websites online“ mit Balken, Requests in der Unterzeile der Seitenaufrufe */
+  return F.nk.kpis([
+    {act:"wtab:cf",lbl:"Websites online",val:S?(cfOff?"—":num(t.online)):num(ds.filter(function(s){return s.up;}).length),sub:S?(cfOff?"Cloudflare-Token fehlt":"von "+num(t.sites)+" Websites"+(t.online<t.sites?" · "+num(t.sites-t.online)+" offline":" · alle erreichbar")):"lade Cloudflare …",prog:S&&!cfOff&&+t.sites?(+t.online||0)/t.sites*100:null},
+    {act:"wtab:cf",lbl:"Seitenaufrufe (7 T)",val:S&&!cfOff?(t.views7d!=null?num(t.views7d):"…"):"—",sub:(t.views7d!=null?"echte Besucher · ohne Bots":"wird gezählt …")+(S&&!cfOff?" · "+num(t.requests7d)+" Requests inkl. Bots &amp; Dateien":"")},
+    {act:"wtab:cf",lbl:"Bedrohungen geblockt",val:S&&!cfOff?num(t.threats7d):"—",sub:"letzte 7 Tage",tone:S&&t.threats7d>0?"warn":""},
+    {act:"wtab:rw",lbl:"Railway-Projekte",val:rw&&rw.configured?num(+rt.projects||projects().length):(S?"—":"…"),sub:rw&&rw.configured?num(+rt.services||0)+" Services"+(rwFail?" · "+rwFail+" mit Fehler":" · alles grün")+((+rt.deploying)?" · "+rt.deploying+" im Deploy":""):(S?"Railway-Token fehlt":"lade Railway …"),tone:rwFail?"bad":""}
+  ]);
+}
+/* „Braucht dich“ (neues Design 03.12.2026): nur echte offene Punkte – fällige Abrechnungen, Websites offline / Deploy fehlgeschlagen, fehlende Preise */
+function webNeeds(){
+  var it=[], all=sitesAll();
+  if(B){
+    var P=prices(); if(!(+P.domain||+P.hosting||+P.mail)) it.push({tone:"warn",icon:"euro",t:"Preise festlegen",sub:"Domain, Hosting und E-Mail haben noch keinen Preis",act:"wprices"});
+    var due=all.map(function(s){ return {s:s,c:cfg(s)}; }).filter(function(x){ return !x.c.hidden&&!x.c.own&&x.c.active&&dueAmt(x.s,x.c)>0.005; });
+    if(due.length){ var sum=due.reduce(function(a,x){ return a+dueAmt(x.s,x.c); },0);
+      it.push({tone:"warn",icon:"euro",t:due.length+(due.length===1?" Website":" Websites")+" zu verrechnen",sub:'<span class="money">'+eur(sum)+'</span> · '+due.slice(0,3).map(function(x){ return esc(x.s.name); }).join(", ")+(due.length>3?" …":""),act:"wbf:due"}); }
+  }
+  var bad=all.filter(function(s){ return siteBad(s)&&!(B&&cfg(s).hidden); });
+  bad.slice(0,3).forEach(function(s){ it.push({tone:"bad",icon:"alertCircle",t:esc(s.name)+(s.up===false?" ist offline":" – Deploy fehlgeschlagen"),sub:esc(s.domain||s.group||"Railway")+" · Details ansehen",act:"wsite:"+s.key}); });
+  if(bad.length>3) it.push({tone:"bad",icon:"alertCircle",t:(bad.length-3)+" weitere Websites mit Problemen",sub:"Liste „Probleme“ öffnen",act:"wbf:bad"});
+  return F.nk.needs(it);
 }
 
 function vBill(){
@@ -357,22 +368,21 @@ function vBill(){
         '<button class="btn icon" data-act="wsite:'+K+'" title="Bearbeiten" aria-label="Bearbeiten">'+F.svg("gear")+'</button></div></div>'+
       (open?'<div class="w-det">'+costDetail(s,c)+'</div>':'');
   }).join("");
-  return (noPrice?'<div class="notice"><span>Noch keine Preise hinterlegt. Lege fest, was Domain, Hosting und E-Mail kosten.</span><button class="btn primary" data-act="wprices">Preise festlegen</button></div>':'')+
-  '<div class="w-kpis">'+
-    '<button class="panel kpi" data-act="wbf:active"><span class="k">Aktive Kunden-Websites</span><span class="v num">'+act.length+'</span><span class="s">von '+custAll.length+' Kundenprojekten</span></button>'+
-    '<div class="panel kpi"><span class="k">Wiederkehrend / Jahr</span><span class="v num ok-t">'+eur0(perYear)+'</span><span class="s">'+(P.gross?"brutto":"netto")+' · '+(PERLBL[n]?"Abrechnung pro "+PERLBL[n]:"alle "+n+" Monate")+'</span></div>'+
-    '<button class="panel kpi" data-act="wcosts"><span class="k">Kosten / Jahr</span><span class="v num">'+(costAct?eur0(costAct):"—")+'</span><span class="s">'+(R?'Ergebnis <span class="money '+(perYear-costAct>=0?"pos":"neg")+'">'+eur0(perYear-costAct)+'</span> · Railway + Domains'+(costOwn?' · davon eigene '+eur0(costOwn):''):(rBusy?"rechne Railway-Kosten …":"Railway + Domains, inkl. eigene Projekte"))+'</span></button>'+
-    '<button class="panel kpi" data-act="wbf:due"><span class="k">Jetzt zu verrechnen</span><span class="v num'+(due.length?" warn-t":"")+'">'+eur0(dueSum)+'</span><span class="s">'+due.length+' Website'+(due.length===1?"":"s")+' fällig</span></button>'+
-    '<div class="panel kpi"><span class="k">Website-Rechnungen '+esc(F.D.year)+'</span><span class="v num">'+eur0(rev.paid)+'</span><span class="s">bezahlt · offen <span class="money">'+eur0(rev.open)+'</span></span></div>'+
-  '</div>'+
-  '<section class="panel"><div class="panel-h"><h2>Kunden-Websites &amp; Abrechnung</h2><div class="chips">'+
+  var revT=rev.paid+rev.open;
+  return F.nk.kpis([
+    {lbl:"Wiederkehrend / Jahr",val:'<span class="money">'+eur0(perYear)+'</span>',sub:(P.gross?"brutto":"netto")+' · '+(PERLBL[n]?"Abrechnung pro "+PERLBL[n]:"alle "+n+" Monate")+' · Rechnungen '+esc(F.D.year)+': <strong class="money">'+eur0(rev.paid)+'</strong> bezahlt, <span class="money">'+eur0(rev.open)+'</span> offen',prog:revT?rev.paid/revT*100:null},
+    {act:"wbf:due",lbl:"Jetzt zu verrechnen",val:'<span class="money">'+eur0(dueSum)+'</span>',sub:due.length+' Website'+(due.length===1?"":"s")+' fällig',tone:due.length?"warn":""},
+    {act:"wcosts",lbl:"Kosten / Jahr",val:costAct?'<span class="money">'+eur0(costAct)+'</span>':"—",sub:R?'Ergebnis <span class="money '+(perYear-costAct>=0?"pos":"neg")+'">'+eur0(perYear-costAct)+'</span> · Railway + Domains'+(costOwn?' · davon eigene '+eur0(costOwn):''):(rBusy?"rechne Railway-Kosten …":"Railway + Domains, inkl. eigene Projekte"),title:"Kosten neu berechnen"},
+    {act:"wbf:active",lbl:"Aktive Kunden-Websites",val:String(act.length),sub:"von "+custAll.length+" Kundenprojekten",tone:"ok"}
+  ])+webNeeds()+
+  '<section class="panel w-list"><div class="panel-h"><h2>Kunden-Websites &amp; Abrechnung</h2><div class="chips nk-chips">'+
     chip("wbf","all",bf,"Alle",custAll.length)+chip("wbf","due",bf,"Fällig",cnt(function(x){ return dueAmt(x.s,x.c)>0.005; }))+chip("wbf","active",bf,"Aktiv",act.length)+chip("wbf","inactive",bf,"Nicht verrechnet",custAll.length-act.length)+chip("wbf","bad",bf,"Probleme",cnt(function(x){ return siteBad(x.s); }))+
   '</div></div>'+
   (hid.length?'<p class="muted small w-hid">'+hid.length+' ausgeblendet ('+hid.map(function(x){ return esc(x.s.name); }).join(", ")+') · <button class="link" data-act="wshowhid">'+(U.showHidden?"wieder verbergen":"anzeigen")+'</button></p>':'')+
   '<div class="w-row hd"><span>Website · Kunde</span><span>Verrechnet wird</span><span style="text-align:right">Summe</span><span>Letzte Abrechnung</span><span></span></div>'+
-  (rows||'<div class="empty">Keine Kundenprojekte'+(U.q||bf!=="all"?" in dieser Ansicht":"")+'.</div>')+
+  (rows||F.nk.empty("web","Keine Kundenprojekte"+(U.q||bf!=="all"?" in dieser Ansicht":""),U.q||bf!=="all"?"Filter oder Suche ändern, um mehr zu sehen.":"Sobald Websites aus Railway/Cloudflare da sind, erscheinen sie hier.","glow").replace('class="nk-empty"','class="nk-empty flat"'))+
   '<div class="panel-b muted">Abrechnung pro '+(PERLBL[n]||n+" Monate")+' · Preise '+(P.gross?"brutto":"netto")+' · Antippen der Häkchen speichert sofort. Mit dem Zahnrad bearbeitest du Kunde, Postfächer und freien Betrag.</div></section>'+
-  '<section class="panel"><div class="panel-h"><h2>Eigene Projekte</h2><span class="muted">werden nicht verrechnet</span></div>'+
+  '<section class="panel w-list"><div class="panel-h"><h2>Eigene Projekte</h2><span class="muted">werden nicht verrechnet</span></div>'+
   (own.length?'<div class="w-own">'+own.filter(function(x){ return hit(x.s.name+" "+(x.s.domains||[]).join(" ")); }).map(function(x){ var s=x.s, kc=siteCosts(s);
     return '<div class="w-oc">'+siteName(s)+((kc.loaded&&kc.hasRw)||kc.domYear?'<span class="muted">Kosten <span class="money">'+eur(kc.year)+'</span> / Jahr'+(kc.hasRw&&kc.loaded?' · Railway <span class="money">'+eur(kc.rwMonth)+'</span>/M':'')+'</span>':'')+'</div></div>'+
       '<button class="btn icon" data-act="wown:'+esc(s.key)+'|0" title="Als Kundenprojekt führen" aria-label="Als Kundenprojekt führen">⤒</button></div>'; }).join("")+'</div>':'<div class="empty">Keine eigenen Projekte markiert.</div>')+'</section>';
@@ -442,7 +452,7 @@ function techChips(){
   var nErr=ps.filter(function(p){ return p.status==="FAILED"||p.status==="CRASHED"; }).length+zs.filter(function(x){ return !x.up; }).length;
   var nNoCf=ps.filter(function(p){ return (p.domains||[]).length&&!(p.domains||[]).some(function(dm){ return zoneFor(dm,zs); }); }).length;
   var nNoRw=zs.filter(function(x){ return !zp[x.name]; }).length;
-  return '<div class="chips">'+chip("wf","all",U.f,"Alle")+chip("wf","err",U.f,"Probleme",nErr)+chip("wf","linked",U.f,"Verknüpft")+chip("wf","nocf",U.f,"Ohne Cloudflare",nNoCf)+chip("wf","norw",U.f,"Nur Cloudflare",nNoRw)+'</div>';
+  return '<div class="nk-chips w-fchips">'+chip("wf","all",U.f,"Alle")+chip("wf","err",U.f,"Probleme",nErr)+chip("wf","linked",U.f,"Verknüpft")+chip("wf","nocf",U.f,"Ohne Cloudflare",nNoCf)+chip("wf","norw",U.f,"Nur Cloudflare",nNoRw)+'</div>';
 }
 
 function vWeb(){
@@ -452,10 +462,9 @@ function vWeb(){
   var tabs=[["bill","Abrechnung"],["rw","Railway"],["cf","Cloudflare"]];
   return F.head("Websites",sub+(rc&&rc.totalEur!=null?' · Railway gesamt <span class="money">'+eur0(rc.totalEur)+'</span> in den letzten 30 Tagen':''),right)+
     (S&&S.railway&&S.railway.stale?'<div class="notice warn"><span>Railway antwortet gerade nicht ('+esc(S.railway.staleError||"")+') – angezeigt wird der Stand vom '+esc(new Date(S.railway.stale).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))+'. Verrechnungs-Einstellungen sind unverändert.</span></div>':'')+
-    kpisTech()+
-    '<div class="w-tools"><div class="subnav" role="tablist">'+tabs.map(function(t){ return '<button data-act="wtab:'+t[0]+'" aria-current="'+(tab===t[0])+'">'+t[1]+'</button>'; }).join("")+'</div>'+
+    '<div class="w-tools"><div class="nk-seg w-seg" role="tablist">'+tabs.map(function(t){ return '<button type="button" role="tab" data-act="wtab:'+t[0]+'" aria-current="'+(tab===t[0])+'" aria-selected="'+(tab===t[0])+'">'+t[1]+'</button>'; }).join("")+'</div>'+
     '<input class="f" type="search" placeholder="'+(tab==="bill"?"Website, Domain oder Kunde filtern …":"Projekt, Domain oder Service filtern …")+'" data-wq data-keepfocus="wq" value="'+esc(U.q)+'" aria-label="Filtern"></div>'+
-    (tab!=="bill"?techChips():'')+
+    (tab!=="bill"?kpisTech()+webNeeds()+techChips():'')+
     (tab==="rw"?vRailway():tab==="cf"?vCloudflare():vBill());
 }
 
@@ -615,4 +624,28 @@ F.action("wrumsetup",function(){ var b=document.getElementById("wRumSetup"); if(
   b.disabled=true; var o=document.getElementById("wRumRes"); if(o) o.textContent="wird eingerichtet …";
   fetch("/admin/api/web/rum",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(r){ return r.json(); }).then(function(j){ var o2=document.getElementById("wRumRes"); b.disabled=false; if(!o2) return;
     o2.innerHTML=j.ok?j.zones.map(function(z){ return esc(z.zone)+": "+esc(z.status); }).join(" · "):'<span style="color:var(--bad,#ff453a)">'+esc(j.error||"Fehler")+'</span>'; }).catch(function(){ b.disabled=false; }); });   /* über F.action wie alle Cockpit-Knöpfe */
+/* ── Neues Design Websites (03.12.2026, Druckshop-Stil): Segment Abrechnung | Railway | Cloudflare, Kennzahlen-Karten (nk-…), „Braucht dich“,
+   Chips mit Zähler, Website-Liste als Karte mit feinen Trennlinien, Häkchen als Pillen, Kosten-Karten weich; Glas-Regeln entfernt ── */
+F.css('.view-web .w-tools{margin:4px 0 18px;gap:10px}.view-web .w-seg{flex:1 1 300px;margin:0}.view-web .w-tools input.f{flex:0 1 300px}'+
+  '.view-web .w-list .panel-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.view-web .w-list .panel-h h2{margin-right:auto}'+
+  '.view-web .nk-chips{flex-wrap:nowrap;margin:0}.view-web .w-fchips{margin:0 0 14px}'+
+  '.view-web .w-list .nk-chips>button{height:34px;padding:0 12px;font-size:13.5px}'+
+  '.view-web .w-row{padding:14px 18px;border-bottom-color:var(--line);transition:background .15s}.view-web .w-row:not(.hd):hover{background:var(--sunk)}'+
+  '.view-web .w-row.hd{font-size:12px;text-transform:none;letter-spacing:0;font-weight:700;padding-top:6px;padding-bottom:8px}'+
+  '.view-web .w-row.bad{background:none;box-shadow:inset 4px 0 0 var(--bad)}'+
+  '.view-web .w-name{font-size:15px;font-weight:700}.view-web .w-site .dot{margin-top:8px;margin-right:6px}'+
+  '.view-web .w-tg{border:1px dashed var(--line-2);background:none;padding:4px 11px;font-weight:700;transition:background .15s,color .15s,transform .12s}.view-web .w-tg:active{transform:scale(.95)}'+
+  '.view-web .w-tg[aria-pressed="true"]{border-color:transparent;background:var(--glow-soft);color:var(--glow)}.view-web .w-tg.on[aria-pressed="true"]{background:var(--ok-soft);color:var(--ok)}'+
+  '.view-web .w-st .tag,.view-web .w-site .tag{border-radius:99px}'+
+  '.view-web .w-det{background:var(--sunk);border-bottom-color:var(--line);padding:4px 18px 18px}'+
+  '.w-cd{gap:12px}.w-card{border:0;border-radius:16px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);padding:14px 16px}'+
+  '.w-card h3{font-size:13.5px;text-transform:none;letter-spacing:0;font-weight:800;color:var(--ink)}.w-big{font-size:22px;font-weight:800;letter-spacing:-.01em}'+
+  '.drawer .w-card,#drawer .w-card{background:var(--sunk);box-shadow:none}'+
+  '.view-web .w-own{gap:10px;padding:8px 18px 18px}.view-web .w-oc{border:0;border-radius:16px;background:var(--sunk);padding:12px 14px}'+
+  '.view-web .w-chip{border:0;background:var(--sunk);padding:3px 10px;font-weight:600}.view-web .w-chip:hover{background:var(--glow-soft)}'+
+  '.view-web .w-sv{border-radius:99px;padding:2px 9px}'+
+  '.view-web .w-org-r.hd{background:var(--sunk);border-radius:16px}'+
+  '.w-opt{border-bottom:1px solid var(--line)}.w-opt input[type=checkbox]{accent-color:var(--glow)}'+
+  '@media (max-width:900px){.view-web .w-row{padding:14px 16px}.view-web .w-tools input.f{flex:1 1 100%}.view-web .w-seg{flex:1 1 100%}.view-web .w-acts .btn{min-height:44px}.view-web .w-acts .btn.icon{min-width:44px}.view-web .w-tg{padding:7px 12px}}'+
+  '@media (prefers-reduced-motion:reduce){.view-web .w-tg,.view-web .w-row{transition:none}.view-web .w-tg:active{transform:none}}');
 })();

@@ -17,87 +17,118 @@ F.icons.todo=F.icons.todo||'<rect x="4" y="4" width="16" height="16" rx="3"/><pa
 F.icons.flag=F.icons.flag||'<path d="M5 21V4"/><path d="M5 4h11.5l-2 4 2 4H5"/>';
 F.icons.chevL=F.icons.chevL||'<path d="m15 6-6 6 6 6"/>';
 F.icons.chevR=F.icons.chevR||'<path d="m9 6 6 6-6 6"/>';
-/* Sparten-Farben: hell (SPL) und dunkel (SPD, gilt auch für Alpenglas) */
+/* Sparten-Farben: hell (SPL) und dunkel (SPD) */
 var SPL='--sp-fsc:#2f62e0;--sp-kochdu:#7c4ddb;--sp-kantineur:#2a7ab8;--sp-blitzdings:#b87304;--sp-valuero:#16885a;--sp-privat:#cf366c;--sp-todo:var(--info);--sp-inv:var(--ok);--sp-invbad:var(--bad);';
 var SPD='--sp-fsc:#86a8ff;--sp-kochdu:#b597ff;--sp-kantineur:#7cbce9;--sp-blitzdings:#f0b452;--sp-valuero:#62c895;--sp-privat:#ff86ad;';
-var GL=':root[data-theme="glas"] ';
 function ico(k){ return F.svg(k).replace("<svg ",'<svg class="lk" '); }
+/* Neues Design (03.12.2026, Druckshop-Stil): Karten ohne Rahmen, weiche Ecken, Termine als getönte Blöcke, „heute“ als gefüllter Kreis */
 F.css(
-':root{'+SPL+'}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){'+SPD+'}}:root[data-theme="dark"],:root[data-theme="glas"]{'+SPD+'}'+
+':root{'+SPL+'}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){'+SPD+'}}:root[data-theme="dark"]{'+SPD+'}'+
 '.kal-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}'+
 '.subnav .cnt{font-family:var(--f-mono);font-size:12px;margin-left:6px;opacity:.75}'+
-'.kcal-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line)}'+
-'.kmonth{font-family:var(--f-display);font-size:19px;font-weight:700;min-width:160px;text-align:center;text-transform:capitalize}'+
-'.kst{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 18px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--ink-2);align-items:center}'+
-'.kst .bad-t{font-weight:600}'+
+'.kcal-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:14px 18px 8px}'+
+'.kmonth{font-size:20px;font-weight:800;letter-spacing:-.01em;min-width:160px;text-align:center;text-transform:capitalize}'+
+'.kcal-h .btn.icon{border-radius:50%}'+
+'.kst{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 18px 10px;font-size:12.5px;color:var(--ink-3);align-items:center}'+
+'.kst .bad-t{font-weight:700;color:var(--bad)}'+
 '.kdows,.kgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}'+
-'.kdows div{padding:8px 8px 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600}'+
-'.kgrid{border-top:1px solid var(--line);touch-action:pan-y}'+
-'.kcell{min-height:112px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px 5px 6px;display:flex;flex-direction:column;gap:2px;cursor:pointer;min-width:0}'+
-'.kcell:nth-child(7n){border-right:0}.kcell:nth-last-child(-n+7){border-bottom:0}'+
-'.kcell:hover{background:var(--hover,var(--sunk))}'+
-'.kcell.out{background:color-mix(in srgb,var(--sunk) 50%,transparent)}.kcell.out .kdn{color:var(--ink-3)}'+
-'.kdn{align-self:flex-start;border:0;background:none;font:600 13px/1.2 var(--f-mono);padding:3px 7px;border-radius:99px;color:var(--ink-2)}'+
+'.kdows{gap:4px;padding:0 10px}'+
+'.kdows div{padding:8px 6px 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:700}'+
+'.kgrid{gap:4px;padding:0 10px 10px;touch-action:pan-y}'+
+'.kcell{min-height:112px;border-radius:14px;padding:5px 5px 6px;display:flex;flex-direction:column;gap:3px;cursor:pointer;min-width:0;background:color-mix(in srgb,var(--sunk) 60%,transparent);transition:background .15s,box-shadow .15s}'+
+'.kcell:hover{background:var(--sunk)}'+
+'.kcell.out{background:transparent}.kcell.out .kdn{color:var(--ink-3)}'+
+'.kdn{align-self:flex-start;flex:none;border:0;background:none;font:700 13px/1 var(--f-body);font-variant-numeric:tabular-nums;width:28px;height:28px;padding:0;display:grid;place-items:center;border-radius:50%;color:var(--ink-2);cursor:pointer;transition:background .15s}'+
 '.kdn:hover{background:var(--line)}'+
-'.kcell.today .kdn{background:var(--glow);color:var(--on-glow)}'+
-/* Termin-Chips: Spartenfarbe über durchsichtigem Grund – auf hellem/dunklem Panel wie bisher, auf Glas nicht milchig */
-'.kc{display:block;width:100%;min-width:0;border:0;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--ink);border-radius:5px;padding:1px 5px;font-size:12px;line-height:1.5;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
-'.kc:hover{background:color-mix(in srgb,var(--c) 26%,transparent)}'+
-GL+'.kc{background:color-mix(in srgb,var(--c) 24%,transparent)}'+GL+'.kc:hover{background:color-mix(in srgb,var(--c) 36%,transparent)}'+
-'.kc .kt{font-family:var(--f-mono);font-size:11px;color:var(--ink-2);margin-right:4px}'+
+'.kcell.today{background:var(--glow-soft);box-shadow:inset 0 0 0 1.5px var(--glow)}'+
+'.kcell.today .kdn{background:var(--glow);color:var(--on-glow);font-weight:800}'+
+/* Termin-Chips: getönter Block mit Farbstreifen links, weiche Ecken */
+'.kc{display:block;width:100%;min-width:0;border:0;background:color-mix(in srgb,var(--c) 16%,var(--panel));box-shadow:inset 3px 0 0 var(--c);color:var(--ink);border-radius:8px;padding:2px 7px 2px 9px;font:inherit;font-size:12px;font-weight:600;line-height:1.5;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;transition:background .15s,transform .12s}'+
+'.kc:hover{background:color-mix(in srgb,var(--c) 28%,var(--panel))}.kc:active{transform:scale(.97)}'+
+'.kc .kt{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink-2);margin-right:4px}'+
 '.kc svg,.kdv svg.lk{width:11px;height:11px;vertical-align:-1px;margin-right:3px}'+
-'.kc.late{font-weight:600}'+
-'.kmore{border:0;background:none;color:var(--ink-2);font-size:12px;font-weight:600;text-align:left;padding:1px 5px;border-radius:5px}.kmore:hover{background:var(--line)}'+
+'.kc.late{color:var(--bad);box-shadow:inset 3px 0 0 var(--bad)}'+
+'.kmore{align-self:flex-start;border:0;background:none;color:var(--ink-2);font:inherit;font-size:12px;font-weight:700;text-align:left;padding:2px 8px;border-radius:99px;cursor:pointer}.kmore:hover{background:var(--line)}'+
 '.kdots{display:none}'+
-'.klegend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:12px 18px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-2)}'+
-'.spdot{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:0}'+
-'.kagenda{display:none;border-top:1px solid var(--line)}'+
-'.kag-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 18px}'+
-'.kag-h b{display:block;text-transform:capitalize}'+
-'.kdv{display:grid;grid-template-columns:58px 4px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:10px 18px;text-align:left;color:var(--ink)}'+
-'.kdv:hover{background:var(--hover,var(--sunk))}'+
-'.kdv-t{display:grid;font-family:var(--f-mono);font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}.kdv-t small{color:var(--ink-3);font-family:var(--f-body);font-size:12px}'+
-'.kbar{align-self:stretch;border-radius:3px;background:var(--c);min-height:28px}'+
+'.klegend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 18px 16px;font-size:12.5px;color:var(--ink-3)}'+
+'.spdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:0}'+
+'.kagenda{display:none}'+
+'.kag-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px 10px}'+
+'.kag-h b{display:block;font-size:17px;font-weight:800;letter-spacing:-.01em;text-transform:capitalize}'+
+/* Termin-Zeile (Tagesliste, Tagesansicht, Liste): Uhrzeit, Farbstreifen, Titel, Pfeil */
+'.kdv{display:grid;grid-template-columns:58px 4px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;padding:12px 16px;font:inherit;text-align:left;color:var(--ink);cursor:pointer;transition:background .15s}'+
+'.kdv:hover{background:var(--sunk)}'+
+'.kdv-t{display:grid;font-size:13.5px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.kdv-t small{color:var(--ink-3);font-size:12px;font-weight:500}'+
+'.kbar{align-self:stretch;border-radius:99px;background:var(--c);min-height:30px}'+
 /* Titel höchstens 2 Zeilen, Meta 1–2 Zeilen; ganzer Text im title-Attribut */
-'.kdv-m{display:grid;min-width:0;gap:1px}.kdv-m b{font-weight:600;line-height:1.35;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.kdv-m small{color:var(--ink-3);font-size:12.5px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'+
-'.kdv .go{color:var(--ink-3)}.kdv .go svg{width:16px;height:16px;display:block}'+
+'.kdv-m{display:grid;min-width:0;gap:1px}.kdv-m b{font-size:15px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.kdv-m small{color:var(--ink-3);font-size:13px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'+
+'.kdv .go{color:var(--ink-3)}.kdv .go svg{width:18px;height:18px;display:block}'+
 '.kcal-h .btn.icon svg{width:17px;height:17px}'+
-'.kdvlist{border:1px solid var(--line);border-radius:12px;overflow:hidden}.kdvlist .kdv:first-child{border-top:0}'+
+'.kdvlist{border-radius:18px;background:var(--sunk);overflow:hidden;margin:4px 0 2px}.kdvlist .kdv:first-child{border-top:0}.kdvlist .kdv:hover{background:var(--line)}'+
 '.sppick{display:flex;flex-wrap:wrap;gap:6px;border:0;margin:0;padding:0;min-width:0}'+
-'.sppick legend{font-size:13px;color:var(--ink-2);padding:0;margin-bottom:6px}'+
-'.sppick label{position:relative;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:4px 11px;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer}'+
+'.sppick legend{font-size:13px;color:var(--ink-2);padding:0;margin-bottom:8px}'+
+'.sppick label{position:relative;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:99px;padding:7px 13px;min-height:36px;font-size:13px;font-weight:700;color:var(--ink-2);background:var(--sunk);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s,transform .12s}'+
+'.sppick label:active{transform:scale(.97)}'+
 '.sppick input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}'+
-'.sppick label:has(input:checked){border-color:var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 18%,transparent)}'+
+'.sppick label:has(input:checked){color:var(--ink);background:color-mix(in srgb,var(--c) 18%,var(--panel));box-shadow:inset 0 0 0 1.5px var(--c)}'+
 '.sppick label:focus-within{outline:2px solid var(--glow);outline-offset:2px}'+
-'.khint{font-size:12.5px;color:var(--ink-2);background:var(--sunk);border-radius:10px;padding:8px 11px}'+
-'.ktitle{display:flex;align-items:center;gap:10px;font-size:21px;overflow-wrap:anywhere;min-width:0}'+
-'.ktitle .spdot{width:12px;height:12px;border-radius:4px;flex:none;margin:0}'+
+'.khint{font-size:13px;color:var(--ink-2);background:var(--sunk);border-radius:14px;padding:10px 13px}'+
+'.ktitle{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:800;letter-spacing:-.01em;overflow-wrap:anywhere;min-width:0}'+
+'.ktitle .spdot{width:12px;height:12px;flex:none;margin:0}'+
 '.kv dd.pre{white-space:pre-wrap}'+
-'.kpis .kpi{border:1px solid var(--line)}.kpis .kpi[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}'+
+'.view-kal .kpis .kpi[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink),var(--card-sh)}'+
 '.kprog{display:grid;gap:6px;padding:14px 18px;border-bottom:1px solid var(--line)}'+
 '.kadd{display:flex;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}.kadd input[name=text]{flex:1 1 220px}.kadd input[type=date]{flex:0 1 160px}'+
-'.ktodo{display:grid;grid-template-columns:20px minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:8px 12px 8px 18px;border-top:1px solid var(--line)}'+
+'.ktodo{display:grid;grid-template-columns:20px minmax(0,1fr) auto 32px;gap:10px;align-items:center;padding:10px 12px 10px 18px;border-top:1px solid var(--line)}'+
 '.ktodo input{width:18px;height:18px;accent-color:var(--ok);margin:0}'+
-'.ktodo .todo-t{display:grid;min-width:0}'+
+'.ktodo .todo-t{display:grid;min-width:0;border:0;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer}'+
 '.ktodo .todo-t small{color:var(--ink-3);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '.ktodo.done .todo-t>span{text-decoration:line-through;color:var(--ink-3)}'+
-'.ktodo .del{border:0;background:none;color:var(--ink-3);border-radius:8px;padding:4px;display:grid;place-items:center}.ktodo .del:hover{color:var(--bad);background:var(--bad-soft)}.ktodo .del svg{width:15px;height:15px}'+
-'.kgrp{display:flex;gap:8px;align-items:baseline;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:600;padding:14px 18px 6px}'+
+'.ktodo .del{border:0;background:none;color:var(--ink-3);border-radius:10px;padding:4px;display:grid;place-items:center}.ktodo .del:hover{color:var(--bad);background:var(--bad-soft)}.ktodo .del svg{width:15px;height:15px}'+
+'.kgrp{display:flex;gap:8px;align-items:baseline;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:700;padding:14px 18px 6px}'+
 '.kgrp.bad-t{color:var(--bad)}.kgrp .num{font-size:11.5px}'+
 '.kfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:12px 18px;border-top:1px solid var(--line)}'+
+/* Kennzahlen + „Braucht dich“ (Desktop über dem Kalender, Handy über der Liste) */
+'.view-kal{--kx-g:clamp(16px,4vw,44px)}'+
+'.view-kal .kx-kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}'+
+'.view-kal .kx-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;border:0;border-radius:22px;padding:16px 18px;background:var(--panel);box-shadow:var(--card-sh);font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:transform .12s,box-shadow .15s}'+
+'.view-kal .kx-kpi:hover{box-shadow:var(--card-sh-hi)}.view-kal .kx-kpi:active{transform:scale(.97)}'+
+'.view-kal .kx-kpi>span{font-size:13px;font-weight:600;color:var(--ink-3)}'+
+'.view-kal .kx-kpi>b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}'+
+'.view-kal .kx-kpi>i{font-style:normal;font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}'+
+'.view-kal .kx-kpi.bad{background:var(--bad-soft)}.view-kal .kx-kpi.bad>b{color:var(--bad)}'+
+'.view-kal .kx-kpi.warn{background:var(--warn-soft)}.view-kal .kx-kpi.warn>b{color:var(--warn)}'+
+'.view-kal .kx-kpi.hero{background:#4f5bd5;color:#fff}.view-kal .kx-kpi.hero>span,.view-kal .kx-kpi.hero>i{color:inherit;opacity:.9}'+
+'.view-kal .kx-kpi.hero>u{display:block;width:100%;height:6px;margin:6px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.view-kal .kx-kpi.hero>u>s{display:block;height:100%;border-radius:99px;background:#fff}'+
+'.view-kal .kx-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}'+
+'.view-kal .kx-needs-l{border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}'+
+'.view-kal .kx-need{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:11px 14px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .12s}'+
+'.view-kal .kx-need:first-child{border-top:0}.view-kal .kx-need:hover{background:var(--sunk)}.view-kal .kx-need:active{transform:scale(.98)}'+
+'.view-kal .kx-need>svg{width:18px;height:18px;color:var(--ink-3);flex:none}'+
+'.view-kal .kx-ni{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center}.view-kal .kx-ni svg{width:20px;height:20px}'+
+'.view-kal .kx-ni.bad{background:var(--bad-soft);color:var(--bad)}.view-kal .kx-ni.warn{background:var(--warn-soft);color:var(--warn)}.view-kal .kx-ni.glow{background:var(--glow-soft);color:var(--glow)}.view-kal .kx-ni.ok{background:var(--ok-soft);color:var(--ok)}'+
+'.view-kal .kx-nt{flex:1;min-width:0;display:grid}.view-kal .kx-nt b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.view-kal .kx-nt span{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.view-kal .kx-ok{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.view-kal .kx-ok svg{width:18px;height:18px;flex:none}'+
 '@media (max-width:900px){'+
-  '.kcal-h{padding:10px 12px}.kmonth{min-width:0;font-size:17px}'+
-  '.kdows div{padding:6px 0;text-align:center;font-size:10.5px}'+
-  '.kcell{min-height:50px;padding:3px 1px 5px;align-items:center;gap:3px}'+
+  '.kcal-h{padding:10px 12px}.kmonth{min-width:0;font-size:18px}'+
+  '.kdows{gap:2px;padding:0 6px}.kdows div{padding:6px 0;text-align:center;font-size:10.5px}'+
+  '.kgrid{gap:2px;padding:0 6px 8px}'+
+  '.kcell{min-height:52px;padding:4px 1px 5px;align-items:center;gap:3px;border-radius:12px;background:transparent}'+
+  '.kcell.today{background:transparent;box-shadow:none}'+
   '.kcell .kc,.kcell .kmore{display:none}'+
-  '.kdn{pointer-events:none;align-self:center;font-size:13px;padding:3px 0;width:28px;text-align:center}'+
+  '.kdn{pointer-events:none;align-self:center;font-size:14px;width:32px;height:32px}'+
+  '.kcell.today .kdn{background:var(--glow-soft);color:var(--glow)}'+
   '.kdots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap;max-width:100%}.kdots i{width:6px;height:6px;border-radius:50%;background:var(--c)}'+
-  '.kcell.sel{background:var(--glow-soft)}.kcell.sel .kdn{box-shadow:inset 0 0 0 2px var(--glow)}'+
+  '.kcell.sel .kdn,.kcell.today.sel .kdn{background:var(--glow);color:var(--on-glow)}'+
   '.kagenda{display:block}'+
-  '.kdv{grid-template-columns:50px 4px minmax(0,1fr) auto;gap:10px;padding:10px 14px}'+
+  '.kdv{grid-template-columns:50px 4px minmax(0,1fr) auto;gap:10px;padding:12px 14px;min-height:56px}'+
   '.ktodo{padding-left:14px}'+
   '.klegend{padding:12px}'+
-'}'
+  '.view-kal .kx-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1*var(--kx-g)) 16px;padding:2px var(--kx-g) 8px;scroll-padding:var(--kx-g);scrollbar-width:none}'+
+  '.view-kal .kx-kpis::-webkit-scrollbar{display:none}'+
+  '.view-kal .kx-kpi{flex:0 0 58%;scroll-snap-align:start}.view-kal .kx-kpi.hero{flex-basis:80%}'+
+'}'+
+'@media (prefers-reduced-motion:reduce){.kc,.kcell,.kdn,.kdv,.sppick label,.view-kal .kx-kpi,.view-kal .kx-need{transition:none}.kc:active,.sppick label:active,.view-kal .kx-kpi:active,.view-kal .kx-need:active{transform:none}}'
 );
 
 /* ---------- Datum-Hilfen ---------- */
@@ -176,7 +207,7 @@ function readOnly(e){ return e.source==="outlook"||(e.source==="icloud"&&e.recur
 
 /* Daten laden: einmal kurz nach dem Start (für Suche/Heute), danach beim Öffnen und bei jedem Neuladen, wenn veraltet */
 var first=true;
-F.onData(function(){ if(first){ first=false; if(F.current==="kal"||F.current==="heute") setTimeout(function(){ loadCal(false); },1500); else F.whenIdle(function(){ loadCal(false); },15000); return; } if(CAL.ready) syncD(); if(F.current==="kal"&&Date.now()-CAL.at>180000) loadCal(false); });   // höchstens alle 3 min (vorher 20 s, Simon 16.11.2026)
+F.onData(function(){ if(first){ first=false; if(F.current==="kal"||F.current==="heute") setTimeout(function(){ loadCal(false); },1500); else F.whenIdle(function(){ loadCal(false); },15000); return; } if(CAL.ready) syncD(); if(F.current==="kal"&&Date.now()-CAL.at>180000) loadCal(false); });   /* höchstens alle 3 min (vorher 20 s, Simon 16.11.2026) */
 
 /* ---------- Einträge je Tag (Termine, Blitzdings, To-Dos, fällige Rechnungen) ---------- */
 function calItems(){
@@ -188,7 +219,7 @@ function calItems(){
     push(e.date,{kind:"evt",id:e.id,editable:!readOnly(e)&&!e.pending,label:e.title||"Termin",time:e.time||"",end:e.endTime||"",loc:e.location||"",c:sp,priv:e.source==="icloud",
       sub:(e.source==="icloud"?"Privat · iCloud":e.source==="outlook"?"Mail-Kalender":spName(sp)),act:"eventview:"+e.id}); });
   (D.todos||[]).forEach(function(x){ if(x.due&&!x.done) push(x.due,{kind:"todo",label:x.text||"Aufgabe",c:"todo",time:"",sub:"To-Do"+(x.due<t?" · überfällig":""),late:x.due<t,act:"todoview:"+x.id}); });
-  if(F.tkOpenDue) F.tkOpenDue().forEach(function(x){ push(x.due,{kind:"todo",label:x.title,ico:"flag",c:"todo",time:"",sub:"Frist"+(x.project?" · "+x.project:"")+(x.due<t?" · überfällig":""),late:x.due<t,act:"tkopen:"+x.id}); });   // Fristen aus „Aufträge“ (Symbol: Fahne)
+  if(F.tkOpenDue) F.tkOpenDue().forEach(function(x){ push(x.due,{kind:"todo",label:x.title,ico:"flag",c:"todo",time:"",sub:"Frist"+(x.project?" · "+x.project:"")+(x.due<t?" · überfällig":""),late:x.due<t,act:"tkopen:"+x.id}); });   /* Fristen aus „Aufträge“ (Symbol: Fahne) */
   /* fällige Rechnungen (ohne Entwürfe und Stornos) → Rechnungsseite */
   ((D.sev&&D.sev.invoices)||[]).forEach(function(i){ if(i.due&&i.open>0.005&&i.status!==100&&!i.cancelled) push(i.due,{kind:"inv",label:(i.nr||"Entwurf")+" · "+(i.contact||""),c:i.overdue?"invbad":"inv",time:"",sub:(i.overdue?"Überfällig":"Rechnung fällig")+" · offen "+F.eur(i.open),money:true,act:F.actions.fin?"fin:invd:"+i.id:"fincal:"+(i.nr||i.id)}); });
   Object.keys(map).forEach(function(k){ map[k].sort(function(a,b){ return (a.time||"")<(b.time||"")?-1:(a.time||"")>(b.time||"")?1:0; }); });
@@ -246,6 +277,47 @@ function statusLine(){
     parts.push('<button type="button" class="link" data-act="calreload" style="margin-left:auto">'+(CAL.loading?"Lädt …":"Neu laden")+'</button>');
   }
   return '<div class="kst">'+parts.join("")+'</div>';
+}
+
+/* ---------- Kennzahlen + „Braucht dich“ (neues Design 03.12.2026) ----------
+   Nur echte Daten: Einträge von heute (calItems), offene Aufgaben aus „Aufträge“ (F.D.auftraege, ohne Lead-Anfragen wie in heute.js),
+   Lade- und iCloud-Fehler. Jeder Eintrag führt mit einem Klick an die richtige Stelle (tkopen, settings:icloud, calreload, Aufträge). */
+function openTasks(){ var T=(F.D&&F.D.auftraege&&F.D.auftraege.tasks)||[]; return T.filter(function(x){ return x&&x.status!=="erledigt"&&!(F.tkIsLeadInq&&F.tkIsLeadInq(x)); }); }
+function taskProj(x){ var P=(F.D&&F.D.auftraege&&F.D.auftraege.projects)||[], p=P.find(function(y){ return y.id===x.projectId; }); return p&&p.name?p.name:""; }
+function kxData(){
+  var t=today(), open=openTasks();
+  var over=open.filter(function(x){ return isoOk(x.due)&&x.due<t; }).sort(function(a,b){ return a.due<b.due?-1:a.due>b.due?1:0; });
+  var tod=open.filter(function(x){ return x.due===t; });
+  return {t:t,open:open,over:over,tod:tod,list:calItems()[t]||[]};
+}
+function hm(s){ var m=String(s||"").match(/^(\d{1,2}):(\d{2})/); return m?(+m[1])*60+(+m[2]):null; }
+function kpisHtml(todayAct){
+  var d=kxData(), list=d.list, now=new Date(), nm=now.getHours()*60+now.getMinutes();
+  var timed=list.filter(function(e){ return hm(e.time)!=null; });
+  var endOf=function(e){ var en=hm(e.end); return en!=null&&en>hm(e.time)?en:hm(e.time)+60; };
+  var past=timed.filter(function(e){ return endOf(e)<=nm; }).length;
+  var run=timed.find(function(e){ return hm(e.time)<=nm&&endOf(e)>nm; }), next=timed.find(function(e){ return hm(e.time)>nm; });
+  var sub=run?"Läuft gerade · "+run.label:next?"Als Nächstes "+next.time+" · "+next.label:list.length?(timed.length?"Alle Termine vorbei":"Nur ganztägige Einträge"):"Heute frei";
+  var pct=timed.length?Math.round(past/timed.length*100):0;
+  var tile=function(cls,lbl,n,sub2){ return '<button type="button" class="kx-kpi'+(n&&cls?" "+cls:"")+'" data-go="auftraege" title="In „Aufträge“ öffnen"><span>'+lbl+'</span><b>'+n+'</b><i>'+sub2+'</i></button>'; };
+  return '<div class="kx-kpis" role="group" aria-label="Kennzahlen">'+
+    '<button type="button" class="kx-kpi hero" data-act="'+esc(todayAct||"calnav:0")+'" title="Zu heute springen"><span>Heute im Kalender</span><b>'+list.length+'</b><i>'+esc(sub)+'</i>'+(timed.length?'<u role="progressbar" aria-label="Termine heute vorbei" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><s style="width:'+pct+'%"></s></u>':'')+'</button>'+
+    tile("","Aufgaben offen",d.open.length,"in „Aufträge“")+
+    tile("bad","Überfällig",d.over.length,d.over.length?"Frist vorbei":"keine Frist vorbei")+
+    tile("warn","Heute fällig",d.tod.length,d.tod.length?"Frist heute":"heute keine Frist")+
+  '</div>';
+}
+function needsHtml(){
+  var d=kxData(), rows=[], t=d.t;
+  var row=function(tone,icon,title,sub,attr){ return '<button type="button" class="kx-need" '+attr+'><span class="kx-ni '+tone+'">'+F.svg(icon)+'</span><span class="kx-nt"><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></span>'+F.svg("chevR")+'</button>'; };
+  if(CAL.err&&!CAL.ready) rows.push(row("bad","alert","Kalender nicht vollständig geladen",CAL.err+" – erneut versuchen",'data-act="calreload"'));
+  var p=CAL.priv;
+  if(p&&p.configured&&p.error) rows.push(row("warn","cloud",/login_failed/.test(p.error)?"iCloud-Anmeldung fehlgeschlagen":"iCloud-Kalender nicht erreichbar","Private Termine sind eventuell nicht aktuell",F.actions.settings?'data-act="settings:icloud"':'data-act="calreload"'));
+  var tasks=d.over.map(function(x){ var n=-diffDays(x.due,t); return {x:x,tone:"bad",sub:n===1?"Frist gestern":"Frist seit "+n+" Tagen vorbei"}; }).concat(d.tod.map(function(x){ return {x:x,tone:"warn",sub:"Frist heute"}; }));
+  tasks.slice(0,4).forEach(function(o){ var pr=taskProj(o.x); rows.push(row(o.tone,"flag",o.x.title||"Aufgabe",o.sub+(pr?" · "+pr:""),F.actions.tkopen?'data-act="tkopen:'+esc(o.x.id)+'"':'data-go="auftraege"')); });
+  if(tasks.length>4) rows.push(row("glow","todo","Noch "+(tasks.length-4)+(tasks.length-4===1?" weitere Frist":" weitere Fristen"),"Alle in „Aufträge“ ansehen",'data-go="auftraege"'));
+  if(!rows.length) return '<div class="kx-needs"><span class="kx-ok">'+F.svg("checkCircle")+'Nichts offen – alles erledigt</span></div>';
+  return '<div class="kx-needs"><h2 class="kx-h2">Braucht dich</h2><div class="kx-needs-l">'+rows.join("")+'</div></div>';
 }
 
 /* Klick in eine freie Stelle eines Tages: Handy = Tag wählen, Desktop = neuer Termin (wie im klassischen Dashboard) */
@@ -315,7 +387,7 @@ F.action("eventedit",function(id){ var e=findEvent(id); if(e) openEventEdit(e); 
 F.action("eventdel",function(id){ deleteEvent(id); });
 
 /* ---------- Termin: Editor ---------- */
-var EDIT=null; // bearbeiteter Termin (oder null bei neu)
+var EDIT=null; /* bearbeiteter Termin (oder null bei neu) */
 function openEventEdit(ev,date){
   if(ev&&ev.id&&!CAL.ready){ loadCal(true).then(function(){ var x=findEvent(ev.id); if(x) openEventEdit(x); }); return; }
   var isNew=!(ev&&ev.id); EDIT=isNew?null:ev; ev=ev||{};
@@ -508,7 +580,7 @@ F.action("newtodo",function(){ F.actions.tknew&&F.actions.tknew("offen"); });
 F.action("todoedit",function(){ F.go("auftraege"); });
 F.action("todoview",function(){ F.go("auftraege"); });
 F.view({id:"kal",label:"Kalender",short:"Kalender",icon:"kal",order:50,mobile:true,
-  count:function(){ try{ return newEventCount(); }catch(e){ return 0; } },   // nur neue, noch nicht gesehene Termine (früher: alle Termine von heute)
+  count:function(){ try{ return newEventCount(); }catch(e){ return 0; } },   /* nur neue, noch nicht gesehene Termine (früher: alle Termine von heute) */
   render:function(){
     if(isMobile()&&F.kalMobile) return F.kalMobile();
     var t=today();
@@ -536,7 +608,8 @@ function moveEvent(id,patch){
   return postManual(CAL.manualRaw,before).then(function(ok){ if(!ok){ CAL.manualRaw=before; syncD(); F.render(); } return ok; });   /* „base“ = Stand vor der Änderung */
 }
 F.kalApi={moveEvent:moveEvent,findEvent:findEvent,calItems:calItems,allEvents:allEvents,today:today,addDays:addDays,diffDays:diffDays,longDate:longDate,isoOk:isoOk,isMobile:isMobile,openEventEdit:openEventEdit,openDayView:openDayView,
-  todoStats:todoStats,todos:todos,findTodo:findTodo,patchTodo:patchTodo,okJ:okJ,grp:grp,dueMeta:dueMeta,loadCal:loadCal,CAL:CAL,statusLine:statusLine,vCal:vCal,SPARTEN:SPARTEN,spName:spName,delTodo:delTodo,curMonth:curMonth,selDay:selDay};
+  todoStats:todoStats,todos:todos,findTodo:findTodo,patchTodo:patchTodo,okJ:okJ,grp:grp,dueMeta:dueMeta,loadCal:loadCal,CAL:CAL,statusLine:statusLine,vCal:vCal,SPARTEN:SPARTEN,spName:spName,delTodo:delTodo,curMonth:curMonth,selDay:selDay,
+  kpisHtml:kpisHtml,needsHtml:needsHtml,dvItem:dvItem};
 F.kalVTodo=vTodo;
 
 /* ---------- Heute: Hinweis bei iCloud-Problemen (Termine und fällige To-Dos zeigt heute.js selbst) ---------- */

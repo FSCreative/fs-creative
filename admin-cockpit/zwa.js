@@ -17,9 +17,9 @@ F.css('.wa-p{padding:16px 18px;display:grid;gap:10px}.wa-p h2{font-size:19px;mar
   '.wa-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}.wa-bar .muted{flex:1 1 200px;font-size:12.5px}.wa-bar .notice{flex-basis:100%;font-size:13px}'+
   '.wa-ro{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--info-soft);color:var(--info);font-weight:700;font-size:13px}.wa-ro svg,.wa-lk svg{width:15px;height:15px}.wa-lk svg{vertical-align:-2px}'+
   '.wa-app{height:calc(100vh - 250px);height:calc(100dvh - 250px)}.wa-search{position:sticky;top:0;z-index:1;padding:10px;background:var(--panel-solid,var(--panel));border-bottom:1px solid var(--line)}'+
-  '.wa-day{align-self:center;margin:8px 0 2px;padding:2px 10px;border-radius:99px;background:var(--glass-strong,var(--panel));border:1px solid var(--line);font-size:11.5px;color:var(--ink-3)}'+
+  '.wa-day{align-self:center;margin:8px 0 2px;padding:2px 10px;border-radius:99px;background:var(--panel-solid,var(--panel));border:1px solid var(--line);font-size:11.5px;color:var(--ink-3)}'+
   '.ch-m.wa-m{position:relative;white-space:normal}.wa-t{white-space:pre-wrap}.ch-m.wa-m.rx{margin-bottom:14px}'+
-  '.wa-rx{position:absolute;bottom:-13px;right:10px;padding:0 6px;border-radius:99px;background:var(--glass-strong,var(--panel));border:1px solid var(--line);font-size:12.5px;line-height:20px}.ch-m.wa-in{align-self:flex-start;border-bottom-left-radius:5px}.ch-m.wa-in .wa-rx{right:auto;left:10px}'+
+  '.wa-rx{position:absolute;bottom:-13px;right:10px;padding:0 6px;border-radius:99px;background:var(--panel-solid,var(--panel));border:1px solid var(--line);font-size:12.5px;line-height:20px}.ch-m.wa-in{align-self:flex-start;border-bottom-left-radius:5px}.ch-m.wa-in .wa-rx{right:auto;left:10px}'+
   '.wa-img{display:block;padding:0;border:0;background:none;cursor:zoom-in;margin-bottom:4px}.wa-img img{display:block;max-width:min(280px,100%);max-height:320px;border-radius:10px}'+
   '.wa-stk{display:block;width:120px;height:120px;object-fit:contain}.wa-m audio{display:block;width:260px;max-width:100%}.wa-m video{display:block;max-width:min(320px,100%);max-height:360px;border-radius:10px;margin-bottom:4px}'+
   '.wa-doc{display:flex;gap:10px;align-items:center;padding:8px 10px;margin-bottom:4px;border-radius:10px;background:var(--sunk);color:inherit;text-decoration:none}.wa-doc svg{width:22px;height:22px;flex:none}.wa-doc small{display:block;color:var(--ink-3);margin:0}'+
@@ -41,6 +41,9 @@ function initials(c){ var p=String(c.name||"").replace(/[^\p{L}\p{N}\s]/gu,"").t
 function badge(){ var el=document.getElementById("waTogN"), n=(WL&&WL.unread)||0; if(el) el.textContent=n?String(n):""; }
 function accTxt(a){ var e=String(a.event||""); return /REMOVED|OFFBOARD|DISCONNECT|DELETED|INACTIV/.test(e+" "+(a.info||""))?"Die Verbindung wurde in der WhatsApp-App oder von Meta getrennt ("+e+(a.info?", "+a.info:"")+", "+F.ago(a.at)+"). Neu verbinden, falls das nicht gewollt war.":"Meldung von Meta: "+e+(a.info?" – "+a.info:""); }
 function appView(){ return WS&&WS.ok!==false&&(WS.connected||WS.chats>0)&&!SHOWSETUP; }
+
+/* Freundlicher leerer Zustand im neuen Design (Symbol im Kreis + Satz, Klassen aus dem nk-Kit in search.js) */
+function waEmpty(icon,title,text,tone){ return '<div class="nk-empty flat ch-empty2"><i class="'+(tone||"")+'">'+F.svg(icon)+'</i>'+(title?'<b>'+title+'</b>':'')+(text?'<span>'+text+'</span>':'')+'</div>'; }
 
 /* ---------- Laden ---------- */
 function loadStatus(){
@@ -135,7 +138,7 @@ function paintBar(){
 function paintList(){
   var el=document.getElementById("waList"), app=document.getElementById("waApp"); if(!el) return; if(app) app.classList.toggle("sel",!!SEL);
   var cs=WL&&WL.chats; if(!cs){ el.innerHTML='<div class="ch-empty">Lade …</div>'; return; }
-  if(!cs.length){ el.innerHTML='<div class="ch-empty">'+(Q?'Nichts gefunden für „'+esc(Q)+'“.':'Noch keine WhatsApp-Chats.<br>Neue Nachrichten und der Verlauf erscheinen hier, sobald Meta sie schickt.')+'</div>'; return; }
+  if(!cs.length){ el.innerHTML=waEmpty(Q?"search":"whatsapp",Q?'Nichts gefunden für „'+esc(Q)+'“':"Noch keine WhatsApp-Chats",Q?"Anderen Namen, eine Nummer oder ein Wort probieren.":"Neue Nachrichten und der Verlauf erscheinen hier, sobald Meta sie schickt.","glow"); return; }
   var box=document.getElementById("waAside"), y=box?box.scrollTop:0;
   el.innerHTML=cs.map(function(c){ var l=c.last||{};
     return '<button type="button" class="ch-c" data-act="waopen:'+esc(c.id)+'" title="'+esc([c.name,c.number].filter(Boolean).join(" · "))+'"'+(c.id===SEL?' aria-current="true"':'')+'><span class="ch-av" aria-hidden="true">'+esc(initials(c))+'</span><span class="t"><b>'+esc(c.name||c.number)+'</b>'+
@@ -189,7 +192,7 @@ function paintMsgs(stick){
 }
 function paintThread(){
   var th=document.getElementById("waThread"), app=document.getElementById("waApp"); if(!th) return; if(app) app.classList.toggle("sel",!!SEL);
-  if(!SEL){ th.removeAttribute("data-id"); th.innerHTML='<div class="ch-none">Wähle links einen Chat.<br>Antworten schreibst du in der WhatsApp-App am Handy.</div>'; return; }
+  if(!SEL){ th.removeAttribute("data-id"); th.innerHTML='<div class="ch-none">'+waEmpty("whatsapp","Wähle einen Chat","Antworten schreibst du in der WhatsApp-App am Handy.","glow")+'</div>'; return; }
   var c=(TH&&TH.id===SEL&&TH.chat)||((WL&&WL.chats)||[]).find(function(x){ return x.id===SEL; })||{id:SEL,name:"",number:"+"+SEL};
   if(th.getAttribute("data-id")!==SEL){ th.setAttribute("data-id",SEL); STICK=true; th.innerHTML='<div class="ch-hd" id="waHd"></div><div class="ch-msgs" id="waMsgs" role="log" aria-live="polite" aria-label="Nachrichten"></div>'; }
   document.getElementById("waHd").innerHTML=headHtml(c); paintMsgs();
@@ -274,4 +277,19 @@ F.waChat={
   after:function(){ paint(); if(appView()){ loadList(true); if(SEL) loadThread(); } },
   badge:badge
 };
+/* ── Neues Design WhatsApp (03.12.2026): Anleitung als Karten mit Schritt-Kacheln, Leiste als Pillen, Tagesmarken und Reaktionen als Pillen.
+   Liste/Verlauf erben die Karten und Blasen aus zchat.js (.view-chat .ch-…). Glas-Fallbacks entfernt. ── */
+var W='.view-chat ';
+F.css(W+'.wa-p{border:0;border-radius:22px;box-shadow:var(--card-sh);padding:18px 20px;gap:12px}'+W+'.wa-p h2{font-size:20px;font-weight:800;letter-spacing:-.01em}'+W+'.wa-p h3{font-size:17px;font-weight:800;gap:12px}'+
+  W+'.wa-n{width:36px;height:36px;border-radius:12px;background:var(--glow-soft);color:var(--glow);font-size:15px}'+W+'.wa-n.done{background:var(--ok-soft);color:var(--ok)}'+
+  W+'.wa-steps{gap:8px}'+W+'.wa-p code{border:0;border-radius:8px;padding:1px 7px}'+W+'.wa-notes{gap:8px}'+
+  W+'.wa-ok{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;background:var(--ok-soft);font-weight:700}'+W+'.wa-warn{font-weight:700}'+
+  W+'.wa-bar{margin:0 0 12px;gap:8px 10px}'+W+'.wa-ro{height:36px;padding:0 14px;background:var(--glow-soft);color:var(--glow)}'+W+'.wa-bar .muted{font-size:13px}'+
+  W+'.wa-bar .notice{border:0;border-radius:16px;background:var(--warn-soft);color:var(--ink)}'+
+  W+'.wa-search{margin:-8px -8px 8px;padding:10px;border-bottom:1px solid var(--line)}'+W+'.wa-search .f{border-radius:99px}'+
+  W+'.wa-day{border:0;padding:3px 12px;font-weight:700;box-shadow:0 1px 2px rgba(17,20,27,.06)}'+
+  W+'.wa-rx{border:0;box-shadow:0 1px 3px rgba(17,20,27,.12)}'+W+'.ch-m.wa-in{border-bottom-left-radius:6px}'+
+  W+'.wa-img img,'+W+'.wa-m video{border-radius:14px}'+W+'.wa-doc{border-radius:14px}'+W+'.wa-q{border-left-color:var(--glow);border-radius:10px}'+
+  W+'.ch-hd .btn.primary{border-radius:99px}'+
+  '@media(max-width:900px){'+W+'.wa-p{padding:16px}'+W+'.wa-ro{flex:1 1 100%;justify-content:center}}');
 })();

@@ -24,33 +24,23 @@ F.mktPlan=function(){ return PL; };
 F.css(
 /* Planer: eigener Container – die nutzbare Breite hängt von Seitenleiste und rechter Spalte ab, nicht vom Fenster (1440 px ≈ 790 px Inhalt, 1840 px ≈ 1190 px) */
 '.mp{container:mp/inline-size;display:grid;gap:18px;min-width:0}.mp>*{min-width:0}'+
-/* Markenfarbe: auf dunklem Grund (Glas/Dunkel) aufgehellt, damit auch dunkle Marken (Hüttengaudi, VALUERO) sichtbar bleiben */
+/* Markenfarbe: auf dunklem Grund aufgehellt, damit auch dunkle Marken (Hüttengaudi, VALUERO) sichtbar bleiben */
 '.mp [style*="--bc"]{--bcv:var(--bc)}'+
-':root:is([data-theme="glas"],[data-theme="dark"]) .mp [style*="--bc"]{--bcv:color-mix(in oklab,var(--bc),#fff 32%)}'+
-'.st-entwurf{--sc:var(--warn)}.st-geplant{--sc:var(--glow)}.st-laeuft{--sc:var(--info)}.st-gepostet{--sc:var(--ok)}.st-teilweise{--sc:var(--warn)}.st-fehler{--sc:var(--bad)}'+
+':root[data-theme="dark"] .mp [style*="--bc"]{--bcv:color-mix(in oklab,var(--bc),#fff 32%)}'+
+'@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mp [style*="--bc"]{--bcv:color-mix(in oklab,var(--bc),#fff 32%)}}'+
+'.st-entwurf{--sc:var(--warn)}.st-geplant{--sc:var(--glow)}.st-laeuft{--sc:var(--glow)}.st-gepostet{--sc:var(--ok)}.st-teilweise{--sc:var(--warn)}.st-fehler{--sc:var(--bad)}'+
 '.mp-spin{display:inline-flex}.mp-spin svg{animation:mkspin 1s linear infinite}'+
-/* Marken-Chips */
-'.mp-chips{display:flex;gap:6px;flex-wrap:wrap}'+
-'@media (max-width:700px){.mp-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.mp-chips::-webkit-scrollbar{display:none}.mp-chips button{flex:none}}'+
-'.mp-chips button{border:1px solid var(--line);background:var(--panel-2);border-radius:99px;padding:6px 14px;min-height:36px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink-2);cursor:pointer;display:inline-flex;gap:7px;align-items:center;white-space:nowrap}'+
-'.mp-chips button:hover{color:var(--ink);border-color:var(--line-2)}'+
-':root[data-theme="glas"] .mp-chips button{-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}'+
-':root[data-theme="glas"] .mp-chips button:not([aria-pressed="true"]){background:rgba(10,16,26,.56);border-color:rgba(255,255,255,.16)}'+
-'.mp-chips button[aria-pressed="true"]{background:var(--glow-soft);color:var(--glow-ink);border-color:color-mix(in srgb,var(--glow) 40%,transparent)}'+
-'.mp-chips i{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--bcv);box-shadow:0 0 0 1px var(--line-2)}'+
-'.mp-chips .count{margin-left:0}'+
-/* Marken als runde Avatare mit Logo (Wunsch Simon 06.11.2026) */
-'.mp-avs{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}'+
-'@media (max-width:700px){.mp-avs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:4px 16px}.mp-avs::-webkit-scrollbar{display:none}}'+
-'.mp-avs button{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:68px;border:0;background:none;padding:0;font:inherit;font-size:12px;font-weight:600;color:var(--ink-2);cursor:pointer;text-align:center;line-height:1.2}'+
-'.mp-avs .ring{position:relative;width:56px;height:56px;border-radius:50%;padding:3px;box-shadow:0 0 0 2px var(--line-2);transition:box-shadow .15s,transform .15s}'+
-'.mp-avs .ring span.lg{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;overflow:hidden;background:#fff}'+
-'.mp-avs .ring span.lg.dark{background:#0a0a0f}.mp-avs .ring span.lg.all{background:var(--panel-2);color:var(--ink);font-size:13px}'+
-'.mp-avs .ring img{max-width:76%;max-height:76%;object-fit:contain;display:block}'+
-'.mp-avs .ring .count{position:absolute;top:-4px;right:-4px;margin:0}'+
-'.mp-avs button:hover .ring{box-shadow:0 0 0 2px var(--line-2),0 0 0 4px color-mix(in srgb,var(--glow) 25%,transparent)}'+
-'.mp-avs button[aria-pressed="true"]{color:var(--ink)}.mp-avs button[aria-pressed="true"] .ring{box-shadow:0 0 0 2.5px var(--bcv,var(--glow))}'+
-'.mp-avs .nm{max-width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+/* Marken-Filter als Chips mit Logo (neues Design 03.12.2026; vorher runde Avatare, Wunsch Simon 06.11.2026 – Logo bleibt im Chip) */
+'.mp-bchips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}'+
+'@media (max-width:700px){.mp-bchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px}.mp-bchips::-webkit-scrollbar{display:none}}'+
+'.mp-bchips button{flex:none;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 14px 0 5px;border:0;border-radius:99px;background:var(--panel);box-shadow:var(--card-sh);font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,transform .12s}'+
+'.mp-bchips button:hover{color:var(--ink)}.mp-bchips button:active{transform:scale(.97)}'+
+'.mp-bchips button[aria-pressed="true"]{background:var(--ink);color:var(--ground);box-shadow:none}'+
+'.mp-bchips .lg{width:32px;height:32px;flex:none;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#fff;box-shadow:0 0 0 2px var(--bcv,var(--line-2))}'+   /* Logo-Vorschau bewusst auf Weiß bzw. Schwarz */
+'.mp-bchips .lg.dark{background:#0a0a0f}.mp-bchips .lg.all{background:var(--sunk);color:var(--ink);font-size:12px;box-shadow:none}.mp-bchips .lg.all svg{width:17px;height:17px}'+
+'.mp-bchips .lg img{max-width:62px;max-height:22px;width:auto;height:auto;object-fit:contain;display:block}.mp-bchips .lg:not(.all){width:auto;min-width:32px;padding:0 7px;border-radius:99px}'+
+'.mp-bchips b{min-width:20px;height:20px;padding:0 6px;border-radius:99px;display:inline-grid;place-items:center;background:var(--warn-soft);color:var(--warn);font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}'+
+'.mp-bchips button[aria-pressed="true"] b{background:color-mix(in srgb,var(--ground) 22%,transparent);color:inherit}'+
 /* Wochenplan: 7 Tage, Posts als Kärtchen in Markenfarbe (Entwurf = gestrichelt), freie gute Zeiten laut Rhythmus */
 '.mp-cal{position:relative}'+
 '.mp-calh{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:14px 16px 12px 18px}'+
@@ -131,20 +121,18 @@ F.css(
 '.mp-sh .n{font-size:12px;font-weight:700;line-height:20px;padding:0 8px;border-radius:99px;background:var(--sunk);color:var(--ink-2);font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px var(--line)}'+
 '.mp-sh p{margin:0;font-size:12.5px;color:var(--ink-2)}.mp-sh .r{margin-left:auto}'+
 '@container mp (max-width:560px){.mp-sh p{flex-basis:100%;order:3}}'+
-':root[data-theme="glas"] .mp-sh :is(h2,p){text-shadow:0 1px 14px rgba(0,0,0,.45)}'+
-':root[data-theme="glas"] .mp-sh .n{background:rgba(10,16,26,.35)}'+
-/* Post-Karten: eine Glasfläche je Abschnitt, darin Zeilen (schneller als viele einzelne Glaskarten).
+/* Post-Karten: jede Karte eine eigene Fläche (neues Design 03.12.2026).
    Breit: Vorschau | Inhalt | Termin + Plattformen + Knöpfe · mittel: Termin/Knöpfe unter dem Text · Handy: Vorschau neben Titel und Termin */
 '.mp-list{display:grid;padding:0}'+
-'.mp-card{--pw:184px;position:relative;display:grid;grid-template-columns:var(--pw) minmax(0,1fr);grid-template-areas:"prev head" "prev when" "prev body" "prev side";grid-template-rows:auto auto auto 1fr;gap:12px 22px;padding:20px;border-top:1px solid var(--line);min-width:0;scroll-margin:96px 0}'+
-'.mp-card:first-child{border-top:0}.mp-card.slim{--pw:84px;gap:10px 20px;padding:16px 20px}'+
+'.mp-card{--pw:200px;position:relative;display:grid;grid-template-columns:var(--pw) minmax(0,1fr);grid-template-areas:"prev head" "prev when" "prev body" "prev side";grid-template-rows:auto auto auto 1fr;gap:12px 22px;padding:20px;border-top:1px solid var(--line);min-width:0;scroll-margin:96px 0}'+
+'.mp-card:first-child{border-top:0}.mp-card.slim{--pw:96px;gap:10px 20px;padding:16px 20px}'+
 '.mp-card.flash{animation:mpflash 1.9s ease-out}@keyframes mpflash{0%,40%{background:color-mix(in srgb,var(--glow) 16%,transparent)}100%{background:transparent}}'+
 '.mp.alle .mp-card::before{content:"";position:absolute;left:0;top:20px;bottom:20px;width:3px;border-radius:0 3px 3px 0;background:var(--bcv)}'+
 /* Breit: Mitte (Kopf + Text) und rechte Spalte (Termin + Knöpfe) als eigene Spalten – sonst entsteht unter dem Titel eine Lücke, so hoch wie das Kalenderblatt */
 '.mp-mid,.mp-rt{display:contents}'+
-'@container mp (min-width:1000px){.mp-card{--pw:204px;grid-template-columns:var(--pw) minmax(0,1fr) minmax(270px,340px);grid-template-areas:"prev mid rt";grid-template-rows:auto;column-gap:26px}.mp-card.slim{--pw:92px}'+
+'@container mp (min-width:1000px){.mp-card{--pw:228px;grid-template-columns:var(--pw) minmax(0,1fr) minmax(270px,340px);grid-template-areas:"prev mid rt";grid-template-rows:auto;column-gap:26px}.mp-card.slim{--pw:104px}'+
   '.mp-mid,.mp-rt{display:grid;gap:12px;align-content:start;min-width:0}.mp-card .mp-mid>*,.mp-card .mp-rt>*{grid-area:auto}.mp-mid{grid-area:mid}.mp-rt{grid-area:rt;gap:14px;padding-left:24px;border-left:1px solid var(--line);align-self:stretch}.mp-rt .mp-gh{padding:5px 7px}}'+
-'@container mp (max-width:560px){.mp-card{--pw:112px;grid-template-areas:"prev head" "prev when" "body body" "side side";grid-template-rows:auto 1fr auto auto;gap:12px 14px;padding:16px}.mp-card.slim{--pw:72px;padding:14px 16px}.mp-when{align-self:start}.mp.alle .mp-card::before{top:16px;bottom:16px}}'+
+'@container mp (max-width:560px){.mp-card{--pw:132px;grid-template-areas:"prev head" "prev when" "body body" "side side";grid-template-rows:auto 1fr auto auto;gap:12px 14px;padding:16px}.mp-card.slim{--pw:84px;padding:14px 16px}.mp-when{align-self:start}.mp.alle .mp-card::before{top:16px;bottom:16px}}'+
 '.mp-prev{grid-area:prev;position:relative;width:var(--pw);min-width:0;align-self:start}'+
 '.mp-prev img,.mp-prev video{width:100%;display:block;border-radius:14px;background:var(--sunk);cursor:pointer;aspect-ratio:4/5;object-fit:cover}'+
 '.mp-prev>img{box-shadow:0 10px 26px rgba(0,0,0,.2),0 0 0 1px var(--line)}.mp-prev video{aspect-ratio:9/16}'+
@@ -211,7 +199,7 @@ F.css(
 '@container mp (max-width:560px){.mp-time{flex-basis:100%}.mp-main{flex:1 1 100%}.mp-main .btn{flex:1 1 auto}}'+
 '.mp-subs{display:flex;gap:2px;flex-wrap:wrap;margin:-3px -8px 0}'+
 '.mp-gh{display:inline-flex;align-items:center;gap:6px;border:0;background:none;border-radius:9px;padding:5px 8px;min-height:32px;font:inherit;font-size:12.5px;font-weight:600;color:var(--ink-2);cursor:pointer;white-space:nowrap}'+
-'.mp-gh:hover{background:var(--hover,var(--sunk));color:var(--ink)}.mp-gh svg{width:15px;height:15px;flex:none}.mp-gh.bad:hover{color:var(--bad);background:var(--bad-soft)}'+
+'.mp-gh:hover{background:var(--sunk);color:var(--ink)}.mp-gh svg{width:15px;height:15px;flex:none}.mp-gh.bad:hover{color:var(--bad);background:var(--bad-soft)}'+
 '.mp-hint{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-3);margin-top:-4px}.mp-hint svg{width:14px;height:14px;flex:none}'+
 '.mp-res{display:grid;gap:6px;font-size:13px}'+
 '.mp-r{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;padding:7px 10px;border-radius:11px;background:var(--sunk);box-shadow:inset 0 0 0 1px var(--line);min-width:0}'+
@@ -228,7 +216,7 @@ F.css(
 '.mp-empty .ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;background:var(--sunk);color:var(--sc,var(--ink-3));box-shadow:inset 0 0 0 1px var(--line)}.mp-empty .ic svg{width:20px;height:20px}'+
 '.mp-et{flex:1 1 220px;display:grid;gap:2px;min-width:0}.mp-et b{font-size:14.5px}.mp-et span{font-size:13px;color:var(--ink-2)}'+
 '.mp-morebar{display:flex;justify-content:center;padding:12px 16px;border-top:1px solid var(--line)}'+
-'.mp-sk{min-height:120px;background:linear-gradient(100deg,transparent 30%,var(--hover,var(--sunk)) 50%,transparent 70%) var(--glass,var(--panel));background-size:220% 100%;animation:mpsk 1.4s linear infinite}'+
+'.mp-sk{min-height:120px;background:linear-gradient(100deg,transparent 30%,var(--sunk) 50%,transparent 70%) var(--panel);background-size:220% 100%;animation:mpsk 1.4s linear infinite}'+
 '@keyframes mpsk{from{background-position:120% 0}to{background-position:-120% 0}}'+
 '@media (prefers-reduced-motion:reduce){.mp-sk,.mp-gen.busy::after,.mp-spin svg,.mp-card.flash{animation:none}.mp-ev{transition:none}}'+
 /* Große Reel-Vorschau: Handy im Format 9:16 in Bildschirmhöhe, mit Ton und Instagram-Oberfläche (zeigt, was Texte verdecken) */
@@ -259,8 +247,8 @@ F.css(
 '.mpv-msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:700;white-space:nowrap;pointer-events:none;transition:opacity .3s}'+
 '.mpv-msg:empty{opacity:0}'+
 '.mpv-ctl{display:flex;flex-direction:column;gap:10px;align-items:center}'+
-'.mpv-ctl button,.mpv-ctl a{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--glass-line,var(--line));background:var(--glass-strong,var(--panel));color:var(--ink);cursor:pointer;-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);box-shadow:var(--glass-hi,none);transition:transform .15s}'+
-'.mpv-ctl button:hover,.mpv-ctl a:hover{transform:scale(1.07)}.mpv-ctl button[aria-pressed="true"]{color:var(--glow,var(--accent))}.mpv-ctl svg{width:20px;height:20px}'+
+'.mpv-ctl button,.mpv-ctl a{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:0;background:var(--panel);color:var(--ink);cursor:pointer;box-shadow:var(--card-sh);transition:transform .15s}'+
+'.mpv-ctl button:hover,.mpv-ctl a:hover{transform:scale(1.07)}.mpv-ctl button[aria-pressed="true"]{color:var(--glow)}.mpv-ctl svg{width:20px;height:20px}'+
 '.mpv-ctl .x{margin-bottom:auto}.mpv-ctl a{text-decoration:none}.mpv-t{font-size:12px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}'+
 '@media(max-width:640px){.modal:has(.dialog.mpv){padding:0;background:#000;place-items:center}.mpv-wrap{position:relative;display:block}'+
   '.mpv-ph{width:min(100vw,calc(100vh*9/16));border-radius:0;box-shadow:none}@supports(height:100dvh){.mpv-ph{width:min(100vw,calc(100dvh*9/16))}}'+
@@ -295,6 +283,57 @@ F.css(
 '.mp-slide{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:8px}'+
 '.mp-car{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory}'+
 '.mp-car img{height:min(70vh,560px);border-radius:12px;scroll-snap-align:start}'
+);
+
+/* ── Neues Design Planer (Simon 03.12.2026: Druckshop-Konzept für alle Seiten): Kennzahlen-Karten, „Braucht dich“, Beiträge als eigene Karten,
+   Marke + Format als Chips, Status-Pille, „Go“ als Hauptaktion. Nur Darstellung – Aktionen und Daten wie bisher. ── */
+F.css(
+/* Kennzahlen */
+'.mp-kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px}'+
+'.mp-kpi{display:grid;gap:4px;align-content:start;text-align:left;border:0;border-radius:22px;padding:16px 18px;background:var(--panel);box-shadow:var(--card-sh);font:inherit;color:var(--ink);cursor:pointer;min-width:0;transition:transform .12s,box-shadow .15s}'+
+'.mp-kpi[tabindex="-1"]{cursor:default}.mp-kpi:active{transform:scale(.97)}.mp-kpi[tabindex="-1"]:active{transform:none}'+
+'.mp-kpi span{font-size:13px;font-weight:600;color:var(--ink-3)}.mp-kpi b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}.mp-kpi i{font-style:normal;font-size:12.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.mp-kpi .mp-of{font:700 17px var(--f-body);letter-spacing:0;opacity:.8}'+
+'.mp-kpi.warn{background:var(--warn-soft)}.mp-kpi.warn b{color:var(--warn)}'+
+'.mp-kpi.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px color-mix(in srgb,#4f5bd5 32%,transparent)}.mp-kpi.hero span,.mp-kpi.hero i{color:inherit;opacity:.88}'+
+'.mp-kpi.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.mp-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
+'@media (max-width:700px){.mp-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 8px;scroll-padding:16px;scrollbar-width:none}.mp-kpis::-webkit-scrollbar{display:none}.mp-kpi{flex:0 0 62%;scroll-snap-align:start}.mp-kpi.hero{flex-basis:84%}}'+
+/* „Braucht dich“ */
+'.mp-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}'+
+'.mp-needs-l{border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}'+
+'.mp-need{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 16px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .12s}'+
+'.mp-need:first-child{border-top:0}.mp-need:hover{background:var(--sunk)}.mp-need:active{transform:scale(.985)}'+
+'.mp-need>svg:last-child{width:18px;height:18px;color:var(--ink-3);flex:none}'+
+'.mp-need-i{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center}.mp-need-i svg{width:20px;height:20px}'+
+'.mp-need-i.bad{background:var(--bad-soft);color:var(--bad)}.mp-need-i.warn{background:var(--warn-soft);color:var(--warn)}.mp-need-i.glow{background:var(--glow-soft);color:var(--glow)}.mp-need-i.ok{background:var(--ok-soft);color:var(--ok)}'+
+'.mp-need-t{flex:1;min-width:0;display:grid;gap:1px}.mp-need-t b{font-size:15px;font-weight:700}.mp-need-t span{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.mp-needs-ok{justify-self:start;display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.mp-needs-ok svg{width:18px;height:18px}'+
+/* Beiträge als eigene Karten */
+'.mp-list{gap:12px}'+
+'.mp-list>.mp-card{border-top:0;border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);transition:box-shadow .15s}'+
+'.mp-list>.mp-card.flash{animation:mpflash 1.9s ease-out}'+
+'.mp-list>.mp-morebar{border-top:0;padding:4px 0 0}'+
+'.mp.alle .mp-card::before{top:22px;bottom:22px}'+
+'.mp-prev>img,.mp-reel{box-shadow:0 8px 22px rgba(17,20,27,.16);border-radius:16px}.mp-prev img,.mp-prev video{border-radius:16px}'+
+'.mp-st,.mp-fb,.mp-br,.mp-ext{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 10px 3px 8px;font-weight:700;font-size:12px;line-height:18px;white-space:nowrap;box-shadow:none}'+
+'.mp-st{background:color-mix(in srgb,var(--sc) 16%,transparent)}'+
+'.mp-fb,.mp-br{background:var(--sunk);box-shadow:none}.mp-br{color:var(--ink)}'+
+'.mp-ext{background:var(--glow-soft);color:var(--glow-ink)}.mp-ext svg{width:13px;height:13px;flex:none}'+
+'.mp-main .btn.primary{min-height:44px;font-size:15px;padding:0 20px}'+
+'.mp-pf button{border:0;box-shadow:inset 0 0 0 1px var(--line);min-height:34px}.mp-pf button[aria-pressed="true"]{box-shadow:none}.mp-pf button[aria-pressed="false"]{box-shadow:inset 0 0 0 1px var(--line-2)}'+
+'.mp-r{box-shadow:none;border-radius:14px}.mp-r.bad{box-shadow:none}'+
+'.mp-c1{box-shadow:none;background:var(--sunk);border-radius:14px}'+
+'.mp-sh h2{font-weight:800}.mp-sh .n{box-shadow:none}'+
+/* Wochenplan, Neue Posts, leere Zustände */
+'.mp-calt h2{font-size:17px;font-weight:800}'+
+'.mp-nav button{border:0;background:var(--sunk);border-radius:12px;height:36px;min-width:36px}.mp-nav button[aria-pressed="true"]{background:var(--glow-soft)}'+
+'.mp-ev{border-radius:12px}'+
+'.mp-kioff{border:0;border-radius:14px}'+
+'.mp-fmt label{border-style:solid;border-color:transparent;background:var(--sunk);min-height:36px}.mp-fmt label:has(input:checked){border-color:transparent}'+
+'.mp-qk button{border-style:solid;border-color:transparent;background:var(--sunk);min-height:32px;font-weight:600}'+
+'.mp-empty .ic{border-radius:50%;box-shadow:none}'+
+'@media (max-width:900px){.mp-main .btn.primary{min-height:48px}.mp-nav button{height:44px;min-width:44px}}'+
+'@media (prefers-reduced-motion:reduce){.mp-kpi,.mp-need,.mp-bchips button,.mp-list>.mp-card{transition:none}.mp-kpi:active,.mp-need:active,.mp-bchips button:active{transform:none}}'
 );
 
 function api(path,body){ return F.api(path,body?{body:body}:undefined); }
@@ -339,7 +378,7 @@ F.action("mkpick",function(a){ var p=a.split("|"); api("/admin/api/mkt/pick",{id
 var WD=["So","Mo","Di","Mi","Do","Fr","Sa"], WDL=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"], WDK=["so","mo","di","mi","do","fr","sa"], MON=["Jan.","Feb.","März","Apr.","Mai","Juni","Juli","Aug.","Sep.","Okt.","Nov.","Dez."];
 var STC={entwurf:"entwurf",geplant:"geplant","läuft":"laeuft",gepostet:"gepostet",teilweise:"teilweise",fehler:"fehler"};
 var STI={entwurf:"edit",geplant:"clock","läuft":"refresh",gepostet:"checkCircle",teilweise:"alertCircle",fehler:"alertCircle"};
-var STB={entwurf:"Zur Freigabe",geplant:"Geplant","läuft":"Wird gepostet",gepostet:"Gepostet",teilweise:"Teilweise gepostet",fehler:"Fehler"};
+var STB={entwurf:"Entwurf",geplant:"Geplant","läuft":"Wird gepostet",gepostet:"Gepostet",teilweise:"Teilweise gepostet",fehler:"Fehler"};
 var FMI={reel:"mreel",karussell:"mlayers",bild:"mimage"};
 function stIcon(s){ return s==="läuft"?'<span class="mp-spin">'+F.svg("refresh")+'</span>':F.svg(STI[s]||"clock"); }
 function hm(d){ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0"); }
@@ -399,7 +438,7 @@ function postCard(p,slim){
   if(p.status==="entwurf"){ var dis=!ready||!p.platforms.length?' disabled':'';
     main='<button type="button" class="btn primary" data-act="mpgo:'+esc(p.id)+'"'+dis+'>'+F.svg("mgo")+' Go</button><button type="button" class="btn" data-act="mpnow:'+esc(p.id)+'"'+dis+'>'+F.svg("send")+' Jetzt posten</button>';
     hint=!ready?(md.status==="fehler"?"Erst Bild/Video neu erstellen (Nochmal)":"Freigabe, sobald "+(reel?"das Video":"die Bilder")+" fertig "+(reel?"ist":"sind")):!p.platforms.length?"Für „Go“ mindestens eine Plattform wählen":"";
-    subs='<button type="button" class="mp-gh" data-act="mped:'+esc(p.id)+'">'+F.svg("edit")+' Bearbeiten</button>'+(/^(gewinnspiel|extern)/.test(p.source||"")?(/^extern/.test(p.source||"")?'<span class="muted small">von Claude erstellt</span>':''):'<button type="button" class="mp-gh" data-act="mprw:'+esc(p.id)+'">'+F.svg("mspark")+' Neu schreiben</button>')+'<button type="button" class="mp-gh bad" data-act="mpdel:'+esc(p.id)+'">'+F.svg("trash")+' Verwerfen</button>'; }
+    subs='<button type="button" class="mp-gh" data-act="mped:'+esc(p.id)+'">'+F.svg("edit")+' Bearbeiten</button>'+(/^(gewinnspiel|extern)/.test(p.source||"")?'':'<button type="button" class="mp-gh" data-act="mprw:'+esc(p.id)+'">'+F.svg("mspark")+' Neu schreiben</button>')+'<button type="button" class="mp-gh bad" data-act="mpdel:'+esc(p.id)+'">'+F.svg("trash")+' Verwerfen</button>'; }
   else if(p.status==="geplant"){ main='<button type="button" class="btn" data-act="mpstop:'+esc(p.id)+'">'+F.svg("xCircle")+' Stopp</button><button type="button" class="btn" data-act="mpnow:'+esc(p.id)+'">'+F.svg("send")+' Jetzt posten</button>';
     subs='<button type="button" class="mp-gh" data-act="mped:'+esc(p.id)+'">'+F.svg("edit")+' Bearbeiten</button>'; }
   else if(p.status==="läuft") hint="Wird gerade auf "+esc(p.platforms.map(pfLabel).join(", ")||"den Plattformen")+" gepostet …";
@@ -417,7 +456,7 @@ function postCard(p,slim){
   return '<article class="mp-card st-'+(STC[p.status]||"entwurf")+(slim?' slim':'')+'" id="mp-'+esc(p.id)+'" style="--bc:'+esc(bColor(p.brand))+'" aria-labelledby="mpt-'+esc(p.id)+'">'+
     '<div class="mp-prev">'+prev+'</div><div class="mp-mid">'+
     '<div class="mp-head"><div class="mp-badges"><span class="mp-st">'+stIcon(p.status)+esc(STB[p.status]||p.status)+'</span><span class="mp-fb">'+F.svg(FMI[p.format]||"mimage")+esc((FMT[p.format]||p.format)+nImg)+'</span>'+
-      (UI.mkBrand==="alle"?'<span class="mp-br"><i></i>'+esc(brandOf(p.brand).name)+'</span>':'')+(p.pillar?'<span class="mp-pil">'+esc(p.pillar)+'</span>':'')+'</div>'+
+      '<span class="mp-br"><i></i>'+esc(brandOf(p.brand).name)+'</span>'+(/^extern/.test(p.source||"")?'<span class="mp-ext" title="Von Claude extern erstellt">'+F.svg("sparkle")+'von Claude erstellt</span>':'')+(p.pillar?'<span class="mp-pil">'+esc(p.pillar)+'</span>':'')+'</div>'+
       '<h3 class="mp-idea" id="mpt-'+esc(p.id)+'">'+esc(p.idea||"Ohne Titel")+'</h3></div>'+
     '<div class="mp-body">'+(capTxt?'<div class="mp-cap'+(capOpen?' open':'')+'">'+capHtml+'</div>'+
       '<button type="button" class="link small mp-more" data-act="mpcap:'+esc(p.id)+'" aria-expanded="'+capOpen+'"'+(capOpen?'':' hidden')+'>'+(capOpen?'Weniger anzeigen':'Ganzen Text anzeigen')+'</button>':'')+
@@ -484,21 +523,22 @@ function planHtml(){
   if(!PL){ load(); return '<div class="mp" aria-busy="true"><div class="panel mp-sk" style="min-height:200px"></div><div class="panel mp-sk" style="min-height:74px"></div><div class="panel mp-sk" style="min-height:280px"></div></div>'; }
   if(!PL.ok) return '<div class="notice"><span>'+esc(PL.error)+'</span><button type="button" class="btn sm" data-act="mpreload">Erneut versuchen</button></div>';
   var bs=brands(), cur=UI.mkBrand, b=brandOf(cur), alle=cur==="alle";
-  var chips='<div class="mp-avs" role="group" aria-label="Marke">'+[{key:"alle",name:"Alle",colors:{}}].concat(bs).map(function(x){ var n=(PL.posts||[]).filter(function(p){ return (x.key==="alle"||p.brand===x.key)&&p.status==="entwurf"; }).length;
+  /* Marken-Filter als Chips (Logo im Kreis in Markenfarbe, Zähler = Entwürfe zur Freigabe) */
+  var chips='<div class="mp-bchips" role="group" aria-label="Marke">'+[{key:"alle",name:"Alle",colors:{}}].concat(bs).map(function(x){ var n=(PL.posts||[]).filter(function(p){ return (x.key==="alle"||p.brand===x.key)&&p.status==="entwurf"; }).length;
     var lg=x.key==="alle"?'<span class="lg all">'+F.svg("mkt")+'</span>':(x.logo||x.logoUploaded)?'<span class="lg'+(x.logoBg==="dark"?" dark":"")+'"><img src="/admin/api/mkt/logo?key='+encodeURIComponent(x.key)+'&v='+encodeURIComponent(x.logoUploaded?"u":"d")+'" alt="" loading="lazy"></span>':'<span class="lg all">'+esc(String(x.name||"?").slice(0,2))+'</span>';
-    return '<button type="button" data-act="mpbrand:'+esc(x.key)+'" aria-pressed="'+(x.key===cur)+'" title="'+esc(x.name)+(n?" – "+n+" zur Freigabe":"")+'"'+(x.colors&&x.colors.primary?' style="--bcv:'+esc(x.colors.primary)+'"':'')+'><span class="ring">'+lg+(n?'<span class="count">'+n+'</span>':'')+'</span><span class="nm">'+esc(x.name)+'</span></button>'; }).join("")+'</div>';
+    return '<button type="button" data-act="mpbrand:'+esc(x.key)+'" aria-pressed="'+(x.key===cur)+'" title="'+esc(x.name)+(n?" – "+n+" zur Freigabe":"")+'"'+(x.colors&&x.colors.primary?' style="--bc:'+esc(x.colors.primary)+'"':'')+'>'+lg+'<span>'+esc(x.name)+'</span>'+(n?'<b title="'+n+' zur Freigabe">'+n+'</b>':'')+'</button>'; }).join("")+'</div>';
   var mine=(PL.posts||[]).filter(function(p){ return alle||p.brand===cur; });
   var drafts=mine.filter(function(p){ return p.status==="entwurf"; }).sort(byTime), planned=mine.filter(function(p){ return p.status==="geplant"||p.status==="läuft"; }).sort(byTime);
   var byPosted=function(a,b){ return String(b.postedAt||b.scheduledAt).localeCompare(String(a.postedAt||a.scheduledAt)); };
   var errs=mine.filter(function(p){ return p.status==="fehler"||p.status==="teilweise"; }).sort(byPosted), done=mine.filter(function(p){ return p.status==="gepostet"; }).sort(byPosted).slice(0,30);
   var wk=Date.now()-7*864e5, doneWeek=done.filter(function(p){ return Date.parse(p.postedAt||p.scheduledAt)>wk; }).length;
-  var stats=[["fehler","mps-err",errs.length,"Fehler"],["entwurf","mps-frei",drafts.length,"zur Freigabe"],["geplant","mps-plan",planned.length,"geplant"],["gepostet","mps-done",doneWeek,"gepostet"]];
+  /* Zähler (Fehler, zur Freigabe, geplant, gepostet) stehen seit dem neuen Design als Kennzahlen-Karten oben, nicht mehr im Wochenplan-Kopf */
   var sec=function(id,cls,t,sub,list,right,empty,slim,more){ return '<section class="mp-sec st-'+cls+'" id="'+id+'" aria-labelledby="'+id+'-h"><div class="mp-sh"><h2 id="'+id+'-h"><i aria-hidden="true"></i>'+t+'</h2>'+(list.length?'<span class="n">'+list.length+'</span>':'')+(sub&&list.length?'<p>'+sub+'</p>':'')+(right?'<span class="r">'+right+'</span>':'')+'</div>'+
-    (list.length?'<div class="panel mp-list">'+list.map(function(p){ return postCard(p,slim); }).join("")+(more||'')+'</div>':empty)+'</section>'; };
+    (list.length?'<div class="mp-list">'+list.map(function(p){ return postCard(p,slim); }).join("")+(more||'')+'</div>':empty)+'</section>'; };
   var allGo=drafts.filter(function(p){ return (p.media.status==="fertig"||p.media.status==="vorschau")&&p.platforms.length; }).length;
   var DONE_N=6, doneShow=UI.mpDoneAll?done:done.slice(0,DONE_N);
   // Fehler zuerst: selten, aber dringend – sonst stehen sie unter vielen Entwürfen
-  return '<div class="mp'+(alle?' alle':'')+'">'+chips+weekHtml(mine,cur,stats)+(alle?'':genHtml(cur,b,drafts.length))+
+  return '<div class="mp'+(alle?' alle':'')+'">'+chips+kpiHtml(mine,drafts,planned,done,doneWeek,cur)+'<div id="mpNeeds">'+needsHtml()+'</div>'+(alle?'':genHtml(cur,b,drafts.length))+weekHtml(mine,cur,[])+
     (errs.length?sec("mps-err","fehler","Fehler beim Posten","Nicht auf allen Plattformen gepostet – nochmal versuchen oder entfernen",errs,"","",true):'')+
     sec("mps-frei","entwurf","Zur Freigabe","Prüfen, Zeit und Plattformen anpassen, dann „Go“",drafts,allGo>1?'<button type="button" class="btn primary sm" data-act="mpgoall">'+F.svg("mgo")+' Alle '+allGo+' freigeben</button>':'',
       alle?emptyBox("edit","Keine Entwürfe","Wähle oben eine Marke – dort schreibt die KI über „Generieren“ neue Posts."):emptyBox("checkCircle","Keine Entwürfe für "+esc(b.name),"Alles freigegeben. Neue Posts, Reels und Karussells schreibt die KI – oben bei „Neue Posts“ auf „Generieren“."),false)+
@@ -506,6 +546,45 @@ function planHtml(){
     (done.length?sec("mps-done","gepostet","Veröffentlicht",esc(statsNeed(done)),doneShow,(viewSum(done)!=null?'<span class="mp-vsum" title="Aufrufe aller hier gezeigten Beiträge, alle Plattformen">'+F.svg("eye")+'<b>'+nfmt(viewSum(done))+'</b> Aufrufe</span>':'')+'<button type="button" class="btn sm" data-act="mpstatsall">'+F.svg("refresh")+' Zahlen holen</button>',"",true,done.length>DONE_N?'<div class="mp-morebar"><button type="button" class="btn sm" data-act="mpdone">'+(UI.mpDoneAll?'Weniger anzeigen':'Alle '+done.length+' anzeigen')+'</button></div>':''):'')+
     '</div>';
 }
+/* Kennzahlen-Karten (neues Design 03.12.2026): Haupt-Kachel „Diese Woche“ mit Rhythmus-Balken, dann Zur Freigabe, Geplant, Aufrufe bzw. Gepostet */
+function kpiHtml(mine,drafts,planned,done,doneWeek,cur){
+  var s=weekStart(0), e=new Date(s); e.setDate(s.getDate()+7);
+  var inWk=mine.filter(function(p){ var t=Date.parse(postDate(p)); return t>=+s&&t<+e&&["geplant","läuft","gepostet","teilweise"].indexOf(p.status)>-1; });
+  var nPost=inWk.filter(function(p){ return p.status==="gepostet"||p.status==="teilweise"; }).length, nPlan=inWk.length-nPost;
+  var nDraftWk=mine.filter(function(p){ var t=Date.parse(postDate(p)); return p.status==="entwurf"&&t>=+s&&t<+e; }).length;
+  var per=0; if(cur==="alle") brands().forEach(function(x){ var pl=PL.plans&&PL.plans[x.key]; if(pl) per+=+pl.perWeek||0; }); else per=+((PL.plans&&PL.plans[cur]||{}).perWeek)||0;
+  var rel=per?Math.min(100,Math.round(inWk.length/per*100)):0;
+  var ready=drafts.filter(function(p){ return (p.media.status==="fertig"||p.media.status==="vorschau")&&p.platforms.length; }).length;
+  var nx=planned.filter(function(p){ return p.status==="geplant"&&p.scheduledAt; })[0], nxd=nx&&new Date(nx.scheduledAt);
+  var vs=viewSum(done);
+  var k=function(act,lbl,val,sub,cls){ return '<button type="button" class="mp-kpi'+(cls?" "+cls:"")+'"'+(act?' data-act="'+act+'"':' tabindex="-1"')+'><span>'+lbl+'</span><b>'+val+'</b><i>'+sub+'</i></button>'; };
+  return '<div class="mp-kpis">'+
+    '<button type="button" class="mp-kpi hero" data-act="mpweek:0"><span>Diese Woche'+(cur==="alle"?' · alle Marken':'')+'</span><b>'+inWk.length+(per?' <span class="mp-of">von '+per+'</span>':'')+'</b>'+
+      '<i>'+nPost+' gepostet · '+nPlan+' geplant'+(nDraftWk?' · '+nDraftWk+(nDraftWk===1?' Entwurf':' Entwürfe'):'')+'</i>'+(per?'<u aria-hidden="true"><s style="width:'+rel+'%"></s></u><i>'+rel+' % vom Rhythmus</i>':'')+'</button>'+
+    k(drafts.length?"mpjump:mps-frei":"","Zur Freigabe",String(drafts.length),drafts.length?(ready?ready+" bereit für „Go“":"Bilder/Videos entstehen noch"):"alles freigegeben",drafts.length?"warn":"")+
+    k(planned.length?"mpjump:mps-plan":"","Geplant",String(planned.length),nxd?"nächster "+WD[nxd.getDay()]+" "+hm(nxd)+" Uhr":"nichts geplant")+
+    (vs!=null?k(done.length?"mpjump:mps-done":"","Aufrufe",nfmt(vs),"veröffentlichte Beiträge"):k(done.length?"mpjump:mps-done":"","Gepostet",String(doneWeek),"in den letzten 7 Tagen"))+'</div>'; }
+/* „Braucht dich“: nur echte offene Punkte – Fehler beim Posten, fehlgeschlagene Bilder/Videos, Entwürfe zur Freigabe, ungelesene Kommentare/Nachrichten,
+   abgelaufene Konten, fehlgeschlagene Gewinnspiel-Videos. Jeder Eintrag springt zur richtigen Stelle. */
+function needsHtml(){
+  if(!PL||!PL.ok) return "";
+  var cur=UI.mkBrand, alle=cur==="alle", mine=(PL.posts||[]).filter(function(p){ return alle||p.brand===cur; }), it=[];
+  var add=function(tone,ic,t,sub,act){ it.push('<button type="button" class="mp-need" data-act="'+esc(act)+'"><span class="mp-need-i '+tone+'">'+F.svg(ic)+'</span><span class="mp-need-t"><b>'+t+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
+  var bn=function(p){ return alle?' · '+esc(brandOf(p.brand).name):''; };
+  mine.filter(function(p){ return p.status==="fehler"||p.status==="teilweise"; }).slice(0,3).forEach(function(p){ add("bad","alertCircle",p.status==="fehler"?"Fehler beim Posten":"Nicht überall gepostet",esc(p.idea||"Ohne Titel")+bn(p),"mpjump:"+p.id); });
+  mine.filter(function(p){ return (p.status==="entwurf"||p.status==="geplant")&&p.media&&p.media.status==="fehler"; }).slice(0,2).forEach(function(p){ add("bad","alertCircle",(p.format==="reel"?"Video":"Bilder")+" fehlgeschlagen",esc(p.idea||"Ohne Titel")+bn(p)+" · „Nochmal“ erstellt neu","mpjump:"+p.id); });
+  var dr=mine.filter(function(p){ return p.status==="entwurf"; }), rd=dr.filter(function(p){ return (p.media.status==="fertig"||p.media.status==="vorschau")&&p.platforms.length; }).length;
+  if(dr.length) add("warn","edit",dr.length+(dr.length===1?" Entwurf":" Entwürfe")+" zur Freigabe",rd?rd+" bereit – prüfen und mit „Go“ freigeben":"prüfen, Plattformen wählen und freigeben","mpjump:mps-frei");
+  var un=F.mktInboxUnread?F.mktInboxUnread(cur):0;
+  if(un) add("glow","inbox",un+(un===1?" neuer Kommentar bzw. neue Nachricht":" neue Kommentare und Nachrichten"),"im Posteingang lesen und beantworten","mktab:posteingang");
+  var ex=(PL.channels||[]).filter(function(c){ return (alle||c.brand===cur)&&c.status&&c.status!=="ok"&&c.status!=="getrennt"; });
+  if(ex.length) add("warn","plug",ex.length+(ex.length===1?" Konto":" Konten")+" neu verbinden",ex.slice(0,3).map(function(c){ return esc(brandOf(c.brand).name)+" "+esc(pfLabel(c.platform)); }).join(", ")+" · Anmeldung abgelaufen","mktab:kanaele");
+  var S=F.mktState&&F.mktState(), gv=(S&&S.draws||[]).filter(function(d){ return d.video&&d.video.status==="fehler"&&(alle||!d.brand||d.brand===cur); });
+  if(gv.length) add("bad","alertCircle","Gewinnspiel-Video fehlgeschlagen",esc(gv[0].brandName||"")+(gv.length>1?" und "+(gv.length-1)+" weitere":"")+" · neu erzeugen","mktab:gewinnspiel");
+  if(!it.length) return '<div class="mp-needs-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  return '<section class="mp-needs" aria-label="Braucht dich"><h2 class="mp-h2">Braucht dich</h2><div class="mp-needs-l">'+it.join("")+'</div></section>'; }
+/* Ungelesene im Posteingang kommen nach – dann nur den Block neu zeichnen (kein Neuaufbau der Seite) */
+F.mktPlanNeedsPaint=function(){ var el=document.getElementById("mpNeeds"); if(el&&F.current==="mkt") el.innerHTML=needsHtml(); };
 function byTime(a,b){ return String(a.scheduledAt||"").localeCompare(String(b.scheduledAt||"")); }
 function upd(post){ PL.posts=PL.posts.map(function(p){ return p.id===post.id?post:p; }); }
 function postOp(id,op,extra,msg){ return api("/admin/api/mkt/post",Object.assign({id:id,op:op},extra||{})).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return null; } if(j.post) upd(j.post); else if(op==="delete") PL.posts=PL.posts.filter(function(p){ return p.id!==id; }); if(msg) F.toast(msg); F.render(); schedulePoll(); return j; }); }

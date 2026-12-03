@@ -1,7 +1,9 @@
-/* Ansicht „Heute“ im Alpenglas-Look (Wunsch Simon 27.10.2026): große Uhr mit Datum und Wetter, „Für dich, jetzt“ (die wichtigsten Einträge
-   aller Module als Karten, darunter „Alles, was ansteht“), rechts Termine, Geld-Ring, Druck live und Meine Aufgaben; darunter Posteingang,
-   Plattformen, Aufträge und Monatseinkommen.
-   Handy: eine Spalte – Uhr, Frage an die KI, Schnellaktionen, Termine, Geld, Druck, Für dich, Aufgaben, Post, Plattformen, Einkommen. */
+/* Ansicht „Heute“ im neuen Cockpit-Design (Simon 03.12.2026, wie der Druckshop): Gruß + Datum als Seitenkopf (F.head), darunter eine
+   kompakte Leiste mit Uhr, Wetter und 4-Tage-Vorschau; „Braucht dich“ (die offenen Einträge aller Module, F.feedItems), Kennzahlen als
+   Karten (Haupt-Kachel Indigo = Umsatz im Monat, am Handy wischbar), „Überblick“ (Websites, Fotobox, kochdu, Druckshop),
+   Schnellaktionen als Kachel-Reihe und die übrigen Abschnitte (Termine, Druck, Aufgaben, Post, Plattformen, Aufträge, Einkommen) als Karten.
+   Desktop: links Braucht dich/Kennzahlen/Überblick/Post/Plattformen/Aufträge/Einkommen, rechts Schnellaktionen/Termine/Druck/Aufgaben.
+   Handy: eine Spalte – Leiste, Braucht dich, Kennzahlen, Schnellaktionen, Termine, Druck, Überblick, Aufgaben, Post, Plattformen, Einkommen. */
 (function(){
 "use strict";
 var F=window.FSC, esc=F.esc, eur=F.eur, eur0=F.eur0, de=F.de, deShort=F.deShort;
@@ -93,8 +95,13 @@ function byDateDesc(a,b){ return String(b.date||"").localeCompare(String(a.date|
 function safe(fn){ try{ return fn()||""; }catch(e){ console.error(e); return ""; } }
 function dayShort(iso){ var t=F.D.today; if(iso===t) return "Heute"; var d1=new Date(t+"T12:00:00"); d1.setDate(d1.getDate()+1); if(iso===F.ymd(d1)) return "Morgen";
   return new Date(iso+"T12:00:00").toLocaleDateString("de-AT",{weekday:"short",day:"numeric",month:"numeric"}); }
-function hdr(title,right){ return '<div class="ag-h"><h2>'+esc(title)+'</h2>'+(right||'')+'</div>'; }
-function lnk(label,attr){ return '<button type="button" class="link ag-lk" '+attr+'>'+esc(label)+F.svg("chevR")+'</button>'; }
+function hdr(title,right){ return '<div class="hx-h"><h2>'+esc(title)+'</h2>'+(right||'')+'</div>'; }
+function lnk(label,attr){ return '<button type="button" class="link hx-lk" '+attr+'>'+esc(label)+F.svg("chevR")+'</button>'; }
+/* Symbol mit Ersatz, falls ein Modul einen unbekannten Namen liefert */
+function ic(k,fb){ return F.svg(Object.prototype.hasOwnProperty.call(F.icons,k)?k:(fb||"alertCircle")); }
+/* Farbton der Symbol-Kachel aus dem Schweregrad (info → glow) */
+var TONE={bad:"bad",warn:"warn",glow:"glow",info:"glow",ok:"ok"};
+function tone(s){ return TONE[s]||"glow"; }
 /* Reihenfolge wie F.feedItems (Rang), bei gleichem Rang zuerst Kritisches */
 var SEVO={bad:0,warn:1,glow:2,info:3,ok:4};
 function sevo(x){ var v=SEVO[x.sev]; return v==null?5:v; }
@@ -105,45 +112,47 @@ function initials(name){ var s=String(name||"").replace(/["'„“”()<>]/g," "
   var a=w.length>1?w[0].charAt(0)+w[1].charAt(0):(w[0]||"?").slice(0,2); return a.toUpperCase(); }
 function avc(name){ var s=String(name||""), h=0; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return "c"+(Math.abs(h)%6); }
 
-/* ---------- Kopf: Uhr, Datum, Wetter, Begrüßung ---------- */
+/* ---------- Kopf: Gruß + Datum (F.head), darunter kompakte Leiste mit Uhr, Wetter, Vorschau und Hinweis-Chips ---------- */
 /* Die Uhr bleibt im HTML leer und wird nur vom eigenen Takt befüllt – so baut die Uhr die Seite nie neu auf */
 function wxLine(){ var w=F.D.weather; if(!w||w.temp==null||!isFinite(+w.temp)) return "";
   var parts=[w.place||"",Math.round(+w.temp)+"°",w.text||""];
   if(w.min!=null&&w.max!=null&&isFinite(+w.min)&&isFinite(+w.max)) parts.push(Math.round(+w.min)+"° bis "+Math.round(+w.max)+"°");
   if(w.snowLine!=null&&isFinite(+w.snowLine)&&+w.snowLine>0) parts.push("Schneefallgrenze "+Math.round(+w.snowLine).toLocaleString("de-AT")+" m");
   var txt=parts.filter(Boolean).join(" · ");
-  return '<p class="ag-wx" title="'+esc(txt)+'">'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,w.icon)?w.icon:"cloud")+'<span>'+esc(txt)+'</span></p>'; }
+  return '<span class="hx-wx" title="'+esc(txt)+'">'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,w.icon)?w.icon:"cloud")+'<span>'+esc(txt)+'</span></span>'; }
 /* Vorschau heute + 3 Tage (Wunsch Simon 31.10.2026): Symbol, Höchst/Tiefst, Regenrisiko ab 30 % */
 function wxDays(){ var ds=(F.D.weather&&F.D.weather.days)||[]; if(ds.length<2) return "";
-  return '<div class="ag-fc4" role="list" aria-label="Wetter der nächsten Tage">'+ds.slice(0,4).map(function(d,i){
+  return '<div class="hx-fc" role="list" aria-label="Wetter der nächsten Tage">'+ds.slice(0,4).map(function(d,i){
     var dt=new Date(d.date+"T12:00:00"), lbl=i===0||d.date===F.D.today?"Heute":dt.toLocaleDateString("de-AT",{weekday:"short"}).replace(/\.$/,""), ok=d.max!=null&&d.min!=null, rain=d.pop!=null&&d.pop>=30;
     var t=dt.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+": "+(d.text||"")+(ok?", "+d.min+"° bis "+d.max+"°":"")+(d.pop!=null?", Niederschlag "+d.pop+" %":"");
-    return '<span class="ag-fd" role="listitem" title="'+esc(t)+'"><b>'+esc(lbl)+'</b>'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,d.icon)?d.icon:"cloud")+
-      (ok?'<span>'+d.max+'°<i>/'+d.min+'°</i></span>':'')+(rain?'<i class="ag-pop">'+d.pop+' %</i>':'')+'</span>'; }).join("")+'</div>'; }
+    return '<span class="hx-fd" role="listitem" title="'+esc(t)+'"><b>'+esc(lbl)+'</b>'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,d.icon)?d.icon:"cloud")+
+      (ok?'<span>'+d.max+'°<i>/'+d.min+'°</i></span>':'')+(rain?'<i class="hx-pop">'+d.pop+' %</i>':'')+'</span>'; }).join("")+'</div>'; }
 function chips(){ var out="", nl=F.newLeads().length, cust=(F.D.sites||[]).filter(function(s){ return !s.own&&s.active; }), bad=cust.filter(F.siteBad).length;
-  if(nl) out+=' · <button type="button" class="ag-chip glow" data-go="kunden">'+nl+(nl===1?" neue Anfrage":" neue Anfragen")+'</button>';
-  if(bad) out+=' · <button type="button" class="ag-chip bad" data-go="web">'+bad+(bad===1?" Website mit Problem":" Websites mit Problem")+'</button>';
+  if(nl) out+='<button type="button" class="hx-chip glow" data-go="kunden">'+nl+(nl===1?" neue Anfrage":" neue Anfragen")+'</button>';
+  if(bad) out+='<button type="button" class="hx-chip bad" data-go="web">'+bad+(bad===1?" Website mit Problem":" Websites mit Problem")+'</button>';
   return out; }
-function heroHtml(f){ var dl=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"});
-  return '<div class="ag-hero"><time class="ag-clock" id="agClock"></time><p class="ag-date">'+esc(dl)+'</p>'+safe(wxLine)+safe(wxDays)+
-    '<p class="ag-greet">'+esc(greet())+', Simon · '+esc(openTxt(f.length))+chips()+'</p>'+(isMob()?'':quickDesk())+'</div>'; }
-/* Schnellaktionen (gleich wie „+ Neu“ oben, plus Beleg); .glass = Unschärfe aus der Shell, damit die Schrift über hellem Schnee lesbar bleibt */
+function headHtml(f){ var dl=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"});
+  return F.head(esc(greet())+", Simon",esc(dl)+" · "+esc(openTxt(f.length))); }
+function topHtml(){ var ch=safe(chips);
+  /* Simon 03.12.2026: „Die Stadt aber lassen bitte“ – die gezeichnete Montafon-Landschaft mit Dorf (zwetter.js hängt sich an .ag-hero) liegt hinter dieser Karte */
+  return '<div class="hx-strip ag-hero"><div class="hx-now ag-greet"><time class="hx-clock ag-clock" id="agClock"></time>'+safe(wxLine)+'</div>'+safe(wxDays).replace('class="hx-fc"','class="hx-fc ag-fc4"')+(ch?'<div class="hx-chips">'+ch+'</div>':'')+'</div>'; }
+/* Schnellaktionen (gleich wie „+ Neu“ oben, plus Beleg) als Kachel-Reihe: Symbol-Kachel + Text */
 function scanIn(cap){ return '<input type="file" class="fsd-scan" accept="image/*,application/pdf"'+(cap?' capture="environment"':'')+' multiple hidden>'; }
-function quickDesk(){ return '<div class="ag-qa"><button type="button" class="ag-q glass" data-act="compose">'+F.mxIc("mail")+'Neue Mail</button><button type="button" class="ag-q glass" data-act="newevent:">'+F.mxIc("cal")+'Termin</button>'+
-  '<button type="button" class="ag-q glass" data-act="newinvoice">'+F.mxIc("inv")+'Rechnung</button><label class="ag-q glass" role="button" tabindex="0">'+F.mxIc("cam")+'Beleg hochladen'+scanIn(false)+'</label></div>'; }
-function quickMob(){ return '<div class="panel ag-quick"><button type="button" data-act="compose">'+F.mxIc("mail")+'<span>Neue Mail</span></button><button type="button" data-act="newevent:">'+F.mxIc("cal")+'<span>Termin</span></button>'+
-  '<button type="button" data-act="newinvoice">'+F.mxIc("inv")+'<span>Rechnung</span></button><label class="ag-qs" role="button" tabindex="0">'+F.mxIc("cam")+'<span>Beleg scannen</span>'+scanIn(true)+'</label></div>'; }
-F.listen("keydown","label.ag-q,label.ag-qs",function(el,e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); var i=el.querySelector("input"); if(i) i.click(); } });
-/* kleiner Hinweis, wenn Verbindungen gestört sind (Daten aus /admin/api/cockpit → connections) */
+var QA=[["compose","mail","Neue Mail","glow"],["newevent:","cal","Termin","ok"],["newinvoice","inv","Rechnung","warn"]];
+function quickHtml(mob){ return '<section class="hx-quick" aria-label="Schnellaktionen">'+QA.map(function(q){ return '<button type="button" class="hx-q" data-act="'+q[0]+'"><span class="hx-qi '+q[3]+'">'+F.mxIc(q[1])+'</span><span>'+q[2]+'</span></button>'; }).join("")+
+  '<label class="hx-q" role="button" tabindex="0"><span class="hx-qi glow">'+F.mxIc("cam")+'</span><span>'+(mob?"Beleg scannen":"Beleg hochladen")+'</span>'+scanIn(mob)+'</label></section>'; }
+F.listen("keydown","label.hx-q,label.ag-q,label.ag-qs",function(el,e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); var i=el.querySelector("input"); if(i) i.click(); } });
+/* Hinweis, wenn Verbindungen gestört sind (Daten aus /admin/api/cockpit → connections) – erster Eintrag in „Braucht dich“ */
 function connNote(){ var c=F.D.connections; if(!c||!(+c.error>0)) return "";
   var p=(c.problems||[]).filter(function(x){ return x&&x.state==="error"; }).map(function(x){ return x.label; }).filter(Boolean), n=+c.error;
-  return '<button type="button" class="ag-conn glass" data-act="'+(F.actions.conn?"conn":"settings")+'">'+F.svg("plug")+'<span><b>'+n+(n===1?" Verbindung gestört":" Verbindungen gestört")+'</b><small>'+esc(p.slice(0,3).join(", ")||"Details ansehen")+'</small></span>'+F.svg("chevR")+'</button>'; }
+  return '<button type="button" class="hx-need hx-conn" data-act="'+(F.actions.conn?"conn":"settings")+'"><span class="hx-ni bad">'+F.svg("plug")+'</span><span class="hx-nb"><span class="t">'+n+(n===1?" Verbindung gestört":" Verbindungen gestört")+'</span><span class="d">'+esc(p.slice(0,3).join(", ")||"Details ansehen")+'</span></span>'+F.svg("chevR")+'</button>'; }
 
-/* ---------- Für dich, jetzt (Wunsch Simon 29.10.2026): drei Kacheln – Websites online, nächste Blitzdings-Buchung, kochdu-Provisionen
-   vom Vortag (montags Freitag bis Sonntag); alles, was ansteht, darunter zum Aufklappen ---------- */
+/* ---------- Überblick (früher „Für dich, jetzt“, Wunsch Simon 29.10.2026): Kacheln – Websites online, nächste Blitzdings-Buchung,
+   kochdu-Provisionen vom Vortag (montags Freitag bis Sonntag), Druckshop-Marge ---------- */
 function snoozeBtn(x){ return '<button type="button" class="btn icon" data-snooze="'+esc(x.id)+'" title="Bis morgen ausblenden" aria-label="Bis morgen ausblenden">'+F.svg("close")+'</button>'; }
-function tileHtml(o){ return '<button type="button" class="ag-tile'+(o.cls?" "+o.cls:"")+'" data-act="'+esc(o.act)+'"><span class="ag-tk"><span class="ico">'+F.svg(o.icon)+'</span><span class="ag-tl">'+esc(o.k)+'</span>'+(o.tag?'<span class="tag '+esc(o.tag[0])+'">'+esc(o.tag[1])+'</span>':'')+'</span>'+
-  '<b class="ag-tv">'+esc(o.v)+'</b><span class="ag-td" title="'+esc(o.d)+'">'+esc(o.d)+'</span></button>'; }
+function tileHtml(o){ var tn=o.cls==="bad"?"bad":o.cls==="ok"?"ok":"glow";
+  return '<button type="button" class="hx-tile'+(o.cls?" "+o.cls:"")+'" data-act="'+esc(o.act)+'"><span class="hx-tt"><span class="hx-ti '+tn+'">'+ic(o.icon,"sparkle")+'</span><span class="hx-tk">'+esc(o.k)+'</span>'+(o.tag?'<span class="tag '+esc(o.tag[0])+'">'+esc(o.tag[1])+'</span>':'')+'</span>'+
+  '<b class="hx-tv">'+esc(o.v)+'</b><span class="hx-td" title="'+esc(o.d)+'">'+esc(o.d)+'</span></button>'; }
 function dShort(iso){ return new Date(iso+"T12:00:00").toLocaleDateString("de-AT",{weekday:"short",day:"numeric",month:"short"}); }
 function siteTile(){
   var all=(F.D.sites||[]).filter(function(s){ return !s.hidden; }), mon=all.filter(function(s){ return s.up!=null; }), bad=all.filter(F.siteBad);
@@ -161,26 +170,33 @@ function blitzTile(){
     v:dShort(d)+(n.customerName?" · "+n.customerName:""),d:[pk,n.eventLocation||n.location].filter(Boolean).join(" · ")||"Blitzdings-Buchung"}); }
 function druckTile(){
   var M=F.prMargin?F.prMargin():null;
-  if(!M) return tileHtml({k:"Druckshop-Marge",icon:"print",v:"Lade …",d:"Bestellungen im Druckshop",act:"go:print"});
+  if(!M) return tileHtml({k:"Druckshop-Marge",icon:"printer",v:"Lade …",d:"Bestellungen im Druckshop",act:"go:print"});
   var m=M.m||{}, y=M.y||{}, mon=new Date(F.D.today+"T12:00:00").toLocaleDateString("de-AT",{month:"long"});
   /* Durchsicht 19.11.2026: kurzer Titel (wurde abgeschnitten), klar „Marge“ beim Betrag, ohne verwirrenden Jahreswert */
-  return tileHtml({k:"Druckshop",icon:"print",tag:["grey",mon],act:"go:print",v:eur(m.margin||0),
+  return tileHtml({k:"Druckshop",icon:"printer",tag:["grey",mon],act:"go:print",v:eur(m.margin||0),
     d:"Marge · "+(m.n||0)+((m.n||0)===1?" Bestellung":" Bestellungen")+" · "+eur(m.net||0)+" Umsatz netto"}); }
 function kochduTile(){
   var kd=F.D.kochduDay; if(!kd) return tileHtml({k:"kochdu-Provision",icon:"euro",v:"Nicht verbunden",d:"kochdu-Statistik fehlt",act:"pltab:kochdu"});
   var when=kd.weekend?"Fr–So, "+de(kd.from).slice(0,6)+"–"+de(kd.to).slice(0,6):"gestern, "+dShort(kd.to);
   if(!kd.ready) return tileHtml({k:"kochdu-Provision",icon:"euro",v:"Ab "+dShort(kd.since),d:"Der Tagesstand wird jede Nacht gemerkt – dann siehst du hier "+(kd.weekend?"Fr–So":"den Vortag"),act:"pltab:kochdu"});
   return tileHtml({k:"kochdu-Provision",icon:"euro",tag:["grey",kd.weekend?"Wochenende":"Vortag"],v:eur(c2e(kd.cents)),d:when+" · bar "+eur(c2e(kd.bar))+" · online "+eur(c2e(kd.online)),act:"pltab:kochdu"}); }
-/* kompakte Zeile für „Alles, was ansteht“ */
-function feedItemHtml(x){ var tg=x.tag||["grey",""];
-  return '<li class="item"><span class="sev '+esc(x.sev||"")+'"></span><span class="ico">'+F.svg(x.icon)+'</span><div style="min-width:0"><div class="t">'+(tg[1]?'<span class="tag '+esc(tg[0])+'">'+esc(tg[1])+'</span>':'')+esc(x.t)+'</div><div class="d">'+esc(x.d||"")+'</div></div>'+
-    '<div class="acts">'+(x.acts||[]).map(function(a){ return '<button type="button" class="btn '+esc(a[2]||"")+'" data-act="'+esc(a[1])+'">'+esc(a[0])+'</button>'; }).join("")+snoozeBtn(x)+'</div></li>'; }
-function forCard(f){
-  var open=!!F.UI.feedAll;
-  return '<section class="panel agp ag-for">'+hdr("Für dich, jetzt")+'<div class="ag-tiles">'+safe(siteTile)+safe(blitzTile)+safe(kochduTile)+safe(druckTile)+'</div>'+
-    (!f.length?'<p class="ag-empty">'+F.svg("checkCircle")+'<span>Nichts offen. Genieß den Tag.</span></p>':
-      (open?'<ul class="feed ag-list">'+f.map(feedItemHtml).join("")+'</ul>':'')+
-      '<button type="button" class="ag-tog'+(open?" on":"")+'" data-act="togglefeed" aria-expanded="'+open+'">'+(open?"Weniger anzeigen":"Alles, was ansteht ("+f.length+")")+F.svg("chevD")+'</button>')+'</section>'; }
+function overviewHtml(){ return '<section class="hx-ov" aria-label="Überblick">'+hdr("Überblick")+'<div class="hx-tiles">'+safe(siteTile)+safe(blitzTile)+safe(kochduTile)+safe(druckTile)+'</div></section>'; }
+
+/* ---------- Braucht dich: alle offenen Einträge (F.feedItems) als Liste – Symbol-Kachel, Titel fett, Unterzeile grau.
+   Desktop: Klick auf die Zeile = Hauptaktion, weitere Aktionen beim Überfahren, ✕ = bis morgen ausblenden.
+   Handy: Antippen öffnet das Aktions-Blatt, Wischen = Hauptaktion / bis morgen (beides aus mobile.js über .view-heute .item). ---------- */
+var NEED_MAX=5;
+function needItem(x,mob){ var tg=x.tag||["grey",""], acts=x.acts||[], pri=acts.filter(function(a){ return a&&a[2]==="primary"; })[0]||acts[0];
+  var txt='<span class="t">'+(tg[1]?'<span class="tag '+esc(tg[0])+'">'+esc(tg[1])+'</span>':'')+esc(x.t)+'</span><span class="d">'+esc(x.d||"")+'</span>';
+  var body=!mob&&pri?'<button type="button" class="hx-nb" data-act="'+esc(pri[1])+'" title="'+esc(pri[0]+": "+x.t)+'">'+txt+'</button>':'<div class="hx-nb">'+txt+'</div>';
+  return '<li class="item hx-need"><span class="sev '+esc(x.sev||"")+'"></span><span class="ico hx-ni '+tone(x.sev)+'">'+ic(x.icon)+'</span>'+body+
+    '<div class="acts">'+acts.map(function(a){ return '<button type="button" class="btn '+esc(a[2]||"")+'" data-act="'+esc(a[1])+'">'+esc(a[0])+'</button>'; }).join("")+snoozeBtn(x)+'</div></li>'; }
+function needsHtml(f,mob){
+  var cn=safe(connNote), open=!!F.UI.feedAll, list=open?f:f.slice(0,NEED_MAX), n=f.length+(cn?1:0);
+  if(!n) return '<div class="hx-ok" role="status">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  return '<section class="hx-needs" aria-label="Braucht dich">'+hdr("Braucht dich",'<span class="hx-badge">'+n+'</span>')+'<div class="hx-nl">'+cn+
+    (list.length?'<ul class="feed">'+list.map(function(x){ return needItem(x,mob); }).join("")+'</ul>':'')+
+    (f.length>NEED_MAX?'<button type="button" class="hx-tog'+(open?" on":"")+'" data-act="togglefeed" aria-expanded="'+open+'">'+(open?"Weniger anzeigen":"Alle "+f.length+" anzeigen")+F.svg("chevD")+'</button>':'')+'</div></section>'; }
 
 /* ---------- Termine: heute (jetzt hervorgehoben, nächster mit „in 25 Min.“), danach die nächsten Tage ---------- */
 function bzEvents(){ var D=F.D;
@@ -205,37 +221,39 @@ function evRow(e,isToday){ var t=isToday?evTimes(e):null, meta=[e.location||"",e
   return '<button type="button" class="ag-ev"'+act+(t?' data-s="'+t[0]+'" data-e="'+t[1]+'"':'')+' title="'+esc(e.title+(tt?" · "+tt+(tm(e.endTime)?"–"+tm(e.endTime):""):" · ganztags")+(meta?" · "+meta:""))+'">'+
     '<span class="ag-ev-t'+(tt?"":" ad")+'">'+esc(tt||"ganztags")+'</span><span class="ag-ev-b"><b>'+esc(e.title||"Termin")+'</b><small><span class="ag-rel"></span><span class="ag-m">'+esc(meta)+'</span></small></span></button>'; }
 function agendaCard(){ var A=agendaData(), today=F.D.today, out="", last="";
-  out+=A.today.length?A.today.map(function(e){ return evRow(e,true); }).join(""):'<p class="ag-none">Heute keine Termine.</p>';
+  out+=A.today.length?A.today.map(function(e){ return evRow(e,true); }).join(""):'<p class="hx-none">Heute keine Termine.</p>';
   A.later.forEach(function(e){ if(e.date!==last){ last=e.date; out+='<div class="ag-dl">'+esc(dayShort(e.date))+'</div>'; } out+=evRow(e,false); });
-  return '<section class="panel agp ag-cal">'+hdr("Heute",'<span class="ag-meta">'+A.today.length+'</span><button type="button" class="ag-ib" data-act="newevent:'+esc(today)+'" title="Neuer Termin heute" aria-label="Neuer Termin heute">'+F.svg("plus")+'</button>'+lnk("Kalender",'data-go="kal"'))+
+  return '<section class="hx-card hx-cal">'+hdr("Termine",'<span class="hx-meta">'+A.today.length+' heute</span><button type="button" class="hx-ib" data-act="newevent:'+esc(today)+'" title="Neuer Termin heute" aria-label="Neuer Termin heute">'+F.svg("plus")+'</button>'+lnk("Kalender",'data-go="kal"'))+
     '<div class="ag-evs">'+out+'</div></section>'; }
 
-/* ---------- Geld: Umsatz dieses Monats im Ring gegen den Schnitt der letzten 3 vollen Monate (sonst Vormonat) ---------- */
+/* ---------- Kennzahlen: Umsatz dieses Monats (Haupt-Kachel, Balken gegen den Schnitt der letzten 3 vollen Monate, sonst Vormonat),
+   offene, überfällige Rechnungen und Entwürfe ---------- */
 function monthsOfYear(sev,y){ var m=[0,0,0,0,0,0,0,0,0,0,0,0];
   (sev.invoices||[]).forEach(function(i){ if((i.status===200||i.status===750||i.status===1000)&&String(i.date||"").slice(0,4)===String(y)){ var k=parseInt(String(i.date).slice(5,7),10)-1; if(k>=0&&k<12) m[k]+=+i.gross||0; } }); return m; }
 function moneyData(){ var D=F.D, sev=D.sev, now=new Date(), cy=now.getFullYear(), cm=now.getMonth();
   if(String(D.year)!==String(cy)) return {other:true};
   var bm=sev.byMonth||[], py=null;
-  var val=function(i){ if(i>=0) return +bm[i]||0; if(!py) py=monthsOfYear(sev,cy-1); return py[12+i]||0; };   // Jänner–März: Vormonate aus dem Vorjahr
+  /* Jänner–März: Vormonate aus dem Vorjahr */
+  var val=function(i){ if(i>=0) return +bm[i]||0; if(!py) py=monthsOfYear(sev,cy-1); return py[12+i]||0; };
   var mn=function(i){ return new Date(cy,i,1).toLocaleDateString("de-AT",{month:"short"}).replace(/\.$/,""); };
   var cur=val(cm), l3=[val(cm-3),val(cm-2),val(cm-1)], avg=(l3[0]+l3[1]+l3[2])/3, ref=null;
   if(avg>0) ref={v:avg,lbl:"vom Schnitt",sub:"Ø "+mn(cm-3)+"–"+mn(cm-1)};
   else if(l3[2]>0) ref={v:l3[2],lbl:"vom Vormonat",sub:new Date(cy,cm-1,1).toLocaleDateString("de-AT",{month:"long"})};
   return {cur:cur,ref:ref,month:now.toLocaleDateString("de-AT",{month:"long"}),pct:ref?Math.round(cur/ref.v*100):null}; }
-function moneyCard(){ var D=F.D, sev=D.sev, head=hdr("Geld",lnk("Finanzen",'data-go="geld"'));
-  if(!sev) return '<section class="panel agp ag-money">'+head+'<p class="ag-none">Die Buchhaltung ist gerade nicht erreichbar – die Zahlen kommen mit dem nächsten Laden.</p></section>';
-  var m=moneyData(), ring="", main;
-  if(m.other){ main='<span class="ag-lbl">Umsatz '+esc(D.year)+'</span><b class="ag-big num money">'+eur0(sev.revenueYear)+'</b><span class="ag-sub">Jahr '+esc(D.year)+' gewählt</span>'; }
-  else { var p=m.pct, fill=p==null?0:Math.min(100,Math.max(0,p)), C=2*Math.PI*50;
-    ring='<span class="ag-ring'+(p!=null&&p>=100?" full":"")+'" role="img" aria-label="'+esc(p==null?"Kein Vergleichswert":p+" % "+m.ref.lbl)+'"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="trk" cx="60" cy="60" r="50"/>'+
-      (fill>0?'<circle class="val" cx="60" cy="60" r="50" stroke-dasharray="'+(C*fill/100).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 60 60)"/>':'')+'</svg>'+
-      '<span class="ag-ring-c"><b>'+(p==null?"—":p+" %")+'</b><small>'+esc(p==null?"kein Vergleich":m.ref.lbl)+'</small></span></span>';
-    main='<span class="ag-lbl">Umsatz '+esc(m.month)+'</span><b class="ag-big num money">'+eur0(m.cur)+'</b>'+(m.ref?'<span class="ag-sub">'+esc(m.ref.sub)+' <span class="money">'+eur0(m.ref.v)+'</span></span>':'<span class="ag-sub">laut Rechnungen</span>'); }
-  var mr=function(cls,act,k,n,v,money,tip){ return '<button type="button" class="ag-mr'+(cls?" "+cls:"")+'" data-act="'+act+'" title="'+esc(tip)+'"><span>'+esc(k)+(n?' · '+n:'')+'</span><b class="num'+(money?" money":"")+'">'+esc(v)+'</b></button>'; };
-  var rows=mr("","sdtab:rechnungen|open","Offen",sev.openCount,eur0(sev.openSum),true,sev.openCount+(sev.openCount===1?" offene Rechnung":" offene Rechnungen"))+
-    (sev.overdueCount?mr("bad","sdtab:rechnungen|overdue","Überfällig",sev.overdueCount,eur0(sev.overdueSum),true,sev.overdueCount+(sev.overdueCount===1?" überfällige Rechnung":" überfällige Rechnungen")):'')+
-    (sev.drafts?mr("","sdtab:rechnungen|draft","Entwürfe",0,String(sev.drafts),false,"Rechnungsentwürfe festschreiben"):'');
-  return '<section class="panel agp ag-money">'+head+'<button type="button" class="ag-mtop" data-go="geld">'+ring+'<span class="ag-mv">'+main+'</span></button><div class="ag-mrows">'+rows+'</div></section>'; }
+function kpisHtml(){ var D=F.D, sev=D.sev;
+  if(!sev) return '<div class="hx-kpis"><button type="button" class="hx-kpi hero" data-go="geld"><span>Geld</span><b>—</b><i>Die Buchhaltung ist gerade nicht erreichbar – die Zahlen kommen mit dem nächsten Laden.</i></button></div>';
+  var m=moneyData(), hero;
+  if(m.other) hero='<button type="button" class="hx-kpi hero" data-go="geld" title="Finanzen öffnen"><span>Umsatz '+esc(D.year)+'</span><b class="num money">'+eur0(sev.revenueYear)+'</b><i>Jahr '+esc(D.year)+' gewählt</i></button>';
+  else { var p=m.pct, fill=p==null?0:Math.min(100,Math.max(0,p));
+    hero='<button type="button" class="hx-kpi hero'+(p!=null&&p>=100?" full":"")+'" data-go="geld" title="Finanzen öffnen"><span>Umsatz '+esc(m.month)+'</span><b class="num money">'+eur0(m.cur)+'</b>'+
+      (m.ref?'<u role="img" aria-label="'+esc(p+" % "+m.ref.lbl)+'"><s style="width:'+fill+'%"></s></u><i><strong>'+p+' %</strong> '+esc(m.ref.lbl)+' · '+esc(m.ref.sub)+' <span class="money">'+eur0(m.ref.v)+'</span></i>':'<i>laut Rechnungen · kein Vergleichswert</i>')+'</button>'; }
+  var k=function(cls,act,lbl,val,sub,money,tip){ return '<button type="button" class="hx-kpi'+(cls?" "+cls:"")+'" data-act="'+act+'" title="'+esc(tip)+'"><span>'+esc(lbl)+'</span><b class="num'+(money?" money":"")+'">'+esc(val)+'</b><i>'+esc(sub)+'</i></button>'; };
+  var oc=+sev.openCount||0, ov=+sev.overdueCount||0;
+  return '<div class="hx-kpis">'+hero+
+    k("","sdtab:rechnungen|open","Offen",eur0(sev.openSum),oc+(oc===1?" offene Rechnung":" offene Rechnungen"),true,oc+(oc===1?" offene Rechnung":" offene Rechnungen"))+
+    (ov?k("bad","sdtab:rechnungen|overdue","Überfällig",eur0(sev.overdueSum),ov+(ov===1?" Rechnung überfällig":" Rechnungen überfällig"),true,ov+(ov===1?" überfällige Rechnung":" überfällige Rechnungen"))
+      :k("ok","sdtab:rechnungen|overdue","Überfällig","0","keine Rechnung überfällig",false,"Keine überfälligen Rechnungen"))+
+    (sev.drafts?k("warn","sdtab:rechnungen|draft","Entwürfe",String(sev.drafts),"zum Festschreiben",false,"Rechnungsentwürfe festschreiben"):'')+'</div>'; }
 
 /* ---------- Druck live: laufende Druckaufträge (Daten aus zprint.js über F.prLive) ---------- */
 var PR_RANK={pending_payment:0,payment_failed:0,paid:1,invoice_requested:1,ordered:2,in_production:3,shipped:4,delivered:5};
@@ -250,12 +268,12 @@ function druckCard(){ var L=null; try{ L=F.prLive?F.prLive():null; }catch(e){ L=
     var bars=""; for(var i=0;i<5;i++) bars+='<i class="'+(i<on?(bad&&i===on-1?"bad":"on"):"")+(i===on-1&&!bad?" cur":"")+'"></i>';
     var name=[o.customer,o.product].filter(Boolean).join(" · ")||o.nr||"Druckauftrag";
     return '<button type="button" class="ag-pr" data-act="prord:'+esc(o.id)+'" title="'+esc(name+(o.nr?" · "+o.nr:""))+'"><b>'+esc(name)+'</b><span class="ag-stp" role="img" aria-label="'+esc("Schritt "+on+" von 5: "+(PR_STEPS[Math.max(0,on-1)]||""))+'">'+bars+'</span><small>'+(o.nr?esc(o.nr)+' · ':'')+line+'</small></button>'; }).join("");
-  return '<section class="panel agp ag-druck">'+hdr("Druck",(act.length?'<span class="ag-meta ag-live"><i></i>live</span>':'')+(rv?'<button type="button" class="ag-pill" data-go="print">'+rv+' zur Prüfung</button>':'')+(act.length>2?lnk("Alle "+act.length,'data-go="print"'):''))+
-    (rows?'<div class="ag-prs">'+rows+'</div>':'<p class="ag-none">Gerade läuft kein Druckauftrag. <button type="button" class="link" data-go="print">Zur Prüfung</button></p>')+'</section>'; }
+  return '<section class="hx-card hx-druck">'+hdr("Druck",(act.length?'<span class="hx-meta ag-live"><i></i>live</span>':'')+(rv?'<button type="button" class="hx-pill" data-go="print">'+rv+' zur Prüfung</button>':'')+(act.length>2?lnk("Alle "+act.length,'data-go="print"'):''))+
+    (rows?'<div class="ag-prs">'+rows+'</div>':'<p class="hx-none">Gerade läuft kein Druckauftrag. <button type="button" class="link" data-go="print">Zur Prüfung</button></p>')+'</section>'; }
 
 /* ---------- Meine Aufgaben ---------- */
 function tasksCard(){ var T=openTasks(), t0=F.D.today, over=T.filter(function(x){ return x.due&&x.due<t0; }).length;
-  return '<section class="panel agp ag-tasks">'+hdr("Meine Aufgaben",'<span class="ag-meta'+(over?" bad-t":"")+'">'+(over?over+" überfällig":T.length+" offen")+'</span>'+lnk("Alle",'data-go="auftraege"'))+F.taskList(isMob()?6:5)+F.taskAdd()+'</section>'; }
+  return '<section class="hx-card hx-tasks">'+hdr("Meine Aufgaben",'<span class="hx-meta'+(over?" bad-t":"")+'">'+(over?over+" überfällig":T.length+" offen")+'</span>'+lnk("Alle",'data-go="auftraege"'))+F.taskList(isMob()?6:5)+F.taskAdd()+'</section>'; }
 
 /* ---------- Posteingang: die 3 neuesten ungelesenen Mails (sonst die 3 neuesten) ---------- */
 function mailWhen(d){ return F.M&&F.M.fmtMailDate?F.M.fmtMailDate(d):F.ago(d); }
@@ -265,12 +283,13 @@ function mailRow(m){ var nm=m.fromName||m.from||"—", sub=m.subject||"(kein Bet
 function inboxCard(){ var M=(F.D.mail&&F.D.mail.messages)||[], un=F.unreadMails().filter(function(m){ return !m.deleted; }).sort(byDateDesc), list=un.slice(0,3);
   if(!list.length) list=M.filter(function(m){ return F.isInbox(m)&&!m.deleted; }).sort(byDateDesc).slice(0,3);
   var ms=F.D.mail||{}, warn=ms.error||(ms.stale?"Der Mail-Dienst liefert gerade ältere Daten.":"");
-  return '<section class="panel agp ag-inbox">'+hdr("Posteingang",'<span class="ag-meta">'+(un.length?un.length+" neu":"alles gelesen")+'</span>'+lnk("Postfach",'data-go="post"'))+
+  return '<section class="hx-card hx-inbox">'+hdr("Posteingang",'<span class="hx-meta">'+(un.length?un.length+" neu":"alles gelesen")+'</span>'+lnk("Postfach",'data-go="post"'))+
     (warn?'<button type="button" class="ag-warn" data-act="'+(F.actions.conn?"conn:mail":"go:post")+'">'+F.svg("alertCircle")+'<span>'+esc(warn)+'</span></button>':'')+
-    (list.length?'<div class="ag-rows">'+list.map(mailRow).join("")+'</div>':'<p class="ag-none">Keine Mails.</p>')+'</section>'; }
+    (list.length?'<div class="ag-rows">'+list.map(mailRow).join("")+'</div>':'<p class="hx-none">Keine Mails.</p>')+'</section>'; }
 
 /* ---------- Plattformen heute ---------- */
-var BRAND={kochdu:["#6645ef","#f0edff","kd"],valuero:["#1f6a49","#f4f1ea","VA"],blitz:["#c79c47","#1c1a16","BD"],kantineur:["#5980a6","#e9f0f7","KA"]};   // Markenfarben (mkt-brands.json)
+/* Markenfarben (mkt-brands.json) */
+var BRAND={kochdu:["#6645ef","#f0edff","kd"],valuero:["#1f6a49","#f4f1ea","VA"],blitz:["#c79c47","#1c1a16","BD"],kantineur:["#5980a6","#e9f0f7","KA"]};
 function platRow(k,title,sub){ var b=BRAND[k], tip=(title+" – "+sub).replace(/<span class="money">[^<]*<\/span>/g,"…").replace(/<[^>]+>/g,"");
   return '<button type="button" class="ag-row" data-act="pltab:'+k+'" title="'+tip+'"><span class="ag-av" style="background:'+b[0]+';color:'+b[1]+'" aria-hidden="true">'+b[2]+'</span><span class="ag-rb"><b>'+title+'</b><small>'+sub+'</small></span>'+F.svg("chevR")+'</button>'; }
 function platCard(){ var D=F.D, P=D.platforms||{}, today=D.today, now=new Date(), ym=today.slice(0,7), curY=String(D.year)===String(now.getFullYear()), mon=now.toLocaleDateString("de-AT",{month:"long"}), rows="";
@@ -292,7 +311,7 @@ function platCard(){ var D=F.D, P=D.platforms||{}, today=D.today, now=new Date()
   var ka=P.kantineur; if(ka){ var sb=ka.subscribers||{}, tr=ka.trial||{}, ac=+sb.active||0;
     rows+=platRow("kantineur",'Kantineur · <span class="money">'+esc(eur0(c2e(ka.thisMonthGrossCents)))+'</span> im '+esc(mon),
       esc(ac+(ac===1?" aktives Abo":" aktive Abos"))+(+tr.endingSoon?' · <span class="warn-t">'+esc(tr.endingSoon+(+tr.endingSoon===1?" Testzeit endet bald":" Testzeiten enden bald"))+'</span>':'')+(ka.mrrCents?' · MRR <span class="money">'+esc(eur0(c2e(ka.mrrCents)))+'</span>':'')); }
-  return '<section class="panel agp ag-plat">'+hdr("Plattformen heute",lnk("Alle",'data-go="plat"'))+(rows?'<div class="ag-rows">'+rows+'</div>':'<p class="ag-none">Gerade keine Plattform-Daten.</p>')+'</section>'; }
+  return '<section class="hx-card hx-plat">'+hdr("Plattformen heute",lnk("Alle",'data-go="plat"'))+(rows?'<div class="ag-rows">'+rows+'</div>':'<p class="hx-none">Gerade keine Plattform-Daten.</p>')+'</section>'; }
 
 /* ---------- Aufträge im Blick: aktive Aufträge mit Fortschritt (erledigte/alle Aufgaben) und nächster Abgabe – Druckshop läuft separat ---------- */
 function projectsPanel(){
@@ -304,17 +323,17 @@ function projectsPanel(){
   var body=P.length?P.map(function(x){ var c=PC[x.p.color||0]||PC[0];
     return '<button type="button" class="ab-r" data-act="tkprojopen:'+esc(x.p.id)+'" title="'+esc(x.p.name)+'"><span class="ab-t"><i style="background:'+c+'"></i><b>'+esc(x.p.name)+'</b><span class="ab-m'+(x.over?" bad-t":"")+'">'+(x.open?x.open+" offen":"alles erledigt")+(x.over?" · überfällig":x.due?" · Abgabe "+esc(deShort?deShort(x.due):de(x.due)):"")+'</span></span><span class="ab-b"><span style="width:'+x.pct+'%;background:'+c+'"></span></span></button>'; }).join("")
     :(function(){ var loose=(A.tasks||[]).filter(function(t){ return t.status!=="erledigt"&&!t.projectId&&!t.print&&!(F.tkIsLeadInq&&F.tkIsLeadInq(t)); }).length;
-      return '<p class="ag-none">Keine aktiven Aufträge'+(loose?' – <button type="button" class="link" data-go="auftraege">'+loose+(loose===1?" offene Aufgabe":" offene Aufgaben")+' ohne Auftrag</button>':'')+'. <button type="button" class="link" data-act="newproj">Auftrag anlegen</button></p>'; })();
-  return '<section class="panel agp ag-proj">'+hdr("Aufträge im Blick",lnk("Alle",'data-go="auftraege"'))+'<div class="ab">'+body+'</div></section>'; }
+      return '<p class="hx-none">Keine aktiven Aufträge'+(loose?' – <button type="button" class="link" data-go="auftraege">'+loose+(loose===1?" offene Aufgabe":" offene Aufgaben")+' ohne Auftrag</button>':'')+'. <button type="button" class="link" data-act="newproj">Auftrag anlegen</button></p>'; })();
+  return '<section class="hx-card hx-proj">'+hdr("Aufträge im Blick",lnk("Alle",'data-go="auftraege"'))+'<div class="ab">'+body+'</div></section>'; }
 
 /* ---------- Geschätztes Monatseinkommen (Desktop offen, Handy zum Aufklappen) ---------- */
 function incomeCard(mob){ var inc=F.D.income; if(!inc||!inc.lines||!inc.lines.length) return "";
   var open=!mob||!!F.UI.incOpen;
   var lines=inc.lines.map(function(l){ return '<div class="line"><span>'+esc(l.label)+'</span><span class="num money">'+eur0(l.monthly)+'</span><span class="muted">'+esc(l.basis)+(l.live&&l.key==="kochdu"?' · live':'')+'</span></div>'+(mob?'':monthsBar(l)); }).join("");
-  var total='<b class="ag-big num money">'+eur0(inc.total)+'</b><span class="ag-sub">pro Monat, geschätzt</span>';
-  return '<section class="panel agp ag-inc">'+hdr("Monatseinkommen",mob?'':lnk("Wie gerechnet?",'data-act="incomeinfo"'))+
+  var total='<b class="hx-big num money">'+eur0(inc.total)+'</b><span class="hx-sub">pro Monat, geschätzt</span>';
+  return '<section class="hx-card hx-inc">'+hdr("Monatseinkommen",mob?'':lnk("Wie gerechnet?",'data-act="incomeinfo"'))+
     (mob?'<button type="button" class="ag-incb" data-act="hmincome" aria-expanded="'+open+'">'+total+F.svg("chevD")+'</button>':'<div class="ag-incb">'+total+'</div>')+
-    (open?'<div class="income">'+lines+(mob?'<button type="button" class="ag-tog" data-act="incomeinfo">Wie gerechnet?</button>':(inc.computedAt?'<p class="muted">Prognose für VALUERO und Skikaiser vom '+F.de(inc.computedAt)+', nächste Neuberechnung am '+F.de(inc.nextAt)+'.</p>':''))+'</div>':'')+'</section>'; }
+    (open?'<div class="income">'+lines+(mob?'<button type="button" class="hx-tog hx-tog-in" data-act="incomeinfo">Wie gerechnet?</button>':(inc.computedAt?'<p class="muted">Prognose für VALUERO und Skikaiser vom '+F.de(inc.computedAt)+', nächste Neuberechnung am '+F.de(inc.nextAt)+'.</p>':''))+'</div>':'')+'</section>'; }
 /* kleiner Monatsverlauf (z. B. kochdu-Provision der letzten Monate) */
 function monthsBar(l){
   var ms=(l.months||[]).filter(function(m){ return m&&m.month; }); if(ms.length<2) return "";
@@ -332,14 +351,14 @@ F.listen("keydown","#agDock input",function(el,e){ if(e.key==="Escape"){ el.valu
 
 /* ---------- Ansicht ---------- */
 function desktopHeute(f){
-  return '<div class="ag">'+heroHtml(f)+
-    '<div class="ag-r">'+safe(connNote)+safe(agendaCard)+safe(moneyCard)+safe(druckCard)+safe(tasksCard)+'</div>'+
-    safe(function(){ return forCard(f); })+
-    '<div class="ag-low">'+safe(inboxCard)+safe(platCard)+'</div>'+
-    '<div class="ag-more">'+safe(projectsPanel)+safe(function(){ return incomeCard(false); })+'</div></div>'; }
+  return headHtml(f)+'<div class="hx hx-d">'+safe(topHtml)+
+    '<div class="hx-col hx-main">'+safe(function(){ return needsHtml(f,false); })+safe(kpisHtml)+safe(overviewHtml)+
+      '<div class="hx-pair">'+safe(inboxCard)+safe(platCard)+'</div>'+
+      '<div class="hx-pair">'+safe(projectsPanel)+safe(function(){ return incomeCard(false); })+'</div></div>'+
+    '<div class="hx-col hx-side">'+safe(function(){ return quickHtml(false); })+safe(agendaCard)+safe(druckCard)+safe(tasksCard)+'</div></div>'; }
 function mobileHeute(f){
-  return '<div class="agm">'+heroHtml(f)+safe(connNote)+quickMob()+safe(agendaCard)+safe(moneyCard)+safe(druckCard)+safe(function(){ return forCard(f); })+
-    safe(tasksCard)+safe(inboxCard)+safe(platCard)+safe(function(){ return incomeCard(true); })+'</div>'; }
+  return headHtml(f)+'<div class="hx hx-m">'+safe(topHtml)+safe(function(){ return needsHtml(f,true); })+safe(kpisHtml)+safe(function(){ return quickHtml(true); })+
+    safe(agendaCard)+safe(druckCard)+safe(overviewHtml)+safe(tasksCard)+safe(inboxCard)+safe(platCard)+safe(function(){ return incomeCard(true); })+'</div>'; }
 F.view({id:"heute",label:"Heute",short:"Heute",icon:"heute",order:10,mobile:true,
   count:function(){ return F.feedItems().length; },
   render:function(){ var f=feedSorted(); return isMob()?mobileHeute(f):desktopHeute(f); },
@@ -410,195 +429,194 @@ F.css(
 ".tdrow .due{font-size:12px;color:var(--ink-3)}.tdrow .due.late{color:var(--bad)}"+
 "ul.plain{margin:0;padding-left:18px;display:grid;gap:8px} .income .v{font-size:28px} .mbars{display:flex;gap:6px;align-items:flex-end;margin:-2px 0 6px;min-height:44px}.mbars .mb{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--ink-3)}.mbars .mb i{display:block;width:16px;border-radius:3px 3px 0 0;background:var(--glow-soft)}.mbars .mb em{font-style:normal}"+
 
-/* Raster Desktop: links Uhr, Für dich, Post/Plattformen, Aufträge/Einkommen – rechts Termine, Geld, Druck, Aufgaben */
-".ag{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) clamp(300px,30%,384px);grid-template-rows:auto auto auto auto 1fr;grid-template-areas:'hero r' 'for r' 'low r' 'more r' '. r';align-items:start}"+
-".ag>.ag-hero{grid-area:hero}.ag>.ag-for{grid-area:for}.ag>.ag-low{grid-area:low}.ag>.ag-more{grid-area:more}"+
-".ag>.ag-r{grid-area:r;display:grid;gap:20px;align-content:start;min-width:0}"+
-".ag-low,.ag-more{display:flex;flex-wrap:wrap;gap:20px;align-items:stretch;min-width:0}.ag-low>*,.ag-more>*{flex:1 1 300px;min-width:0}.ag-low>.ag-inbox,.ag-more>.ag-proj{flex-grow:1.3}"+
-".ag-more:empty,.ag-low:empty{display:none}"+
-"@media (max-width:1039px){.ag{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:'hero' 'r' 'for' 'low' 'more'}.ag>.ag-r{grid-template-columns:repeat(auto-fit,minmax(280px,1fr));align-items:start}.ag>.ag-r>.ag-conn{grid-column:1/-1}}"+
+/* ── Neues Design Heute (Simon 03.12.2026, Stil wie Druckshop): Karten ohne Rahmen mit weichem Schatten, fette Überschriften,
+   Symbol-Kacheln, Haupt-Kachel Indigo; alles unter .view-heute, damit keine andere Seite betroffen ist ── */
+/* Raster Desktop: oben die Leiste über die ganze Breite, links Braucht dich/Kennzahlen/Überblick/Post/Plattformen/Aufträge/Einkommen,
+   rechts Schnellaktionen/Termine/Druck/Aufgaben */
+".view-heute .hx{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}.view-heute .hx>*,.view-heute .hx-col>*{min-width:0}"+
+".view-heute .hx-d{grid-template-columns:minmax(0,1fr) clamp(300px,32%,384px);align-items:start}"+
+".view-heute .hx-d>.hx-strip{grid-column:1/-1}"+
+".view-heute .hx-col{display:grid;gap:20px;align-content:start;min-width:0}"+
+".view-heute .hx-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px;align-items:start;min-width:0}.view-heute .hx-pair:empty{display:none}"+
+"@media (max-width:1100px){.view-heute .hx-d{grid-template-columns:minmax(0,1fr)}.view-heute .hx-side{grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start}.view-heute .hx-side>.hx-quick{grid-column:1/-1}}"+
 
-/* Glas-Karten (nur die oberste Ebene ist .panel; Inneres über --sunk/--hover) */
-".agp{padding:18px 20px 16px;min-width:0}"+
-".ag-h{display:flex;align-items:center;gap:8px;min-height:26px;margin:0 0 10px}"+
-".ag-h h2{flex:1;min-width:0;margin:0;font:700 12px/1.3 var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-".ag-meta{font:700 11.5px/1.3 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}"+
-".ag-lk{display:inline-flex;align-items:center;gap:1px;font-size:13px;white-space:nowrap;padding:4px 0 4px 6px}.ag-lk svg{width:15px;height:15px}"+
-".ag-ib{width:28px;height:28px;flex:none;border-radius:50%;border:0;background:var(--sunk);color:var(--ink-2);display:grid;place-items:center;padding:0}.ag-ib:hover{background:var(--hover,var(--sunk));color:var(--ink)}.ag-ib svg{width:15px;height:15px}"+
-".ag-none{margin:2px 0 4px;color:var(--ink-3);font-size:13.5px;text-wrap:pretty}"+
-".ag-empty{display:flex;align-items:center;gap:10px;margin:4px 0;color:var(--ink-2);font-size:14.5px}.ag-empty svg{width:22px;height:22px;color:var(--ok);flex:none}"+
-".ag-tog{display:flex;align-items:center;justify-content:center;gap:6px;margin:14px auto 0;padding:8px 16px;border:1px solid var(--line);border-radius:99px;background:var(--sunk);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;white-space:nowrap;cursor:pointer}"+
-".ag-tog:hover{background:var(--hover,var(--sunk));border-color:var(--line-2)}.ag-tog svg{width:16px;height:16px;color:var(--ink-3)}.ag-tog.on svg{transform:rotate(180deg)}"+
-".ag-pill{border:0;border-radius:99px;padding:3px 10px;background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}"+
+/* Überschriften, Zähler, Links, kleine Knöpfe, leere Zustände */
+".view-heute .hx-h{display:flex;align-items:center;gap:8px;min-height:28px;margin:0 0 10px}"+
+".view-heute .hx-h h2{flex:1;min-width:0;margin:0;font:800 17px/1.25 var(--f-body);letter-spacing:-.01em;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .hx-meta{font-size:12.5px;font-weight:700;color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}.view-heute .hx-meta.bad-t{color:var(--bad)}"+
+".view-heute .hx-badge{min-width:24px;height:24px;padding:0 8px;border-radius:99px;background:var(--bad-soft);color:var(--bad);font-size:12.5px;font-weight:800;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}"+
+".view-heute .hx-lk{display:inline-flex;align-items:center;gap:1px;font-size:13px;font-weight:700;white-space:nowrap;padding:4px 0 4px 6px}.view-heute .hx-lk svg{width:15px;height:15px}"+
+".view-heute .hx-ib{width:32px;height:32px;flex:none;border-radius:50%;border:0;background:var(--sunk);color:var(--ink-2);display:grid;place-items:center;padding:0;cursor:pointer}.view-heute .hx-ib:hover{color:var(--ink)}.view-heute .hx-ib svg{width:16px;height:16px}"+
+".view-heute .hx-pill{border:0;border-radius:99px;padding:4px 10px;background:var(--warn-soft);color:var(--warn);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}"+
+".view-heute .hx-none{margin:2px 0 4px;color:var(--ink-3);font-size:13.5px;text-wrap:pretty}"+
+".view-heute .hx-tog{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;padding:10px 16px;border:0;border-top:1px solid var(--line);background:none;color:var(--glow);font:inherit;font-size:14px;font-weight:700;cursor:pointer}"+
+".view-heute .hx-tog:hover{background:var(--sunk)}.view-heute .hx-tog svg{width:16px;height:16px}.view-heute .hx-tog.on svg{transform:rotate(180deg)}"+
+".view-heute .hx-tog-in{margin-top:6px;border-radius:12px;border-top:0;background:var(--sunk)}"+
 
-/* Kopf: Uhr, Datum, Wetter */
-".ag-hero{min-width:0;padding:4px 2px 6px}"+
-".ag-clock{display:block;min-height:.94em;margin-left:-.04em;font:200 clamp(78px,8vw,116px)/.94 -apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI Variable Display','Segoe UI','Helvetica Neue',sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:var(--ink)}"+
-".ag-date{margin:12px 0 0;font:600 20px/1.3 var(--f-display);letter-spacing:-.01em;color:var(--ink)}"+
-".ag-wx{display:flex;align-items:center;gap:7px;margin:5px 0 0;font-size:15px;color:var(--ink-2);min-width:0}.ag-wx svg{width:18px;height:18px;flex:none}.ag-wx span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
-".ag-greet{margin:12px 0 0;font-size:14px;color:var(--ink-2);text-wrap:pretty}"+
-".ag-fc4{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0 0;max-width:420px}"+
-".ag-fd{display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 9px;border-radius:99px;border:1px solid var(--line);background:color-mix(in srgb,var(--sunk) 78%,transparent);font-size:12.5px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}"+
-".ag-fd b{font-weight:650;color:var(--ink-2);min-width:2.2em}.ag-fd svg{width:16px;height:16px;flex:none;color:var(--ink-2)}.ag-fd i{font-style:normal;color:var(--ink-3)}.ag-fd .ag-pop{color:var(--info,var(--glow));font-size:11.5px;font-weight:600}"+
-".ag-chip{border:0;background:none;padding:0;font:inherit;font-weight:700;cursor:pointer}.ag-chip.glow{color:var(--glow)}.ag-chip.bad{color:var(--bad)}.ag-chip:hover{text-decoration:underline}"+
-".ag-qa{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}"+
-".ag-q{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px 0 11px;border-radius:99px;border:1px solid var(--line);background:var(--sunk);color:var(--ink);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}"+
-".ag-q:hover{background:var(--hover,var(--sunk));border-color:var(--line-2)}.ag-q svg{width:16px;height:16px;flex:none}"+
-":root[data-theme='glas'] .ag-hero{text-shadow:0 1px 18px rgba(4,10,20,.35)}:root[data-theme='glas'] .ag-qa{text-shadow:none}"+
-".ag-conn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;border-radius:var(--r-sm,12px);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);background:var(--bad-soft);color:var(--ink);font:inherit;cursor:pointer;min-width:0}"+
-".ag-conn>svg{width:20px;height:20px;color:var(--bad);flex:none}.ag-conn>svg:last-child{width:16px;height:16px;color:var(--ink-3)}.ag-conn span{flex:1;min-width:0;display:grid}.ag-conn b{font-size:14px;font-weight:700}.ag-conn small{font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
+/* Karte */
+".view-heute .hx-card{min-width:0;padding:16px 18px;border:0;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh);color:var(--ink)}"+
+
+/* Leiste: Uhr, Wetter, 4-Tage-Vorschau, Hinweis-Chips */
+".view-heute .hx-strip{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:10px 18px;min-width:0;padding:14px 18px;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh)}"+
+".view-heute .hx-strip.has-alp{min-height:210px;overflow:hidden}.view-heute .hx-strip.has-alp .hx-fd{background:color-mix(in srgb,var(--panel) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}"+
+".view-heute .hx-now{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 280px}"+
+".view-heute .hx-clock{flex:none;min-width:3.4ch;font:800 28px/1 var(--f-body);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}"+
+".view-heute .hx-wx{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--ink-2)}.view-heute .hx-wx svg{width:20px;height:20px;flex:none;color:var(--glow)}"+
+".view-heute .hx-wx span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
+".view-heute .hx-fc{display:flex;flex-wrap:wrap;gap:6px}"+
+".view-heute .hx-fd{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:var(--sunk);font-size:12.5px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}"+
+".view-heute .hx-fd b{font-weight:700;color:var(--ink-2)}.view-heute .hx-fd svg{width:16px;height:16px;flex:none;color:var(--ink-2)}.view-heute .hx-fd i{font-style:normal;color:var(--ink-3)}.view-heute .hx-fd .hx-pop{color:var(--glow);font-weight:700;font-size:11.5px}"+
+".view-heute .hx-chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}"+
+".view-heute .hx-chip{border:0;border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.view-heute .hx-chip.glow{background:var(--glow-soft);color:var(--glow-ink)}.view-heute .hx-chip.bad{background:var(--bad-soft);color:var(--bad)}"+
+
+/* Symbol-Kacheln (Braucht dich, Überblick, Schnellaktionen) */
+".view-heute :is(.hx-ni,.hx-ti,.hx-qi){display:grid;place-items:center;flex:none;background:var(--glow-soft);color:var(--glow)}"+
+".view-heute :is(.hx-ni,.hx-ti,.hx-qi).bad{background:var(--bad-soft);color:var(--bad)}.view-heute :is(.hx-ni,.hx-ti,.hx-qi).warn{background:var(--warn-soft);color:var(--warn)}"+
+".view-heute :is(.hx-ni,.hx-ti,.hx-qi).ok{background:var(--ok-soft);color:var(--ok)}"+
+
+/* Braucht dich */
+".view-heute .hx-nl{border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}"+
+".view-heute .hx-nl .feed{margin:0;padding:0}"+
+".view-heute .hx-need{display:flex;align-items:center;gap:12px;width:100%;min-width:0;margin:0;padding:12px 14px 12px 16px;border:0;border-top:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s ease}"+
+".view-heute .hx-nl>.hx-need:first-child,.view-heute .hx-nl>.feed:first-child>.hx-need:first-child{border-top:0}"+
+".view-heute .hx-need:hover{background:var(--sunk)}"+
+".view-heute .hx-need .sev{display:none}"+
+".view-heute .hx-ni{width:42px;height:42px;border-radius:14px}.view-heute .hx-ni svg{width:20px;height:20px}"+
+".view-heute .hx-nl .item .ico{display:grid!important}"+
+".view-heute .hx-nb{flex:1;min-width:0;display:grid;gap:2px;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}"+
+".view-heute .hx-need .t{font-size:15px;font-weight:700;line-height:1.3;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .hx-need .t .tag{font-size:11px;padding:2px 8px;margin-right:6px;vertical-align:1px}"+
+".view-heute .hx-need .d{font-size:13px;line-height:1.35;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .hx-need>svg{width:18px;height:18px;flex:none;color:var(--ink-3)}"+
+".view-heute .hx-conn .t{color:var(--bad)}"+
+".view-heute .hx-need .acts{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:nowrap}"+
+".view-heute .hx-need .acts .btn{min-height:32px;padding:5px 12px;font-size:13px}"+
+".view-heute .hx-need .acts .btn:not(.primary):not([data-snooze]){display:none}"+
+".view-heute .hx-need:hover .acts .btn:not(.primary),.view-heute .hx-need:focus-within .acts .btn:not(.primary){display:inline-flex}"+
+".view-heute .hx-need .acts [data-snooze]{width:32px;padding:0;justify-content:center;border:0;box-shadow:none;background:none;color:var(--ink-3)}"+
+".view-heute .hx-need .acts [data-snooze]:hover{background:var(--panel);color:var(--ink)}.view-heute .hx-need .acts [data-snooze] svg{width:15px;height:15px}"+
+".view-heute .hx-ok{display:inline-flex;align-items:center;gap:8px;justify-self:start;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.view-heute .hx-ok svg{width:18px;height:18px}"+
+
+/* Kennzahlen: Haupt-Kachel Indigo + normale Kacheln (Desktop nebeneinander, Handy wischbar) */
+".view-heute .hx-kpis{display:flex;gap:12px;min-width:0}"+
+".view-heute .hx-kpi{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 18px;border:0;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .12s ease,box-shadow .15s ease}"+
+".view-heute .hx-kpi:hover{box-shadow:var(--card-sh-hi)}"+
+".view-heute .hx-kpi>span{max-width:100%;font-size:13px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .hx-kpi>b{max-width:100%;font-size:28px;font-weight:800;line-height:1.1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}"+
+".view-heute .hx-kpi>i{font-style:normal;font-size:12.5px;line-height:1.4;color:var(--ink-3);text-wrap:pretty}"+
+".view-heute .hx-kpi.hero{flex-grow:1.7;background:#4f5bd5;color:#fff;box-shadow:0 10px 24px color-mix(in srgb,#4f5bd5 28%,transparent)}"+
+".view-heute .hx-kpi.hero>span,.view-heute .hx-kpi.hero>i{color:inherit;opacity:.9}.view-heute .hx-kpi.hero strong{font-weight:800}"+
+".view-heute .hx-kpi.hero u{display:block;width:100%;height:6px;margin:6px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.view-heute .hx-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}"+
+".view-heute .hx-kpi.bad{background:var(--bad-soft)}.view-heute .hx-kpi.bad>b{color:var(--bad)}"+
+".view-heute .hx-kpi.warn{background:var(--warn-soft)}.view-heute .hx-kpi.warn>b{color:var(--warn)}"+
+".view-heute .hx-kpi.ok>b{color:var(--ok)}"+
+
+/* Überblick: Websites, Fotobox, kochdu, Druckshop */
+".view-heute .hx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}"+
+".view-heute .hx-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:14px 16px;border:0;border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .12s ease,box-shadow .15s ease}"+
+".view-heute .hx-tile:hover{box-shadow:var(--card-sh-hi)}"+
+".view-heute .hx-tt{display:flex;align-items:center;gap:10px;width:100%;min-width:0;margin-bottom:6px}"+
+".view-heute .hx-ti{width:40px;height:40px;border-radius:14px}.view-heute .hx-ti svg{width:19px;height:19px}"+
+".view-heute .hx-tk{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .hx-tt .tag{flex:none;margin:0}"+
+".view-heute .hx-tv{max-width:100%;font-size:17px;font-weight:800;line-height:1.25;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}"+
+".view-heute .hx-td{font-size:13px;line-height:1.4;color:var(--ink-3);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}"+
+".view-heute .hx-tile.bad{background:var(--bad-soft)}.view-heute .hx-tile.bad .hx-tv{color:var(--bad)}"+
+
+/* Schnellaktionen: Kachel-Reihe */
+".view-heute .hx-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh)}"+
+".view-heute .hx-q{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:84px;margin:0;padding:10px 4px;border:0;border-radius:16px;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;line-height:1.2;text-align:center;cursor:pointer;transition:transform .12s ease,background .15s ease}"+
+".view-heute .hx-q:hover{background:var(--sunk)}.view-heute .hx-q:focus-visible{outline:2px solid var(--glow);outline-offset:2px}"+
+".view-heute .hx-qi{width:44px;height:44px;border-radius:14px}.view-heute .hx-qi svg{width:22px;height:22px}"+
 
 /* Termine */
-".ag-evs{display:grid;margin:0 -10px}"+
-".ag-ev{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;align-items:start;width:100%;min-width:0;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:14px;cursor:pointer;box-shadow:inset 0 1px 0 var(--line)}"+
-".ag-evs>.ag-ev:first-child,.ag-dl+.ag-ev,.ag-ev.now,.ag-ev.now+.ag-ev{box-shadow:none}"+
-".ag-ev:hover{background:var(--hover,var(--sunk))}"+
-".ag-ev-t{font-weight:800;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}.ag-ev-t.ad{font-size:11.5px;font-weight:700;color:var(--ink-2);padding-top:2px}"+
-".ag-ev-b{display:grid;min-width:0}.ag-ev b{font-weight:700;font-size:14.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-".ag-ev small{font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag-ev small:has(.ag-rel:empty):has(.ag-m:empty){display:none}"+
-".ag-rel:not(:empty)+.ag-m:not(:empty):before{content:' · '}.ag-ev.next .ag-rel{color:var(--glow);font-weight:600}"+
-".ag-ev.now{background:var(--glow-soft)}.ag-ev.now .ag-ev-t{color:var(--glow)}.ag-ev.now .ag-rel{color:var(--glow-ink);font-weight:600}"+
-".ag-ev.past{opacity:.55}"+
-".ag-dl{padding:12px 10px 2px;font-size:12px;font-weight:700;color:var(--ink-3)}"+
-".ag-cal .ag-none{padding:0 10px;margin:0 0 4px}"+
-
-/* Geld */
-".ag-mtop{display:flex;align-items:center;gap:18px;width:100%;min-width:0;border:0;background:none;padding:2px 0;text-align:left;color:var(--ink);font:inherit;cursor:pointer;border-radius:14px}"+
-".ag-ring{position:relative;width:108px;height:108px;flex:none;display:grid;place-items:center}.ag-ring svg{position:absolute;inset:0;width:100%;height:100%}"+
-".ag-ring circle{fill:none;stroke-width:11}.ag-ring .trk{stroke:var(--sunk)}.ag-ring .val{stroke:var(--glow);stroke-linecap:round}.ag-ring.full .val{stroke:var(--ok)}"+
-".ag-ring-c{position:relative;display:grid;justify-items:center;text-align:center;line-height:1}.ag-ring-c b{font:800 21px/1 var(--f-body);letter-spacing:-.02em;font-variant-numeric:tabular-nums}.ag-ring-c small{margin-top:5px;font-size:10.5px;font-weight:600;color:var(--ink-2);max-width:74px;line-height:1.2}"+
-".ag-mv{display:grid;gap:2px;min-width:0}.ag-lbl{font-size:13px;color:var(--ink-2)}"+
-".ag-big{font:800 26px/1.15 var(--f-body);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}.ag-sub{font-size:12.5px;color:var(--ink-3);text-wrap:pretty}"+
-".ag-mrows{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}"+
-".ag-mr{flex:1 1 90px;display:grid;gap:1px;min-width:0;text-align:left;border:1px solid var(--line);background:var(--sunk);border-radius:14px;padding:8px 11px;color:var(--ink);font:inherit;cursor:pointer}"+
-".ag-mr:hover{background:var(--hover,var(--sunk));border-color:var(--line-2)}.ag-mr span{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag-mr b{font-size:15px;font-weight:700;white-space:nowrap}"+
-".ag-mr.bad{border-color:color-mix(in srgb,var(--bad) 40%,transparent);background:var(--bad-soft)}.ag-mr.bad span,.ag-mr.bad b{color:var(--bad)}"+
+".view-heute .ag-evs{display:grid;margin:0 -10px}"+
+".view-heute .ag-ev{display:grid;grid-template-columns:54px minmax(0,1fr);gap:12px;align-items:start;width:100%;min-width:0;margin:0;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:14px;cursor:pointer;box-shadow:inset 0 1px 0 var(--line);transition:background .15s ease}"+
+".view-heute .ag-evs>.ag-ev:first-child,.view-heute .ag-dl+.ag-ev,.view-heute .ag-ev.now,.view-heute .ag-ev.now+.ag-ev{box-shadow:none}"+
+".view-heute .ag-ev:hover{background:var(--sunk)}"+
+".view-heute .ag-ev-t{font-weight:800;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}.view-heute .ag-ev-t.ad{font-size:11.5px;font-weight:700;color:var(--ink-2);padding-top:2px}"+
+".view-heute .ag-ev-b{display:grid;min-width:0}.view-heute .ag-ev b{font-weight:700;font-size:14.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .ag-ev small{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.view-heute .ag-ev small:has(.ag-rel:empty):has(.ag-m:empty){display:none}"+
+".view-heute .ag-rel:not(:empty)+.ag-m:not(:empty):before{content:' · '}.view-heute .ag-ev.next .ag-rel{color:var(--glow);font-weight:700}"+
+".view-heute .ag-ev.now{background:var(--glow-soft)}.view-heute .ag-ev.now .ag-ev-t{color:var(--glow)}.view-heute .ag-ev.now .ag-rel{color:var(--glow-ink);font-weight:700}"+
+".view-heute .ag-ev.past{opacity:.55}"+
+".view-heute .ag-dl{padding:12px 10px 2px;font-size:12px;font-weight:800;color:var(--ink-3)}"+
+".view-heute .hx-cal .hx-none{padding:0 10px;margin:0 0 4px}"+
 
 /* Druck */
-".ag-live{display:inline-flex;align-items:center;gap:6px;color:var(--ok)}.ag-live i{width:7px;height:7px;border-radius:50%;background:var(--ok)}"+
-".ag-prs{display:grid;margin:0 -10px}"+
-".ag-pr{display:grid;width:100%;min-width:0;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:14px;cursor:pointer}.ag-pr+.ag-pr{box-shadow:inset 0 1px 0 var(--line)}.ag-pr:hover{background:var(--hover,var(--sunk))}"+
-".ag-pr b{font-size:16px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-".ag-stp{display:flex;gap:6px;margin:12px 0 8px}.ag-stp i{flex:1;height:7px;border-radius:7px;background:var(--sunk)}.ag-stp i.on{background:var(--glow)}.ag-stp i.bad{background:var(--bad)}"+
-".ag-pr small{font-size:12.5px;color:var(--ink-2);text-wrap:pretty}"+
+".view-heute .ag-live{display:inline-flex;align-items:center;gap:6px;color:var(--ok)}.view-heute .ag-live i{width:7px;height:7px;border-radius:50%;background:var(--ok)}"+
+".view-heute .ag-prs{display:grid;margin:0 -10px}"+
+".view-heute .ag-pr{display:grid;width:100%;min-width:0;margin:0;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:10px;border-radius:14px;cursor:pointer;transition:background .15s ease}.view-heute .ag-pr+.ag-pr{box-shadow:inset 0 1px 0 var(--line)}.view-heute .ag-pr:hover{background:var(--sunk)}"+
+".view-heute .ag-pr b{font-size:15px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .ag-stp{display:flex;gap:4px;margin:10px 0 8px}.view-heute .ag-stp i{flex:1;height:6px;border-radius:99px;background:var(--sunk)}.view-heute .ag-stp i.on{background:var(--glow)}.view-heute .ag-stp i.bad{background:var(--bad)}"+
+".view-heute .ag-pr small{font-size:12.5px;color:var(--ink-3);text-wrap:pretty}"+
 
 /* Zeilen: Posteingang, Plattformen */
-".ag-rows{display:grid;margin:0 -10px}"+
-".ag-row{display:flex;align-items:center;gap:12px;width:100%;min-width:0;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;border-radius:14px;cursor:pointer}"+
-".ag-row:hover{background:var(--hover,var(--sunk))}.ag-row>svg{width:16px;height:16px;color:var(--ink-3);flex:none}"+
-".ag-av{width:38px;height:38px;border-radius:13px;display:grid;place-items:center;font:800 13px/1 var(--f-body);letter-spacing:.02em;flex:none}"+
-".ag-av.c0{background:color-mix(in srgb,var(--glow) 24%,transparent);color:var(--glow-ink)}.ag-av.c1{background:color-mix(in srgb,var(--ok) 24%,transparent);color:var(--ok)}.ag-av.c2{background:color-mix(in srgb,var(--warn) 24%,transparent);color:var(--warn)}"+
-".ag-av.c3{background:color-mix(in srgb,var(--bad) 22%,transparent);color:var(--bad)}.ag-av.c4{background:color-mix(in srgb,var(--pink) 24%,transparent);color:var(--pink)}.ag-av.c5{background:var(--sunk);color:var(--ink)}"+
-".ag-rb{flex:1;min-width:0;display:grid;gap:1px}.ag-rb b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ag-row.un .ag-rb b{font-weight:800}"+
-".ag-rb small{font-size:13px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-".ag-rt{flex:none;align-self:flex-start;padding-top:2px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}"+
-".ag-row.un .ag-rt:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--glow);margin-right:6px;vertical-align:1px}"+
-".ag-warn{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:8px 10px;border:0;border-radius:12px;background:var(--warn-soft);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}.ag-warn svg{width:16px;height:16px;color:var(--warn);flex:none}"+
+".view-heute .ag-rows{display:grid;margin:0 -10px}"+
+".view-heute .ag-row{display:flex;align-items:center;gap:12px;width:100%;min-width:0;margin:0;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:8px 10px;border-radius:14px;cursor:pointer;transition:background .15s ease}"+
+".view-heute .ag-row:hover{background:var(--sunk)}.view-heute .ag-row>svg{width:16px;height:16px;color:var(--ink-3);flex:none}"+
+".view-heute .ag-av{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font:800 13px/1 var(--f-body);letter-spacing:.02em;flex:none}"+
+".view-heute .ag-av.c0{background:var(--glow-soft);color:var(--glow-ink)}.view-heute .ag-av.c1{background:var(--ok-soft);color:var(--ok)}.view-heute .ag-av.c2{background:var(--warn-soft);color:var(--warn)}"+
+".view-heute .ag-av.c3{background:var(--bad-soft);color:var(--bad)}.view-heute .ag-av.c4{background:var(--sunk);color:var(--ink-2)}.view-heute .ag-av.c5{background:color-mix(in srgb,var(--glow) 14%,transparent);color:var(--glow)}"+
+".view-heute .ag-rb{flex:1;min-width:0;display:grid;gap:1px}.view-heute .ag-rb b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.view-heute .ag-row.un .ag-rb b{font-weight:800}"+
+".view-heute .ag-rb small{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+".view-heute .ag-rt{flex:none;align-self:flex-start;padding-top:3px;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}"+
+".view-heute .ag-row.un .ag-rt:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--glow);margin-right:6px;vertical-align:1px}"+
+".view-heute .ag-warn{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:9px 12px;border:0;border-radius:14px;background:var(--warn-soft);color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}.view-heute .ag-warn svg{width:16px;height:16px;color:var(--warn);flex:none}"+
 
 /* Aufgaben */
-".ag-tasks .tdrow{padding:8px 0}.ag-tasks .ag-h+.tdrow{border-top:0}.ag-tasks .empty{padding:6px 0 10px;text-align:left;font-size:13.5px}"+
-".ag-tasks .todo-add{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'd b';gap:8px;padding:12px 0 2px;border-top:1px solid var(--line)}"+
-".ag-tasks .todo-add input[name=text]{grid-area:t}.ag-tasks .todo-add input[name=due]{grid-area:d;max-width:none!important}.ag-tasks .todo-add .btn{grid-area:b;min-width:44px;justify-content:center;font-size:18px}"+
+".view-heute .hx-tasks .tdrow{padding:9px 0}.view-heute .hx-tasks .hx-h+.tdrow{border-top:0}.view-heute .hx-tasks .empty{padding:6px 0 10px;text-align:left;font-size:13.5px}"+
+".view-heute .hx-tasks .todo-add{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'t t' 'd b';gap:8px;padding:12px 0 2px;border-top:1px solid var(--line)}"+
+".view-heute .hx-tasks .todo-add input[name=text]{grid-area:t}.view-heute .hx-tasks .todo-add input[name=due]{grid-area:d;max-width:none!important}.view-heute .hx-tasks .todo-add .btn{grid-area:b;min-width:44px;justify-content:center;font-size:18px}"+
 
-/* Aufträge + Einkommen in Glas-Karten */
-".agp .ab{margin:0 -10px}.agp .ab-r{padding:10px;border-top:0;border-radius:14px}.agp .ab-r+.ab-r{box-shadow:inset 0 1px 0 var(--line)}.agp .ab-r:hover{box-shadow:none}"+
-".ag-incb{display:flex;align-items:baseline;gap:8px;width:100%;border:0;background:none;padding:0;color:var(--ink);font:inherit;text-align:left}button.ag-incb{cursor:pointer}.ag-incb svg{width:18px;height:18px;margin-left:auto;align-self:center;color:var(--ink-3)}.ag-incb[aria-expanded=true] svg{transform:rotate(180deg)}"+
-".ag-inc .income{margin-top:12px}.ag-inc .income .muted{text-wrap:pretty}"+
+/* Aufträge + Einkommen */
+".view-heute .hx-card .ab{margin:0 -10px}.view-heute .hx-card .ab-r{padding:10px;border-top:0;border-radius:14px}.view-heute .hx-card .ab-r+.ab-r{box-shadow:inset 0 1px 0 var(--line)}.view-heute .hx-card .ab-r:hover{background:var(--sunk);box-shadow:none}"+
+".view-heute .ag-incb{display:flex;align-items:baseline;gap:8px;width:100%;border:0;background:none;padding:0;color:var(--ink);font:inherit;text-align:left}.view-heute button.ag-incb{cursor:pointer}"+
+".view-heute .ag-incb svg{width:18px;height:18px;margin-left:auto;align-self:center;color:var(--ink-3)}.view-heute .ag-incb[aria-expanded=true] svg{transform:rotate(180deg)}"+
+".view-heute .hx-big{font:800 28px/1.15 var(--f-body);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}.view-heute .hx-sub{font-size:12.5px;color:var(--ink-3);text-wrap:pretty}"+
+".view-heute .hx-inc .income{margin-top:12px}.view-heute .hx-inc .income .muted{text-wrap:pretty}"+
 
-/* „Für dich, jetzt“ – drei Kacheln (Websites, nächste Fotobox, kochdu-Provision) */
-".ag-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}"+
-".ag-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;text-align:left;padding:15px 16px 14px;border:1px solid var(--line);border-radius:18px;background:var(--sunk);color:var(--ink);font:inherit;cursor:pointer}"+
-".ag-tile:hover{background:var(--hover,var(--sunk));border-color:var(--line-2)}"+
-".ag-tk{display:flex;align-items:center;gap:7px;width:100%;min-width:0;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}"+
-".ag-tk .ico{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;flex:none;background:var(--panel);color:var(--glow)}.ag-tk .ico svg{width:14px;height:14px}"+
-".ag-tl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ag-tk .tag{margin-left:auto;flex:none;text-transform:none;letter-spacing:0}"+
-".ag-tv{margin-top:8px;font-size:19px;font-weight:700;line-height:1.25;letter-spacing:-.01em;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"+
-".ag-td{font-size:13px;line-height:1.4;color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}"+
-".ag-tile.ok .ag-tk .ico{color:var(--ok)}.ag-tile.bad{border-color:color-mix(in srgb,var(--bad) 40%,transparent);background:var(--bad-soft)}.ag-tile.bad .ag-tk .ico{color:var(--bad)}"+
-".agm .ag-tiles{grid-template-columns:minmax(0,1fr);gap:10px;padding:0 16px 4px}.agm .ag-tile{padding:12px 14px}.agm .ag-tv{font-size:17px;margin-top:4px}"+
-/* „Für dich, jetzt“ – Karten (Desktop) und Liste „Alles, was ansteht“ */
-"@media (min-width:901px){"+
-  ".view-heute .ag-fcs{display:flex;flex-wrap:wrap;gap:14px}"+
-  ".view-heute .ag-fcs>.item{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:0;position:relative;padding:15px 16px 14px;border:1px solid var(--line);border-radius:18px;background:var(--sunk)}"+
-  ".view-heute .ag-fcs .sev{display:none}"+
-  ".ag-fcs .ag-k{display:flex;align-items:center;gap:7px;min-width:0;padding-right:28px;margin-bottom:8px}"+
-  ".ag-fcs .ag-k .ico{width:24px;height:24px;border-radius:8px;flex:none}.ag-fcs .ag-k .ico svg{width:14px;height:14px}"+
-  ".ag-fcs .sev.bad~.ag-fb .ico{color:var(--bad)}.ag-fcs .sev.warn~.ag-fb .ico{color:var(--warn)}.ag-fcs .sev.glow~.ag-fb .ico,.ag-fcs .sev.info~.ag-fb .ico{color:var(--glow)}.ag-fcs .sev.ok~.ag-fb .ico{color:var(--ok)}"+
-  ".ag-fcs .ag-k .tag{min-width:0;overflow:hidden;text-overflow:ellipsis}"+
-  ".ag-fcs .t{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:-.01em;color:var(--ink);text-wrap:balance;hyphens:auto;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}"+
-  ".ag-fcs .d{margin-top:4px;font-size:13px;line-height:1.4;color:var(--ink-2);text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}"+
-  ".view-heute .ag-fcs .acts{margin-top:auto;padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:6px 12px}"+
-  ".ag-fcs .acts .btn.primary{border-radius:99px;padding:7px 16px;min-height:34px;font-weight:700}"+
-  ".ag-fcs .acts .ag-sec{border:0;background:none;padding:4px 0;min-height:0;color:var(--ink-2);font-weight:600}.ag-fcs .acts .ag-sec:hover{color:var(--ink);background:none;text-decoration:underline}"+
-  ".ag-fcs .acts [data-snooze]{position:absolute;top:10px;right:10px;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:var(--ink-3);display:grid;place-items:center}"+
-  ".ag-fcs .acts [data-snooze]:hover{background:var(--hover,var(--sunk));color:var(--ink)}.ag-fcs .acts [data-snooze] svg{width:14px;height:14px}"+
-  ".view-heute .ag-list{margin:14px -20px 0;border-top:1px solid var(--line)}"+
-  ".view-heute .ag-list .item{grid-template-columns:8px minmax(0,1fr) auto!important;gap:12px;padding:10px 20px!important;row-gap:0}"+
-  ".view-heute .ag-list .item .ico{display:none}"+
-  ".view-heute .ag-list .item .sev{width:8px;height:8px;border-radius:50%;align-self:start;margin-top:7px}"+
-  ".view-heute .ag-list .item .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-  ".view-heute .ag-list .item .t .tag{font-size:10.5px;padding:1px 6px;margin-right:6px;background:var(--sunk);color:var(--ink-2)}"+
-  ".view-heute .ag-list .item .d{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
-  ".view-heute .ag-list .item .acts{grid-column:auto!important;flex-wrap:nowrap;gap:4px;align-self:center}"+
-  ".view-heute .ag-list .item .acts .btn{min-height:28px;padding:3px 10px;font-size:12.5px;display:none}"+
-  ".view-heute .ag-list .item .acts .btn.primary{display:inline-flex;background:none;color:var(--glow);border-color:transparent}"+
-  ".view-heute .ag-list .item:hover .acts .btn,.view-heute .ag-list .item:focus-within .acts .btn{display:inline-flex}.view-heute .ag-list .item:hover .acts .btn.primary,.view-heute .ag-list .item:focus-within .acts .btn.primary{background:var(--glow);color:var(--on-glow)}"+
-  ".view-heute .ag-list .item:hover{background:var(--hover,var(--sunk))}"+
-  /* Platz für die schwebende Frage-Leiste */
-  ".view-heute{padding-bottom:70px}"+
-"}"+
-
-/* Frag dein Cockpit – schwebende Leiste (Desktop, nur auf Heute) */
-".agdock{display:none}"+
-"@media (min-width:901px){"+
-  "body[data-view='heute']:not(.kichat-on) .agdock{display:flex}"+
-  ".agdock{position:fixed;z-index:30;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:calc(var(--rail-w,244px) + (100% - var(--rail-w,244px))/2);transform:translateX(-50%);width:min(620px,calc(100% - var(--rail-w,244px) - 48px));align-items:center;gap:8px;padding:7px 7px 7px 18px;border-radius:30px;background:var(--glass-strong,var(--panel));-webkit-backdrop-filter:var(--glass-blur,none);backdrop-filter:var(--glass-blur,none);border:1px solid var(--glass-line,var(--line));box-shadow:var(--shadow-pop)}"+
-  ".agdock:focus-within{border-color:color-mix(in srgb,var(--glow) 55%,transparent)}"+
-  ".agdock-i{display:grid;place-items:center;color:var(--glow);flex:none}.agdock-i svg{width:20px;height:20px}"+
-  ".agdock input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-weight:600;padding:11px 0;outline:none}.agdock input::placeholder{color:var(--ink-3);font-weight:500}"+
-  ".agdock-k{flex:none;border:1px solid var(--line-2);border-radius:7px;background:none;color:var(--ink-3);font:600 11px var(--f-mono);padding:2px 7px;cursor:pointer}.agdock-k:hover{color:var(--ink)}"+
-  ".agdock .ag-go{width:46px;height:46px}"+
-  "body[data-view='heute']:not(.kichat-on) .toast{bottom:calc(100px + env(safe-area-inset-bottom,0px))}"+
-"}"+
-".ag-go{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--btn-pri,var(--glow));color:var(--btn-pri-ink,var(--on-glow));cursor:pointer}.ag-go svg{width:19px;height:19px}.ag-go:hover{filter:brightness(1.08)}"+
+/* Druck-Rückmeldung */
+".view-heute :is(.hx-kpi,.hx-tile,.hx-q,.hx-chip,.hx-ib,.hx-pill,.hx-ok):active{transform:scale(.97)}"+
+".view-heute :is(.hx-need,.ag-row,.ag-ev,.ag-pr,.ab-r):active{transform:scale(.99)}"+
 
 /* Handy */
 "@media (max-width:900px){"+
-  ".agm{display:grid;gap:12px;min-width:0}"+
-  ".view-heute .agm .ag-hero{padding:calc(16px + env(safe-area-inset-top,0px)) 4px 4px}"+
-  ".agm .ag-clock{font-size:76px;line-height:.95}"+
-  /* Handy: vier kleine Spalten in einer Zeile (Tag, Symbol, Höchst/Tiefst) – hält den Kopf niedrig, das Dorfbild bleibt im Ausschnitt */
-  ".agm .ag-fc4{display:grid;grid-template-columns:repeat(4,58px);gap:2px;margin-top:9px;max-width:none}"+
-  ".agm .ag-fd{flex-direction:column;align-items:flex-start;gap:2px;padding:0;border:0;background:none;font-size:12.5px}.agm .ag-fd b{min-width:0;font-size:11.5px;font-weight:600;color:var(--ink-3)}"+
-  ".agm .ag-fd svg{width:17px;height:17px}.agm .ag-fd .ag-pop{font-size:10.5px;margin-top:-1px}"+
-  ".agm .ag-date{margin-top:8px;font-size:19px}.agm .ag-wx{font-size:14.5px;align-items:flex-start}.agm .ag-wx svg{margin-top:1px}.agm .ag-wx span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.agm .ag-greet{margin-top:8px}"+
-  ".agm .agp{padding:16px 16px 14px}"+
-  ".agm .ag-h h2{font-size:12px}"+
-  ".agm .ag-ask{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:26px}"+
-  ".ag-ask-i{display:grid;place-items:center;color:var(--glow);flex:none}.ag-ask-i svg{width:20px;height:20px}"+
-  ".ag-ask input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600;padding:12px 0;outline:none}.ag-ask input::placeholder{color:var(--ink-3);font-weight:500}"+
-  ".ag-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:6px}"+
-  ".ag-quick>button,.ag-quick>label{display:grid;justify-items:center;align-content:center;gap:6px;min-height:68px;padding:8px 2px;border:0;border-radius:14px;background:none;color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1.15;text-align:center;cursor:pointer}"+
-  ".ag-quick svg{width:22px;height:22px}.ag-quick>*:active{background:var(--hover,var(--sunk))}.ag-quick>label svg{color:var(--glow)}"+
-  ".agm .ag-ev{min-height:52px}.agm .ag-row{min-height:56px}.agm .ag-ib{width:36px;height:36px}.agm .ag-lk{min-height:40px}"+
-  ".agm .ag-mr{padding:10px 12px}"+
-  /* Für dich: Zeilen randlos in der Karte; Aktionen per Antippen/Wischen (mobile.js) */
-  ".agm .ag-for{padding:16px 0 0;overflow:hidden}.agm .ag-for>.ag-h,.agm .ag-for>.ag-none,.agm .ag-for>.ag-empty{padding-inline:16px}"+
-  ".agm .ag-for>.ag-empty{margin-bottom:14px}.agm .ag-for .ag-tog{margin:12px auto 14px}"+
-  ".view-heute .agm .ag-for .feed{border-top:1px solid var(--line)}.view-heute .agm .ag-for .feed+.feed{border-top:0}"+
-  ".view-heute .agm .ag-for .feed>.item{background:transparent}"+
-  ".view-heute .gsw>.item{background:var(--panel-solid,var(--panel))}"+
-  ".agm .ag-fc .ag-k{display:flex;margin-bottom:2px}.agm .ag-fc .ag-k .tag{padding:0;background:none;font-size:11px;letter-spacing:.05em;text-transform:uppercase}"+
-  ".agm .ag-fc .t{font-weight:600;line-height:1.3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}"+
+  ".view-heute .hx-m{gap:16px}"+
+  ".view-heute .hx-strip{padding:12px 14px;gap:10px;border-radius:20px}.view-heute .hx-strip.has-alp{min-height:250px}"+
+  ".view-heute .hx-now{flex-basis:100%;align-items:flex-start;gap:12px}"+
+  ".view-heute .hx-clock{font-size:26px}"+
+  ".view-heute .hx-wx{align-items:flex-start;font-size:13.5px;padding-top:2px}.view-heute .hx-wx span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}"+
+  ".view-heute .hx-fc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}"+
+  ".view-heute .hx-fd{flex-direction:column;gap:2px;padding:7px 4px;border-radius:14px}.view-heute .hx-fd b{font-size:12px}"+
+  ".view-heute .hx-chip{min-height:40px}"+
+  ".view-heute .hx-h h2{font-size:17px}.view-heute .hx-lk{min-height:44px}.view-heute .hx-ib{width:40px;height:40px}"+
+  /* Braucht dich: Zeile antippen = Aktions-Blatt (mobile.js); Symbol-Kachel bleibt sichtbar */
+  ".view-heute .hx-nl .item{padding:12px 14px 12px 14px!important;min-height:66px}"+
+  ".view-heute .hx-nl .item:after{flex:none}"+
+  ".view-heute .hx-need .d{font-size:13px}"+
+  /* Kennzahlen und Überblick wischbar */
+  ".view-heute :is(.hx-kpis,.hx-tiles){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1*clamp(16px,4vw,44px));padding:2px clamp(16px,4vw,44px) 10px;scroll-padding:0 clamp(16px,4vw,44px);scrollbar-width:none;gap:10px}"+
+  ".view-heute :is(.hx-kpis,.hx-tiles)::-webkit-scrollbar{display:none}"+
+  ".view-heute .hx-kpi{flex:0 0 62%;scroll-snap-align:start;border-radius:20px}.view-heute .hx-kpi.hero{flex:0 0 84%}"+
+  ".view-heute .hx-tile{flex:0 0 74%;scroll-snap-align:start}"+
+  ".view-heute .hx-ov .hx-h{margin-bottom:6px}"+
+  ".view-heute .hx-quick{padding:6px;gap:4px;border-radius:20px}.view-heute .hx-q{min-height:86px}"+
+  ".view-heute .hx-card{padding:14px 16px;border-radius:20px}"+
+  ".view-heute .ag-ev{min-height:52px}.view-heute .ag-row{min-height:58px}"+
   /* Aufgaben: große Häkchen + Eingabe */
-  ".agm .ag-tasks .tdrow{grid-template-columns:28px minmax(0,1fr);gap:12px;min-height:52px}.agm .ag-tasks .tdrow input{width:24px;height:24px}"+
-  ".agm .ag-tasks .tdrow .todo-t{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin:6px 0;line-height:1.35}"+
-  ".agm .ag-tasks .todo-add{grid-template-columns:minmax(0,1fr) 54px}.agm .ag-tasks .todo-add input.f{height:46px;font-size:16px;border-radius:12px}.agm .ag-tasks .todo-add .btn{font-size:22px;border-radius:12px}"+
-  ".agm .ag-inc .income .line{padding:6px 0;border-top:1px solid var(--line)}"+
+  ".view-heute .hx-tasks .tdrow{grid-template-columns:28px minmax(0,1fr);gap:12px;min-height:52px}.view-heute .hx-tasks .tdrow input{width:24px;height:24px}"+
+  ".view-heute .hx-tasks .tdrow .todo-t{font-size:15px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin:6px 0;line-height:1.35}"+
+  ".view-heute .hx-tasks .todo-add{grid-template-columns:minmax(0,1fr) 54px}.view-heute .hx-tasks .todo-add input.f{height:46px;font-size:16px;border-radius:12px}.view-heute .hx-tasks .todo-add .btn{font-size:22px;border-radius:12px}"+
+  ".view-heute .hx-inc .income .line{padding:6px 0;border-top:1px solid var(--line)}"+
 "}"+
 "@media (prefers-reduced-motion:no-preference){"+
-  ".ag-live i,.ag-stp i.cur{animation:agPulse 2s ease-in-out infinite}"+
+  ".view-heute .ag-live i,.view-heute .ag-stp i.cur{animation:agPulse 2s ease-in-out infinite}"+
   "@keyframes agPulse{50%{opacity:.4}}"+
+"}"+
+"@media (prefers-reduced-motion:reduce){"+
+  ".view-heute :is(.hx-kpi,.hx-tile,.hx-q,.hx-need,.ag-row,.ag-ev,.ag-pr){transition:none}"+
+  ".view-heute :is(.hx-kpi,.hx-tile,.hx-q,.hx-chip,.hx-ib,.hx-pill,.hx-ok,.hx-need,.ag-row,.ag-ev,.ag-pr,.ab-r):active{transform:none}"+
 "}");
 /* Handy-Bausteine (.mx-*), die „Kunden“ nutzt */
 F.css(

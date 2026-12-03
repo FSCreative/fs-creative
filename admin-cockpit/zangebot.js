@@ -9,20 +9,25 @@
 "use strict";
 var F=window.FSC, esc=F.esc, eur=F.eur;
 
+/* Neues Cockpit-Design (03.12.2026): Auswahl als ruhige Karten mit farbiger Symbol-Kachel, Druck-Rückmeldung, Fokusring */
 F.css(
+  '.od-dlg h2{font-weight:800;letter-spacing:-.015em}'+
   '.od-dlg .od-sub{margin:0;overflow-wrap:anywhere}'+
-  '.od-dlg .od-q{margin:2px 0 0;font-size:15px;font-weight:600}'+
-  '.od-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}'+
-  '.od-c{display:flex;gap:12px;align-items:flex-start;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sunk);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:56px;transition:background .15s,border-color .15s}'+
-  '.od-c:hover{background:var(--hover,var(--sunk));border-color:var(--ink-3)}'+
-  '.od-c:focus-visible{outline:2px solid var(--glow);outline-offset:2px;border-color:var(--glow);background:var(--sel,var(--hover))}'+
-  '.od-c[disabled]{cursor:default;opacity:.6}.od-c[aria-busy="true"]{opacity:1;border-color:var(--glow)}'+
-  '.od-c .od-i{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--glow-soft);color:var(--glow-ink,var(--ink))}.od-c .od-i svg{width:19px;height:19px}'+
-  '.od-c .od-t{min-width:0;flex:1}.od-c b{display:block;font-size:15px;font-weight:600;text-wrap:balance}.od-c small{display:block;color:var(--ink-2);font-size:13px;margin-top:2px;text-wrap:pretty}'+
+  '.od-dlg .od-q{margin:4px 0 0;font-size:17px;font-weight:800;letter-spacing:-.01em}'+
+  '.od-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}'+
+  '.od-c{display:flex;gap:14px;align-items:center;width:100%;padding:14px 16px;border:0;border-radius:18px;background:var(--sunk);color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:64px;transition:background .15s,box-shadow .15s,transform .12s}'+
+  '.od-c:hover{box-shadow:0 0 0 1px var(--line-2)}.od-c:active{transform:scale(.985)}'+
+  '.od-c:focus-visible{outline:2px solid var(--glow);outline-offset:2px;box-shadow:0 0 0 4px var(--glow-soft)}'+
+  '.od-c[disabled]{cursor:default;opacity:.6}.od-c[disabled]:active{transform:none}.od-c[aria-busy="true"]{opacity:1;box-shadow:0 0 0 2px var(--glow)}'+
+  '.od-c .od-i{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--glow-soft);color:var(--glow)}.od-c .od-i svg{width:20px;height:20px}'+
+  '.od-c .od-i.ok{background:var(--ok-soft);color:var(--ok)}.od-c .od-i.grey{background:var(--panel);color:var(--ink-2)}'+
+  '.od-c .od-t{min-width:0;flex:1}.od-c b{display:block;font-size:15px;font-weight:700;text-wrap:balance}.od-c small{display:block;color:var(--ink-3);font-size:13px;margin-top:2px;text-wrap:pretty}'+
+  '.od-c::after{content:"";flex:none;width:8px;height:8px;border-top:2px solid var(--ink-3);border-right:2px solid var(--ink-3);transform:rotate(45deg);margin-right:4px}'+
   '.od-dlg .od-err{margin:0;min-height:0}.od-dlg .od-err:empty{display:none}'+
-  '.od-dlg .od-msg{margin:0}.od-dlg .od-row .btn svg{width:16px;height:16px}'+
+  '.od-dlg .od-msg{margin:0;padding:12px 14px;border-radius:14px;background:var(--sunk);font-size:14px}.od-dlg .od-msg:empty{display:none}.od-dlg .od-row .btn svg{width:16px;height:16px}'+
   '.od-pf{position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden}'+
-  '@media (prefers-reduced-motion:reduce){.od-c{transition:none}}'
+  '@media (max-width:900px){.od-c{min-height:72px}.od-dlg .od-row .btn{min-height:44px}}'+
+  '@media (prefers-reduced-motion:reduce){.od-c{transition:none}.od-c:active{transform:none}}'
 );
 
 var OD={};   /* id → {id,nr,contact,contactId,email,gross,validUntil,draft,status} aus dem Anlegen; die Angebotsliste (F.OFF) gewinnt */
@@ -49,7 +54,7 @@ function setStatus(id,type,email){
 function err(t){ var e=document.getElementById("odErr"); if(e) e.textContent=t||""; }
 
 /* ---------- Auswahl: Wie geht es zum Kunden? ---------- */
-function card(act,icon,title,text){ return '<button type="button" class="od-c" data-act="'+act+'"><span class="od-i">'+F.svg(icon)+'</span><span class="od-t"><b>'+esc(title)+'</b><small>'+esc(text)+'</small></span></button>'; }
+function card(act,icon,title,text,tone){ return '<button type="button" class="od-c" data-act="'+act+'"><span class="od-i'+(tone?" "+tone:"")+'">'+F.svg(icon)+'</span><span class="od-t"><b>'+esc(title)+'</b><small>'+esc(text)+'</small></span></button>'; }
 /* o: {id,nr,contact,contactId,email,gross,validUntil,draft}; opt: {created, note, warn} */
 F.offerDeliver=function(o,opt){
   o=o||{}; opt=opt||{}; var id=String(o.id||""); if(!id) return;
@@ -60,9 +65,9 @@ F.offerDeliver=function(o,opt){
     (opt.warn?'<div class="notice"><span>'+esc(opt.warn)+'</span></div>':'')+
     '<h3 class="od-q" id="odQ">Wie geht es zum Kunden?</h3>'+
     '<div class="od-opts" role="group" aria-labelledby="odQ">'+
-      card("offmail:"+id,"send","Per Mail senden","Öffnet eine Mail mit dem PDF im Anhang"+(x.email?" an "+x.email:"")+" zum Prüfen. Gesendet wird erst, wenn du auf „Senden“ klickst.")+
-      card("offprint:"+id,"printer","Drucken / persönlich übergeben","Druckt das PDF. Danach kannst du es als übergeben markieren – es geht keine Mail raus.")+
-      card("offlater:"+id,"clock","Später entscheiden","Bleibt Entwurf. Senden oder drucken jederzeit unter Kunden & Leads → Angebote.")+
+      card("offmail:"+id,"send","Per Mail senden","Öffnet eine Mail mit dem PDF im Anhang"+(x.email?" an "+x.email:"")+" zum Prüfen. Gesendet wird erst, wenn du auf „Senden“ klickst.","glow")+
+      card("offprint:"+id,"printer","Drucken / persönlich übergeben","Druckt das PDF. Danach kannst du es als übergeben markieren – es geht keine Mail raus.","ok")+
+      card("offlater:"+id,"clock","Später entscheiden","Bleibt Entwurf. Senden oder drucken jederzeit unter Kunden & Leads → Angebote.","grey")+
     '</div><p class="err od-err" id="odErr" role="alert"></p></div>',"narrow");
   focusIn('.od-c');
 };

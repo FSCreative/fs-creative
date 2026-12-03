@@ -8,8 +8,8 @@ F.icons.seo='<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/><path d=
 var ST=null, LOAD=false, SITE={}, GSC={}, GBP={}, POLL=null;
 UI.seoSel=UI.seoSel||F.ls("fsc_seo_sel")||""; UI.seoTab=UI.seoTab||F.ls("fsc_seo_tab")||"ueb";
 
-/* Alpenglas: Website-Liste als Zeilen in EINER Glasfläche, Kennzahlen als Kacheln (Beschriftung oben, Zahl darunter),
-   Punkte-Ring per Maske (Mitte durchsichtig statt eigener Füllung), lange Adressen einzeilig mit „…“ und vollem Text im title. */
+/* Neues Design (Simon 03.12.2026, Druckshop-Konzept): „Braucht dich“ oben, Website-Liste als Karte (Handy: wischbare Karten), Kennzahlen als Karten
+   mit Haupt-Kachel, Prüfpunkte als Kartenliste mit Ampel-Pillen, Bewertungen als Karten. Punkte-Ring per Maske, lange Adressen einzeilig mit „…“. */
 F.css(
 '.seo-grid{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}'+
 '@media(max-width:900px){.seo-grid{grid-template-columns:minmax(0,1fr)}.seo-list{max-height:none;overflow:visible}}'+
@@ -18,7 +18,7 @@ F.css(
 '.seo-list{display:grid;gap:0;max-height:calc(100vh - 250px);overflow:auto;overscroll-behavior:contain;padding:4px 0}'+
 '.seo-si{display:flex;gap:12px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:transparent;padding:10px 14px;min-height:58px;font:inherit;color:var(--ink);text-align:left;cursor:pointer}'+
 '.seo-si:first-child{border-top:0}'+
-'.seo-si:hover{background:var(--hover)}'+
+'.seo-si:hover{background:var(--sunk)}'+
 '.seo-si[aria-current="true"]{background:var(--glow-soft);box-shadow:inset 3px 0 0 var(--glow)}'+
 '.seo-si.hid{opacity:.62}'+
 '.seo-si .seo-tx{display:grid;gap:1px;min-width:0}'+
@@ -41,38 +41,97 @@ F.css(
 '.seo-is:last-child{border-bottom:0}.seo-is>span:nth-child(2){min-width:0;overflow-wrap:anywhere;text-wrap:pretty}'+
 '.seo-is a{grid-column:2;min-width:0;font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '.seo-sev{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;flex:none}.seo-sev svg{width:15px;height:15px}'+
-'.seo-sev.bad{background:var(--bad-soft);color:var(--bad)}.seo-sev.warn{background:var(--warn-soft);color:var(--warn)}.seo-sev.info{background:var(--info-soft);color:var(--info)}.seo-sev.ok{background:var(--ok-soft);color:var(--ok)}'+
+'.seo-sev.bad{background:var(--bad-soft);color:var(--bad)}.seo-sev.warn{background:var(--warn-soft);color:var(--warn)}.seo-sev.info{background:var(--glow-soft);color:var(--glow)}.seo-sev.ok{background:var(--ok-soft);color:var(--ok)}'+
 '.seo-tbl{width:100%;border-collapse:collapse;font-size:13px}.seo-tbl th{text-align:left;font-size:11.5px;color:var(--ink-3);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);white-space:normal;text-wrap:balance;vertical-align:bottom}'+
 '.seo-tbl td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}.seo-tbl td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}'+
-'.seo-tbl tbody tr:hover>td{background:var(--hover)}.seo-tbl tbody tr.sg:hover>td{background:none}'+
+'.seo-tbl tbody tr:hover>td{background:var(--sunk)}.seo-tbl tbody tr.sg:hover>td{background:none}'+
 '.seo-tbl b{overflow-wrap:anywhere}'+
 '.seo-tbl .u,.seo-tbl .pg{display:block;max-width:min(44ch,60vw);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '.seo-tbl td:last-child .btn{white-space:nowrap}'+
 '.seo-tbl .u{font-size:11.5px;color:var(--ink-3)}'+
 '.seo-tbl .q{overflow-wrap:anywhere}'+
 '.seo-len{font:600 11px var(--f-mono);padding:1px 6px;border-radius:6px}'+
-'.seo-sug{display:grid;gap:12px;padding:14px 18px;border-top:1px solid var(--line);background:var(--sunk)}'+
+'.seo-sug{display:grid;gap:12px;padding:16px 18px;margin:0 10px 10px;border-radius:16px;background:var(--sunk)}'+
 '.seo-sug .row{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:8px;align-items:start;font-size:13.5px}'+
 '.seo-sug .row>span:nth-child(2){min-width:0;overflow-wrap:anywhere;text-wrap:pretty}'+
 '@media(max-width:700px){.seo-sug .row{grid-template-columns:minmax(0,1fr) auto}.seo-sug .row>span:first-child{grid-column:1/-1;font-weight:600}}'+
-'.seo-sug pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;max-height:220px;overflow:auto;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0 0}'+
+'.seo-sug pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;max-height:220px;overflow:auto;background:var(--panel);border:0;border-radius:12px;padding:10px;margin:6px 0 0}'+
 '.seo-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:14px 18px}@media(max-width:700px){.seo-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
-'.seo-k{border:1px solid var(--line);background:var(--sunk);border-radius:14px;padding:11px 13px;display:grid;gap:3px;align-content:start;min-width:0}'+
-'.seo-k .l{font-size:12px;font-weight:500;color:var(--ink-2);text-wrap:balance}'+
-'.seo-k .v{font-size:22px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'+
+'.seo-k{border:0;background:var(--sunk);border-radius:18px;padding:14px 16px;display:grid;gap:3px;align-content:start;min-width:0}'+
+'.seo-k .l{font-size:13px;font-weight:600;color:var(--ink-3);text-wrap:balance}'+
+'.seo-k .v{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'+
 '.seo-k .s{font-size:12px;font-weight:500;color:var(--ink-3)}'+
 '.seo-k.ring{display:flex;gap:10px;align-items:center}'+
 '.seo-lab{display:grid;gap:4px;padding:0 18px 12px;font-size:13px;text-wrap:pretty}.seo-lab .muted{font-weight:600;margin-right:4px}'+
-'.seo-spark{display:flex;align-items:flex-end;gap:2px;height:70px;padding:0 18px 14px}.seo-spark i{flex:1;background:var(--glow);opacity:.8;border-radius:3px 3px 0 0;min-height:2px}.seo-spark i:hover{opacity:1}'+
-'.seo-rev{display:grid;gap:8px;padding:14px 18px;border-bottom:1px solid var(--line)}.seo-rev:last-child{border-bottom:0}'+
+'.seo-spark{display:flex;align-items:flex-end;gap:3px;height:76px;padding:0 18px 16px}.seo-spark i{flex:1;background:var(--glow);opacity:.8;border-radius:4px 4px 0 0;min-height:2px}.seo-spark i:hover{opacity:1}'+
+'.seo-rev{display:grid;gap:8px;padding:14px 16px;margin:0 10px 10px;border-radius:18px;background:var(--sunk)}'+
 '.seo-rev .rh{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap}.seo-rev .st{color:var(--warn);letter-spacing:1px}'+
 '.seo-rev .seo-rtx{overflow-wrap:anywhere;text-wrap:pretty}'+
-'.seo-rev .rp{border-left:2px solid var(--glow);padding-left:10px;font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}'+
+'.seo-rev .rp{border-left:3px solid var(--glow);border-radius:0 12px 12px 0;background:var(--panel);padding:8px 12px;font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}'+
 '.seo-rev .rr{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.seo-rev .rr .f{flex:1 1 220px;min-width:0}'+
 '.seo-gacc{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px;color:var(--ink-2)}'+
 '.seo-acc{display:inline-flex;gap:6px;align-items:center;min-width:0;max-width:100%}.seo-acc svg{width:15px;height:15px;flex:none}.seo-acc b{max-width:28ch;color:var(--ink);font-weight:600}'+
 '.seo-mini{display:inline-flex;gap:5px;align-items:center}.seo-mini svg{width:13px;height:13px;flex:none}'+
 '@media(max-width:900px){.seo-head .acts .btn,.seo-tools .btn{min-height:40px}}'
+);
+/* ── Neues Design SEO: Seitenliste, Kopf, Kennzahlen-Karten, „Braucht dich“, Prüfpunkte mit Ampel-Pillen (nur in .view-seo) ── */
+F.css(
+'.view-seo .seo-grid{gap:18px}'+
+'.view-seo .seo-side{border-radius:22px}'+
+'.view-seo .seo-list{padding:6px}'+
+'.view-seo .seo-si{border-top:0;border-radius:14px;padding:10px 12px;transition:background .15s,transform .12s}.view-seo .seo-si:active{transform:scale(.985)}'+
+'.view-seo .seo-si+.seo-si{margin-top:2px}'+
+'.view-seo .seo-si[aria-current="true"]{background:var(--glow-soft);box-shadow:none}'+
+'.view-seo .seo-si b{font-size:15px;font-weight:700}.view-seo .seo-si span.d{font-size:12.5px}'+
+'.view-seo .seo-tools{border-top:1px solid var(--line);padding:10px 12px 12px}'+
+'.view-seo .seo-head{padding:18px 18px 12px}.view-seo .seo-head h2{font-size:20px;font-weight:800;letter-spacing:-.02em}'+
+'.view-seo .seo-tabs{margin:0 18px;padding-bottom:4px}'+
+'.view-seo .seo-iss{padding:4px 10px 10px}'+
+'.view-seo .seo-is{padding:10px 8px}'+
+/* Kennzahlen als eigene Karten (oben im Überblick) */
+'.view-seo .seo-kpis.top{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:0 0 18px}'+
+'.view-seo .seo-kpis.top .seo-k{background:var(--panel);box-shadow:var(--card-sh);border-radius:22px;padding:16px 18px}'+
+'.view-seo .seo-k.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px color-mix(in srgb,#4f5bd5 32%,transparent)}.view-seo .seo-kpis.top .seo-k.hero{background:#4f5bd5}'+
+'.view-seo .seo-k.hero .l,.view-seo .seo-k.hero .s{color:inherit;opacity:.88}.view-seo .seo-k.hero .s span{color:inherit!important}'+
+'.view-seo .seo-k.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.view-seo .seo-k.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
+'.view-seo .seo-kpis.top .seo-k.bad,.view-seo .seo-k.bad{background:var(--bad-soft)}.view-seo .seo-k.bad .v{color:var(--bad)}'+
+'.view-seo .seo-kpis.top .seo-k.warn,.view-seo .seo-k.warn{background:var(--warn-soft)}.view-seo .seo-k.warn .v{color:var(--warn)}'+
+'.view-seo .seo-k.okk .v{color:var(--ok)}'+
+'.view-seo .seo-k .v{font-family:var(--f-body)}'+
+'.view-seo .seo-of{font:700 16px var(--f-body);letter-spacing:0;opacity:.8}'+
+'@media(max-width:700px){.view-seo .seo-kpis.top{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 18px;padding:2px 16px 8px;scroll-padding:16px;scrollbar-width:none}.view-seo .seo-kpis.top::-webkit-scrollbar{display:none}.view-seo .seo-kpis.top .seo-k{flex:0 0 62%;scroll-snap-align:start}.view-seo .seo-kpis.top .seo-k.hero{flex-basis:84%}}'+
+/* „Braucht dich“ */
+'.view-seo #seoNeeds{margin:0 0 20px}'+
+'.view-seo .seo-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}'+
+'.view-seo .seo-needs-l{border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}'+
+'.view-seo .seo-need{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:12px 16px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .12s}'+
+'.view-seo .seo-need:first-child{border-top:0}.view-seo .seo-need:hover{background:var(--sunk)}.view-seo .seo-need:active{transform:scale(.985)}'+
+'.view-seo .seo-need>svg:last-child{width:18px;height:18px;color:var(--ink-3);flex:none}'+
+'.view-seo .seo-ti{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center}.view-seo .seo-ti svg{width:20px;height:20px}'+
+'.view-seo .seo-ti.bad{background:var(--bad-soft);color:var(--bad)}.view-seo .seo-ti.warn{background:var(--warn-soft);color:var(--warn)}.view-seo .seo-ti.glow{background:var(--glow-soft);color:var(--glow)}.view-seo .seo-ti.ok{background:var(--ok-soft);color:var(--ok)}'+
+'.view-seo .seo-need-t{flex:1;min-width:0;display:grid;gap:1px}.view-seo .seo-need-t b{font-size:15px;font-weight:700}.view-seo .seo-need-t span{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'.view-seo .seo-needs-ok{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.view-seo .seo-needs-ok svg{width:18px;height:18px}'+
+/* Prüfpunkte: Kartenliste mit Ampel-Pillen */
+'.view-seo .seo-ph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:16px 18px 6px}.view-seo .seo-ph h2{margin:0 auto 0 0;font-size:17px;font-weight:800;letter-spacing:-.01em}'+
+'.view-seo .seo-amp{display:inline-flex;align-items:center;gap:5px;flex:none;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap;font-variant-numeric:tabular-nums}'+
+'.view-seo .seo-amp::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}'+
+'.view-seo .seo-amp.bad{background:var(--bad-soft);color:var(--bad)}.view-seo .seo-amp.warn{background:var(--warn-soft);color:var(--warn)}.view-seo .seo-amp.info{background:var(--glow-soft);color:var(--glow-ink)}.view-seo .seo-amp.ok{background:var(--ok-soft);color:var(--ok)}'+
+'.view-seo .seo-pl{display:grid;gap:0;padding:4px 10px 10px}'+
+'.view-seo .seo-pi{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:3px 12px;align-items:start;padding:11px 8px;border-top:1px solid var(--line)}.view-seo .seo-pi:first-child{border-top:0}'+
+'.view-seo .seo-pi .seo-sev{grid-row:1/3;width:36px;height:36px;border-radius:12px}.view-seo .seo-pi .seo-sev svg{width:18px;height:18px}'+
+'.view-seo .seo-pi>span:nth-child(2){min-width:0;font-size:14px;font-weight:600;line-height:1.4;overflow-wrap:anywhere;text-wrap:pretty}'+
+'.view-seo .seo-pi .seo-amp{grid-column:3;grid-row:1}'+
+'.view-seo .seo-pi a{grid-column:2/-1;min-width:0;font-size:12.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.view-seo .seo-ok{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:30px 20px;color:var(--ink-3);font-size:13.5px}.view-seo .seo-ok svg{width:44px;height:44px;padding:10px;border-radius:50%;background:var(--ok-soft);color:var(--ok)}.view-seo .seo-ok b{font-size:16px;color:var(--ink)}'+
+'.view-seo .seo-rev .rh b{font-size:15px}.view-seo .seo-rev .rr .f{background:var(--panel)}'+
+/* Handy: Websites als wischbare Karten statt langer Liste */
+'@media(max-width:900px){.view-seo .seo-side{background:none;box-shadow:none;border-radius:0;overflow:visible}'+
+  '.view-seo .seo-list{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 10px;scroll-padding:16px;scrollbar-width:none}.view-seo .seo-list::-webkit-scrollbar{display:none}'+
+  '.view-seo .seo-si{flex:0 0 min(250px,74%);scroll-snap-align:start;margin:0!important;background:var(--panel);box-shadow:var(--card-sh);border-radius:18px;min-height:64px}'+
+  '.view-seo .seo-si[aria-current="true"]{background:var(--glow-soft);box-shadow:inset 0 0 0 2px var(--glow)}'+
+  '.view-seo .seo-tools{border-top:0;padding:2px 0 0}.view-seo .seo-tools .btn{min-height:44px}'+
+  '.view-seo .seo-pi{grid-template-columns:36px minmax(0,1fr)}.view-seo .seo-pi .seo-amp{grid-column:2;grid-row:auto;justify-self:start;margin-top:4px}}'+
+'@media (prefers-reduced-motion:reduce){.view-seo .seo-si,.view-seo .seo-need{transition:none}.view-seo .seo-si:active,.view-seo .seo-need:active{transform:none}}'
 );
 
 function api(p,b){ return F.api(p,b?{body:b}:undefined); }
@@ -80,7 +139,7 @@ function load(force){ if(LOAD) return; LOAD=true; api("/admin/api/seo/state"+(fo
 function loadSite(id){ api("/admin/api/seo/site?id="+encodeURIComponent(id)).then(function(j){ if(j&&j.ok){ SITE[id]=j; ST.sites=ST.sites.map(function(s){ return s.id===id?j.site:s; }); } paint(); poll(); }); }
 function poll(){ clearTimeout(POLL); var s=cur(); if(s&&SITE[s.id]&&(SITE[s.id].site.running.check||SITE[s.id].site.running.psi)) POLL=setTimeout(function(){ if(F.current==="seo") loadSite(s.id); },4000); }
 function cur(){ return ST&&ST.sites?(ST.sites.find(function(s){ return s.id===UI.seoSel; })||null):null; }
-function paint(){ var el=document.getElementById("seoMain"); if(el) el.innerHTML=mainHtml(); var l=document.getElementById("seoList"); if(l) l.innerHTML=listHtml(); }
+function paint(){ var el=document.getElementById("seoMain"); if(el) el.innerHTML=mainHtml(); var l=document.getElementById("seoList"); if(l) l.innerHTML=listHtml(); var n=document.getElementById("seoNeeds"); if(n) n.innerHTML=needsHtml(); }
 function col(v){ return v==null?"var(--ink-3)":v>=85?"var(--ok)":v>=60?"var(--warn)":"var(--bad)"; }
 function ring(v,big){ return '<span class="seo-ring'+(big?" big":"")+'" style="--v:'+(v||0)+';--c:'+col(v)+'"'+(v==null?' title="Noch nicht geprüft"':' title="'+v+' von 100 Punkten"')+'><i>'+(v==null?"–":v)+'</i></span>'; }
 function ago(iso){ if(!iso) return "noch nie"; var d=Math.round((Date.now()-Date.parse(iso))/864e5); return d<1?"heute":d===1?"gestern":"vor "+d+" Tagen"; }
@@ -102,6 +161,20 @@ function googleBar(){ var g=ST.google||{};
     return '<span class="seo-gacc">'+L.map(function(x){ var em=x.email||"verbunden"; return '<span class="seo-acc" title="Verbundenes Google-Konto">'+F.svg("google")+'<b class="ell" title="'+esc(em)+'">'+esc(em)+'</b><button type="button" class="link" data-act="seogdis:'+esc(x.email||"")+'" title="Dieses Konto trennen">trennen</button></span>'; }).join("")+'<button type="button" class="btn sm" data-act="seogcon" title="Weiteres Google-Konto verbinden (z. B. mit weiteren Unternehmensprofilen)">'+F.svg("plus")+' Konto</button></span>'; }
   return '<button type="button" class="btn sm primary" data-act="seogcon"'+(g.app?'':' title="Zuerst Google-App-Zugang eintragen"')+'>'+F.svg("google")+' Google verbinden</button>'+(g.app?'':' <span class="muted small">Google-App-Zugang fehlt (Marketing › Kanäle › YouTube/Google). Weiterleitungs-Adresse: <code class="anyw">'+esc(g.redirect||"")+'</code></span>');
 }
+/* „Braucht dich“ (neues Design 03.12.2026): Websites mit Fehlern, unbeantwortete Bewertungen der geladenen Unternehmensprofile, noch nie geprüfte Websites */
+function needsHtml(){
+  if(!ST||!ST.ok) return "";
+  var it=[], add=function(tone,ic,t,sub,act){ it.push('<button type="button" class="seo-need" data-act="'+esc(act)+'"><span class="seo-ti '+tone+'">'+F.svg(ic)+'</span><span class="seo-need-t"><b>'+t+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
+  var vis=(ST.sites||[]).filter(function(s){ return !s.hidden; });
+  vis.filter(function(s){ return s.issues&&s.issues.fehler>0; }).sort(function(a,b){ return b.issues.fehler-a.issues.fehler; }).slice(0,3).forEach(function(s){
+    add("bad","alertCircle",s.issues.fehler+" Fehler auf "+esc(s.name),esc(s.domain)+" · stört Google beim Finden","seogo:"+s.id+"|ueb"); });
+  vis.forEach(function(s){ var g=GBP[s.id]; if(!g||!g.locations) return; var n=0; g.locations.forEach(function(l){ n+=((l.reviews||{}).reviews||[]).filter(function(r){ return !r.reply; }).length; });
+    if(n) add("warn","star",n+(n===1?" Bewertung":" Bewertungen")+" unbeantwortet",esc(s.name)+" · im Unternehmensprofil antworten","seogo:"+s.id+"|gbp"); });
+  var nc=vis.filter(function(s){ return !s.issues&&s.score==null; }).length;
+  if(nc) add("glow","search",nc+(nc===1?" Website":" Websites")+" noch nicht geprüft","„Alle prüfen“ liest Startseite und Sitemap","seoall");
+  if(!it.length) return '<div class="seo-needs-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  return '<section aria-label="Braucht dich"><h2 class="seo-h2">Braucht dich</h2><div class="seo-needs-l">'+it.slice(0,5).join("")+'</div></section>';
+}
 var TABS=[["ueb","Überblick","chart"],["seiten","Seiten","copy"],["gsc","Google Suche","google"],["speed","Geschwindigkeit","zap"],["gbp","Unternehmensprofil","building"]];
 function mainHtml(){
   var s=cur(); if(!s) return '<div class="panel empty">Links eine Website wählen.</div>';
@@ -116,13 +189,21 @@ function mainHtml(){
 function overHtml(s,d){
   var c=d.check; if(!c) return '<div class="panel empty">'+(d.checkError?'<span class="bad-t">'+esc(d.checkError)+'</span><br>':'')+'Noch nicht geprüft – „Jetzt prüfen“ liest Startseite und Sitemap und zeigt, was Google stört.</div>';
   var grp={fehler:[],warnung:[],hinweis:[]}; c.issues.forEach(function(i){ (grp[i.sev]||grp.hinweis).push(i); });
-  var sec=function(k,label,cls){ var l=grp[k]; if(!l.length) return ""; return '<div class="panel" style="margin-bottom:12px"><div class="panel-h"><h2>'+label+' <span class="tag '+cls+'">'+l.length+'</span></h2></div><div class="seo-iss">'+l.map(function(i){ return '<div class="seo-is">'+sev(cls,label)+'<span>'+esc(i.msg)+'</span>'+(i.url?urlLink(i.url):'')+'</div>'; }).join("")+'</div></div>'; };
-  var k='<div class="panel" style="margin-bottom:12px"><div class="seo-kpis">'+
-    '<div class="seo-k"><span class="l">Seiten geprüft</span><span class="v">'+c.pages.length+'</span><span class="s">'+(c.sitemap?c.urlsInSitemap+' in der Sitemap':'keine Sitemap')+'</span></div>'+
-    '<div class="seo-k"><span class="l">Fehler</span><span class="v" style="color:'+(grp.fehler.length?"var(--bad)":"var(--ok)")+'">'+grp.fehler.length+'</span><span class="s">wichtig für Google</span></div>'+
-    '<div class="seo-k"><span class="l">Warnungen</span><span class="v">'+grp.warnung.length+'</span><span class="s">verbessern</span></div>'+
-    '<div class="seo-k"><span class="l">robots.txt</span><span class="v" style="font-size:16px">'+(c.robots?"✓ vorhanden":"fehlt")+'</span><span class="s">Prüfdauer '+Math.round(c.ms/1000)+' s</span></div></div></div>';
-  return k+(grp.fehler.length+grp.warnung.length+grp.hinweis.length?sec("fehler","Fehler","bad")+sec("warnung","Warnungen","warn")+sec("hinweis","Hinweise","info"):'<div class="panel empty">Keine Probleme gefunden 🎉</div>');
+  /* Kennzahlen als Karten: Haupt-Kachel Punkte mit Balken, dann Fehler, Warnungen, Seiten (mit Sitemap und robots.txt) */
+  var sc=d.site.score, nF=grp.fehler.length, nW=grp.warnung.length;
+  var k='<div class="seo-kpis top">'+
+    '<div class="seo-k hero"><span class="l">SEO-Punkte</span><span class="v">'+(sc==null?"–":sc)+'<span class="seo-of"> von 100</span></span>'+(sc!=null?'<u aria-hidden="true"><s style="width:'+Math.max(0,Math.min(100,sc))+'%"></s></u>':'')+'<span class="s">Geprüft '+ago(c.at)+' · Prüfdauer '+Math.round(c.ms/1000)+' s</span></div>'+
+    '<div class="seo-k'+(nF?" bad":" okk")+'"><span class="l">Fehler</span><span class="v">'+nF+'</span><span class="s">wichtig für Google</span></div>'+
+    '<div class="seo-k'+(nW?" warn":"")+'"><span class="l">Warnungen</span><span class="v">'+nW+'</span><span class="s">verbessern</span></div>'+
+    '<div class="seo-k"><span class="l">Seiten geprüft</span><span class="v">'+c.pages.length+'</span><span class="s">'+(c.sitemap?c.urlsInSitemap+' in der Sitemap':'keine Sitemap')+' · robots.txt '+(c.robots?"✓ vorhanden":"fehlt")+'</span></div></div>';
+  /* Prüfpunkte: eine Karte, Einträge nach Schwere (Fehler → Warnung → Hinweis), Ampel-Pille je Punkt */
+  var AMP={fehler:["bad","Fehler"],warnung:["warn","Warnung"],hinweis:["info","Hinweis"]};
+  var all=grp.fehler.concat(grp.warnung,grp.hinweis);
+  var cnt=function(kk,one,many){ var n=grp[kk].length; return n?'<span class="seo-amp '+AMP[kk][0]+'">'+n+' '+(n===1?one:many)+'</span>':''; };
+  var list=all.length?'<div class="panel"><div class="seo-ph"><h2>Prüfpunkte</h2>'+cnt("fehler","Fehler","Fehler")+cnt("warnung","Warnung","Warnungen")+cnt("hinweis","Hinweis","Hinweise")+'</div><div class="seo-pl">'+
+    all.map(function(i){ var a=AMP[i.sev]||AMP.hinweis; return '<div class="seo-pi">'+sev(a[0],a[1])+'<span>'+esc(i.msg)+'</span><span class="seo-amp '+a[0]+'">'+a[1]+'</span>'+(i.url?urlLink(i.url):'')+'</div>'; }).join("")+'</div></div>'
+    :'<div class="panel"><div class="seo-ok">'+F.svg("checkCircle")+'<b>Keine Probleme gefunden</b><span>Google findet auf den geprüften Seiten nichts zu bemängeln.</span></div></div>';
+  return k+list;
 }
 function pagesHtml(s,d){
   var c=d.check; if(!c) return '<div class="panel empty">Zuerst „Jetzt prüfen“.</div>';
@@ -165,7 +246,7 @@ function gscHtml(s){
   var mx=Math.max.apply(null,d.days.map(function(x){ return x.clicks; }).concat([1]));
   var tbl=function(rows,label){ return '<table class="seo-tbl"><thead><tr><th>'+label+'</th><th class="r">Klicks</th><th class="r">Impressionen</th><th class="r">CTR</th><th class="r">Position</th></tr></thead><tbody>'+rows.map(function(r){ var k=label==="Seite"?r.key.replace(/^https?:\/\/[^/]+/,"")||"/":r.key; return '<tr><td>'+(label==="Seite"?'<span class="pg" title="'+esc(r.key)+'">'+esc(k)+'</span>':'<span class="q">'+esc(k)+'</span>')+'</td><td class="r">'+n0(r.clicks)+'</td><td class="r">'+n0(r.impressions)+'</td><td class="r">'+pct(r.ctr)+'</td><td class="r">'+pos(r.position)+'</td></tr>'; }).join("")+'</tbody></table>'; };
   return '<div class="panel" style="margin-bottom:12px"><div class="panel-h"><h2>Google Suche · letzte 28 Tage</h2><span class="muted small">'+esc(d.property)+' · <button type="button" class="link" data-act="seogscre:'+esc(s.id)+'">aktualisieren</button></span></div>'+
-    '<div class="seo-kpis"><div class="seo-k"><span class="l">Klicks</span><span class="v">'+n0(t.clicks)+'</span>'+dlt(t.clicks,pv.clicks)+'</div><div class="seo-k"><span class="l">Impressionen</span><span class="v">'+n0(t.impressions)+'</span>'+dlt(t.impressions,pv.impressions)+'</div>'+
+    '<div class="seo-kpis"><div class="seo-k hero"><span class="l">Klicks</span><span class="v">'+n0(t.clicks)+'</span>'+dlt(t.clicks,pv.clicks)+'</div><div class="seo-k"><span class="l">Impressionen</span><span class="v">'+n0(t.impressions)+'</span>'+dlt(t.impressions,pv.impressions)+'</div>'+
     '<div class="seo-k"><span class="l">Klickrate</span><span class="v">'+pct(t.ctr)+'</span></div><div class="seo-k"><span class="l">Ø Position</span><span class="v">'+pos(t.position)+'</span>'+dlt(t.position,pv.position,true)+'</div></div>'+
     '<div class="seo-spark" title="Klicks pro Tag">'+d.days.map(function(x){ return '<i style="height:'+Math.max(2,x.clicks/mx*100)+'%" title="'+esc(x.key)+': '+x.clicks+' Klicks"></i>'; }).join("")+'</div></div>'+
     '<div class="panel" style="margin-bottom:12px"><div class="panel-h"><h2>Suchbegriffe</h2><span class="muted small">Position 4–15 mit vielen Impressionen = Chance mit wenig Aufwand</span></div><div style="overflow:auto">'+tbl(d.queries,"Suchbegriff")+'</div></div>'+
@@ -181,7 +262,7 @@ function gbpHtml(s){
   return d.locations.map(function(l){ var rv=l.reviews||{reviews:[]}, open=rv.reviews.filter(function(r){ return !r.reply; }).length;
     return '<div class="panel" style="margin-bottom:12px"><div class="panel-h"><h2>'+esc(l.title)+'</h2><span class="muted small">'+esc(l.address)+(l.maps?' · <a class="seo-mini" href="'+esc(l.maps)+'" target="_blank" rel="noopener">'+F.svg("pin")+'Google Maps</a>':'')+'</span></div>'+
       (l.error?'<div class="notice"><span>'+esc(l.error)+'</span></div>':'')+
-      '<div class="seo-kpis"><div class="seo-k"><span class="l">Bewertung</span><span class="v">'+(rv.avg?String(Math.round(rv.avg*10)/10).replace(".",",")+' ★':'–')+'</span></div><div class="seo-k"><span class="l">Bewertungen</span><span class="v">'+n0(rv.total)+'</span></div><div class="seo-k"><span class="l">Unbeantwortet</span><span class="v" style="color:'+(open?"var(--warn)":"var(--ok)")+'">'+open+'</span></div>'+
+      '<div class="seo-kpis"><div class="seo-k hero"><span class="l">Bewertung</span><span class="v">'+(rv.avg?String(Math.round(rv.avg*10)/10).replace(".",",")+' ★':'–')+'</span></div><div class="seo-k"><span class="l">Bewertungen</span><span class="v">'+n0(rv.total)+'</span></div><div class="seo-k'+(open?" warn":" okk")+'"><span class="l">Unbeantwortet</span><span class="v">'+open+'</span></div>'+
       '<div class="seo-k"><span class="l">Bewertungslink</span><span class="s">'+(l.review?'<button type="button" class="btn sm" data-act="seocopy" data-copy="'+esc(l.review)+'">'+F.svg("copy")+' Link kopieren</button>':'–')+'</span></div></div>'+
       '<div class="seo-rev"><b>Beitrag im Unternehmensprofil</b><textarea class="f" rows="2" data-gbppost="'+esc(s.id)+'|'+esc(l.name)+'" placeholder="Neuigkeit, Angebot oder Veranstaltung …"></textarea><div class="rr"><input class="f" data-gbplink="'+esc(l.name)+'" placeholder="Link (optional), z. B. '+esc(s.url)+'"><button type="button" class="btn sm primary" data-act="seogbppost:'+esc(s.id)+'|'+esc(l.name)+'">'+F.svg("send")+' Veröffentlichen</button></div></div>'+
       rv.reviews.map(function(r){ return '<div class="seo-rev"><div class="rh"><b>'+esc(r.name)+'</b> <span class="st" aria-label="'+r.stars+' von 5 Sternen">'+"★★★★★".slice(0,r.stars)+'<span style="opacity:.25">'+"★★★★★".slice(r.stars)+'</span></span> <span class="muted small">'+esc(String(r.at).slice(0,10))+'</span></div>'+(r.text?'<div class="seo-rtx">'+esc(r.text)+'</div>':'')+
@@ -193,10 +274,13 @@ function render(){
   if(!ST.ok) return F.head("SEO","")+'<div class="notice"><span>'+esc(ST.error)+'</span><button type="button" class="btn sm" data-act="seoreload">'+F.svg("refresh")+' Erneut</button></div>';
   if(!cur()&&ST.sites.length){ UI.seoSel=ST.sites[0].id; }
   return F.head("SEO",ST.sites.length+" Websites · Google-Suche, Geschwindigkeit, Unternehmensprofil",googleBar())+
-    '<div class="seo-grid"><div class="panel seo-side"><div class="seo-list" id="seoList">'+listHtml()+'</div><div class="seo-tools"><button type="button" class="btn sm" data-act="seoadd">'+F.svg("plus")+' Domain</button><button type="button" class="btn sm" data-act="seoall">'+F.svg("refresh")+' Alle prüfen</button><button type="button" class="link small" data-act="seoshowhid">'+(UI.seoShowHidden?"Ausgeblendete verstecken":"Ausgeblendete zeigen")+'</button></div></div><div id="seoMain">'+mainHtml()+'</div></div>';
+    '<div id="seoNeeds">'+needsHtml()+'</div><div class="seo-grid"><div class="panel seo-side"><div class="seo-list" id="seoList">'+listHtml()+'</div><div class="seo-tools"><button type="button" class="btn sm" data-act="seoadd">'+F.svg("plus")+' Domain</button><button type="button" class="btn sm" data-act="seoall">'+F.svg("refresh")+' Alle prüfen</button><button type="button" class="link small" data-act="seoshowhid">'+(UI.seoShowHidden?"Ausgeblendete verstecken":"Ausgeblendete zeigen")+'</button></div></div><div id="seoMain">'+mainHtml()+'</div></div>';
 }
 F.action("seosel",function(id){ UI.seoSel=id; F.ls("fsc_seo_sel",id); paint(); });
 F.action("seotab",function(t){ UI.seoTab=t; F.ls("fsc_seo_tab",t); paint(); });
+/* aus „Braucht dich“: Website und Bereich in einem Klick öffnen */
+F.action("seogo",function(a){ var x=String(a).split("|"); UI.seoSel=x[0]; F.ls("fsc_seo_sel",x[0]); if(x[1]){ UI.seoTab=x[1]; F.ls("fsc_seo_tab",x[1]); } paint();
+  var m=document.getElementById("seoMain"); if(m&&m.scrollIntoView) m.scrollIntoView({behavior:window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"}); });
 F.action("seoreload",function(){ ST=null; F.render(); });
 F.action("seoshowhid",function(){ UI.seoShowHidden=!UI.seoShowHidden; F.render(); });
 F.action("seocheck",function(id){ api("/admin/api/seo/check",{id:id}).then(function(j){ if(!j||!j.ok) return F.toast((j&&j.error)||"Fehler",true); setTimeout(function(){ loadSite(id); },600); }); });

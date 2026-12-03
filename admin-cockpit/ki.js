@@ -66,7 +66,7 @@ function queueHtml(){
   var sub="Rechnungsmails bekannter Absender werden stündlich ausgelesen und hier vorbereitet. Als Beleg gespeichert wird nur, was du freigibst.";
   var inner;
   if(!s||!s.configured) inner=K.notSetHtml();
-  else if(!q.length) inner='<div class="empty">Keine vorbereiteten Belege.'+(s.scan&&s.scan.at?' Letzte Prüfung '+esc(F.ago(new Date(s.scan.at).toISOString()))+(s.scan.err?' – '+esc(s.scan.err):'')+'.':'')+'</div>';
+  else if(!q.length) inner=emptyHtml("inbox","Keine vorbereiteten Belege",(s.scan&&s.scan.at?'Letzte Prüfung '+esc(F.ago(new Date(s.scan.at).toISOString()))+(s.scan.err?' – '+esc(s.scan.err):'')+'.':''),s.scan&&s.scan.err?"warn":"ok");
   else inner='<div class="kilist">'+q.map(function(it){ var x=it.x||{};
     return '<div class="kirow"><div class="kimain"><b>'+esc(x.supplier||it.mail.fromName||it.mail.from)+'</b> <span class="muted">'+esc(F.de(x.invoiceDate)||"")+(x.invoiceNumber?" · Nr. "+esc(x.invoiceNumber):"")+'</span><div class="muted">'+esc(it.att.filename)+' · '+esc(it.mail.subject||"")+'</div>'+
       '<div class="kitags"><span class="tag grey">'+esc(RULE_TXT[x.taxRule]||x.taxRule)+'</span><span class="tag grey">E1a '+esc(x.e1a)+'</span>'+(x.accountingTypeName?'<span class="tag grey">'+esc(x.accountingTypeName)+'</span>':'')+K.conf(x.confidence)+(x.currency&&x.currency!=="EUR"?'<span class="tag warn">'+esc(x.currency)+'</span>':'')+'</div>'+(x.notes?'<div class="muted">'+esc(x.notes)+'</div>':'')+'</div>'+
@@ -76,7 +76,7 @@ function queueHtml(){
 function leadsHtml(){
   var s=K.st, ls=((F.D&&F.D.leads)||[]).filter(function(l){ return (l.stage||"anfrage")==="anfrage"; }).slice(0,12);
   var inner;
-  if(!ls.length) inner='<div class="empty">Keine offenen Anfragen.</div>';
+  if(!ls.length) inner=emptyHtml("user","Keine offenen Anfragen","Neue Anfragen aus dem Kontaktformular erscheinen hier und werden automatisch eingeschätzt.","ok");
   else inner='<div class="kilist">'+ls.map(function(l){ var r=s&&s.leads&&s.leads[l.id];
     return '<div class="kirow"><div class="kimain"><b>'+esc(l.company||l.name)+'</b> <span class="muted">'+esc(l.topic||"")+' · '+esc(F.de(l.created))+'</span>'+
       (r?'<div class="kitags"><span class="tag '+(r.priority==="hoch"?"bad":r.priority==="mittel"?"warn":"grey")+'">Priorität '+esc(r.priority)+'</span>'+(r.budgetRange?'<span class="tag grey">'+esc(r.budgetRange)+'</span>':'')+(r.projectType?'<span class="tag grey">'+esc(r.projectType)+'</span>':'')+'</div><div class="muted">Nächster Schritt: '+esc(r.nextStep)+'</div>':'<div class="muted">'+esc(String(l.message||"").slice(0,140))+'</div>')+'</div>'+
@@ -105,11 +105,49 @@ function settingsHtml(){
       '<div class="sec-t" style="margin-top:12px">Bekannte Rechnungsabsender (Automatik)</div><textarea class="f" id="kiSenders" data-keepfocus="kiSenders" rows="6" placeholder="ein Begriff pro Zeile, z. B. railway">'+esc(senders)+'</textarea>'+
       '<p class="muted">Trifft auf Absender, Name oder Betreff zu (Groß-/Kleinschreibung egal).</p><div><button type="button" class="btn" data-act="kisavesenders">'+F.svg("checkCircle")+' Absender speichern</button></div></div></div>');
 }
+/* Freundlicher leerer Zustand (Symbol im Kreis + Satz) – nutzt das gemeinsame Kit (search.js), sonst die alte Zeile */
+function emptyHtml(ic,t,txt,tone){ return F.nk?'<div class="kiempty">'+F.nk.empty(ic,esc(t),txt,tone)+'</div>':'<div class="empty">'+esc(t)+(txt?' '+txt:'')+'</div>'; }
+K.emptyHtml=emptyHtml;
+/* Neues Design (03.12.2026): Kennzahlen, „Braucht dich“ und Bereichs-Chips über den bisherigen Bereichen (alle Bereiche bleiben, „Alles“ zeigt sie wie bisher) */
+var KI_TABS=[["all","Alles"],["belege","Belege"],["uva","UVA-Check"],["leads","Anfragen"],["set","Kosten & Einstellungen"]];
+function openLeads(){ return ((F.D&&F.D.leads)||[]).filter(function(l){ return (l.stage||"anfrage")==="anfrage"; }); }
+function kiKpis(){
+  var s=K.st; if(!s||!s.configured||!F.nk) return "";
+  var q=K.queue?K.queue.length:(s.queue||0), up=K.uploadOpenCount?K.uploadOpenCount():0, ls=openLeads(), rated=ls.filter(function(l){ return s.leads&&s.leads[l.id]; }).length;
+  var fs=s.features||[], on=fs.filter(function(f){ return f.on; }).length, lim=+s.limitEur||0, used=+s.cockpitEur||0;
+  return F.nk.kpis([
+    {lbl:"Vorbereitete Belege",val:String(q+up),sub:q+" aus Mails"+(up?" · "+up+" hochgeladen":"")+" · gespeichert wird erst nach deiner Freigabe",act:"kitab:belege",hero:true},
+    {lbl:"Kosten "+esc(monthName(s.month)),val:F.eur(s.cost&&s.cost.eur),sub:lim?"Cockpit "+F.eur(used)+" von "+F.eur(lim)+(s.overLimit?" · Limit erreicht":""):"kein Monatslimit",act:"kitab:set",tone:s.overLimit?"bad":""},
+    {lbl:"Offene Anfragen",val:String(ls.length),sub:ls.length?rated+" eingeschätzt":"nichts offen",act:"kitab:leads"},
+    {lbl:"Funktionen",val:on+" / "+fs.length,sub:"eingeschaltet",act:"kitab:set",tone:"ok"}
+  ]);
+}
+function kiNeeds(){
+  var s=K.st; if(!s||!F.nk) return "";
+  var it=[];
+  if(!s.configured) it.push({tone:"bad",icon:"key",t:"KI nicht eingerichtet",sub:"ANTHROPIC_API_KEY in Railway setzen, danach den Dienst neu starten",act:"kitab:set"});
+  else {
+    var q=K.queue?K.queue.length:(s.queue||0), up=K.uploadReadyCount?K.uploadReadyCount():0, ls=openLeads(), un=ls.filter(function(l){ return !(s.leads&&s.leads[l.id]); }).length, U=K.ui;
+    if(s.overLimit) it.push({tone:"bad",icon:"alertCircle",t:"KI-Monatslimit erreicht",sub:"Automatik und Assistent pausieren – Limit unter Kosten & Einstellungen",act:"kitab:set"});
+    if(q) it.push({tone:"glow",icon:"inbox",t:q+(q===1?" Beleg":" Belege")+" aus Mails vorbereitet",sub:"kurz prüfen und als Beleg erfassen",act:"kitab:belege"});
+    if(up) it.push({tone:"glow",icon:"upload",t:up+(up===1?" hochgeladener Beleg":" hochgeladene Belege")+" bereit",sub:"prüfen und speichern",act:"kiupload"});
+    if(s.scan&&s.scan.err) it.push({tone:"warn",icon:"alertCircle",t:"Postfach-Prüfung meldet einen Fehler",sub:esc(s.scan.err),act:"kitab:belege"});
+    if(U.uva&&U.uva.verdict&&U.uva.verdict!=="ok") it.push({tone:U.uva.verdict==="kritisch"?"bad":"warn",icon:"shield",t:"UVA-Check: "+(U.uva.verdict==="kritisch"?"kritisch":"bitte prüfen"),sub:esc(U.uva.label||""),act:"kitab:uva"});
+    if(un) it.push({tone:"warn",icon:"user",t:un+(un===1?" Anfrage":" Anfragen")+" noch nicht eingeschätzt",sub:"Priorität, Budget und nächster Schritt",act:"kitab:leads"});
+  }
+  return F.nk.needs(it);
+}
+function kiChips(){
+  var s=K.st, cur=K.ui.tab||"all", n={belege:(K.queue?K.queue.length:(s&&s.queue)||0)+(K.uploadOpenCount?K.uploadOpenCount():0),leads:openLeads().length};
+  return '<nav class="nk-chips kichips" aria-label="Bereiche">'+KI_TABS.map(function(t){ var c=n[t[0]]||0;
+    return '<button type="button" data-act="kitab:'+t[0]+'"'+(t[0]===cur?' aria-current="true"':'')+'>'+esc(t[1])+(c?'<em>'+c+'</em>':'')+'</button>'; }).join("")+'</nav>';
+}
+F.action("kitab",function(v){ K.ui.tab=KI_TABS.some(function(t){ return t[0]===v; })?v:"all"; K.rerender(); var c=document.querySelector(".view-ki .kichips"); if(c&&c.scrollIntoView&&c.getBoundingClientRect().top<0) c.scrollIntoView({block:"start",behavior:"smooth"}); });
 function vKi(){
-  var s=K.st;
+  var s=K.st, tab=K.ui.tab||"all", on=function(k){ return tab==="all"||tab===k; };
   return F.head("KI",costLine(),'<button type="button" class="btn" data-act="newinvoice">'+F.svg("edit")+' Rechnung mit KI</button><button type="button" class="btn primary" data-act="kichat">'+F.svg(F.icons.sparkle?"sparkle":"spark")+' Assistent öffnen <kbd class="kbd ki-kbd">⌘J</kbd></button>')+
-    (s&&!s.configured?K.notSetHtml():'')+
-    '<div class="kistack">'+(K.uploadPanelHtml?K.uploadPanelHtml():'')+queueHtml()+(K.belegeHtml?K.belegeHtml():'')+(K.uvaHtml?K.uvaHtml():'')+leadsHtml()+settingsHtml()+'</div>';
+    (s&&!s.configured&&!F.nk?K.notSetHtml():'')+kiNeeds()+kiKpis()+kiChips()+
+    '<div class="kistack">'+(on("belege")?(K.uploadPanelHtml?K.uploadPanelHtml():'')+queueHtml()+(K.belegeHtml?K.belegeHtml():''):'')+(on("uva")&&K.uvaHtml?K.uvaHtml():'')+(on("leads")?leadsHtml():'')+(on("set")?settingsHtml():'')+'</div>';
 }
 F.view({id:"ki",label:"KI",short:"KI",icon:"spark",order:80,count:function(){ return K.st&&K.st.configured?(K.st.queue||0):0; },render:vKi,after:function(){ if(!K.st||Date.now()-stAt>60000) K.load(true).then(K.rerender); if(K.queue==null&&!K.ui.busy.q){ K.ui.busy.q=1; K.loadQueue(); } }});
 
@@ -182,26 +220,31 @@ F.feed(function(){
 });
 F.searcher(function(q){ return /^(ki|kü|ass|claude|chat|frag)/.test(q)?[{group:"KI",label:"KI-Assistent fragen",sub:"⌘J",act:"kichat"},{group:"KI",label:"KI-Übersicht & Kosten",sub:"Belege, UVA-Check, Anfragen",act:"go:ki"}]:[]; });
 
+/* Neues Design (03.12.2026): Bereiche als Karten mit Symbol-Kachel, Listen mit feinen Trennlinien, Kennzeichen als Pillen, Beträge tabellarisch */
 F.css([
-".kistack{display:grid;gap:16px}",
-/* Kopf je Bereich: Symbol in Akzent-Kachel, Überschrift (h2) und leise Unterzeile */
-".kip-h{display:flex;gap:12px;align-items:flex-start;min-width:0;flex:1 1 260px}",
-".kip-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--glow-soft);color:var(--glow-ink)}.kip-ic svg{width:18px;height:18px}",
-".kip-tt{display:grid;gap:2px;min-width:0}.kip-tt h2{font-size:15.5px;line-height:1.3}.kip-tt .muted{text-wrap:pretty}",
-".kib{padding:12px 18px 16px;display:grid;gap:10px}",
-".kip-sub{margin:0;text-wrap:pretty}",
-".kilist{display:grid;gap:0}",
-".kirow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}",
+".kistack{display:grid;gap:18px}",
+".kip-h{display:flex;gap:12px;align-items:center;min-width:0;flex:1 1 260px}",
+".kip-ic{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none;background:var(--glow-soft);color:var(--glow)}.kip-ic svg{width:20px;height:20px}",
+".kip-tt{display:grid;gap:2px;min-width:0}.kip-tt h2{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.3}.kip-tt .muted{font-size:13px;text-wrap:pretty}",
+".view-ki .kip>.panel-h{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap}",
+".kib{padding:10px 18px 18px;display:grid;gap:10px}",
+".kip-sub{margin:0;font-size:13px;text-wrap:pretty}",
+".kilist{display:grid;gap:0;border-radius:16px;background:var(--sunk);padding:0 14px}",
+".kirow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px 14px;align-items:center;padding:13px 0;border-top:1px solid var(--line)}",
 ".kirow:first-child{border-top:0}",
 ".kimain{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}",
-".kimain>b{font-size:14.5px;font-weight:600}",
-".kitags{display:flex;flex-wrap:wrap;gap:5px}",
-".kiamt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}",
+".kimain>b{font-size:15px;font-weight:700}",
+".kitags{display:flex;flex-wrap:wrap;gap:5px}.view-ki .kitags .tag,.kibox .kitags .tag{border-radius:99px;font-size:11.5px;padding:2px 9px}",
+".kiamt{font-weight:800;font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}",
 ".kiacts{justify-content:flex-end}",
 ".ki-kbd{font:600 11px var(--f-mono);opacity:.65;border:0;background:none;padding:0;margin-left:2px;color:inherit}",
 ".kigrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}",
-".kitab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.kitab th,.kitab td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left}.kitab th{font-size:11.5px;color:var(--ink-3);font-weight:600;white-space:nowrap}.kitab .num{text-align:right;white-space:nowrap}.kitab tfoot td{border-bottom:0;border-top:1px solid var(--line-2)}",
-".kitogs{display:grid;gap:6px}.kitog{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;text-wrap:pretty}.kitog input{margin-top:3px;accent-color:var(--glow);flex:none}",
-"@media (max-width:700px){.kirow{grid-template-columns:minmax(0,1fr) auto}.kirow>.row{grid-column:1/-1;justify-content:flex-start}.kirow>.row .btn{min-height:40px}}"
+".view-ki .sec-t{font-size:13px;font-weight:800;color:var(--ink-2);margin-bottom:6px}",
+".kitab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.kitab th,.kitab td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}.kitab th{font-size:12px;color:var(--ink-3);font-weight:700;white-space:nowrap}.kitab .num{text-align:right;white-space:nowrap}.kitab tfoot td{border-bottom:0;border-top:1px solid var(--line-2)}",
+".kitogs{display:grid;gap:2px;border-radius:16px;background:var(--sunk);padding:6px 12px}.kitog{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;padding:8px 0;text-wrap:pretty;cursor:pointer}.kitog+.kitog{border-top:1px solid var(--line)}.kitog input{margin-top:2px;width:18px;height:18px;accent-color:var(--glow);flex:none}",
+".kiempty .nk-empty{box-shadow:none;background:var(--sunk);margin:0;border-radius:16px;padding:24px 18px}",
+".view-ki .kichips{margin:0 0 14px}",
+".view-ki .kib>.empty{border-radius:16px;background:var(--sunk);padding:22px 18px;text-align:center;color:var(--ink-3);text-wrap:pretty}",
+"@media (max-width:700px){.kirow{grid-template-columns:minmax(0,1fr) auto}.kirow>.row{grid-column:1/-1;justify-content:flex-start}.kirow>.row .btn{min-height:44px}.kib{padding:10px 14px 16px}.kilist{padding:0 12px}.view-ki .kip>.panel-h>.row{width:100%}}"
 ].join("\n"));
 })();

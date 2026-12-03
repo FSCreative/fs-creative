@@ -15,77 +15,74 @@ var TINT={mail:"#5aa9ff","mail-calendar":"#5aa9ff",icloud:"#5ac8fa",kochdu:"#8b5
   pexels:"#05a081","google-seo":"#4285f4",pagespeed:"#fbbc04",whatsapp:"#25d366",push:"#ffc566",ki:"#d97757",cloudflare:"#f48120",railway:"#a855f7",postgres:"#4f8cc9",viw:"#0082c9"};
 var MONO={kochdu:"kd",kantineur:"KA",blitzdings:"BD",valuero:"VA",skikaiser:"SK",huettengaudi:"HG",paypal:"PP",pexels:"Px"};
 
+/* Neues Design (03.12.2026): Kennzahlen-Karten, „Braucht dich“ als Karte mit Überschrift, Gruppen als Karten ohne Rahmen, Glas entfernt */
 F.css(
-'.view-conn .cn{display:grid;gap:14px;max-width:920px;margin:0 auto;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}'+
-'.cn-top{position:sticky;top:var(--top-h,0px);z-index:6;display:grid;gap:10px;padding:16px 18px;border-radius:var(--r);background:var(--glass-strong,var(--panel));border:1px solid var(--glass-line,var(--line));box-shadow:var(--glass-hi,0 0 0 transparent),var(--shadow,0 0 0 transparent)}'+
+'.view-conn .cn{display:grid;gap:12px;max-width:920px;margin:0 auto;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}'+
+'.view-conn .cn>.nk-kpis,.view-conn .cn>[role=status]>.nk-kpis{margin:0 0 8px}.view-conn .cn>.nk-needs-ok{justify-self:start;margin:0 0 8px}'+
+'.cn-top{display:grid;gap:4px;padding:4px 0 6px}'+
 '.cn-tt{display:flex;align-items:center;gap:12px;flex-wrap:wrap}'+
-'.cn-tt h1{flex:1 1 auto;min-width:0;margin:0;font-size:clamp(22px,3vw,28px);font-weight:700;letter-spacing:-.02em;line-height:1.15;text-wrap:balance}'+
-'.cn-all{min-height:44px;padding:0 16px;gap:8px}'+
+'.cn-tt h1{flex:1 1 auto;min-width:0;margin:0;font-size:clamp(24px,3vw,30px);font-weight:800;letter-spacing:-.025em;line-height:1.15;text-wrap:balance}'+
+'.cn-lead{margin:0;font-size:14px;color:var(--ink-3);text-wrap:pretty}'+
+'.cn-all{min-height:44px;padding:0 18px;gap:8px}'+
 '.cn-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:14px;color:var(--ink-2)}'+
-'.cn-big{font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}'+
-'.cn-chip{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}'+
-'.cn-chip i{width:8px;height:8px;border-radius:50%;flex:none}'+
-'.cn-chip.warn i{background:var(--warn)}.cn-chip.error i{background:var(--bad)}.cn-chip.error{color:var(--bad)}.cn-chip.off i{border:1.5px solid var(--ink-3)}.cn-chip.pending i{background:var(--glow)}'+
-'.cn-bar{display:flex;gap:2px;height:6px;border-radius:99px;overflow:hidden;background:var(--sunk)}'+
-'.cn-bar span{display:block;height:100%;min-width:3px}'+
-'.cn-bar .ok{background:var(--ok)}.cn-bar .warn{background:var(--warn)}.cn-bar .error{background:var(--bad)}.cn-bar .pending{background:var(--glow-soft)}'+
+'.cn-big{font-size:17px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}'+
 '.cn-meta{font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}'+
-'.cn-grp{background:var(--glass,var(--panel));border:1px solid var(--glass-line,var(--line));border-radius:var(--r);overflow:hidden}'+
-'.cn-grp.prob{border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}'+
-'.cn-gh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px 6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}'+
-'.cn-gh span:last-child{letter-spacing:0;text-transform:none;font-weight:600;font-variant-numeric:tabular-nums}'+
+'.cn-sec{display:grid;gap:0;margin:8px 0 6px}'+
+'.cn-grp{background:var(--panel-solid,var(--panel));border:0;border-radius:20px;box-shadow:var(--card-sh);overflow:hidden}'+
+'.cn-grp.prob{box-shadow:inset 4px 0 0 var(--bad),var(--card-sh)}'+
 '.cn-row+.cn-row{border-top:1px solid var(--line)}'+
-'.cn-hd{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:10px 16px;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}'+
-'.cn-hd:hover{background:var(--hover,var(--sunk))}'+
-'.cn-hd:focus-visible{outline:2px solid var(--glow);outline-offset:-2px;border-radius:var(--r-sm,12px)}'+
-'.cn-ic{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--b,var(--glow)) 20%,transparent);color:color-mix(in srgb,var(--b,var(--glow)) 72%,var(--ink));border:1px solid color-mix(in srgb,var(--b,var(--glow)) 30%,transparent)}'+
+'.cn-hd{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:11px 16px;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}'+
+'.cn-hd:hover{background:var(--sunk)}.cn-hd:active{background:var(--sunk)}'+
+'.cn-hd:focus-visible{outline:2px solid var(--glow);outline-offset:-2px;border-radius:14px}'+
+'.cn-ic{flex:none;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--b,var(--glow)) 18%,transparent);color:color-mix(in srgb,var(--b,var(--glow)) 72%,var(--ink));border:0}'+
 '.cn-ic svg{width:20px;height:20px}'+
 '.cn-ic b{font-size:13px;font-weight:800;letter-spacing:-.02em}'+
 '.cn-t{display:grid;gap:2px;min-width:0;flex:1}'+
-'.cn-l{display:flex;align-items:center;gap:8px;min-width:0;font-size:15px;font-weight:600;line-height:1.3}'+
-'.cn-l b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.cn-l{display:flex;align-items:center;gap:8px;min-width:0;font-size:15px;font-weight:700;line-height:1.3}'+
+'.cn-l b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '.cn-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink-3)}'+
 '.cn-dot.ok{background:var(--ok)}.cn-dot.warn{background:var(--warn)}.cn-dot.error{background:var(--bad);box-shadow:0 0 0 3px var(--bad-soft)}'+
 '.cn-dot.off{background:transparent;border:1.5px solid var(--ink-3)}.cn-dot.pending{background:var(--glow);animation:cnPulse 1.4s ease-in-out infinite}'+
-'.cn-d{font-size:13px;line-height:1.35;color:var(--ink-2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
-'.cn-row.error:not(.open) .cn-d{color:var(--bad)}'+
+'.cn-d{font-size:13px;line-height:1.35;color:var(--ink-3);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.cn-row.error:not(.open) .cn-d{color:var(--bad)}.cn-row.warn:not(.open) .cn-d{color:var(--warn)}'+
 '.cn-row.off .cn-l b{color:var(--ink-2)}'+
-'.cn-chev{flex:none;display:grid;place-items:center;width:24px;height:24px;color:var(--ink-3);transition:transform .2s ease}'+
+'.cn-chev{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--sunk);color:var(--ink-3);transition:transform .2s ease}'+
 '.cn-chev svg{width:18px;height:18px}'+
 '.cn-row.open .cn-chev{transform:rotate(180deg)}'+
-'.cn-b{display:grid;gap:12px;padding:0 16px 16px 68px}'+
+'.cn-row.open{background:color-mix(in srgb,var(--sunk) 45%,transparent)}'+
+'.cn-b{display:grid;gap:12px;padding:0 16px 16px 70px}'+
 '.cn-full{margin:0;font-size:14px;line-height:1.45;color:var(--ink);text-wrap:pretty;hyphens:auto;overflow-wrap:anywhere}'+
 '.cn-row.error .cn-full{color:var(--bad)}'+
-'.cn-cap{font-size:12px;font-weight:600;color:var(--ink-3);margin-bottom:6px}'+
+'.cn-cap{font-size:12.5px;font-weight:700;color:var(--ink-3);margin-bottom:6px}'+
 '.cn-uses{display:flex;flex-wrap:wrap;gap:6px}'+
-'.cn-uses span{font-size:12.5px;line-height:1.3;padding:5px 10px;border-radius:99px;background:var(--sunk);color:var(--ink-2)}'+
+'.cn-uses span{font-size:12px;font-weight:700;line-height:1.3;padding:4px 10px;border-radius:99px;background:var(--sunk);color:var(--ink-2)}'+
 '.cn-kv{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}'+
-'.cn-kv b{font-weight:600;color:var(--ink-2)}'+
+'.cn-kv b{font-weight:700;color:var(--ink-2)}'+
 '.cn-acts{display:flex;flex-wrap:wrap;gap:8px}'+
 '.cn-acts .btn{min-height:44px;padding:0 16px;gap:8px}'+
-'.cn-fix{display:grid;gap:8px;padding:12px 14px;border-radius:var(--r-sm,12px);background:var(--sunk);border:1px solid var(--line)}'+
-'.cn-fix p{margin:0;font-size:13px;line-height:1.45;color:var(--ink-2);text-wrap:pretty}'+
+'.cn-fix{display:grid;gap:10px;padding:14px 16px;border-radius:16px;background:var(--sunk);border:0}'+
+'.cn-fix p{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2);text-wrap:pretty}'+
 '.cn-fix b{color:var(--ink)}'+
 '.cn-vars{display:flex;flex-wrap:wrap;gap:8px}.cn-vl{margin-left:4px;font-size:12px}'+
-'.cn-var{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:0 0 0 10px;border-radius:10px;background:var(--field,var(--panel));border:1px solid var(--line)}'+
+'.cn-var{display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:0 0 0 12px;border-radius:12px;background:var(--panel-solid,var(--panel));border:0;box-shadow:0 0 0 1px var(--line)}'+
 '.cn-var code{font:600 13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);overflow-wrap:anywhere;min-width:0}'+
-'.cn-var button{flex:none;min-width:44px;height:44px;padding:0 10px;border:0;background:transparent;color:var(--ink-2);border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap}'+
-'.cn-var button:hover{color:var(--ink);background:var(--hover,var(--sunk))}'+
+'.cn-var button{flex:none;min-width:44px;height:44px;padding:0 10px;border:0;background:transparent;color:var(--ink-2);border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;white-space:nowrap}'+
+'.cn-var button:hover{color:var(--ink);background:var(--sunk)}'+
 '.cn-var button svg{width:17px;height:17px}'+
-'.cn-offt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:12px 16px;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}'+
-'.cn-offt:hover{background:var(--hover,var(--sunk))}'+
+'.cn-offt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;padding:12px 16px;border:0;background:transparent;color:var(--ink-2);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer;transition:background .15s}'+
+'.cn-offt:hover{background:var(--sunk)}'+
 '.cn-offt svg{width:18px;height:18px;transition:transform .2s ease}'+
 '.cn-offt[aria-expanded="true"] svg{transform:rotate(180deg)}'+
-'.cn-off .cn-row{border-top:1px solid var(--line)}'+
-'.cn-err{padding:14px 16px;border-radius:var(--r-sm,12px);background:var(--bad-soft);color:var(--bad);font-size:14px}'+
+'.cn-off{margin-top:8px}.cn-off .cn-row{border-top:1px solid var(--line)}'+
+'.cn-err{padding:14px 16px;border-radius:16px;background:var(--bad-soft);color:var(--bad);font-size:14px}'+
 '.cn-empty{padding:28px 16px;text-align:center;color:var(--ink-3)}'+
 '.cn-spin{display:inline-block;width:16px;height:16px;flex:none;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:cnSpin .8s linear infinite}'+
 '.cn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'+
 '@keyframes cnSpin{to{transform:rotate(360deg)}}'+
 '@keyframes cnPulse{50%{opacity:.35}}'+
-'@media (max-width:900px){.cn-top{top:calc(env(safe-area-inset-top,0px) + 6px);padding:14px 14px 12px}.cn-b{padding:0 14px 16px}.cn-hd{padding:10px 14px}.cn-gh{padding:12px 14px 6px}}'+
+'@media (max-width:900px){.cn-b{padding:0 14px 16px}.cn-hd{padding:10px 14px}}'+
 '@media (max-width:420px){.cn-all span{display:none}.cn-all{width:44px;padding:0;justify-content:center}}'+
-'@media (prefers-reduced-motion:reduce){.cn-spin,.cn-dot.pending{animation:none}.cn-chev,.cn-offt svg{transition:none}}'
+'@media (prefers-reduced-motion:reduce){.cn-spin,.cn-dot.pending{animation:none}.cn-chev,.cn-offt svg,.cn-hd,.cn-offt{transition:none}}'
 );
 
 /* ---------- Symbole (gemeinsame aus core.js, sonst ein kleiner Ersatz) ---------- */
@@ -125,20 +122,21 @@ function sum(){
 }
 
 /* ---------- Ansicht ---------- */
+/* Kopf + Kennzahlen-Karten (neues Design 03.12.2026): Haupt-Kachel „laufen“ mit Balken, daneben Störungen, Hinweise, nicht eingerichtet */
 function headHtml(){
-  var s=sum(), act=s.total-s.off, chips=[];
-  if(s.warn) chips.push('<span class="cn-chip warn"><i></i>'+s.warn+(s.warn===1?" Hinweis":" Hinweise")+'</span>');
-  if(s.error) chips.push('<span class="cn-chip error"><i></i>'+s.error+(s.error===1?" Störung":" Störungen")+'</span>');
-  if(s.pending) chips.push('<span class="cn-chip pending"><i></i>'+s.pending+" werden geprüft</span>");
-  if(s.off) chips.push('<span class="cn-chip off"><i></i>'+s.off+" nicht eingerichtet</span>");
-  var seg=function(k){ return s[k]?'<span class="'+k+'" style="flex:'+s[k]+'"></span>':""; };
+  var s=sum(), act=s.total-s.off;
   var btn='<button type="button" class="btn primary cn-all" data-act="connall"'+(S.all?" disabled":"")+' aria-label="Alle Verbindungen jetzt prüfen">'+(S.all?'<i class="cn-spin" aria-hidden="true"></i>':icon("refresh"))+'<span>'+(S.all?"Prüfe …":"Alle prüfen")+'</span></button>';
-  return '<header class="cn-top glass" aria-label="Zusammenfassung">'+
-    '<div class="cn-tt"><h1>Verbindungen</h1>'+btn+'</div>'+
-    (S.items?'<div class="cn-sum" role="status"><span class="cn-big">'+(act?s.ok+" von "+act+" laufen":"Noch nichts eingerichtet")+'</span>'+chips.join("")+'</div>'+
-      '<div class="cn-bar" aria-hidden="true">'+seg("error")+seg("warn")+seg("pending")+seg("ok")+'</div>'+
-      '<div class="cn-meta">'+(s.checkedAt?"zuletzt geprüft "+esc(F.ago(s.checkedAt)):"noch nicht geprüft")+'</div>':'<div class="cn-meta">'+(S.err?"":"Lade …")+'</div>')+
-  '</header>';
+  var top='<header class="cn-top" aria-label="Zusammenfassung"><div class="cn-tt"><h1>Verbindungen</h1>'+btn+'</div><p class="cn-lead">Alle Schnittstellen auf einen Blick – Zustand, was davon abhängt und der Weg zur Behebung.</p></header>';
+  if(!S.items) return top+'<div class="cn-meta">'+(S.err?"":"Lade …")+'</div>';
+  var meta=(s.checkedAt?"zuletzt geprüft "+esc(F.ago(s.checkedAt)):"noch nicht geprüft")+(s.pending?" · "+s.pending+" werden geprüft":"");
+  var big=act?s.ok+" von "+act:"–";
+  if(!F.nk) return top+'<div class="cn-sum" role="status"><span class="cn-big">'+(act?big+" laufen":"Noch nichts eingerichtet")+'</span></div><div class="cn-meta">'+meta+'</div>';
+  return top+'<div role="status" aria-live="polite">'+F.nk.kpis([
+    {lbl:act?"Verbindungen laufen":"Noch nichts eingerichtet",val:big,sub:meta,prog:act?Math.round(s.ok/act*100):0,hero:true},
+    {lbl:"Störungen",val:String(s.error),sub:s.error?"bitte beheben":"keine",tone:s.error?"bad":"ok"},
+    {lbl:"Hinweise",val:String(s.warn),sub:s.warn?"ansehen":"keine",tone:s.warn?"warn":""},
+    {lbl:"Nicht eingerichtet",val:String(s.off),sub:s.off?(S.showOff?"unten aufgeklappt":"antippen zum Anzeigen"):"alles eingerichtet",act:s.off?"cnoff":""}
+  ])+'</div>';
 }
 function fixHtml(x){
   var f=x.fix; if(!f||f.kind==="none") return "";
@@ -160,7 +158,7 @@ function rowHtml(x){
   var st=stateOf(x), open=!!S.open[x.key], busy=!!S.busy[x.key], id="cnb-"+x.key.replace(/[^a-z0-9-]/gi,"");
   var head='<button type="button" class="cn-hd" data-act="cnopen:'+esc(x.key)+'" aria-expanded="'+open+'" aria-controls="'+id+'">'+tile(x)+
     '<span class="cn-t"><span class="cn-l"><i class="cn-dot '+st+'" aria-hidden="true"></i><b>'+esc(x.label)+'</b><span class="cn-sr">: '+WORD[st]+'</span></span>'+
-    '<span class="cn-d"'+(open?'':' title="'+esc(x.detail||"")+'"')+'>'+(busy?"Wird geprüft …":esc(open?(x.sub||x.detail||""):(x.detail||x.sub||"")))+'</span></span>'+   // offen: Beschreibung, der Grund steht darunter ganz
+    '<span class="cn-d"'+(open?'':' title="'+esc(x.detail||"")+'"')+'>'+(busy?"Wird geprüft …":esc(open?(x.sub||x.detail||""):(x.detail||x.sub||"")))+'</span></span>'+   /* offen: Beschreibung, der Grund steht darunter ganz */
     '<span class="cn-chev">'+icon("chevD")+'</span></button>';
   if(!open) return '<div class="cn-row '+st+'" data-cnk="'+esc(x.key)+'">'+head+'</div>';
   var kv=[];
@@ -182,18 +180,19 @@ function rowHtml(x){
 function render(){
   var out='<div class="cn">'+headHtml();
   if(S.err&&!S.items) return out+'<div class="cn-err" role="alert">'+esc(S.err)+' <button type="button" class="btn" data-act="connreload">Erneut versuchen</button></div></div>';
-  if(!S.items) return out+'<div class="cn-empty">Lade Verbindungen …</div></div>';
+  if(!S.items) return out+(F.nk?F.nk.empty("plug","Lade Verbindungen …","Der Zustand kommt aus dem Zwischenspeicher am Server.","glow"):'<div class="cn-empty">Lade Verbindungen …</div>')+'</div>';
   var items=S.items, prob=items.filter(isProblem).sort(function(a,b){ return (a.state==="error"?0:1)-(b.state==="error"?0:1); });
   var off=items.filter(function(x){ return x.state==="off"&&!x.pending; });
-  if(prob.length) out+='<section class="cn-grp glass prob" aria-label="Braucht dich"><div class="cn-gh"><span>Braucht dich</span><span>'+prob.length+'</span></div>'+prob.map(rowHtml).join("")+'</section>';
+  if(prob.length) out+='<section class="cn-sec" aria-label="Braucht dich"><h2 class="nk-h2">Braucht dich<span class="nk-r">'+prob.length+'</span></h2><div class="cn-grp prob">'+prob.map(rowHtml).join("")+'</div></section>';
+  else if(F.nk) out+=F.nk.needs([],"Nichts offen – alle eingerichteten Verbindungen laufen");
   var cats=S.cats.slice(); items.forEach(function(x){ if(cats.indexOf(x.category)<0) cats.push(x.category); });
   cats.forEach(function(c){
     var all=items.filter(function(x){ return x.category===c&&x.state!=="off"; }), rows=all.filter(function(x){ return !isProblem(x); });
-    if(!rows.length) return;   // alles davon steht schon unter „Braucht dich“
+    if(!rows.length) return;   /* alles davon steht schon unter „Braucht dich“ */
     var okN=all.filter(function(x){ return x.state==="ok"&&!x.pending; }).length;
-    out+='<section class="cn-grp glass" aria-label="'+esc(c)+'"><div class="cn-gh"><span>'+esc(c)+'</span><span>'+okN+' von '+all.length+' laufen</span></div>'+rows.map(rowHtml).join("")+'</section>';
+    out+='<section class="cn-sec" aria-label="'+esc(c)+'"><h2 class="nk-h2">'+esc(c)+'<span class="nk-r">'+okN+' von '+all.length+' laufen</span></h2><div class="cn-grp">'+rows.map(rowHtml).join("")+'</div></section>';
   });
-  if(off.length) out+='<section class="cn-grp glass cn-off" aria-label="Nicht eingerichtet"><button type="button" class="cn-offt" data-act="cnoff" aria-expanded="'+S.showOff+'"><span>Nicht eingerichtet ('+off.length+')</span>'+icon("chevD")+'</button>'+(S.showOff?off.map(rowHtml).join(""):"")+'</section>';
+  if(off.length) out+='<section class="cn-grp cn-off" aria-label="Nicht eingerichtet"><button type="button" class="cn-offt" data-act="cnoff" aria-expanded="'+S.showOff+'"><span>Nicht eingerichtet ('+off.length+')</span>'+icon("chevD")+'</button>'+(S.showOff?off.map(rowHtml).join(""):"")+'</section>';
   return out+'</div>';
 }
 /* Solange die Seite offen ist: alle 30 s aus dem Zwischenspeicher nachladen – solange etwas „wird geprüft“, alle 5 s */
@@ -211,7 +210,7 @@ F.view({id:"conn",label:"Verbindungen",short:"Verbindungen",icon:"plug",order:96
 /* ---------- Aktionen ---------- */
 F.action("conn",function(key){
   if(key){ S.open[key]=true; S.focus=key; var x=byKey(key); if(x&&x.state==="off") S.showOff=true; }
-  if(F.current!=="conn") F.go("conn"); else { F.closeModal(); F.closeDrawer(); F._forceRender=true; F.render(); }   // z. B. aus den Einstellungen: Dialog schließen
+  if(F.current!=="conn") F.go("conn"); else { F.closeModal(); F.closeDrawer(); F._forceRender=true; F.render(); }   /* z. B. aus den Einstellungen: Dialog schließen */
   if(!S.loading&&(!S.items||Date.now()-S.at>5000)) load();
 });
 F.action("connreload",function(){ S.err=""; load(); F.render(); });
@@ -266,9 +265,9 @@ F.action("cncopy",function(v){
 /* ---------- Heute: je Störung ein Hinweis, mehrere Hinweise gebündelt ---------- */
 F.feed(function(){
   var c=F.D&&F.D.connections; if(!c||!c.problems) return [];
-  var kalHas=!!(F.kalApi&&F.kalApi.CAL&&F.kalApi.CAL.priv&&F.kalApi.CAL.priv.error);   // iCloud-Probleme meldet kal.js schon selbst
+  var kalHas=!!(F.kalApi&&F.kalApi.CAL&&F.kalApi.CAL.priv&&F.kalApi.CAL.priv.error);   /* iCloud-Probleme meldet kal.js schon selbst */
   var errs=c.problems.filter(function(p){ return p.state==="error"&&!(p.key==="icloud"&&kalHas); });
-  var warns=c.problems.filter(function(p){ return p.state==="warn"&&p.key!=="ki"&&!(p.key==="icloud"&&kalHas); });   // KI-Monatslimit meldet ki.js
+  var warns=c.problems.filter(function(p){ return p.state==="warn"&&p.key!=="ki"&&!(p.key==="icloud"&&kalHas); });   /* KI-Monatslimit meldet ki.js */
   var out=errs.map(function(p){
     var direct=p.fix&&(p.fix.kind==="action"||p.fix.kind==="link");
     return {id:"conn:"+p.key+":"+(p.since||""),rank:2,sev:"bad",icon:"plug",tag:["bad","Verbindung"],t:"Verbindung gestört: "+p.label,d:p.detail||"",

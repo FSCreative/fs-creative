@@ -1,16 +1,19 @@
 /* Neues Cockpit-Design für alle Seiten (Simon 03.12.2026: Druckshop-Konzept „viel besser – alles in dem Stil bitte“).
    Karten ohne Rahmen mit weichem Schatten und großen Radien, fette Überschriften, Knöpfe/Chips mit Druck-Rückmeldung, Felder als ruhige Flächen,
-   Kennzahlen am Handy als Wisch-Karten. Gilt für Hell und Dunkel; der Glas-Look (data-theme="glas") behält seine eigene Darstellung.
+   Kennzahlen am Handy als Wisch-Karten. Gilt für Hell und Dunkel (Glas-Look gibt es nicht mehr).
    Alles über :where(), damit seitenspezifische Regeln (z. B. .prg …) weiter gewinnen. Lädt als letztes Modul (alphabetisch nach zz-look.js). */
 (function(){
 "use strict";
 var F=window.FSC; if(!F||!F.css) return;
-var R=':where(:root:not([data-theme="glas"]))';
+var R=':where(:root)';   /* Glas-Look am 03.12.2026 entfernt – gilt jetzt überall */
 var css=[
   /* Schatten je Thema */
   ':root{--card-sh:0 1px 2px rgba(17,20,27,.05),0 6px 20px rgba(17,20,27,.06);--card-sh-hi:0 2px 4px rgba(17,20,27,.06),0 14px 32px rgba(17,20,27,.10);--r-card:22px}',
   ':root[data-theme="dark"]{--card-sh:0 0 0 1px var(--line);--card-sh-hi:0 0 0 1px var(--line-2),0 14px 32px rgba(0,0,0,.35)}',
-  '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="glas"]){--card-sh:0 0 0 1px var(--line);--card-sh-hi:0 0 0 1px var(--line-2),0 14px 32px rgba(0,0,0,.35)}}',
+  '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card-sh:0 0 0 1px var(--line);--card-sh-hi:0 0 0 1px var(--line-2),0 14px 32px rgba(0,0,0,.35)}}',
+  /* Raster-Container: Spalte nie breiter als der Bildschirm (Wisch-Reihen mit festen Kartenbreiten drückten sonst die Seite auf ~1000 px) */
+  R+' .stackf{grid-template-columns:minmax(0,1fr)}',
+  R+' .stackf>*,'+R+' .view>*{min-width:0}',
   /* Seitenkopf */
   R+' .head h1{font-weight:800;letter-spacing:-.025em}',
   /* Karten */

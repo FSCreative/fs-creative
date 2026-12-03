@@ -11,7 +11,6 @@ F.icons.chat='<path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.2A8 8 0 1 1 20 11.
 F.icons.globe=F.icons.globe||'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 2.6 15.3 0 18M12 3c-2.6 2.7-2.6 15.3 0 18"/>';
 F.icons.whatsapp=F.icons.whatsapp||'<path d="M20 11.6a8.1 8.1 0 0 1-12 7.1L4 20l1.4-3.9A8.1 8.1 0 1 1 20 11.6z"/><path d="M9.2 8.6c.2-.4.5-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c.6 1.1 1.4 1.9 2.5 2.5l.6-.5c.2-.1.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.5c0 .2 0 .5-.4.7-.5.3-1.3.5-2.3.1-2-.8-3.6-2.4-4.4-4.4-.4-1-.2-1.8.1-2.3z"/>';
 F.icons.chevL=F.icons.chevL||'<path d="m15 6-6 6 6 6"/>';
-var GL=':root[data-theme="glas"] ';
 var ST=null, VER="", SEL=null, TH=null, DRAFT={}, busy=false, beatT=null, ticks=0, compFor=null, sending=false, UPQ=[], upBusy=false;
 var FMAX=15*1024*1024, FTYPES={"image/jpeg":1,"image/png":1,"image/webp":1,"application/pdf":1};
 var MODE=F.ls("fsc_chat_mode")==="wa"?"wa":"web";
@@ -40,7 +39,6 @@ F.css('.ch-top{display:flex;align-items:center;justify-content:space-between;gap
   '.ch-th.drag{outline:2px dashed var(--ok);outline-offset:-6px}.ch-up{font-size:12.5px;color:var(--ink-3);padding:0 14px 8px}.ch-up:empty{display:none}.ch-up.bad{color:var(--bad,#e5484d)}.ch-clip svg{width:18px;height:18px}'+
   '.ch-lb{display:grid;gap:10px}.ch-lb img{display:block;max-width:100%;max-height:calc(100vh - 200px);margin:0 auto;border-radius:10px}'+
   '@media (prefers-reduced-motion:reduce){.ch-st .sw,.ch-st .sw::after{transition:none}}'+
-  GL+'.ch-msgs{background:color-mix(in srgb,var(--ground) 18%,transparent)}'+GL+'.ch-m{background:var(--panel-2)}'+GL+'.ch-m.me{background:var(--ok-soft)}'+GL+'.ch-m.ki{background:var(--info-soft)}'+GL+'.ch-m.sys{background:none}'+
   '@media(max-width:900px){.ch-app{grid-template-columns:1fr;height:calc(100dvh - 230px)}.ch-app .ch-th{display:none}.ch-app.sel .ch-list{display:none}.ch-app.sel .ch-th{display:flex}.ch-back{display:inline-flex}.ch-m{max-width:88%}.ch-st{font-size:15px}}');
 
 function api(path,body){ return F.api(path,body?{body:body}:undefined); }
@@ -76,10 +74,35 @@ function aiTxt(c){ return c.ai==="on"?"KI an":c.ai==="off"?"KI aus":(c.human&&ST
 
 function statusBtn(){ var on=ST&&ST.online; return '<button type="button" class="ch-st'+(on?" on":"")+'" data-act="chstatus" role="switch" aria-checked="'+(!!on)+'" aria-label="Chat-Status: '+(on?"Online":"Offline")+' – umschalten"><span class="sw" aria-hidden="true"></span><span>'+(on?"Online":"Offline")+'<small>'+(on?"Besucher sehen „Simon ist online“":"Die KI nimmt Anfragen an")+'</small></span></button>'; }
 function listHtml(){
-  var cs=(ST&&ST.convs)||[]; if(!cs.length) return '<div class="ch-empty">Noch keine Unterhaltungen.<br>Sobald jemand auf der Website schreibt, erscheint er hier.</div>';
+  var cs=(ST&&ST.convs)||[]; if(!cs.length) return chEmpty("chat","Noch keine Unterhaltungen","Sobald jemand auf der Website schreibt, erscheint er hier.","glow");
   return cs.map(function(c){ var l=c.last||{};
-    return '<button type="button" class="ch-c'+(c.closed?" closed":"")+'" data-act="chopen:'+esc(c.id)+'" title="'+esc(nameOf(c)+(c.page?" · "+c.page:""))+'"'+(c.id===SEL?' aria-current="true"':'')+'><span class="ch-av" aria-hidden="true">'+esc(initials(c))+'</span><span class="t"><b>'+esc(nameOf(c))+'</b><span>'+(l.from==="me"?"Du: ":l.from==="ki"?"KI: ":"")+esc(l.text||"")+'</span><em>'+esc(c.page||"")+(c.leadId?" · Lead":"")+(c.closed?" · beendet":"")+'</em></span>'+
+    return '<button type="button" class="ch-c'+(c.closed?" closed":"")+'" data-act="chopen:'+esc(c.id)+'" title="'+esc(nameOf(c)+(c.page?" · "+c.page:""))+'"'+(c.id===SEL?' aria-current="true"':'')+'><span class="ch-av" aria-hidden="true">'+esc(initials(c))+'</span><span class="t"><b>'+esc(nameOf(c))+'</b><span>'+(l.from==="me"?"Du: ":l.from==="ki"?"KI: ":"")+esc(l.text||"")+'</span><em>'+esc(c.page||"")+'</em>'+convFlags(c)+'</span>'+
       '<span class="r"><span>'+esc(fmtT(c.updated))+'</span>'+(c.unread?'<span class="ch-badge" aria-label="'+c.unread+' ungelesen">'+c.unread+'</span>':c.typing?'<span>schreibt …</span>':'')+'</span></button>'; }).join("");
+}
+/* Neues Design (03.12.2026): Status als Mini-Pillen auf der Karte, freundliche leere Zustände */
+function convFlags(c){ var f=[];
+  if(c.human&&!c.closed) f.push('<span class="nk-flag warn">An dich übergeben</span>');
+  if(c.ai==="off") f.push('<span class="nk-flag">KI aus</span>'); else if(c.ai==="on") f.push('<span class="nk-flag glow">KI an</span>');
+  if(c.leadId) f.push('<span class="nk-flag ok">Lead</span>');
+  if(c.closed) f.push('<span class="nk-flag">beendet</span>');
+  return f.length?'<span class="nk-flags">'+f.join("")+'</span>':''; }
+function chEmpty(icon,title,text,tone){ return '<div class="nk-empty flat ch-empty2"><i class="'+(tone||"")+'">'+F.svg(icon)+'</i>'+(title?'<b>'+title+'</b>':'')+(text?'<span>'+text+'</span>':'')+'</div>'; }
+/* Kennzahlen + „Braucht dich“ über dem Chat: nur echte offene Punkte (ungelesen, an dich übergeben und unbeantwortet) */
+function sumHtml(){
+  if(!ST||ST.ok===false||!F.nk) return "";
+  var cs=ST.convs||[], td=new Date().toDateString(), open=cs.filter(function(c){ return !c.closed; });
+  var unr=open.filter(function(c){ return c.unread; }), today=cs.filter(function(c){ var t=new Date(c.updated); return !isNaN(t)&&t.toDateString()===td; }).length;
+  var wait=open.filter(function(c){ return !c.unread&&c.human&&c.last&&c.last.from==="v"; });
+  var k=F.nk.kpis([
+    {lbl:"Ungelesen",val:String(ST.unread||0),sub:unr.length?(unr.length===1?"in 1 Unterhaltung":"in "+unr.length+" Unterhaltungen"):"alles gelesen",act:unr.length?"chopen:"+unr[0].id:""},
+    {lbl:"Offen",val:String(open.length),sub:open.length===1?"Unterhaltung":"Unterhaltungen"},
+    {lbl:"Heute aktiv",val:String(today),sub:"Unterhaltungen mit Nachrichten"},
+    {lbl:"KI-Antworten heute",val:ST.ki?esc(String(ST.aiToday||0)):"–",sub:ST.ki?"von "+esc(String(ST.aiDayMax||0))+" pro Tag":"KI nicht eingerichtet",tone:ST.ki&&ST.aiDayMax&&ST.aiToday>=ST.aiDayMax?"warn":""}
+  ]);
+  var it=[];
+  unr.slice(0,4).forEach(function(c){ var l=c.last||{}; it.push({tone:c.human?"bad":"warn",icon:"chat",t:esc(nameOf(c))+" · "+c.unread+(c.unread===1?" neue Nachricht":" neue Nachrichten"),sub:(c.human?"An dich übergeben – ":"")+esc(l.text||c.page||""),act:"chopen:"+c.id}); });
+  wait.slice(0,Math.max(0,4-it.length)).forEach(function(c){ it.push({tone:"warn",icon:"reply",t:esc(nameOf(c))+" wartet auf deine Antwort",sub:"An dich übergeben · "+esc((c.last&&c.last.text)||""),act:"chopen:"+c.id}); });
+  return k+F.nk.needs(it,"Nichts offen – alle Chats beantwortet");
 }
 /* Druckanfrage im Chat → Antwortvorschlag mit Shop-Link (gleiche Logik wie im Postfach, /admin/api/print/mailsuggest) – kommt ins Antwortfeld, nie automatisch senden (Simon 26.11.2026) */
 var OFFER_BUSY=false, CH_PR=/flyer|folder|visitenkarte|plakat|poster|banner|roll-?up|aufkleber|sticker|pickerl|etikett|karte|einladung|brosch|katalog|kalender|magazin|speisekarte|briefpapier|kuvert|block|schild|forex|dibond|beachflag|fahne|kundenstopper|aufsteller|druck|stück|stk\b|auflage/i;
@@ -117,7 +140,7 @@ function fileHtml(f){
 }
 function paintThread(){
   var th=document.getElementById("chThread"); if(!th) return;
-  if(!SEL){ compFor=null; th.innerHTML='<div class="ch-none">Wähle links eine Unterhaltung.</div>'; return; }
+  if(!SEL){ compFor=null; th.innerHTML='<div class="ch-none">'+chEmpty("chat","Wähle eine Unterhaltung","Links siehst du alle Chats von der Website.","glow")+'</div>'; return; }
   var conv=(TH&&TH.id===SEL&&TH.conv)||((ST&&ST.convs)||[]).find(function(x){ return x.id===SEL; }); if(!conv){ th.innerHTML='<div class="ch-none">Lade …</div>'; compFor=null; return; }
   var hd=document.getElementById("chHd"), ms=document.getElementById("chMsgs");
   if(compFor!==SEL||!hd||!ms){
@@ -136,6 +159,7 @@ function paint(){
   togN();
   var root=document.getElementById("chRoot"); if(!root) return;
   var stb=document.getElementById("chStatus"); if(stb) stb.innerHTML=statusBtn();
+  var sum=document.getElementById("chSum"), sh=sumHtml(); if(sum&&sum._h!==sh){ sum.innerHTML=sh; sum._h=sh; } root.classList.toggle("ch-hassel",!!SEL);
   if(ST&&ST.ok===false){ document.getElementById("chList").innerHTML='<div class="ch-empty">'+esc(ST.error)+'</div>'; return; }
   var app=document.getElementById("chApp"); app.classList.toggle("sel",!!SEL);
   var ls=document.getElementById("chList"), y=ls.scrollTop; ls.innerHTML=ST?listHtml():'<div class="ch-empty">Lade …</div>'; ls.scrollTop=y;
@@ -148,7 +172,7 @@ function modeSeg(){ return '<div class="seg ch-mode" role="group" aria-label="Ch
 function render(){
   if(MODE==="wa"&&F.waChat) return F.waChat.render(modeSeg());
   if(!ST) load();
-  return '<div id="chRoot" class="stackf"><div class="ch-top"><div><h1>Chat</h1><p>Website-Chat auf allen Seiten von fs-creative.at · <span id="chNote"></span></p></div><div class="ch-tr">'+modeSeg()+'<div id="chStatus"></div></div></div>'+
+  return '<div id="chRoot" class="stackf"><div class="ch-top"><div><h1>Chat</h1><p>Website-Chat auf allen Seiten von fs-creative.at · <span id="chNote"></span></p></div><div class="ch-tr">'+modeSeg()+'<div id="chStatus"></div></div></div><div id="chSum" class="ch-sum"></div>'+
     '<section class="panel ch-app" id="chApp"><aside class="ch-list" id="chList" aria-label="Unterhaltungen"></aside><section class="ch-th" id="chThread" aria-label="Verlauf"></section></section></div>';
 }
 function after(){ togN(); if(F.waChat) F.waChat.badge(); if(MODE==="wa"&&F.waChat) return F.waChat.after(); compFor=null; paint(); if(SEL) loadThread(); }
@@ -229,4 +253,46 @@ document.addEventListener("paste",function(e){ var t=e.target; if(!t||t.id!=="ch
 F.feed(function(){ var cs=((ST&&ST.convs)||[]).filter(function(c){ return c.unread&&!c.closed; }); if(!cs.length) return []; var n=cs.reduce(function(a,c){ return a+c.unread; },0);
   return [{id:"chat-unread-"+n+"-"+cs[0].id,rank:1,sev:"warn",icon:"chat",tag:["warn","Chat"],t:n+(n===1?" ungelesene Chat-Nachricht":" ungelesene Chat-Nachrichten"),d:cs.slice(0,3).map(nameOf).join(", ")+" – auf der Website.",acts:[["Antworten","go:chat","primary"]]}]; });
 F.view({id:"chat",label:"Chat",short:"Chat",icon:"chat",order:15,count:function(){ return ST&&ST.ok!==false?(ST.unread||0):0; },render:render,after:after});
+/* ── Neues Design Chat (Simon 03.12.2026: „alles im Stil vom Druckshop“) ──
+   Kopf mit Segment „Website | WhatsApp“ und Status-Pille, Kennzahlen + „Braucht dich“ (#chSum), Unterhaltungen als Karten mit Avatar-Kachel und Pillen,
+   Verlauf mit weichen Blasen, Eingabe als ruhige Fläche. Gilt auch für WhatsApp (zwa.js nutzt dieselben ch-…-Klassen in .view-chat). */
+var V='.view-chat ';
+F.css(V+'.ch-top{margin:0 0 16px;align-items:flex-end}'+V+'.ch-top h1{font-size:28px;font-weight:800;letter-spacing:-.025em;margin:0}'+V+'.ch-top p{font-size:13.5px}'+
+  V+'.ch-tr{gap:10px}'+
+  V+'.ch-mode{display:inline-grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border:0;border-radius:14px;background:var(--sunk)}'+
+  V+'.ch-mode button{height:38px;padding:0 14px;border:0;border-radius:10px;background:none;font-weight:700;color:var(--ink-3);justify-content:center;transition:background .15s,color .15s,box-shadow .15s}'+
+  V+'.ch-mode button[aria-pressed="true"]{background:var(--panel-solid,var(--panel));color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}'+
+  V+'.ch-mn{background:var(--bad);color:#fff}'+
+  V+'.ch-st{min-height:46px;padding:6px 16px 6px 8px;border:0;border-radius:99px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);font-size:14.5px;transition:transform .12s,background .15s}'+
+  V+'.ch-st:active{transform:scale(.97)}'+V+'.ch-st .sw{width:46px;height:28px;border:0;background:var(--line-2)}'+V+'.ch-st .sw::after{width:22px;height:22px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}'+
+  V+'.ch-st.on{background:var(--ok-soft);color:var(--ok)}'+V+'.ch-st.on .sw{background:var(--ok)}'+V+'.ch-st.on .sw::after{transform:translateX(18px)}'+V+'.ch-st small{font-size:11.5px}'+
+  V+'.ch-sum:empty{display:none}'+
+  V+'.ch-app{border:0;border-radius:22px;box-shadow:var(--card-sh);background:var(--panel-solid,var(--panel))}'+
+  V+'.ch-list{border-right:1px solid var(--line);padding:8px;display:block}'+
+  V+'.ch-c{grid-template-columns:42px minmax(0,1fr) auto;gap:4px 12px;padding:11px 12px;border:0;border-radius:16px;margin:0 0 4px;transition:background .15s,transform .12s}'+
+  V+'.ch-c:hover{background:var(--sunk)}'+V+'.ch-c:active{transform:scale(.985)}'+V+'.ch-c[aria-current=true]{background:var(--glow-soft);box-shadow:inset 3px 0 0 var(--glow)}'+
+  V+'.ch-av{width:42px;height:42px;border-radius:14px;background:var(--glow-soft);color:var(--glow);font-weight:800;font-size:14px}'+
+  V+'.ch-c .t b{font-size:15px;font-weight:700}'+V+'.ch-c .t>span{color:var(--ink-3)}'+V+'.ch-c .t em:empty{display:none}'+V+'.ch-c .nk-flags{margin-top:5px}'+
+  V+'.ch-c .r{align-self:start;padding-top:2px;font-variant-numeric:tabular-nums}'+
+  V+'.ch-badge{min-width:22px;height:22px;line-height:22px;border-radius:99px;background:var(--bad);color:#fff;font-weight:800}'+
+  V+'.ch-c.closed{opacity:.7}'+
+  V+'.ch-empty2{padding:36px 16px}'+V+'.ch-none{background:none}'+V+'.ch-none .nk-empty{background:none;box-shadow:none}'+
+  V+'.ch-hd{gap:10px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}'+V+'.ch-hd .t b{font-size:16px;font-weight:800}'+
+  V+'.ch-hd .seg{gap:3px;padding:3px;border:0;border-radius:12px;background:var(--sunk)}'+V+'.ch-hd .seg button{border:0;border-radius:9px;background:none;font-weight:700;color:var(--ink-3)}'+
+  V+'.ch-hd .seg button[aria-pressed="true"]{background:var(--panel-solid,var(--panel));color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 3px 8px rgba(0,0,0,.06)}'+
+  V+'.ch-hd .ch-av{flex:none}'+
+  V+'.ch-info{gap:6px;padding:8px 16px;border-bottom:1px solid var(--line)}'+V+'.ch-info>span{padding:3px 10px;border-radius:99px;background:var(--sunk);font-weight:600;font-size:12px;color:var(--ink-2)}'+
+  V+'.ch-msgs{padding:16px;gap:8px;background:var(--sunk)}'+
+  V+'.ch-m{padding:9px 14px;border:0;border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:0 1px 2px rgba(17,20,27,.06)}'+
+  V+'.ch-m.v{border-bottom-left-radius:6px}'+V+'.ch-m.me{background:var(--glow-soft);border-bottom-right-radius:6px;box-shadow:none}'+
+  V+'.ch-m.ki{background:var(--info-soft);border-bottom-right-radius:6px;box-shadow:none}'+V+'.ch-m .ki-t{border-radius:99px;padding:1px 8px}'+
+  V+'.ch-m.sys{box-shadow:none;background:none;font-weight:600}'+V+'.ch-m small{font-variant-numeric:tabular-nums}'+
+  V+'.ch-m.file{padding:4px}'+V+'.ch-img,'+V+'.ch-img img{border-radius:16px}'+V+'.ch-pdf .ic{border-radius:10px}'+
+  V+'.ch-typing{background:var(--panel-solid,var(--panel));box-shadow:0 1px 2px rgba(17,20,27,.06);border-radius:18px}'+
+  V+'.ch-comp{gap:8px;align-items:flex-end;padding:10px 12px;border-top:1px solid var(--line)}'+V+'.ch-comp textarea{border-radius:22px;padding:10px 16px}'+
+  V+'.ch-comp .btn.primary{border-radius:99px;min-height:44px;padding:0 18px}'+V+'.ch-clip{border-radius:50%;min-width:44px;min-height:44px}'+
+  V+'.ch-th.drag{outline-color:var(--glow)}'+
+  '@media(max-width:900px){'+V+'.ch-top{margin-bottom:12px}'+V+'.ch-tr{width:100%}'+V+'.ch-mode{flex:1 1 100%}'+V+'.ch-st{width:100%;justify-content:flex-start}'+
+    V+'.ch-hassel .ch-sum{display:none}'+V+'.ch-c{min-height:64px}'+V+'.ch-m{max-width:86%}'+V+'.ch-hd .acts{width:100%}}'+
+  '@media (prefers-reduced-motion:reduce){'+V+'.ch-c,'+V+'.ch-st,'+V+'.ch-mode button{transition:none}'+V+'.ch-c:active,'+V+'.ch-st:active{transform:none}}');
 })();

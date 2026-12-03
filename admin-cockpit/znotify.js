@@ -69,12 +69,15 @@ F.css(".topbar #dnotBtn{position:relative}.topbar #dnotBtn .dn-dot{position:abso
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bell); else bell();
 F.action("dnotcfg",function(){
   var c=cfg(), perm=hasN?Notification.permission:"unsupported";
-  var row=function(k,t){ return '<label class="row small" style="gap:10px;min-height:38px"><input type="checkbox" name="'+k+'"'+(c[k]?" checked":"")+' style="width:20px;height:20px"> '+esc(t)+'</label>'; };
-  F.modal('<form data-form="dnotcfg" class="stackf"><div class="row-between"><h2 style="font-size:19px">Hinweise am PC</h2>'+F.btnClose()+'</div>'+
+  /* Neues Design (03.12.2026): Schalter-Zeilen mit Symbol-Kachel in einer Karte, Status als Pillen (Stil in zpush.js, .nt-…) */
+  var row=function(k,t,sub,ic){ return '<label class="nt-row"><span class="nk-ic sm '+(k==="on"?"ok":"glow")+'" aria-hidden="true">'+F.svg(ic)+'</span><span class="nt-t"><b>'+esc(t)+'</b>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</span><input type="checkbox" class="nt-sw" name="'+k+'"'+(c[k]?" checked":"")+'></label>'; };
+  F.modal('<form data-form="dnotcfg" class="stackf nt-form"><div class="row-between"><h2 class="nt-h">Hinweise am PC</h2>'+F.btnClose()+'</div>'+
+    '<div class="nt-pills"><span class="nk-pill dot '+(c.on?"ok":"")+'">'+(c.on?"Eingeschaltet":"Ausgeschaltet")+'</span>'+(perm==="denied"?'<span class="nk-pill bad">Popups blockiert</span>':perm==="granted"?'<span class="nk-pill ok">Popups erlaubt</span>':'')+'<span class="nk-pill">'+(standalone?"Diese App":"Dieser Browser")+'</span></div>'+
     '<p class="muted" style="margin:0">Popup und Ton, solange das Cockpit offen ist ('+(standalone?'hier in der App':'in diesem Browser')+') – auch wenn du gerade in einem anderen Programm arbeitest. Gilt nur für '+(standalone?'diese App':'diesen Browser')+'; App und Browser haben getrennte Einstellungen.'+
       (perm==="denied"?' <b>Mitteilungen sind für das Cockpit blockiert</b> – '+(standalone?'in den App-Einstellungen bzw. macOS':'in den Website-Einstellungen (Schloss links neben der Adresse)')+' erlauben; der Ton funktioniert trotzdem.':'')+'</p>'+
-    '<p class="muted small" style="margin:0">Kommt trotzdem nichts? Am Mac: <b>Systemeinstellungen → Mitteilungen</b> → „Cockpit“ bzw. „FS Cockpit“'+(standalone?'':' (oder deinen Browser)')+' → Mitteilungen erlauben. Auch bei geschlossenem Cockpit benachrichtigt werden: <button type="button" class="link" data-act="pushcfg">Push einrichten</button></p>'+
-    row("on","Hinweise einschalten")+row("mail","Neue Mail im Posteingang")+row("chat","Neue Nachricht im Website-Chat")+row("sound","Ton abspielen")+
+    '<p class="muted small nt-help">Kommt trotzdem nichts? Am Mac: <b>Systemeinstellungen → Mitteilungen</b> → „Cockpit“ bzw. „FS Cockpit“'+(standalone?'':' (oder deinen Browser)')+' → Mitteilungen erlauben. Auch bei geschlossenem Cockpit benachrichtigt werden: <button type="button" class="link" data-act="pushcfg">Push einrichten</button></p>'+
+    '<div class="nt-list">'+row("on","Hinweise einschalten","Popup und Ton, solange das Cockpit offen ist","bell")+'</div>'+
+    '<div class="nt-list">'+row("mail","Neue Mail im Posteingang","","inbox")+row("chat","Neue Nachricht im Website-Chat","nur wenn die KI an dich übergibt","chat")+row("sound","Ton abspielen","kurzer Zweiklang","zap")+'</div>'+
     '<div class="foot"><button type="button" class="btn" data-act="dnottest">Testen</button><span class="row"><button type="button" class="btn" data-closemodal>Abbrechen</button><button class="btn primary" type="submit">Speichern</button></span></div></form>');
 });
 F.form("dnotcfg",function(f){

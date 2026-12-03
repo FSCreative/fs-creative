@@ -5,51 +5,64 @@
 var F=window.FSC, esc=F.esc;
 
 F.css(
-'.set{display:grid;gap:20px}'+
-'.set-sec{display:grid;gap:10px;scroll-margin-top:12px}'+
-'.set-sec>h3{font-size:16px;font-weight:600;margin:0;text-wrap:balance}'+
-'.set-p{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.45;text-wrap:pretty;hyphens:auto}'+
-/* Karten liegen im Dialog (selbst Glas/Fläche) → verschachtelte Fläche, kein zweites Glas */
-'.acard{border:1px solid var(--line);border-radius:var(--r-sm,12px);padding:12px 14px;display:grid;gap:10px;background:var(--sunk)}'+
+'.set{display:grid;gap:18px}'+
+'.set-top h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:0}'+
+/* Abschnitte als Karten (neues Design 03.12.2026): Überschrift 17/800 mit Symbol-Kachel */
+'.set-sec{display:grid;gap:12px;scroll-margin-top:64px;padding:16px 18px 18px;border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh)}'+
+'.set-sec>h3{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0;text-wrap:balance}'+
+'.set-ic{width:36px;height:36px;flex:none;border-radius:12px;display:grid;place-items:center;background:var(--glow-soft);color:var(--glow)}.set-ic svg{width:18px;height:18px}'+
+'.set-p{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.5;text-wrap:pretty;hyphens:auto}'+
+/* Sprung-Chips (bleiben oben haften) */
+'.set-jump{position:sticky;top:-20px;z-index:2;display:flex;gap:8px;overflow-x:auto;margin:0 -4px;padding:6px 4px 8px;background:var(--panel-solid,var(--panel));scrollbar-width:none}.set-jump::-webkit-scrollbar{display:none}'+
+'.set-jump button{flex:none;height:36px;padding:0 14px;border:0;border-radius:99px;background:var(--sunk);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;transition:background .15s,color .15s,transform .12s}'+
+'.set-jump button:hover{background:var(--line);color:var(--ink)}.set-jump button:active{transform:scale(.96)}'+
+'.set .set-needs{margin:0}.set .nk-needs-ok{margin:0;justify-self:start}.set .nk-needs-l{box-shadow:var(--card-sh)}'+
+/* Karten liegen im Dialog → verschachtelte ruhige Fläche */
+'.acard{border:0;border-radius:16px;padding:14px 16px;display:grid;gap:10px;background:var(--sunk)}'+
 '.acard .ah{display:flex;align-items:center;gap:10px;flex-wrap:wrap}'+
 '.acard .an{display:grid;min-width:0;flex:1}'+
+'.acard .an b{font-size:15px;font-weight:700}'+
 '.acard .an span{color:var(--ink-3);font-size:13px;overflow-wrap:anywhere}'+
 '.acard .af{display:flex;gap:8px;flex-wrap:wrap;align-items:center}'+
 '.acard .pw{display:flex;gap:6px;flex:1 1 240px;min-width:0}'+
-'.acard .hint{font-size:12.5px;color:var(--ink-3)}'+
+'.acard .pw .f{background:var(--panel-solid,var(--panel))}'+
+'.acard .hint{font-size:12.5px;color:var(--ink-3);line-height:1.45}'+
 '.acard .hint a{color:var(--info)}'+
-'.amsg{font-size:13.5px;padding:8px 10px;border-radius:9px}'+
+'#setRoot .tag{border:0;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}'+
+'.amsg{font-size:13.5px;padding:10px 12px;border-radius:12px;line-height:1.45}'+
 '.amsg.ok{background:var(--ok-soft);color:var(--ok)}'+
 '.amsg.bad{background:var(--bad-soft);color:var(--bad)}'+
 '.amsg.wait{background:var(--info-soft);color:var(--info)}'+
-'.icl{display:grid;gap:4px}'+
-'.icl label{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:9px;cursor:pointer}'+
-'.icl label:hover{background:var(--hover,var(--sunk))}'+
+'.icl{display:grid;gap:2px;padding:4px;border-radius:14px;background:var(--panel-solid,var(--panel))}'+
+'.icl label{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:10px;cursor:pointer;transition:background .15s}'+
+'.icl label:hover{background:var(--sunk)}'+
 '.icl label.ro{opacity:.55;cursor:default}'+
-'.icl i{width:11px;height:11px;border-radius:50%;flex:none}'+
-'.icl em{font-style:normal;font-size:11.5px;color:var(--ink-3);margin-left:auto}'+
+'.icl i{width:12px;height:12px;border-radius:50%;flex:none}'+
+'.icl em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--ink-3);margin-left:auto;padding:2px 8px;border-radius:99px;background:var(--sunk)}'+
 /* Verbindungen: Kurzfassung mit Balken, Probleme antippbar */
-'.set-cn{display:grid;gap:10px;padding:14px;border-radius:var(--r-sm,12px);border:1px solid var(--line);background:var(--sunk)}'+
-'.set-cn-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:13.5px;color:var(--ink-2)}'+
-'.set-cn-h b{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}'+
-'.set-cn-h em{font-style:normal;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}'+
-'.set-cn-h em.bad{color:var(--bad)}.set-cn-h em.warn{color:var(--warn)}'+
-'.set-cn-bar{display:flex;gap:2px;height:6px;border-radius:99px;overflow:hidden;background:var(--line)}'+
-'.set-cn-bar i{display:block;height:100%;min-width:3px}'+
+'.set-cn{display:grid;gap:12px;padding:14px 16px;border-radius:16px;border:0;background:var(--sunk)}'+
+'.set-cn-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13.5px;color:var(--ink-2)}'+
+'.set-cn-h b{font-size:16px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}'+
+'.set-cn-h em{font-style:normal;font-weight:700;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;padding:2px 9px;border-radius:99px}'+
+'.set-cn-h em.bad{color:var(--bad);background:var(--bad-soft)}.set-cn-h em.warn{color:var(--warn);background:var(--warn-soft)}'+
+'.set-cn-bar{display:flex;gap:3px;height:8px;border-radius:99px;overflow:hidden;background:var(--line)}'+
+'.set-cn-bar i{display:block;height:100%;min-width:4px;border-radius:99px}'+
 '.set-cn-bar .ok{background:var(--ok)}.set-cn-bar .warn{background:var(--warn)}.set-cn-bar .bad{background:var(--bad)}'+
-'.set-cn-l{display:grid;gap:2px}'+
-'.set-cn-p{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px 8px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}'+
-'.set-cn-p:hover{background:var(--hover,var(--panel))}'+
+'.set-cn-l{display:grid;gap:0;border-radius:14px;background:var(--panel-solid,var(--panel));overflow:hidden}'+
+'.set-cn-p{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}'+
+'.set-cn-p:first-child{border-top:0}.set-cn-p:hover{background:var(--sunk)}'+
 '.set-cn-p .dot{flex:none;margin:0}'+
 '.set-cn-p>span:last-child{display:grid;min-width:0}'+
-'.set-cn-p b{font-size:14px;font-weight:600}'+
-'.set-cn-p small{font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.set-cn-p b{font-size:14px;font-weight:700}'+
+'.set-cn-p small{font-size:12.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '.set-cn .af .btn{min-height:44px}'+
-'.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}'+
+'.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}.set-row:first-of-type{border-top:0}'+
 '.set .seg{max-width:460px;flex:1 1 280px}'+
 '.set .seg button{min-height:40px}'+
+'.set-foot{padding-top:4px}'+
 '.set-tabs{position:sticky;top:-20px;background:var(--panel-solid,var(--panel));z-index:1;padding:4px 0}'+
-'@media (max-width:900px){#setRoot .f{font-size:16px}#setRoot .acard .btn,#setRoot .acard .f{min-height:44px}.set .seg button{min-height:44px}}'
+'@media (max-width:900px){#setRoot .f{font-size:16px}#setRoot .acard .btn,#setRoot .acard .f{min-height:44px}.set .seg button{min-height:44px}.set-jump button{height:40px}.set-sec{padding:14px 14px 16px}.set-foot .btn{min-height:44px;flex:1 1 auto}}'+
+'@media (prefers-reduced-motion:reduce){.set-jump button,.icl label,.set-cn-p{transition:none}.set-jump button:active{transform:none}}'
 );
 
 /* ---------- Zustand ---------- */
@@ -135,19 +148,38 @@ function prefsHtml(){
 }
 
 /* ---------- Rendern (Eingaben bleiben beim Neuzeichnen erhalten) ---------- */
+/* Neues Design (03.12.2026): Abschnitte mit Symbol-Kachel, Sprung-Chips oben, „Braucht dich“ aus echten Zuständen (Konten, Verbindungen) */
+var SECS=[["set-mail","E-Mail-Konten","Konten","post"],["set-icloud","Privater Kalender (iCloud)","Kalender","kal"],["set-prefs","Ansicht","Ansicht","sun"],["set-ski","Skikaiser","Skikaiser","snow"],["set-ki","KI (Claude)","KI","sparkle"],["set-int","Verbindungen","Verbindungen","plug"]];
+function secH(id){ var x=SECS.filter(function(s2){ return s2[0]===id; })[0]; return '<h3><span class="set-ic" aria-hidden="true">'+F.svg(x[3])+'</span>'+esc(x[1])+'</h3>'; }
+function jumpChips(){
+  return '<nav class="set-jump" aria-label="Bereiche">'+SECS.filter(function(x){ return x[0]!=="set-ki"||F.kiSettingsHtml; }).map(function(x){ return '<button type="button" data-setjump="'+x[0]+'">'+esc(x[2])+'</button>'; }).join("")+'</nav>';
+}
+function needsHtml(){
+  var d=S.data; if(!d) return "";
+  var it=[], add=function(tone,ic,t,sub,attr){ it.push('<button type="button" class="nk-need" '+attr+'><span class="nk-ic '+tone+'" aria-hidden="true">'+F.svg(ic)+'</span><span class="nk-need-t"><b>'+t+'</b>'+(sub?'<span>'+sub+'</span>':'')+'</span>'+F.svg("chevR")+'</button>'); };
+  if(d.canSave===false) add("bad","lock","Speichern gerade nicht möglich","Der Railway-Token fehlt am Server",'data-setjump="set-mail"');
+  accounts().forEach(function(a){ var m=S.msgs[a.key]||{}; if(m.restarting||m.busy) return;
+    if(a.configured===false) add("warn","key","Passwort fehlt: "+esc(a.label||a.key),esc(a.user||""),'data-setjump="acc:'+esc(a.key)+'"');
+    else if(a.ok===false) add("bad","alertCircle","Anmeldung fehlgeschlagen: "+esc(a.label||a.key),esc(a.user||"")+" · Passwort prüfen",'data-setjump="acc:'+esc(a.key)+'"'); });
+  var c=d.connections||(F.D&&F.D.connections);
+  if(c&&c.error){ var l=(c.problems||[]).filter(function(p){ return p&&p.state==="error"; }).map(function(p){ return p.label||p.key; }).slice(0,3);
+    add("bad","plug",esc(c.error)+(c.error===1?" Verbindung gestört":" Verbindungen gestört"),esc(l.join(", "))||"Ursache und Behebung ansehen",'data-act="conn"'); }
+  if(!it.length) return '<div class="nk-needs-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles eingerichtet</span></div>';
+  return '<section class="nk-needs set-needs"><h3 class="nk-h2">Braucht dich</h3><div class="nk-needs-l">'+it.join("")+'</div></section>';
+}
 function body(){
   var d=S.data||{}, accs=accounts();
   return '<div class="set" id="setRoot">'+
-    '<div class="row-between"><h2 style="font-size:20px">Einstellungen</h2>'+F.btnClose()+'</div>'+
-    '<section class="set-sec" id="set-mail"><h3>E-Mail-Konten</h3><p class="set-p">Passwort eintragen und auf „Prüfen &amp; speichern“ klicken. Die Anmeldung wird zuerst getestet, dann wird das Passwort sicher beim Mail-Dienst hinterlegt (nicht im Browser gespeichert). Der Mail-Dienst startet danach kurz neu.</p>'+
+    '<div class="row-between set-top"><h2>Einstellungen</h2>'+F.btnClose()+'</div>'+jumpChips()+needsHtml()+
+    '<section class="set-sec" id="set-mail">'+secH("set-mail")+'<p class="set-p">Passwort eintragen und auf „Prüfen &amp; speichern“ klicken. Die Anmeldung wird zuerst getestet, dann wird das Passwort sicher beim Mail-Dienst hinterlegt (nicht im Browser gespeichert). Der Mail-Dienst startet danach kurz neu.</p>'+
       (d.canSave===false?'<div class="amsg bad">Speichern ist gerade nicht möglich: Der Railway-Token fehlt am Server.</div>':'')+
       (accs.length?accs.map(function(a){ return accCard(a,d.canSave); }).join(""):'<div class="muted">'+(S.err?esc(S.err):(S.data?"Der Mail-Dienst meldet keine Konten.":"Lade …"))+'</div>')+'</section>'+
-    '<section class="set-sec" id="set-icloud"><h3>Privater Kalender (iCloud)</h3><p class="set-p">Verbindet den Kalender im Cockpit mit einem iCloud-Kalender, z. B. dem mit deiner Lebensgefährtin geteilten. Private Termine landen dort und erscheinen auf allen iPhones; Änderungen am iPhone siehst du hier.</p>'+icHtml()+'</section>'+
-    '<section class="set-sec" id="set-prefs"><h3>Ansicht</h3><p class="set-p">Wird nur in diesem Browser gespeichert.</p>'+prefsHtml()+'</section>'+
-    '<section class="set-sec" id="set-ski"><h3>Skikaiser</h3>'+skiHtml()+'</section>'+
-    (F.kiSettingsHtml?'<section class="set-sec" id="set-ki"><h3>KI (Claude)</h3>'+F.kiSettingsHtml()+'</section>':'')+
-    '<section class="set-sec" id="set-int"><h3>Verbindungen</h3><p class="set-p">Alle Schnittstellen werden am Server regelmäßig geprüft – mit Grund, was davon abhängt und dem Weg zur Behebung.</p>'+intHtml()+'</section>'+
-    '<div class="row" style="flex-wrap:wrap;gap:8px"><a class="btn" href="/admin/logout">Abmelden</a><button type="button" class="btn" data-act="revokeall" title="Meldet alle anderen Geräte und Browser ab – dieses Gerät bleibt angemeldet">Alle anderen Geräte abmelden</button><button type="button" class="btn primary" data-act="pkmanage">Passkey (Face ID) verwalten</button></div>'+
+    '<section class="set-sec" id="set-icloud">'+secH("set-icloud")+'<p class="set-p">Verbindet den Kalender im Cockpit mit einem iCloud-Kalender, z. B. dem mit deiner Lebensgefährtin geteilten. Private Termine landen dort und erscheinen auf allen iPhones; Änderungen am iPhone siehst du hier.</p>'+icHtml()+'</section>'+
+    '<section class="set-sec" id="set-prefs">'+secH("set-prefs")+'<p class="set-p">Wird nur in diesem Browser gespeichert.</p>'+prefsHtml()+'</section>'+
+    '<section class="set-sec" id="set-ski">'+secH("set-ski")+skiHtml()+'</section>'+
+    (F.kiSettingsHtml?'<section class="set-sec" id="set-ki">'+secH("set-ki")+F.kiSettingsHtml()+'</section>':'')+
+    '<section class="set-sec" id="set-int">'+secH("set-int")+'<p class="set-p">Alle Schnittstellen werden am Server regelmäßig geprüft – mit Grund, was davon abhängt und dem Weg zur Behebung.</p>'+intHtml()+'</section>'+
+    '<div class="row set-foot" style="flex-wrap:wrap;gap:8px"><a class="btn" href="/admin/logout">Abmelden</a><button type="button" class="btn" data-act="revokeall" title="Meldet alle anderen Geräte und Browser ab – dieses Gerät bleibt angemeldet">Alle anderen Geräte abmelden</button><button type="button" class="btn primary" data-act="pkmanage">Passkey (Face ID) verwalten</button></div>'+
   '</div>';
 }
 function paint(){
@@ -200,6 +232,12 @@ F.action("settings",function(where){
 /* Passwort anzeigen, Anmeldename einblenden */
 F.listen("click","#setRoot [data-apweye]",function(b){ var i=root().querySelector('[data-apw="'+b.getAttribute("data-apweye")+'"]'); if(!i) return; var show=i.type==="password"; i.type=show?"text":"password"; b.textContent=show?"Verbergen":"Anzeigen"; b.setAttribute("aria-label",show?"Passwort verbergen":"Passwort anzeigen"); i.focus(); });
 F.listen("click","#setRoot [data-amore]",function(b){ var k=b.getAttribute("data-amore"); S.msgs[k]=Object.assign(S.msgs[k]||{},{showLogin:true}); paint(); var i=root().querySelector('[data-alogin="'+k+'"]'); if(i) i.focus(); });
+
+/* Sprung zu einem Abschnitt/Konto im Dialog (Chips oben, „Braucht dich“) – bleibt im offenen Dialog */
+F.listen("click","#setRoot [data-setjump]",function(b){ var k=b.getAttribute("data-setjump"), r=root(); if(!r) return;
+  var el=k.indexOf("acc:")===0?r.querySelector('[data-akey="'+(window.CSS&&CSS.escape?CSS.escape(k.slice(4)):k.slice(4))+'"]'):document.getElementById(k); if(!el) return;
+  var rm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches; el.scrollIntoView({block:"start",behavior:rm?"auto":"smooth"});
+  if(k.indexOf("acc:")===0){ var i=el.querySelector("input"); if(i) setTimeout(function(){ try{ i.focus({preventScroll:true}); }catch(e){ i.focus(); } },rm?0:350); } });
 
 /* Mail-Konto prüfen & speichern */
 function saveAccount(key){
@@ -270,11 +308,11 @@ F.listen("click","#setRoot [data-setpriv]",function(b){ var on=b.getAttribute("d
 /* Darstellung/Beträge auch von anderswo geändert → Schalter nachziehen */
 var origTheme=F.theme; F.theme=function(t){ var r=origTheme.apply(this,arguments); if(t!==undefined) syncPrefs(); return r; };
 var origPriv=F.priv; F.priv=function(on){ var r=origPriv.apply(this,arguments); if(on!==undefined) syncPrefs(); return r; };
-function syncPrefs(){ var s=document.querySelector("#setRoot #set-prefs"); if(!s) return; s.innerHTML='<h3>Ansicht</h3><p class="set-p">Wird nur in diesem Browser gespeichert.</p>'+prefsHtml(); }
-F.onData(function(){ if(root()){ var s=document.querySelector("#setRoot #set-ski"); if(s) s.innerHTML='<h3>Skikaiser</h3>'+skiHtml(); if(!(S.data&&S.data.connections)){ var c=document.querySelector("#setRoot #set-int .set-cn"); if(c) c.outerHTML=intHtml(); } } });
+function syncPrefs(){ var s=document.querySelector("#setRoot #set-prefs"); if(!s) return; s.innerHTML=secH("set-prefs")+'<p class="set-p">Wird nur in diesem Browser gespeichert.</p>'+prefsHtml(); }
+F.onData(function(){ if(root()){ var s=document.querySelector("#setRoot #set-ski"); if(s) s.innerHTML=secH("set-ski")+skiHtml(); if(!(S.data&&S.data.connections)){ var c=document.querySelector("#setRoot #set-int .set-cn"); if(c) c.outerHTML=intHtml(); } } });
 
 F.searcher(function(q){
-  var hits=[["E-Mail-Konten & Passwörter","settings:mail","Einstellungen"],["Privater Kalender (iCloud) verbinden","settings:icloud","Einstellungen"],["Darstellung: Alpenglas, Hell, Dunkel","settings:prefs","Einstellungen"],["Skikaiser einrichten","settings:ski","Einstellungen"]];   // „Verbindungen“ liefert zconn.js
+  var hits=[["E-Mail-Konten & Passwörter","settings:mail","Einstellungen"],["Privater Kalender (iCloud) verbinden","settings:icloud","Einstellungen"],["Darstellung: Hell, Dunkel, Wie System","settings:prefs","Einstellungen"],["Skikaiser einrichten","settings:ski","Einstellungen"]];   /* „Verbindungen“ liefert zconn.js */
   return hits.filter(function(h){ return h[0].toLowerCase().indexOf(q)>-1; }).map(function(h){ return {group:"Einstellungen",label:h[0],sub:h[2],act:h[1]}; });
 });
 

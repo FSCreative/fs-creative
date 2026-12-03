@@ -1632,7 +1632,7 @@ F.action("rbgbp",function(id){ F.confirm("Diesen Text jetzt öffentlich im Googl
 F.action("rbgbpdone",function(id){ rbOp({op:"gbpDone",id:id},"Als erledigt markiert"); });
 F.action("rbcopy",function(id){ var p=(RB&&RB.posts||[]).filter(function(x){ return x.id===id; })[0]; if(!p) return; var t=(p.gbp.text||"")+"\n\n"+p.url; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Text + Link kopiert"); },function(){ F.toast("Kopieren nicht möglich",true); }); });
 /* ── Neues Design Druckshop (Simon 03.12.2026: Konzept „viel besser“): Umschalter, Live-Pille, Werkzeug-Blatt, Wisch-Kennzahlen, „Braucht dich“, Chips, Auftragskarten ── */
-F.css('.prg{--card-sh:0 1px 2px rgba(17,20,27,.05),0 6px 20px rgba(17,20,27,.06)}:root[data-theme="dark"] .prg,:root[data-theme="glas"] .prg{--card-sh:0 0 0 1px var(--line)}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .prg{--card-sh:0 0 0 1px var(--line)}}'+
+F.css('.prg{--card-sh:0 1px 2px rgba(17,20,27,.05),0 6px 20px rgba(17,20,27,.06)}:root[data-theme="dark"] .prg{--card-sh:0 0 0 1px var(--line)}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .prg{--card-sh:0 0 0 1px var(--line)}}'+
   '.prg .pr-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 18px}'+
   '.prg .pr-vseg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:var(--sunk);flex:1 1 260px;max-width:420px}'+
   '.prg .pr-vseg button{height:38px;border:0;border-radius:10px;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink-3);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}'+

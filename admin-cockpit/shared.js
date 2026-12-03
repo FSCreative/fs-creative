@@ -93,7 +93,6 @@ document.addEventListener("keydown",function(e){ if(!SG.el||e.target!==SG.input)
   else if(e.key==="Tab") sgClose(); },true);
 F.css('.irimgs{grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.irimgs img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:#fff}.irimgs em{font-style:normal;font-size:12px;color:var(--ink-3)}');
 F.css('.fl{position:relative}form[data-form="invoice"] .grid2{align-items:start}.sugg{position:absolute;z-index:90;display:grid;max-height:320px;overflow-y:auto;background:var(--glass-strong,var(--panel));-webkit-backdrop-filter:var(--glass-blur,none);backdrop-filter:var(--glass-blur,none);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-pop,0 16px 40px rgba(0,0,0,.3));padding:4px}'+
-  ':where(:root[data-theme="glas"]) .sugg{border-color:var(--glass-line);border-radius:16px;box-shadow:var(--glass-hi),var(--shadow-pop)}'+
   '.sugg button{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;text-align:left;border:0;background:none;border-radius:8px;padding:7px 10px;color:var(--ink);cursor:pointer}'+
   '.sugg button b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sugg button small{grid-column:1;font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sugg button .tag{grid-column:2;grid-row:1/span 2}'+
   '.sugg button:hover,.sugg button.on{background:var(--hover,var(--sunk))}');
