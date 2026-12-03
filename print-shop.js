@@ -7726,6 +7726,21 @@ module.exports = function (D) {
            mit Print.com-Nummer holt die Statusabfrage Produktion/Versand/Tracking wie bei Shop-Aufträgen. */
         // Umschläge nachträglich setzen/ändern (Simon 03.12.2026, D-261203-FG6P: „nimm blau, das zur Karte passt“) – nur vor der Print.com-Bestellung; Farbe "ohne" entfernt sie
         // Print.com-Gutscheincode für diesen Auftrag (Simon 03.12.2026: „NPRI-…“ mitschicken) – nur vor der Bestellung; leer = entfernen
+        // gespeicherte Druckdatei serverseitig neu prüfen/aufbereiten (Simon 03.12.2026, Haktan: 159-MB-Datei ohne Prüfung/Vorschau) – kein erneuter Upload nötig
+        if (op === "recheck") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt" });
+          if (Array.isArray(o.motifs) && o.motifs.length > 1) return J(res, 400, { ok: false, error: "Bei mehreren Motiven bitte je Motiv austauschen" });
+          const fm0 = await store.fileMeta(o.fileId), data = fm0 && await store.fileData(o.fileId); if (!data) return J(res, 400, { ok: false, error: "Datei nicht mehr vorhanden" });
+          const rel = await pdfSlot(); let meta;
+          try { meta = await handleUpload(Buffer.from(data), String(fm0.name || "druckdaten.pdf"), { product: o.product.key, sel: o.sel, copies: o.copies, urgency: o.urgency, custom: custOf(o) }); }
+          catch (e) { return J(res, 400, { ok: false, error: e.message || "Prüfung fehlgeschlagen" }); } finally { rel(); }
+          meta.orderId = o.id; await store.putFile(meta); const oldId = o.fileId;
+          o.fileId = meta.id; o.fileName = meta.name; o.fileKind = meta.kind; o.fileChecks = meta.checks || [];
+          o.fileHistory = (o.fileHistory || []).concat([{ at: nowIso(), old: oldId, new: meta.id, motif: null, name: meta.name, by: "Cockpit (neu geprüft)" }]).slice(-30);
+          hist(o, "Druckdatei neu geprüft: " + meta.name); stamp(o); await store.putOrder(o);
+          return J(res, 200, { ok: true, fileId: meta.id, checks: (meta.checks || []).map(c => c.level + ": " + c.text) });
+        }
         if (op === "coupon") {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt" });
