@@ -2055,6 +2055,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const e = PST.envOf({ sel: { umschlag: "dark_bleu" }, closed: { w: 148, h: 105 }, size: { w: 297, h: 105 }, copies: 1000 });
     assert.deepStrictEqual([e.size, e.material, e.color, e.copies, e.name], ["110_x_156", "120gr_hvo", "dark_bleu", 1000, "Dunkelblau"], "gefalzte A6-Karte: geschlossenes Format zählt");
     assert.strictEqual(PST.envOf({ sel: { umschlag: "metallic_gold" }, size: { w: 148, h: 105 }, copies: 10 }).material, "120gr_metallic");
+    assert.strictEqual(PST.envStock("110_x_156", "dark_bleu"), "e1115db"); assert.strictEqual(PST.envStock("156_x_220_a5", "paperwise"), "e1522wh"); assert.strictEqual(PST.envStock("x", "white"), null);
     assert.strictEqual(PST.envOf({ sel: { umschlag: "ohne" }, size: { w: 148, h: 105 }, copies: 10 }), null); assert.strictEqual(PST.envOf({ sel: {}, size: { w: 148, h: 105 } }), null);
   });
   await t("FR-Shop: Wörterbuch (Fragmente, Zahlen, geschützte Namen) und Kundendaten (nur Frankreich + Firma, Sprache am Auftrag)", async () => {
