@@ -17,7 +17,9 @@ const PRINT_BILD = require("./print-bild.js");   // Bild-Proxy /print/bild/… (
 
 const MM_PT = 72 / 25.4;
 // nur Österreich: Print.com liefert direkt aus den NL – bei Lieferung nach DE wäre es kein ig. Erwerb in AT mehr (Dreiecksgeschäft bzw. DE-Registrierung)
-const COUNTRIES = { AT: "Österreich", FR: "Frankreich" };   // Frankreich (Simon 02.12.2026): nur Firmen mit gültiger FR-USt-ID, Rechnung netto (Autoliquidation)
+// Simon 03.12.2026 abends: „lösche das mit Frankreich wieder – wir lassen das weg“ → Frankreich aus (Code bleibt, PRINT_FR=1 schaltet wieder ein)
+const FR_ON = process.env.PRINT_FR === "1";
+const COUNTRIES = FR_ON ? { AT: "Österreich", FR: "Frankreich" } : { AT: "Österreich" };   // Frankreich (Simon 02.12.2026): nur Firmen mit gültiger FR-USt-ID, Rechnung netto (Autoliquidation)
 const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/, FR: /^\d{5}$/ };
 const DEF_ZIP = { AT: "6793", DE: "10115", FR: "75001" };
 const MAX_UPLOAD = 500 * 1000 * 1000;   // Druckdateien max. 500 MB (Simon 13.11.2026) – über 16 MB kommen sie in Stücken (/print/api/chunk), weil Cloudflare je Anfrage höchstens 100 MB annimmt
@@ -4956,7 +4958,7 @@ module.exports = function (D) {
       "Der FS Creative Online-Designer ist gratis (kein Abo, keine Installation, keine Wasserzeichen) und ganz auf den Druck ausgelegt – man bezahlt nur die Drucksache inkl. Versand in Österreich. Vergleich mit Canva: " + SITE + "/print/canva-alternative · Vergleich mit Photoshop: " + SITE + "/print/photoshop-alternative",
       "Alle Funktionen:"], DFEATURES.map(f => "- " + f[0] + ": " + f[1]), ["", "Kostenlos online gestalten (je Drucksache):"], GEST.map(g => "- " + g.h1 + ": " + SITE + "/print/" + g.slug), ["",
       "## Drucksachen für Betriebe und Vereine (Branchenseiten mit typischen Produkten und Preisen)"], BRANCHEN.map(b => "- " + b.h1 + ": " + SITE + "/print/" + b.slug), TEX_PAGES.map(t => "- " + t.h + ": " + SITE + "/print/" + t.slug), ["", "## Online-Druckerei für ganz Österreich (Lieferung in jedes Bundesland inklusive)"], REGIONS.map(x => "- " + x.h1 + ": " + SITE + "/print/" + x.slug), ["",
-      "## Weitere Seiten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt", "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
+      "## Weitere Seiten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", ...(FR_ON ? ["- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt"] : []), "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
   }
   async function llmsFull() {
     const { pub, groups, P, E, rows } = await llmsData(), stand = [P && P.at, E && E.end].filter(Boolean).sort().pop(), out = [];
@@ -5629,7 +5631,7 @@ module.exports = function (D) {
       (XMAS.season().on ? '  <url><loc>' + SITE + '/print/weihnachten</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' : "") + cats +
       pub.filter(x => x.img).map(x => '  <url><loc>' + prodUrl(x.key, true).replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>").join("\n") + "\n" +
       // französische Fassung (Simon 03.12.2026): Startseite, Themen, Kategorien, Rechtliches, Produkte
-      (await frSitemapUrls().catch(e => { log("FR-Sitemap:", e.message); return []; })).map(x => "  <url><loc>" + x[0].replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>" + x[1] + "</priority></url>\n").join("");
+      (FR_ON ? await frSitemapUrls().catch(e => { log("FR-Sitemap:", e.message); return []; }) : []).map(x => "  <url><loc>" + x[0].replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>" + x[1] + "</priority></url>\n").join("");
   }
   // IndexNow (indexnow.js): Inhalts-Prüfsumme je Shop-Adresse der Sitemap (deren lastmod ist immer „heute“) – nur echte Änderungen werden an Bing & Co. gemeldet.
   // Produktseite: Name, Kurztext, Bild, Preise der Übersicht; Kategorie: enthaltene Produkte; Preisübersicht: alle Preise; Weihnachten: Vorschläge mit Preis. Wirft, wenn der Katalog fehlt.
@@ -5647,7 +5649,7 @@ module.exports = function (D) {
     const EN = await entryState().catch(() => ({ by: {} }));
     pub.forEach(x => { const e = EN.by[x.key]; out[prodUrl(x.key, true)] = h([x.title, x.desc, x.img, price[x.key] || (e ? [e.copies, Math.round(+e.gross || 0), e.min] : null)]); });   // Einstiegspreis auf ganze Euro: Tagesschwankungen von Print.com sind keine Seitenänderung (Bing: „kein IndexNow-Sammelmodus“)
     // französische Adressen: gleiche Prüfsumme wie die deutsche Entsprechung (Produkt, Kategorie, Thema), sonst fest
-    try { const deOf = {}; LLM_TOPICS.forEach(t => { if (FR_TOPICS[t.id]) deOf[SITE + "/print/fr/" + FR_TOPICS[t.id].slug] = SITE + "/print/" + t.slug; });
+    if (FR_ON) try { const deOf = {}; LLM_TOPICS.forEach(t => { if (FR_TOPICS[t.id]) deOf[SITE + "/print/fr/" + FR_TOPICS[t.id].slug] = SITE + "/print/" + t.slug; });
       (await frSitemapUrls()).forEach(x => { const de = deOf[x[0]] || x[0].replace(SITE + "/print/fr", SITE + "/print").replace(SITE + "/print?", SITE + "/print?"); out[x[0]] = h(["fr", out[de] || x[0]]); }); } catch (e) { log("FR-IndexNow:", e.message); }
     return out;
   }
@@ -6275,7 +6277,7 @@ module.exports = function (D) {
       if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { try { html = await catSeo(html, km, ks); } catch (e) { log("Kategorie-SEO:", e.message); } } }
     { const km = u && u.searchParams ? String(u.searchParams.get("kategorie") || "") : "", ks = u && u.searchParams ? String(u.searchParams.get("unter") || "") : "";
       html = ogTag(html, pk && /^[\w-]+$/.test(pk) ? "/print/og/p/" + pk + ".jpg" : km && /^[\w-]{1,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks) ? "/print/og/c/" + km + (ks ? "~" + ks : "") + ".jpg" : "/print/og/all.jpg"); }
-    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { const fa = pk && (await frOutKeys().catch(() => new Set())).has(pk) ? null : frAltOf(de); html = fa ? hreflang(html, de, fa) : html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, ""); } }   // Sprachversionen (de-AT ↔ fr-FR)
+    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { const fa = !FR_ON || (pk && (await frOutKeys().catch(() => new Set())).has(pk)) ? null : frAltOf(de); html = fa ? hreflang(html, de, fa) : html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, ""); } }   // Sprachversionen (de-AT ↔ fr-FR)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
   }
   // ── Französische Seiten für Google & KI-Assistenten (Simon 03.12.2026: „mach frankreich google und ki fertig“) ──
@@ -6478,6 +6480,7 @@ module.exports = function (D) {
   }
   // KI-Assistenten: /print/fr/llms.txt – Überblick auf Französisch mit HT-Preisen, Themen und Bedingungen
   async function frLlmsTxt() {
+    if (!FR_ON) return "";
     const F0 = await frSeoData(), items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]);
     const row = (p, l) => "- " + p.title + (l ? " : dès " + eurFr(htOf(l.gross)) + " HT pour " + nFr(l.copies) + " ex." : "") + " – " + frProdUrl(p.key, true);
     const out = ["# FS Creative – imprimerie en ligne pour les entreprises en France", "",
@@ -6568,6 +6571,13 @@ module.exports = function (D) {
     "contact": { file: "kontakt-main.html", tr: true, title: "Contact – Boutique d'impression | FS Creative", desc: "Contactez la boutique d'impression FS Creative : chat, téléphone, e-mail ou formulaire.", de: "/print/kontakt" },
     "aide": { file: "hilfe-main.html", tr: true, title: "Mode d'emploi & FAQ – Boutique d'impression | FS Creative", desc: "Comment fonctionne la boutique d'impression : commander, éditeur en ligne, contrôle des fichiers, livraison en France et questions fréquentes.", de: "/print/hilfe" } };
   async function frRoute(req, res, u, sub, preview) {
+    if (!FR_ON) {   // Frankreich aus: jede französische Adresse dauerhaft auf die deutsche Entsprechung (Google übernimmt die Weiterleitung)
+      const sl = String(sub || "").replace(/^\/|\/$/g, ""), t = sl && LLM_TOPICS.find(x => FR_TOPICS[x.id] && FR_TOPICS[x.id].slug === sl), M = sl ? await slugMap().catch(() => null) : null;
+      const map = { aide: "/print/hilfe", contact: "/print/kontakt", cgv: "/print/agb", "mentions-legales": "/impressum", confidentialite: "/datenschutz" };
+      const to = !sl ? "/print" : t ? "/print/" + t.slug : map[sl] || (M && M.bySlug[sl] ? "/print/" + sl : LLM_TOPICS.some(x => x.slug === sl) ? "/print/" + sl : "/print");
+      const qs = String(u.search || "").replace(/([?&])lang=fr(&|$)/, "$1").replace(/[?&]$/, "");
+      return D.send(res, 301, "", "text/plain", { Location: to + (to === "/print" && qs ? qs : ""), "Cache-Control": "public, max-age=86400" });
+    }
     if (sub === "/") return D.send(res, 301, "", "text/plain", { Location: "/print/fr" + (u.search || "") });
     if (!sub) return shopPage(req, res, preview, u, null, null, true);
     const sl = sub.replace(/^\/|\/$/g, "");

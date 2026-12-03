@@ -12,6 +12,7 @@ const createMocks = require("./print-mocks.js");
 
 const ROOT = path.join(__dirname, "..");
 const SECRET = "test-secret";
+process.env.PRINT_FR = "1";   // Frankreich-Code (live seit 03.12.2026 abgeschaltet) bleibt getestet
 const COOKIE = "fsadmin=" + encodeURIComponent((v => v + "." + crypto.createHmac("sha256", SECRET).update(v).digest("hex"))("s1." + Date.now()));
 let pass = 0, fail = 0; const fails = [];
 async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; fails.push("✗ " + name + "\n    " + (e && e.stack || e)); } }
@@ -29,7 +30,7 @@ const r2t = x => Math.round(x * 100) / 100;
 const listen = (srv) => new Promise((r) => srv.listen(0, "127.0.0.1", () => r(srv.address().port)));
 async function startServer(dir, env) {
   const port = 5300 + Math.floor(Math.random() * 600);
-  const e = Object.assign({}, process.env, { PORT: String(port), ADMIN_AUTH_SECRET: SECRET, ADMIN_PASSWORD: "x", PRINT_ANCHORS_FILE: "off", PRINT_DAY_BUFFER: "0" }, env);   // Puffer-Werktag eigens getestet
+  const e = Object.assign({}, process.env, { PORT: String(port), ADMIN_AUTH_SECRET: SECRET, ADMIN_PASSWORD: "x", PRINT_ANCHORS_FILE: "off", PRINT_DAY_BUFFER: "0", PRINT_FR: "1" }, env);   // Puffer-Werktag eigens getestet
   ["BLITZDINGS_STATS_URL", "BLITZDINGS_STATS_TOKEN", "RAILWAY_API_TOKEN", "CF_API_TOKEN", "ANTHROPIC_API_KEY", "DATABASE_URL", "PRINT_SECRET"].forEach((k) => { if (!(k in env)) delete e[k]; });
   Object.keys(env).forEach(k => { if (env[k] === undefined) delete e[k]; });
   const srv = cp.spawn(process.execPath, ["server.js"], { cwd: dir, env: e, stdio: ["ignore", "pipe", "pipe"] });
