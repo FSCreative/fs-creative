@@ -45,7 +45,7 @@ module.exports = function (D) {
           for (const t of (j.transaction_details || [])) {
             const ti = t.transaction_info || {}, id = ti.transaction_id, code = String(ti.transaction_event_code || "");
             const skip = why => { if (skipped.length < 80) skipped.push({ date: day(ti.transaction_initiation_date), code, status: ti.transaction_status || "", amount: (ti.transaction_amount || {}).value, cur: (ti.transaction_amount || {}).currency_code, why }); };
-            if (!id || (ti.transaction_status && ti.transaction_status !== "S")) { skip("nicht abgeschlossen"); continue; }   // nur abgeschlossene
+            if (!id || (ti.transaction_status && ti.transaction_status !== "S" && !(/^T04/.test(code) && ti.transaction_status === "R"))) { skip("nicht abgeschlossen"); continue; }   /* Auszahlungen aufs Bankkonto (T04, z. B. Sofortüberweisung T0403) meldet PayPal mit Status „R“ – Geld ist auf der Bank (Simon 03.12.2026: 700 + 800 € fehlten) */   // nur abgeschlossene
             if (/^T15/.test(code)) { skip("Einbehalt/Freigabe"); continue; }                                     // Einbehalt/Freigabe: kein echter Geldfluss
             if (((ti.transaction_amount || {}).currency_code || "EUR") !== "EUR") { skip("Fremdwährung"); continue; }   // Fremdwährung: EUR-Umrechnungsbuchung zählt
             const gross = r2(+(ti.transaction_amount || {}).value || 0), fee = r2(+(ti.fee_amount || {}).value || 0), d = day(ti.transaction_initiation_date || ti.transaction_updated_date);
