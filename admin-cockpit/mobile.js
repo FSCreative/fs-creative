@@ -13,6 +13,7 @@ var _head=F.head;
 F.head=function(t,sub,right){
   var desk=_head.apply(this,arguments);
   if(OWN[F.current]) return desk;
+  desk=desk.replace('<div class="head">','<div class="head dhead">');   /* Desktop-Kopf am Handy ausblenden – auch wenn die Seite ihn in einen eigenen Rahmen (z. B. .prg) legt (Simon 03.12.2026: doppelter Kopf) */
   var tpl=document.createElement("template"); tpl.innerHTML=right||"";
   var els=Array.prototype.slice.call(tpl.content.querySelectorAll("button,a")).filter(function(b){ return b.hasAttribute("data-act")||b.hasAttribute("data-go")||b.hasAttribute("href"); });
   var pri=els.filter(function(b){ return /\bprimary\b/.test(b.className); })[0]||null;
@@ -65,7 +66,7 @@ F.css(
 '.mh,.mfabx{display:none}'+
 '@media (max-width:900px){'+
   /* Kopfzeile */
-  '.view>.head{display:none}'+
+  '.view>.head,.view .dhead{display:none!important}'+
   '.view{margin-top:-16px}'+
   /* klebende Kopfzeile mit eigenem Glas (--glass-bar/--bar-blur: hell/dunkel wie bisher, Alpenglas durchscheinend) */
   '.mh{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:20;margin:0 calc(-1*clamp(16px,4vw,44px)) 6px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:var(--glass-bar);backdrop-filter:var(--bar-blur);-webkit-backdrop-filter:var(--bar-blur);border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}'+

@@ -11,6 +11,8 @@ var css=[
   ':root{--card-sh:0 1px 2px rgba(17,20,27,.05),0 6px 20px rgba(17,20,27,.06);--card-sh-hi:0 2px 4px rgba(17,20,27,.06),0 14px 32px rgba(17,20,27,.10);--r-card:22px}',
   ':root[data-theme="dark"]{--card-sh:0 0 0 1px var(--line);--card-sh-hi:0 0 0 1px var(--line-2),0 14px 32px rgba(0,0,0,.35)}',
   '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--card-sh:0 0 0 1px var(--line);--card-sh-hi:0 0 0 1px var(--line-2),0 14px 32px rgba(0,0,0,.35)}}',
+  /* Nie seitlich scrollen (Simon 03.12.2026): breite Wisch-Reihen/Schatten dürfen die Seite nicht verbreitern – clip statt hidden, damit klebende Kopfzeilen bleiben */
+  'html,body{overflow-x:clip}@supports not (overflow:clip){html,body{overflow-x:hidden}}',
   /* Raster-Container: Spalte nie breiter als der Bildschirm (Wisch-Reihen mit festen Kartenbreiten drückten sonst die Seite auf ~1000 px) */
   R+' .stackf{grid-template-columns:minmax(0,1fr)}',
   R+' .stackf>*,'+R+' .view>*{min-width:0}',
