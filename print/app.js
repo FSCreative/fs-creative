@@ -3395,7 +3395,9 @@
         '<div class="ps-row2">' + field("s_firstName", "Vorname *", s.firstName, 'autocomplete="shipping given-name" required') + field("s_lastName", "Nachname *", s.lastName, 'autocomplete="shipping family-name" required') + "</div>" +
         field("s_street", "Straße und Hausnummer *", s.street, 'autocomplete="shipping street-address" required') +
         '<div class="ps-row2"><div class="ps-zipcity">' + field("s_zip", "PLZ *", s.zip, 'autocomplete="shipping postal-code" inputmode="numeric" required') + field("s_city", "Ort *", s.city, 'autocomplete="shipping address-level2" required') + '</div><div class="ps-field"><label for="s_country">Land *</label><select id="s_country" name="s_country">' + S.cat.countries.map(function (x) { return '<option value="' + x.code + '"' + ((s.country || "AT") === x.code ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") + "</select></div></div>" +
-        field("s_phone", "Telefon vor Ort", s.phone, 'type="tel" autocomplete="shipping tel"', '<span class="hint">Für den Paketdienst – leer lassen, dann gilt deine Telefonnummer oben.</span>') + "</fieldset>" : "") + "</div>";
+        field("s_phone", "Telefon vor Ort", s.phone, 'type="tel" autocomplete="shipping tel"', '<span class="hint">Für den Paketdienst – leer lassen, dann gilt deine Telefonnummer oben.</span>') + "</fieldset>" : "") + "</div>" +
+      // Neutralversand (Simon 03.12.2026): Firmen stehen selbst als Absender auf dem Paket – kein FS-Creative-Name/-Logo, z. B. für Lieferungen direkt an die eigenen Kunden
+      (S.ctype === "company" ? '<div class="ps-shipbox"><label class="ps-cb"><input type="checkbox" data-act="neutral"' + (S.neutral ? " checked" : "") + '><span><b>Neutralversand</b> – eure Firma steht als Absender auf dem Paket (Firmenname und Adresse von oben), ohne Hinweis auf FS Creative. Ideal, wenn wir direkt an eure Kunden liefern.</span></label></div>' : "");
   }
   function shipOf() { var s = S.ship; return s && s.on ? { company: s.company || "", firstName: s.firstName || "", lastName: s.lastName || "", street: s.street || "", zip: s.zip || "", city: s.city || "", country: s.country || "AT", phone: s.phone || "" } : null; }
   function mockHtml() {
@@ -3652,6 +3654,7 @@
       .catch(function () { t.disabled = false; toast("Keine Verbindung", true); }); return; }
     if (k === "voucher") { var vi = document.getElementById("psVoucher"); S.voucher = v === "clear" ? "" : (vi ? vi.value.trim().toUpperCase() : ""); S.voucherErr = ""; S.voucherOk = ""; requoteCart(); render(); return; }
     if (k === "shipdiff") { if (typeof saveAddr === "function") saveAddr(); S.ship = S.ship || { country: "AT" }; S.ship.on = !S.ship.on; render(); if (S.ship.on) setTimeout(function () { var e = document.getElementById("s_company"); if (e) e.focus(); }, 30); return; }
+    if (k === "neutral") { if (typeof saveAddr === "function") saveAddr(); S.neutral = !S.neutral; render(); return; }
     if (k === "newacct") { if (S.step === 5 && typeof saveAddr === "function") saveAddr(); var pw0 = document.getElementById("psNewPw"); if (pw0) S.newPw = pw0.value; S.newAcct = !S.newAcct; render(); if (S.newAcct) setTimeout(function () { var q = document.getElementById("psNewPw"); if (q) q.focus(); pwMeter(); }, 0); return; }
     if (k === "uidcheck") return uidCheck();
     if (k === "next4") return nextAddr();
@@ -4067,7 +4070,7 @@
     if (S.nlOpt && !S.nlSent) { S.nlSent = true; api("/print/api/newsletter", { email: S.customer.email, consent: true, source: "Kasse" }).catch(function () {}); }
     S.busy = true; S.err = ""; render();
     var body = { items: S.cart.map(function (x) { return { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, wish: x.wish, pm: x.pm, custom: x.custom, textile: x.textile, fileId: x.fileId, fileToken: x.fileToken, coverId: x.coverId || undefined, coverToken: x.coverToken || undefined, expectedGross: x.price.gross, linkFee: x.linkFee || undefined, check: itemCheck(x), clientWarn: x.clientWarn || undefined, bleedOk: x.bleedOk || undefined, motifs: x.motifs ? x.motifs.map(function (m) { return { copies: m.copies, fileId: m.fileId, fileToken: m.fileToken }; }) : undefined }; }),
-      customer: Object.assign({ type: S.ctype, uid: S.ctype === "company" ? S.uid : "" }, S.customer, FRS ? { lang: "fr" } : {}), shipTo: shipOf() || undefined, payment: S.payment, acceptTerms: true, acceptFagg: true, acceptProof: true,
+      customer: Object.assign({ type: S.ctype, uid: S.ctype === "company" ? S.uid : "" }, S.customer, FRS ? { lang: "fr" } : {}), shipTo: shipOf() || undefined, neutral: S.ctype === "company" && !!S.neutral, payment: S.payment, acceptTerms: true, acceptFagg: true, acceptProof: true,
       check: S.check === "pro" || S.check === "graphic" ? S.check : "self", voucher: S.voucher && !S.voucherErr ? S.voucher : "", feedbackOk: !!S.fbOpt, origin: ORIGIN, createAccount: !S.me && !!S.newAcct, accountPassword: !S.me && S.newAcct ? S.newPw : undefined };
     api("/print/api/checkout", body).then(function (j) {
       S.busy = false;

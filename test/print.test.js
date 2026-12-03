@@ -1950,6 +1950,12 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.strictEqual(PST.envStock("110_x_156", "dark_bleu"), "e1115db"); assert.strictEqual(PST.envStock("156_x_220_a5", "paperwise"), "e1522wh"); assert.strictEqual(PST.envStock("x", "white"), null);
     assert.strictEqual(PST.envOf({ sel: { umschlag: "ohne" }, size: { w: 148, h: 105 }, copies: 10 }), null); assert.strictEqual(PST.envOf({ sel: {}, size: { w: 148, h: 105 } }), null);
   });
+  await t("Neutralversand: Absender = Firma und Rechnungsadresse des Kunden, ohne FS-Creative-Logo", async () => {
+    const PST = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-neutral-")) })._test;
+    const s = PST.neutralSender({ customer: { company: "Muster GmbH", firstName: "Max", lastName: "Muster", street: "Teststraße 1", zip: "6020", city: "Innsbruck", country: "AT", phone: "0512 123" } });
+    assert.deepStrictEqual([s.companyName, s.fullstreet, s.postcode, s.city, s.country], ["Muster GmbH", "Teststraße 1", "6020", "Innsbruck", "AT"]);
+    assert.ok(!("stickySlipImageUrl" in s) && !/FS Creative/.test(JSON.stringify(s)), "kein FS-Creative-Logo/-Name");
+  });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
   console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen");

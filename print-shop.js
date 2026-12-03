@@ -3186,6 +3186,7 @@ module.exports = function (D) {
       const it = Object.assign({}, items[i] || {}, { __disc: input.__disc || [], __check: (items[i] && items[i].check) || input.check || "" }), x = await prepItem(it, s, cust, method, uidRes, i, items.length);
       if (x.priceChanged) return { priceChanged: true, price: x.price, index: i };
       if (shipTo && x.o) x.o.shipTo = shipTo;
+      if (x.o && input.neutral === true && cust.type === "company" && cust.company) x.o.neutral = true;   // Neutralversand: Firma des Kunden als Absender (Simon 03.12.2026)
       prepared.push(x);
     }
     // Konto: angemeldet → verknüpfen; sonst auf Wunsch gleich anlegen (Code per Mail)
@@ -3625,7 +3626,7 @@ module.exports = function (D) {
     let big = !!(fm && fm.bytes > BIG_FILE); if (!big && Array.isArray(o.motifs)) for (const m of o.motifs) { const mm = m.fileId && await store.fileMeta(m.fileId).catch(() => null); if (mm && mm.bytes > BIG_FILE) { big = true; break; } }
     const fbase = big ? "https://" + (process.env.PRINT_FILES_HOST || process.env.RAILWAY_PUBLIC_DOMAIN || "fs-creative-production.up.railway.app") : base;   // RAILWAY_PUBLIC_DOMAIN ist live nicht gesetzt (13.11.2026)
     const sh = shipOf(o), addr = { companyName: sh.company || undefined, firstName: sh.firstName, lastName: sh.lastName, ...pcStreet(sh.street), postcode: sh.zip, city: sh.city, country: sh.country, telephone: pcPhone(sh.phone || c.phone), email: c.email };   // nur die Lieferadresse geht an Print.com
-    const sender = Object.assign({}, billingFs(), { vatNr: undefined, stickySlipImageUrl: senderLogo(base) });
+    const sender = o.neutral ? neutralSender(o) : Object.assign({}, billingFs(), { vatNr: undefined, stickySlipImageUrl: senderLogo(base) });
     const mx = Array.isArray(o.motifs) && o.motifs.length > 1 && !motifSplit(o) ? await maxDesignsOf(o.product.sku).catch(() => null) : null;
     if (mx && o.motifs.length > mx) {
       const items = motifChunks(o.motifs, mx).map(ch => { const n = ch.reduce((a, m) => a + (+m.copies || 0), 0), one = ch.length === 1;
@@ -3653,6 +3654,9 @@ module.exports = function (D) {
   // Bei Print.com bestellen – nur per Klick im Cockpit (bzw. Einstellung „automatisch“ für bezahlte Bestellungen).
   // Warenkorb (Simon 13.11.2026): alle noch nicht bestellten Positionen gehen zusammen als EIN Print.com-Auftrag – nie einzeln (sonst zwei Aufträge, doppelter Versand)
   // Umschläge zur Karte (o.envelope, siehe ENV_COLORS) als eigener Print.com-Posten
+  // Neutralversand: Absender = Firma und Rechnungsadresse des Kunden, ohne FS-Creative-Logo auf dem Versandetikett
+  function neutralSender(o) { const c = o.customer || {};
+    return { companyName: clip(c.company, 80), firstName: clip(c.firstName, 60), lastName: clip(c.lastName, 60), fullstreet: clip(c.street, 120), postcode: clip(c.zip, 12), city: clip(c.city, 60), country: c.country || "AT", email: c.email, telephone: pcPhone(c.phone) }; }
   function envItem(o, sender, addr) { const e = o && o.envelope; if (!e || !e.options || !e.options.color) return null; const n = +e.options.copies || +o.copies || 0; if (!(n > 0)) return null;
     return { sku: e.sku || "colored-envelope", customerReference: clip(o.nr + " · Umschläge " + (e.color || ""), 120), options: Object.assign({}, e.options, { copies: n }), senderAddress: sender, shipments: [{ address: addr, copies: n }] }; }
   async function placeOrder(id, by) {
@@ -7901,7 +7905,7 @@ module.exports = function (D) {
           }
           // Print.com darf nur Dateien abholen, die zu einer Bestellung gehören (/print-files prüft orderId) – Dateien dieser Bestellung zuordnen
           for (const f of files) { const fm = await store.fileMeta(f.id); if (fm && (fm.orderId !== o.id || !fm.pcExtra)) { fm.orderId = o.id; fm.pcExtra = true; await store.putFile(fm); } }
-          const base = cfg().publicUrl, sender = Object.assign({}, billingFs(), { vatNr: undefined, stickySlipImageUrl: senderLogo(base) }), ref = clip(String(b.ref || "Nachbestellung"), 60);
+          const base = cfg().publicUrl, sender = o.neutral ? neutralSender(o) : Object.assign({}, billingFs(), { vatNr: undefined, stickySlipImageUrl: senderLogo(base) }), ref = clip(String(b.ref || "Nachbestellung"), 60);
           const item = Object.assign({ sku, customerReference: clip(o.nr + " · " + ref, 120), options: opts }, files.length === 1 ? { fileUrl: pcFileUrl(base, files[0].id) } : { designs: files.map(f => ({ fileUrl: pcFileUrl(base, f.id), copies: f.copies })) },
             { fileOptions: { isProduction: true }, approveDesign: true, senderAddress: sender, shipments: [{ address: addr, copies: total }] });
           const n0 = (o.pcExtra || []).length + 1, body = { deDuplicationId: o.id + "-x" + n0, customerReference: clip(o.nr + " · " + ref, 120), poNumber: clip(o.nr + " x" + n0, 60), billingAddress: billingFs(), items: [item] };
@@ -8105,6 +8109,6 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { envOf, envSizeFor, envStock, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { neutralSender, envOf, envSizeFor, envStock, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;
