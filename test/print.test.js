@@ -1956,6 +1956,12 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.deepStrictEqual([s.companyName, s.fullstreet, s.postcode, s.city, s.country], ["Muster GmbH", "Teststraße 1", "6020", "Innsbruck", "AT"]);
     assert.ok(!("stickySlipImageUrl" in s) && !/FS Creative/.test(JSON.stringify(s)), "kein FS-Creative-Logo/-Name");
   });
+  await t("Eigenes Format bei Nachbearbeitung: Einheit des Produkts aus sel.custom (Banner cm), nicht die mm aus o.custom", async () => {
+    const PST = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-cust-")) })._test;
+    assert.deepStrictEqual(PST.custOf({ sel: { custom: "150x200" }, custom: { w: 1500, h: 2000 } }), { w: 150, h: 200 }, "Banner 150 × 200 cm");
+    assert.deepStrictEqual(PST.custOf({ sel: { custom: "100x220" } }), { w: 100, h: 220 }, "Karte 100 × 220 mm");
+    assert.deepStrictEqual(PST.custOf({ sel: {}, custom: { w: 5, h: 6 } }), { w: 5, h: 6 }, "ohne sel.custom: o.custom");
+  });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
   console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen");

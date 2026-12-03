@@ -3659,6 +3659,9 @@ module.exports = function (D) {
   // Neutralversand: Absender = Firma und Rechnungsadresse des Kunden, ohne FS-Creative-Logo auf dem Versandetikett
   function neutralSender(o) { const c = o.customer || {};
     return { companyName: clip(c.company, 80), firstName: clip(c.firstName, 60), lastName: clip(c.lastName, 60), fullstreet: clip(c.street, 120), postcode: clip(c.zip, 12), city: clip(c.city, 60), country: c.country || "AT", email: c.email, telephone: pcPhone(c.phone) }; }
+  /* eigenes Format einer Bestellung für normalizeSel/handleUpload (Simon 03.12.2026, Haktan): o.custom ist bei Bannern in mm gespeichert, die Eingabe erwartet
+     aber die Einheit des Produkts (Banner: cm) → 150 × 200 cm wurden zu 15 × 20 m. Maßgeblich ist sel.custom („150x200“ in Produkteinheit), sonst o.custom. */
+  function custOf(o) { const m = String((o && o.sel && o.sel.custom) || "").match(/^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/); return m ? { w: +m[1], h: +m[2] } : o && o.custom; }
   // nachträglich ergänzte Umschläge (nicht im Kundenpreis): Einkauf erhöhen, Marge senken – Ausgangswerte einmal merken, damit Ändern/Entfernen sauber zurückrechnet
   function envCost(o, cost) { const p = o.price = o.price || {}; const pu = p.purchase = p.purchase || {};
     if (p.envBase == null) p.envBase = { margin: +p.margin || 0, total: +pu.total || 0, product: +pu.product || 0 };
@@ -6542,7 +6545,7 @@ module.exports = function (D) {
            die automatische Prüfung läuft nur noch für Simon im Hintergrund (Cockpit zeigt alles), Simon prüft selbst. Geht die Aufbereitung schief, wird die Datei unverändert übernommen. */
         let buf;
         try { buf = await uploadBody(req, MAX_UPLOAD); if (buf.length < 100) return J(res, 400, { ok: false, error: "Datei ist leer" });
-          meta = await handleUpload(buf, name, { product: o.product.key, sel: o.sel, copies: o.copies, urgency: o.urgency, custom: o.custom, motifs: rp.motifs || undefined });
+          meta = await handleUpload(buf, name, { product: o.product.key, sel: o.sel, copies: o.copies, urgency: o.urgency, custom: custOf(o), motifs: rp.motifs || undefined });
         } catch (e) {
           if (!buf) return J(res, e.status || 400, { ok: false, error: e.status ? e.message : "Upload fehlgeschlagen – bitte erneut versuchen" });
           try { meta = await newFile("upload", name, buf, { product: o.product.key, sel: o.sel, size: null, bleed: 0, sides: 1, pages: null }, [{ level: "warn", text: "Automatische Prüfung nicht möglich (" + clip(e.message || "Fehler", 160) + ") – Datei unverändert übernommen, bitte selbst prüfen." }], { original: "raw" }); }
@@ -7633,7 +7636,7 @@ module.exports = function (D) {
         const name = clip(decodeURIComponent(String(req.headers["x-file-name"] || "druckdaten.pdf")), 120).replace(/[\\/:*?"<>|]/g, "_");
         const buf = await uploadBody(req, MAX_UPLOAD); if (sniff(buf) !== "pdf") return J(res, 415, { ok: false, error: "Bitte eine druckfertige PDF hochladen" });
         const oldId = motif > -1 ? o.motifs[motif].fileId : o.fileId, old = await store.fileMeta(oldId) || {};
-        const target = { product: old.product || o.product.key, sel: old.sel, size: old.size, bleed: old.bleed, sides: old.sides, multi: false };
+        const target = { product: old.product || o.product.key, sel: old.sel || o.sel, size: old.size || o.size, bleed: old.size ? old.bleed : o.bleed, sides: old.size ? old.sides : o.sides, multi: false };   // alte Datei ohne Format (z. B. ungeprüft übernommen) → Format der Bestellung
         const info = await pdfInfoX(buf); if (info.encrypted) return J(res, 400, { ok: false, error: "Die PDF ist verschlüsselt/geschützt" }); target.pages = info.pages;
         const checks = target.size ? checkPdf(info, target.size, target.bleed, target.sides, false) : [{ level: "warn", text: "Format ohne automatische Prüfung" }];
         const fm = await newFile("replace", name, buf, target, checks, { orderId: o.id });
@@ -7737,7 +7740,7 @@ module.exports = function (D) {
           if (color === ENV_NONE) { const old = o.envelope; delete o.envelope; if (o.sel) delete o.sel.umschlag; o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge"); envCost(o, 0); hist(o, "Umschläge entfernt" + (old ? " (" + old.color + ")" : "")); await store.putOrder(o); return J(res, 200, { ok: true, envelope: null }); }
           const prod = await findProduct(o.product.key, null, true); if (!prod) return J(res, 400, { ok: false, error: "Produkt nicht gefunden" });
           const sel0 = Object.assign({}, o.sel); Object.keys(sel0).forEach(k => { if (!prod.props.some(pr => pr.slug === k)) delete sel0[k]; }); sel0.umschlag = color;
-          let n; try { n = normalizeSel(prod, { sel: sel0, copies: o.copies, custom: o.custom }); } catch (e) { return J(res, 400, { ok: false, error: e.message }); }
+          let n; try { n = normalizeSel(prod, { sel: sel0, copies: o.copies, custom: custOf(o) }); } catch (e) { return J(res, 400, { ok: false, error: e.message }); }
           const ev = envOf(n); if (!ev) return J(res, 400, { ok: false, error: "Kein passender Umschlag für dieses Format" });
           const ep = await findProduct("colored-envelope", null, true), en = envFix(normalizeSel(ep, { sel: { size: ev.size, material: ev.material, color: ev.color }, copies: o.copies }), ev);
           let r; try { en.fresh = true; r = await buyFirst(ep, en, en.pcMore, (o.customer && o.customer.country) || "AT", (o.customer && o.customer.zip) || ""); } catch (e) { return J(res, 400, { ok: false, error: "Print.com: " + e.message }); }
@@ -8003,7 +8006,7 @@ module.exports = function (D) {
           const srcBuf = await store.fileData(srcId); if (!srcBuf || !(srcBuf[0] === 0x25 && srcBuf[1] === 0x50)) throw new Error("Nur mit einer PDF-Datei möglich");
           const info = await pdfInfoX(srcBuf); if (!info || info.encrypted) throw new Error("PDF kann nicht gelesen werden");
           const pr = (prod.props || []).find(x => x.slug === "size"), cur = String((o.sel || {}).size || ""), sh = shipOf(o), cust = Object.assign({}, o.customer, { disc: [] }), pm = o.pcOptions && o.pcOptions.printingmethod ? String(o.pcOptions.printingmethod) : undefined;
-          const norm = (slug, motN) => normalizeSel(prod, { sel: Object.assign({}, o.sel, slug ? { size: slug } : {}), copies: o.copies, urgency: o.urgency, custom: o.custom, motifs: motN, wish: o.price.wish || "" });
+          const norm = (slug, motN) => normalizeSel(prod, { sel: Object.assign({}, o.sel, slug ? { size: slug } : {}), copies: o.copies, urgency: o.urgency, custom: custOf(o), motifs: motN, wish: o.price.wish || "" });
           // passendes Format zur Seitengröße der Datei vorschlagen (Endformat oder inkl. Beschnitt, hoch oder quer)
           const nearMm = (a, b, t) => Math.abs(a - b) <= t, fitsBox = (m, w, h, t) => m && ((nearMm(m.w, w, t) && nearMm(m.h, h, t)) || (nearMm(m.w, h, t) && nearMm(m.h, w, t)));
           const sizeOpts = []; if (pr) for (const x of pr.options) { try { const nx = normalizeSel(prod, { sel: Object.assign({}, o.sel, { size: x.slug }), copies: o.copies }); if (!nx.excluded && nx.size && String(nx.sel.size) === x.slug) sizeOpts.push({ slug: x.slug, name: x.name, w: nx.size.w, h: nx.size.h }); } catch (e) { /* Kombination nicht möglich */ } }
@@ -8035,7 +8038,7 @@ module.exports = function (D) {
           for (let i = 0; i < N; i++) {
             const d = await PDFDocument.create(), pgs = await d.copyPages(src, Array.from({ length: per }, (x, k) => i * per + k)); pgs.forEach(x => d.addPage(x));
             const part = Buffer.from(await d.save());
-            const meta = await handleUpload(part, base + " – Motiv " + (i + 1) + ".pdf", { product: prod.key, sel: n.sel, copies: o.copies, urgency: o.urgency, custom: o.custom, motifs: N });   // Gesamtauflage (Staffel), Motivzahl wie beim Shop-Upload
+            const meta = await handleUpload(part, base + " – Motiv " + (i + 1) + ".pdf", { product: prod.key, sel: n.sel, copies: o.copies, urgency: o.urgency, custom: custOf(o), motifs: N });   // Gesamtauflage (Staffel), Motivzahl wie beim Shop-Upload
             meta.orderId = o.id; await store.putFile(meta).catch(() => {});
             list.push({ fm: meta, copies: copies[i] });
           }
@@ -8066,7 +8069,7 @@ module.exports = function (D) {
           const slug = String(b.size || ""), opt = pr && pr.options.find(x => x.slug === slug); if (!opt) throw new Error("Dieses Format gibt es für das Produkt nicht");
           if (slug === cur) throw new Error("Das ist schon das aktuelle Format");
           const sh = shipOf(o), cust = Object.assign({}, o.customer, { disc: [] }), pm = o.pcOptions && o.pcOptions.printingmethod ? String(o.pcOptions.printingmethod) : undefined;
-          const n = normalizeSel(prod, { sel: Object.assign({}, o.sel, { size: slug }), copies: o.copies, urgency: o.urgency, custom: o.custom, pm, wish: o.price.wish || "" }); n.fresh = true;
+          const n = normalizeSel(prod, { sel: Object.assign({}, o.sel, { size: slug }), copies: o.copies, urgency: o.urgency, custom: custOf(o), pm, wish: o.price.wish || "" }); n.fresh = true;
           if (n.excluded || String(n.sel.size) !== slug) throw new Error("Diese Kombination bietet Print.com nicht an");
           const q = await quote(prod, n, sh.country, sh.zip, cust);
           const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0, oldName = ((pr.options.find(x => x.slug === cur) || {}).name) || cur;
@@ -8125,6 +8128,6 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { neutralSender, envOf, envSizeFor, envStock, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;
