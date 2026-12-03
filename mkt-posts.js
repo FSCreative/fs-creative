@@ -458,7 +458,8 @@ module.exports = function (C) {
   function photoUri(item) { const buf = fs.readFileSync(item.file), type = /\.png$/i.test(item.file) ? "image/png" : "image/jpeg", sz = C.imgSize ? C.imgSize(buf, type) : { w: 1, h: 1 }; return { uri: "data:" + type + ";base64," + buf.toString("base64"), ratio: sz.h ? sz.w / sz.h : 1 }; }
   // Reels: Hintergrund-Videos – eigene Clips der Marke (z. B. Skikaiser-Trailer), sonst Stockvideos (Pexels) bei Marken mit heller Schrift auf dunklem Grund
   // Ganzes Reel (Motion + Musik) nur, wenn freigegeben/geplant, ausdrücklich angefordert (Vorschau geöffnet) oder ein Gewinnspiel-Video – sonst nur Titelbild
-  const reelFull = p => !!p.wantFull || p.status !== "entwurf" || String(p.source || "").startsWith("gewinnspiel");
+  const fixedSrc = p => /^(gewinnspiel|extern)/.test(String((p && p.source) || ""));   // fertige Medien (Gewinnspiel-Video, extern erstellte Posts): nicht aus Folien neu rendern
+  const reelFull = p => !!p.wantFull || p.status !== "entwurf" || fixedSrc(p);
   // ganzes Reel anfordern; true = Rendern eingereiht (Vorschau lag vor)
   function wantFull(post) {
     if (post.format !== "reel") return false;
@@ -1086,12 +1087,12 @@ module.exports = function (C) {
         if (pa.hashtags && typeof pa.hashtags === "object") { post.hashtags = Object.assign({}, post.hashtags); Object.keys(pa.hashtags).forEach(k => { if (Array.isArray(pa.hashtags[k])) post.hashtags[k] = pa.hashtags[k].map(t => clip(t, 60)).filter(Boolean).slice(0, 30); }); }
         if (Array.isArray(pa.platforms)) post.platforms = pa.platforms.filter(pf => PLATFORMS[pf] && PLATFORMS[pf].formats.indexOf(post.format) > -1);
         if (pa.scheduledAt) { const t = Date.parse(pa.scheduledAt); if (!t) throw fail(400, "Ungültiger Zeitpunkt"); post.scheduledAt = new Date(t).toISOString(); }
-        if (Array.isArray(pa.slides) && !String(post.source || "").startsWith("gewinnspiel")) { post.slides = pa.slides.slice(0, 7).map(s0 => { const o = {}; ["template", "kicker", "headline", "sub", "cta", "number", "label", "author", "leftTitle", "rightTitle", "photoQuery", "photo"].forEach(k => { o[k] = clip(s0[k], 300); }); ["items", "leftItems", "rightItems"].forEach(k => { o[k] = Array.isArray(s0[k]) ? s0[k].map(x => clip(x, 120)).filter(Boolean).slice(0, 5) : []; }); if (SLIDE_T.indexOf(o.template) < 0) o.template = "hook"; return o; }); rerender = true; }
-        if (pa.music !== undefined && clip(pa.music, 40) !== (post.music || "")) { const mv = clip(pa.music, 40), reel = post.format === "reel" && !String(post.source || "").startsWith("gewinnspiel");
+        if (Array.isArray(pa.slides) && !fixedSrc(post)) { post.slides = pa.slides.slice(0, 7).map(s0 => { const o = {}; ["template", "kicker", "headline", "sub", "cta", "number", "label", "author", "leftTitle", "rightTitle", "photoQuery", "photo"].forEach(k => { o[k] = clip(s0[k], 300); }); ["items", "leftItems", "rightItems"].forEach(k => { o[k] = Array.isArray(s0[k]) ? s0[k].map(x => clip(x, 120)).filter(Boolean).slice(0, 5) : []; }); if (SLIDE_T.indexOf(o.template) < 0) o.template = "hook"; return o; }); rerender = true; }
+        if (pa.music !== undefined && clip(pa.music, 40) !== (post.music || "")) { const mv = clip(pa.music, 40), reel = post.format === "reel" && !fixedSrc(post);
           // anderer Titel gewählt: nur die Tonspur tauschen (Video bleibt), wenn möglich – sonst Reel neu erstellen
           if (reel && mv && mv !== "none" && MU.byId(mv)) { const r0 = await MU.postOp(post, "musicSet", { track: mv }).catch(() => ({ rerender: true })); if (r0.rerender) { post.music = mv; rerender = true; } }
           else { post.music = mv; if (reel) rerender = true; } }
-        if (pa.musicWant && typeof pa.musicWant === "object" && post.format === "reel" && !String(post.source || "").startsWith("gewinnspiel")) { const r0 = await MU.postOp(post, "musicWant", pa.musicWant); if (r0.rerender) rerender = true; }
+        if (pa.musicWant && typeof pa.musicWant === "object" && post.format === "reel" && !fixedSrc(post)) { const r0 = await MU.postOp(post, "musicWant", pa.musicWant); if (r0.rerender) rerender = true; }
         if (pa.altText !== undefined) post.altText = clip(pa.altText, 400);
         if (pa.firstComment !== undefined) post.firstComment = clip(String(pa.firstComment).replace(/#\S+/g, "").trim(), 300);
         // Instagram-Benutzernamen: markierte Personen und Collab-Partner (max. 3)
@@ -1135,7 +1136,7 @@ module.exports = function (C) {
         } if (pf && post.results[pf]) delete post.results[pf]; if (!pf) Object.keys(post.results).forEach(k => { if (post.results[k].status === "fehler") delete post.results[k]; }); publishPost(post, pf || undefined).catch(() => {}); return J(res, 200, { ok: true, post: postPublic(post) }), true; }
       if (op === "rewrite") {
         if (["läuft", "gepostet", "teilweise"].indexOf(post.status) > -1) throw fail(400, "Schon veröffentlicht.");
-        if (String(post.source || "").startsWith("gewinnspiel")) throw fail(400, "Gewinnspiel-Videos bitte direkt bearbeiten.");
+        if (fixedSrc(post)) throw fail(400, "Fertige Medien (Gewinnspiel bzw. extern erstellt) – bitte nur den Text ändern oder den Beitrag löschen.");
         const ins = clip(pl.instruction, 2000); if (!ins) throw fail(400, "Bitte sag kurz, was anders sein soll.");
         return J(res, 200, { ok: true, post: postPublic(await rewrite(post, ins)) }), true;
       }
@@ -1149,6 +1150,7 @@ module.exports = function (C) {
         save(true); return J(res, 200, { ok: true, post: postPublic(post) }), true;
       }
       if (op === "stop") { if (post.status === "geplant") post.status = "entwurf"; save(true); return J(res, 200, { ok: true, post: postPublic(post) }), true; }
+      if (op === "rerender" && fixedSrc(post)) throw fail(400, "Fertige Medien – Neu erstellen geht hier nicht.");
       if (op === "rerender") { post.media = Object.assign({}, post.media, { status: "wartet", rerender: rand() }); enqueue("post:" + post.id); save(); return J(res, 200, { ok: true, post: postPublic(post) }), true; }
       if (op === "delete") {
         if (post.status === "läuft") throw fail(400, "Wird gerade gepostet.");
@@ -1331,6 +1333,52 @@ module.exports = function (C) {
       await new Promise((ok, ko) => { let n = 0; const w = fs.createWriteStream(tmp); req.on("data", d => { n += d.length; if (n > 250e6) { req.destroy(); w.destroy(); ko(fail(413, "ZIP zu groß (max. 250 MB)")); } }); req.pipe(w); w.on("finish", ok); w.on("error", ko); req.on("error", ko); }).catch(e => { try { fs.unlinkSync(tmp); } catch (e2) {} throw e; });
       try { return J(res, 200, Object.assign({ ok: true }, await envatoImport(b, fs.readFileSync(tmp), project, clip(u.searchParams.get("name"), 120)))), true; }
       finally { try { fs.unlinkSync(tmp); } catch (e) {} }
+    }
+    // ── Fertige Posts von außen (Simon 03.12.2026: „Bots … Instabeiträge erstellen und zur Freigabe ins Cockpit“): Claude erstellt wöchentlich Bild/Karussell/Reel
+    // mit Firefly + eigenen Fotos/Videos und legt sie hier als Entwurf ab. 1) PUT import-file (Rohdaten, JPG/PNG/MP4) → Kennung, 2) POST import → Post „entwurf“
+    // mit fertigen Medien (source "extern:…": kein Neu-Rendern aus Folien). Gepostet wird wie immer erst nach „Go“.
+    if (p === "/admin/api/mkt/import-file" && req.method === "PUT") {
+      const dir = path.join(DIR, "import"); fs.mkdirSync(dir, { recursive: true });
+      try { fs.readdirSync(dir).forEach(f => { const fp = path.join(dir, f); if (Date.now() - fs.statSync(fp).mtimeMs > 2 * 864e5) fs.unlinkSync(fp); }); } catch (e) {}
+      const tmp = path.join(dir, rand() + ".part");
+      await new Promise((ok, ko) => { let n = 0; const w = fs.createWriteStream(tmp); req.on("data", d => { n += d.length; if (n > 150e6) { req.destroy(); w.destroy(); ko(fail(413, "Datei zu groß (max. 150 MB)")); } }); req.pipe(w); w.on("finish", ok); w.on("error", ko); req.on("error", ko); });
+      const head = Buffer.alloc(12), fd = fs.openSync(tmp, "r"); fs.readSync(fd, head, 0, 12, 0); fs.closeSync(fd);
+      const ext = head[0] === 0xff && head[1] === 0xd8 ? ".jpg" : head.toString("latin1", 1, 4) === "PNG" ? ".png" : head.toString("latin1", 4, 8) === "ftyp" ? ".mp4" : "";
+      if (!ext) { try { fs.unlinkSync(tmp); } catch (e) {} throw fail(400, "Nur JPG, PNG oder MP4"); }
+      const id = path.basename(tmp, ".part") + ext; fs.renameSync(tmp, path.join(dir, id)); return J(res, 200, { ok: true, file: id }), true;
+    }
+    if (p === "/admin/api/mkt/import" && req.method === "POST") {
+      const pl = await body(req, 300000), b = brand(pl.brand), fmt = String(pl.format || "");
+      if (["bild", "karussell", "reel"].indexOf(fmt) < 0) throw fail(400, "Format: bild, karussell oder reel");
+      const dir = path.join(DIR, "import"), src = f => { const n = String(f || ""); if (!/^[0-9a-f]{16}\.(jpg|png|mp4)$/.test(n) || !fs.existsSync(path.join(dir, n))) throw fail(400, "Datei fehlt: " + n.slice(0, 40)); return path.join(dir, n); };
+      const imgs = (Array.isArray(pl.images) ? pl.images : []).map(src), vid = fmt === "reel" ? src(pl.video) : "";
+      if (fmt === "bild" && imgs.length !== 1) throw fail(400, "Einzelbild: genau 1 Bild"); if (fmt === "karussell" && (imgs.length < 2 || imgs.length > 10)) throw fail(400, "Karussell: 2–10 Bilder");
+      if (imgs.some(f => !/\.(jpg|png)$/.test(f)) || (vid && !/\.mp4$/.test(vid))) throw fail(400, "Dateityp passt nicht zum Format");
+      const id = newId("p"), tag = rand(), media = { status: "fertig", at: nowIso(), extern: true };
+      if (fmt === "reel") {
+        const v = id + "-" + tag + ".mp4", cov = id + "-" + tag + "-cover.jpg"; fs.copyFileSync(vid, path.join(MEDIA, v)); media.video = v;
+        if (pl.cover) fs.copyFileSync(src(pl.cover), path.join(MEDIA, cov));
+        else if (R.videoReady()) await R.ffmpeg(["-ss", "0.8", "-i", vid, "-frames:v", "1", "-q:v", "3", path.join(MEDIA, cov)]);
+        if (fs.existsSync(path.join(MEDIA, cov))) media.cover = cov;
+        media.duration = Math.max(0, Math.min(180, +pl.duration || 0)) || undefined;
+      } else {
+        media.images = []; media.small = [];
+        for (let i = 0; i < imgs.length; i++) {
+          const ext = path.extname(imgs[i]), name = id + "-" + tag + "-" + i + ext; fs.copyFileSync(imgs[i], path.join(MEDIA, name)); media.images.push(name);
+          if (R.videoReady()) { const sm = id + "-" + tag + "-" + i + "-s.jpg"; await R.ffmpeg(["-i", imgs[i], "-vf", "scale=900:-2", "-q:v", "5", path.join(MEDIA, sm)]); media.small.push(sm); }
+        }
+      }
+      const capObj = o => { const out = {}; if (o && typeof o === "object") Object.keys(o).forEach(k => { if (typeof o[k] === "string") out[k] = clip(o[k], 5000); }); return out; };
+      const tagObj = o => { const out = {}; if (o && typeof o === "object") Object.keys(o).forEach(k => { if (Array.isArray(o[k])) out[k] = o[k].map(t => clip(String(t).replace(/^#/, ""), 60)).filter(Boolean).slice(0, 30); }); return out; };
+      const post = { id, batch: clip(pl.batch, 40), brand: b.key, createdAt: nowIso(), status: "entwurf", format: fmt, pillar: clip(pl.pillar, 80), idea: clip(pl.idea, 200), slides: [], source: "extern:" + (clip(pl.by, 20).replace(/[^a-z0-9-]/gi, "") || "claude"),
+        captions: capObj(pl.captions), hashtags: tagObj(pl.hashtags), altText: clip(pl.altText, 400), firstComment: clip(String(pl.firstComment || "").replace(/#\S+/g, "").trim(), 300), bgQuery: "",
+        platforms: Array.isArray(pl.platforms) ? pl.platforms.filter(pf => PLATFORMS[pf] && PLATFORMS[pf].formats.indexOf(fmt) > -1) : defaultPlatforms(b.key, fmt), media, results: {}, note: clip(pl.note, 600) };
+      if (!post.platforms.length) post.platforms = defaultPlatforms(b.key, fmt);
+      const want = Date.parse(pl.scheduledAt || ""); post.scheduledAt = want && want > Date.now() + 3600e3 ? new Date(want).toISOString() : nextSlot(b, id, 0);
+      try { imgs.concat(vid ? [vid] : [], pl.cover ? [src(pl.cover)] : []).forEach(f => { try { fs.unlinkSync(f); } catch (e) {} }); } catch (e) {}
+      S().posts.unshift(post); if (S().posts.length > 400) S().posts.length = 400; save(true);
+      if (C.push) C.push("mkt", { title: "Neuer Beitrag zur Freigabe: " + b.name, body: post.idea || fmt, url: "/admin#marketing", tag: "mkt-imp-" + id }).catch(() => {});
+      return J(res, 200, { ok: true, post: postPublic(post) }), true;
     }
     if (p === "/admin/api/mkt/library-clip" && req.method === "PUT") {
       const b = brand(u.searchParams.get("brand")), dir = path.join(LIB, b.key); fs.mkdirSync(dir, { recursive: true });

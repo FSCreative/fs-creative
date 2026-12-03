@@ -408,6 +408,25 @@ if (!R.videoReady()) { console.log("mktpost: übersprungen (ffmpeg/satori fehlen
       assert.ok(!fs.existsSync(path.join(dir3, "marketing", "library-print", "visitenkarten.jpg")) && !P3.S().mkt.libDesc.druckshop["p-visitenkarten.jpg"], "nicht mehr im Shop → weg");
     } finally { global.fetch = of; try { fs.rmSync(dir3, { recursive: true, force: true }); } catch (e) {} }
   });
+  await t("Import fertiger Posts (Claude-Wochenauftrag): Dateien hochladen → Entwurf mit fertigen Medien, kein Neu-Rendern, öffentlich erst nach Go", async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-imp-")), ff = a => R.ffmpeg(a);
+    await ff(["-f", "lavfi", "-i", "color=green:s=1080x1350", "-frames:v", "1", path.join(tmp, "a.jpg")]);
+    await ff(["-f", "lavfi", "-i", "color=blue:s=1080x1920:d=2", "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(tmp, "v.mp4")]);
+    const up = async f => { const r = res(), q = Readable.from([fs.readFileSync(f)]); q.method = "PUT"; q.headers = {}; await M.handleAdmin(q, r, new URL("http://x/admin/api/mkt/import-file"), "/admin/api/mkt/import-file"); await r.finished; return r.json(); };
+    const a = await up(path.join(tmp, "a.jpg")), b = await up(path.join(tmp, "a.jpg")), v = await up(path.join(tmp, "v.mp4"));
+    assert.ok(a.ok && /\.jpg$/.test(a.file) && /\.mp4$/.test(v.file), JSON.stringify([a, v]));
+    const bad = await (async () => { fs.writeFileSync(path.join(tmp, "x.txt"), "hallo"); return up(path.join(tmp, "x.txt")); })(); assert.strictEqual(bad.ok, false);
+    const kar = (await call("POST", "/admin/api/mkt/import", { brand: "kochdu", format: "karussell", images: [a.file, b.file], idea: "Test-Karussell", captions: { instagram: "Hallo Welt" }, hashtags: { instagram: ["#kochdu", "Montafon"] } })).json();
+    assert.ok(kar.ok, JSON.stringify(kar)); assert.strictEqual(kar.post.status, "entwurf"); assert.strictEqual(kar.post.media.status, "fertig"); assert.strictEqual(kar.post.media.images, 2); assert.deepStrictEqual(kar.post.hashtags.instagram, ["kochdu", "Montafon"]);
+    const reel = (await call("POST", "/admin/api/mkt/import", { brand: "kochdu", format: "reel", video: v.file, idea: "Test-Reel", captions: { instagram: "Reel" } })).json();
+    assert.ok(reel.ok && reel.post.media.video && reel.post.media.cover, JSON.stringify(reel));
+    assert.strictEqual((await call("POST", "/admin/api/mkt/import", { brand: "kochdu", format: "bild", images: [a.file] })).json().ok, false, "Datei nur einmal verwendbar");
+    const rr = (await call("POST", "/admin/api/mkt/post", { id: reel.post.id, op: "rerender" })).json(); assert.strictEqual(rr.ok, false);
+    const st = PT.S().posts.find(x => x.id === kar.post.id), f0 = st.media.images[0];
+    const get = async () => { const r = res(); M.handlePublic({ method: "GET", headers: {} }, r, "/m/" + f0); await r.finished; return r.code; };
+    assert.strictEqual(await get(), 404, "Entwurf nicht öffentlich");
+    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
+  });
   mock.server.close(); pub.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {}
   console.log("mktpost: " + pass + " ok, " + fail + " fehlgeschlagen");
   if (fail) { fails.forEach(f => console.log("  ✗ " + f)); process.exit(1); }
