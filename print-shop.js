@@ -688,7 +688,7 @@ module.exports = function (D) {
     if (!autoExp) { const ix = x => { const i = expose.indexOf(x.slug); return i < 0 ? 999 : i; }; exposed.sort((a, b) => ix(a) - ix(b)); }
     else if (pOrder.length) { const ix = x => { const i = pOrder.indexOf(x.slug); return i < 0 ? 999 : i; }; exposed.sort((a, b) => ix(a) - ix(b)); }
     if (by.stock_item && by.size && (by.stock_item.options || []).some(o => o && /^e\d{4}[a-z]{2}$/.test(String(o.slug))))   // Karten mit Umschlägen: Farbe wählbar (siehe ENV_COLORS)
-      exposed.push({ slug: "umschlag", title: "Umschläge", options: [{ slug: ENV_NONE, name: "Ohne Umschläge", w: null, h: null }].concat(ENV_COLORS.map(x => ({ slug: x[0], name: x[1], w: null, h: null }))), sets: [] });   // „ohne“ zuerst = Voreinstellung: Preise wie bisher (Simon 03.12.2026), Farbe kostet Aufpreis
+      exposed.push({ slug: "umschlag", title: "Umschläge", options: ENV_COLORS.map(x => ({ slug: x[0], name: x[1], w: null, h: null })).concat([{ slug: ENV_NONE, name: "Ohne Umschläge", w: null, h: null }]), sets: [] });   // Simon 03.12.2026 (2. Entscheidung): immer mit Umschlägen – Weiß ist Voreinstellung, „ohne“ wählbar
     if (kind === "banner") {
       if (!cuOpt) throw new Error("keine freie Größe (size: custom)");
       const fin = by.finish_left, have = fin && Array.isArray(fin.options) ? fin.options.map(o => String(o.slug)) : [];
