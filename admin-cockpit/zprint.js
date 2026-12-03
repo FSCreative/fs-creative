@@ -1106,7 +1106,15 @@ function visHtml(L,chips){
   var mx=Math.max.apply(null,vh.map(function(x){ return x[1]||0; }).concat([1])), wd=["So","Mo","Di","Mi","Do","Fr","Sa"];
   var bars='<div class="prvh-b">'+vh.map(function(x,i){ var d=new Date(x[0]+"T12:00:00"); return '<div class="prvh-c'+(i===vh.length-1?" now":"")+'" title="'+d.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+': '+(x[1]||0)+' Besucher"><b class="num">'+(x[1]||0)+'</b><i><em style="height:'+Math.round((x[1]||0)/mx*100)+'%"></em></i><span>'+wd[d.getDay()]+' '+d.getDate()+'.</span></div>'; }).join("")+'</div>';
   return '<div class="prlv-d prvh"><div class="prlv-col"><div class="prlv-h">Besucher je Tag <span class="muted small">(echte Browser, je Gerät einmal pro Tag)</span></div>'+bars+'</div>'+
-    '<div class="prlv-col"><div class="prlv-h">Herkunft der Besucher</div>'+(chips("Heute",L.vchT)+chips("Letzte 7 Tage",L.vch7)||'<div class="muted small">Wird ab jetzt erfasst.</div>')+'</div></div>';
+    '<div class="prlv-col"><div class="prlv-h">Herkunft der Besucher</div>'+(chips("Heute",L.vchT)+chips("Letzte 7 Tage",L.vch7)||'<div class="muted small">Wird ab jetzt erfasst.</div>')+
+    '<div class="prlv-h" style="margin-top:14px">Länder</div>'+(chips("Heute",coList(L.vcoT))+chips("Letzte 7 Tage",coList(L.vco7))||'<div class="muted small">Wird ab jetzt erfasst (seit 03.12.).</div>')+'</div></div>';
+}
+/* Simon 03.12.2026: Land der Besucher (Cloudflare-Ländercode) mit Flagge und deutschem Namen, nach Anzahl sortiert – ab Platz 12 zusammengefasst */
+function coList(list){
+  if(!list||!list.length) return list; var dn=null; try{ dn=new Intl.DisplayNames(["de"],{type:"region"}); }catch(e){}
+  var nm=function(c){ if(c==="??") return "Unbekannt"; if(c==="TOR") return "Tor-Netzwerk"; var n=c; try{ n=dn?dn.of(c)||c:c; }catch(e){} return String.fromCodePoint(127397+c.charCodeAt(0),127397+c.charCodeAt(1))+" "+n; };
+  var out=list.slice(0,12).map(function(a){ return [nm(a[0]),a[1]]; }), rest=list.slice(12).reduce(function(s,a){ return s+(+a[1]||0); },0);
+  if(rest) out.push(["weitere Länder",rest]); return out;
 }
 function livePaint(L){ if(!L||!L.ok) return; PRLIVE=L; var b2=document.getElementById("prLiveB"); if(b2) b2.innerHTML=liveHtml(L); }
 function liveTick(){
