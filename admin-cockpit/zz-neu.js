@@ -49,6 +49,13 @@ var css=[
   R+' .seg button{border-radius:10px;background:none;font-weight:700;color:var(--ink-3);transition:background .15s,color .15s,box-shadow .15s}',
   R+' .seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}',
   /* Handy: größere Tippflächen, Kennzahlen als Wisch-Karten */
+  /* Handy: keine Milchglas-Unschärfe (backdrop-filter) auf klebenden Leisten – am iPhone wurde Schrift daneben dadurch oft verschwommen gezeichnet
+     (Simon 03.12.2026: „Oft ist die Kopfzeile aber so verschwommen“). Deckende Flächen statt Glas. */
+  '@media (max-width:900px){:root{--glass-bar:var(--ground);--bar-blur:none;--glass-blur:none}'+
+    '.tabbar,.mh,.fsm-nav,.kmhead,.gptr,.mfabx{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}'+
+    '.tabbar{background:var(--panel)!important}'+
+    '.view::before{display:none}'+
+    'h1,h2{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}}',
   '@media (max-width:900px){'+
     R+' .btn{min-height:40px}'+
     R+' input.f,'+R+' select.f,'+R+' textarea.f{min-height:44px;font-size:16px}'+
