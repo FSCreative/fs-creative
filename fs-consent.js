@@ -116,40 +116,6 @@
         marketing: ['Marketing', 'Wordt gebruikt om relevantere advertenties op andere platforms te tonen en het succes daarvan te meten.']
       },
       listCat: { media: 'externe media', analytics: 'statistiekdiensten', marketing: 'marketingdiensten' }
-    },
-    // Französisch (Druckshop /print/fr, 02.12.2026)
-    fr: {
-      title: 'Cookies & contenus externes',
-      text: 'Nous utilisons des cookies techniquement nécessaires au fonctionnement de ce site. Avec votre accord, nous chargeons également {list}. Des données telles que votre adresse IP peuvent alors être transmises aux fournisseurs concernés. Vous pouvez modifier votre choix à tout moment via « Paramètres des cookies ».',
-      infoTitle: 'Cookies',
-      infoText: 'Ce site utilise uniquement des cookies techniquement nécessaires ou le stockage local. Aucun cookie publicitaire ou de mesure d’audience n’est déposé.',
-      acceptAll: 'Tout accepter',
-      necessaryOnly: 'Nécessaires uniquement',
-      settings: 'Paramètres',
-      save: 'Enregistrer la sélection',
-      ok: 'Compris',
-      back: 'Retour',
-      privacy: 'Confidentialité',
-      imprint: 'Mentions légales',
-      settingsTitle: 'Paramètres des cookies',
-      settingsText: 'Choisissez les contenus que nous pouvons charger. Les cookies nécessaires sont toujours actifs.',
-      always: 'Toujours actif',
-      services: 'Fournisseurs',
-      includes: 'Comprend',
-      phText: 'Un contenu de {service} s’affiche ici. Son chargement transmet des données telles que votre adresse IP à {provider}.',
-      phRemember: 'Toujours autoriser les médias externes',
-      loadMap: 'Charger la carte',
-      loadVideo: 'Charger la vidéo',
-      loadForm: 'Activer le formulaire',
-      loadOther: 'Charger le contenu',
-      and: 'et',
-      cat: {
-        necessary: ['Nécessaires', 'Indispensables au fonctionnement du site, p. ex. pour mémoriser ce choix, pour les formulaires, le panier ou la connexion.'],
-        media: ['Médias externes', 'Contenus d’autres plateformes comme des cartes, des vidéos ou des publications de réseaux sociaux.'],
-        analytics: ['Statistiques', 'Nous aide à comprendre comment les visiteurs utilisent le site afin de l’améliorer.'],
-        marketing: ['Marketing', 'Sert à diffuser des annonces plus pertinentes sur d’autres plateformes et à en mesurer l’efficacité.']
-      },
-      listCat: { media: 'des médias externes', analytics: 'des services de statistiques', marketing: 'des services marketing' }
     }
   };
 
@@ -171,12 +137,12 @@
 
   var cfg = readConfig();
   var htmlLang = (document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
-  var lang = cfg.lang || (htmlLang === 'en' || htmlLang === 'nl' || htmlLang === 'fr' ? htmlLang : 'de');
+  var lang = cfg.lang || (htmlLang === 'en' || htmlLang === 'nl' ? htmlLang : 'de');
   var txt = {};
   (function () {
     var k;
     for (k in T.sie) txt[k] = T.sie[k];               // Fallback für fehlende Schlüssel
-    if (lang === 'en' || lang === 'nl' || lang === 'fr') for (k in T[lang]) txt[k] = T[lang][k];
+    if (lang === 'en' || lang === 'nl') for (k in T[lang]) txt[k] = T[lang][k];
     else if (cfg.tone === 'du') for (k in T.du) txt[k] = T.du[k];
     var over = cfg.texts || {};
     for (k in over) txt[k] = over[k];
@@ -427,7 +393,7 @@
   function placeholder(el, cat, onLoad) {
     var service = el.getAttribute('data-service') || 'externen Anbietern';
     var provider = el.getAttribute('data-provider') || PROVIDERS[service.toLowerCase()] || service;
-    if (lang !== 'de') provider = provider.replace(/^die /, lang === 'nl' ? 'de ' : lang === 'fr' ? 'la ' : 'the ');
+    if (lang !== 'de') provider = provider.replace(/^die /, lang === 'nl' ? 'de ' : 'the ');
     var kind = kindOf(el, service);
     var label = { map: txt.loadMap, video: txt.loadVideo, form: txt.loadForm }[kind] || txt.loadOther;
     var remember = h('input', { type: 'checkbox' });

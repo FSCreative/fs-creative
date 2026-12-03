@@ -141,9 +141,8 @@ module.exports = function createMocks(opts) {
         if (m === "GET" && (mm = q.match(/^\/orders\/(\d+)$/))) return send(res, 200, { page: 1, pagesize: 1, results: [{ orderNumber: mm[1], status: state.pcOrderStatus, items: [{ status: state.pcOrderStatus }], shipments: state.pcOrderStatus === "SHIPPED" ? [{ shipmentId: 1, shipmentNumber: "S1", orderItemNumbers: ["1"], tracks: [{ id: 1, trackUrl: "https://tracking.example/abc123", reference: "abc123", addressId: "1", combined: false, shipmentId: 1 }] }] : [] }] });
         return send(res, 404, { message: "mock: unbekannt " + m + " " + q });
       }
-      if (m === "GET" && p === "/cms/index.json") return send(res, 200, [{ langCode: "nl", fileName: "nl_cms-x.json" }, { langCode: "de", fileName: "de_cms-test.json" }, { langCode: "fr", fileName: "fr_cms-test.json" }]);
+      if (m === "GET" && p === "/cms/index.json") return send(res, 200, [{ langCode: "nl", fileName: "nl_cms-x.json" }, { langCode: "de", fileName: "de_cms-test.json" }]);
       if (m === "GET" && p === "/cms/de_cms-test.json") return send(res, 200, require("./print-cms-fixture.json"));
-      if (m === "GET" && p === "/cms/fr_cms-test.json") return send(res, 200, require("./print-cms-fixture-fr.json"));   // französischer Shop (/print/fr)
       if (m === "POST" && (mm = p.match(/^\/mock\/paid\/(tr_\w+)$/)) && state.payments[mm[1]]) { state.payments[mm[1]].status = "paid"; return send(res, 200, { ok: true }); }   // nur für lokale Klicktests
       if (p.indexOf("/mollie/") === 0) {
         if (req.headers.authorization !== "Bearer test_mollie_print") return send(res, 401, { title: "Unauthorized", detail: "bad key" });
