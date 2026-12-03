@@ -8174,7 +8174,7 @@ module.exports = function (D) {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt – Umschläge dort direkt ändern" });
           const color = String(b.color || ""); if (color !== ENV_NONE && !ENV_COLORS.some(x => x[0] === color)) return J(res, 400, { ok: false, error: "Farbe unbekannt: " + ENV_COLORS.map(x => x[0]).join(", ") });
-          if (color === ENV_NONE) { const old = o.envelope; delete o.envelope; if (o.sel) delete o.sel.umschlag; hist(o, "Umschläge entfernt" + (old ? " (" + old.color + ")" : "")); await store.putOrder(o); return J(res, 200, { ok: true, envelope: null }); }
+          if (color === ENV_NONE) { const old = o.envelope; delete o.envelope; if (o.sel) delete o.sel.umschlag; o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge"); hist(o, "Umschläge entfernt" + (old ? " (" + old.color + ")" : "")); await store.putOrder(o); return J(res, 200, { ok: true, envelope: null }); }
           const prod = await findProduct(o.product.key, null, true); if (!prod) return J(res, 400, { ok: false, error: "Produkt nicht gefunden" });
           const sel0 = Object.assign({}, o.sel); Object.keys(sel0).forEach(k => { if (!prod.props.some(pr => pr.slug === k)) delete sel0[k]; }); sel0.umschlag = color;
           let n; try { n = normalizeSel(prod, { sel: sel0, copies: o.copies, custom: o.custom }); } catch (e) { return J(res, 400, { ok: false, error: e.message }); }
