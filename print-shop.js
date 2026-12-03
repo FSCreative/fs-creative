@@ -7373,17 +7373,17 @@ module.exports = function (D) {
           const net = Math.round(n0 * 100) / 100, label = x.linkFee.merge ? "" : clip(String(x.linkFee.label || "Datenaufbereitung"), 60);
           x.linkFee = { net, label, sig: sig("linkfee", [x.fileId, net, x.product, label].join(":")) }; x.designFee = { net, gross: Math.round(net * 120) / 100, vat: Math.round(net * 20) / 100, label, merge: !label || undefined }; }
         const all = await crGet();
-        // replace: alte Warenkorb-Links (Kurzlink-ID, /print/l/…, ?wk=… oder Warenkorb-ID) überschreiben – bereits verschickte Links zeigen dann den neuen Stand (Simon 13.11.2026)
+        // replace: alte Warenkorb-Links bzw. gespeicherte Kunden-Warenkörbe (Kurzlink-ID, /print/l/…, ?wk=… oder Warenkorb-ID) überschreiben – bereits verschickte Links zeigen dann den neuen Stand (Simon 13.11.2026)
         const repl = [], shorts = await shortGet();
         for (const raw of (Array.isArray(b.replace) ? b.replace : b.replace ? [b.replace] : []).slice(0, 20)) {
           let s = String(raw || "").trim(); const sm = s.match(/\/print\/l\/([a-z0-9]{4,12})/i) || s.match(/^([a-z0-9]{4,12})$/i);
           if (sm && shorts[sm[1].toLowerCase()]) s = shorts[sm[1].toLowerCase()].u;
-          const wm = s.match(/[?&]wk=([a-z0-9]+)/i) || s.match(/^(c[0-9a-f]{18})$/i), r = wm && all.find(x => x.id === wm[1] && x.link);
+          const wm = s.match(/[?&]wk=([a-z0-9]+)/i) || s.match(/^(c[0-9a-f]{18})$/i), r = wm && all.find(x => x.id === wm[1]);   // auch gespeicherte Kunden-Warenkörbe (Erinnerungs-Mail, Simon 03.12.2026)
           if (!r) return J(res, 400, { ok: false, error: "Alter Warenkorb-Link nicht gefunden: " + String(raw).slice(0, 80) });
           if (repl.indexOf(r) < 0) repl.push(r);
         }
         const note = clip(b.note, 120);
-        repl.forEach(r => { r.items = items; r.at = nowIso(); r.keep = nowIso(); r.replaced = nowIso(); if (note) r.note = note; });
+        repl.forEach(r => { r.items = items; r.at = nowIso(); r.keep = nowIso(); r.replaced = nowIso(); r.link = true; if (note) r.note = note; });   // link: beim Öffnen ersetzt er den Warenkorb im Browser (keine doppelten Positionen)
         let id;
         if (repl.length) id = repl[0].id;
         else { id = "c" + crypto.randomBytes(9).toString("hex"); all.push({ id, at: nowIso(), keep: nowIso(), email: "", firstName: "", items, link: true, note }); }
