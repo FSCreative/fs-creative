@@ -11,6 +11,15 @@
     aufkleber: { H: "Handmade", S: "in Vorarlberg", O: "", B: "", F: "www.muster-atelier.at", A: "", W: "www.muster-atelier.at", logo: true },
     rollups: { H: "Ihr Partner für Druck & Design", S: "Persönlich. Regional. Schnell.", O: "", B: "• Beratung vor Ort\n• Gestaltung aus einer Hand\n• Lieferung in ganz Österreich", F: "+43 664 123 45 67\nwww.muster-firma.at", A: "", W: "www.muster-firma.at", img: true, logo: true },
   };
+  // französischer Shop (Simon 03.12.2026): Beispieltexte auf Französisch
+  if (typeof window !== "undefined" && window.PS_LANG === "fr") TXT = {
+    visitenkarten: { H: "Marie Exemple", S: "Gérante · Graphiste", O: "Atelier Exemple", B: "", F: "+33 6 12 34 56 78\ncontact" + String.fromCharCode(64) + "atelier-exemple.fr\nwww.atelier-exemple.fr", A: "1 rue de l'Exemple · 74000 Annecy", W: "www.atelier-exemple.fr", logo: true },
+    flyer: { H: "Fête d'été", S: "Musique · Gastronomie · Convivialité", O: "Samedi 12 juin · dès 17 h", B: "Fêtez l'été avec nous : musique live, spécialités régionales et un programme varié pour toute la famille.", F: "Place du village\nwww.association-exemple.fr", A: "Entrée libre", W: "www.association-exemple.fr", img: true, logo: true },
+    plakate: { H: "Concert au parc", S: "Plein air · Live · Local", O: "Vendredi 18 juillet · 19 h 30", B: "Trois groupes, une soirée en plein air. Boissons et restauration sur place.", F: "Parc municipal\nBillets : www.culture-exemple.fr", A: "Prévente 15 €", W: "www.culture-exemple.fr", img: true, logo: true },
+    folder: { H: "Menu", S: "Restaurant Exemple", O: "Local & de saison", B: "Entrées\nSoupe maison du jour · 5,90 €\nSalade du marché · 7,50 €\n\nPlats\nTartiflette maison · 14,90 €\nEscalope de veau à la viennoise · 21,50 €\n\nDesserts\nStrudel aux pommes et glace vanille · 6,90 €", F: "1 rue du Village · 74000 Annecy\n+33 4 50 00 00 00 · www.restaurant-exemple.fr", A: "Tous les jours 11 h–22 h", W: "www.restaurant-exemple.fr", img: true, logo: true },
+    aufkleber: { H: "Fait main", S: "en France", O: "", B: "", F: "www.atelier-exemple.fr", A: "", W: "www.atelier-exemple.fr", logo: true },
+    rollups: { H: "Votre partenaire impression & design", S: "Personnel. Local. Rapide.", O: "", B: "• Conseil personnalisé\n• Création sur mesure\n• Livraison partout en France", F: "+33 6 12 34 56 78\nwww.entreprise-exemple.fr", A: "", W: "www.entreprise-exemple.fr", img: true, logo: true },
+  };
   // Grundgrößen (pt) bei Referenzmaß (kürzere Seite bzw. Paneelbreite in mm)
   var SIZE = { visitenkarten: [55, 13, 7.5, 7, 6.6], flyer: [148, 40, 15, 10.5, 9.5], plakate: [420, 118, 40, 26, 22], folder: [99, 26, 11, 8.6, 8], aufkleber: [50, 15, 8, 7, 6.5], rollups: [850, 150, 64, 54, 46] };
   var STYLES = {

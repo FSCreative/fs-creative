@@ -673,7 +673,7 @@
     var s = baseScale(), col = inkFor();
     if (kind === "c") { var q = { text: "DEIN TEXT IM BOGEN", r: r1(Math.min(D.mm.w, D.mm.h) * 0.45), up: true, font: "Montserrat", size: r1(11 * Math.max(0.6, s)), color: col, bold: true, italic: false, ls: 80 }; loadFont(q.font, true, false).then(function () { addObj(curveObj(q)); }); return; }
     var P = { h: ["Überschrift", 15, true, "Montserrat"], s: ["Untertitel", 9, false, "Inter"], b: ["Hier steht dein Text. Doppelt antippen zum Bearbeiten.", 7, false, "Inter"] }[kind] || ["Text", 9, false, "Inter"];
-    var o = textObj({ text: P[0], left: 0, top: 0, width: D.trim.w * (kind === "b" ? 0.7 : 0.8), font: P[3], fontSize: ptToU(P[1] * Math.max(0.6, s)), bold: P[2], color: inkFor(), align: "left" });
+    var o = textObj({ text: window.PS_LANG === "fr" && window.PS_I18N ? window.PS_I18N.t(P[0]) : P[0], left: 0, top: 0, width: D.trim.w * (kind === "b" ? 0.7 : 0.8), font: P[3], fontSize: ptToU(P[1] * Math.max(0.6, s)), bold: P[2], color: inkFor(), align: "left" });
     loadFont(P[3], P[2], false).then(function () { addObj(o); });
   }
   function addShape(k) {
