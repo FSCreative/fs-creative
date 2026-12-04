@@ -67,7 +67,21 @@ function cost(key, q, c, sides) {
 
 // Gehäusefarbe → Werte (Name, Hex, Lieferanten-Schreibweise)
 const colorOf = slug => COLORS[slug] ? { slug, name: COLORS[slug][0], hex: COLORS[slug][1], supplier: COLORS[slug][2] } : null;
-const imgUrl = (key, f) => "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + "&v=1";
+// Produktfotos (in Blender in echten Maßen gerendert, Simon 04.12.2026): print/eigen/<key>-<farbe|multi>.jpg (+ -600.jpg klein), 3D-Modell print/eigen/<key>.glb
+// Draufsicht je Farbe exakt wie die frühere Zeichnung ausgerichtet (Länge = 82 % der Bildbreite, mittig, Kappe rechts) → mockOf passt weiter für die Logo-Vorschau
+const fs = require("fs"), path = require("path");
+const EIG = path.join(__dirname, "print", "eigen"), FILE = new Map();
+function eigFile(name) {
+  if (!/^[a-z0-9-]{1,80}\.(jpg|glb)$/.test(name)) return null;
+  if (FILE.has(name)) return FILE.get(name);
+  let b = null; try { b = fs.readFileSync(path.join(EIG, name)); } catch (e) { b = null; }
+  if (FILE.size > 200) FILE.clear(); FILE.set(name, b); return b;
+}
+const hasPhoto = (key, f) => !!eigFile(key + "-" + (f || "multi") + ".jpg");
+// Foto (JPEG) der Farbe f bzw. „multi“, w ≤ 600 → kleine Fassung
+function photo(key, f, w) { return (w && w <= 600 && eigFile(key + "-" + f + "-600.jpg")) || eigFile(key + "-" + f + ".jpg"); }
+const glb = key => eigFile(key + ".glb");
+const imgUrl = (key, f) => hasPhoto(key, f || "multi") ? "/print/eigen/" + key + ".jpg?f=" + encodeURIComponent(f || "multi") + "&v=2" : "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + "&v=1";
 
 // Internes Produkt-Objekt (gleiche Felder wie parseProduct in print-shop.js) – ohne Lieferantennamen und Einkaufspreise
 function product(key, group) {
@@ -81,12 +95,12 @@ function product(key, group) {
   ];
   const specs = [["Maße (B × H × T)", M.dims.join(" × ") + " mm", "dims"], ["Druckfläche", mmTxt(M.area) + " je Seite", "area"]].concat(M.feats.map(f => [f[0], f[1], "feat"]))
     .concat([["Logodruck", "1- bis 4-farbig in Sonderfarben (Pantone)", "print"], ["Mindestmenge", de(M.qty[0]) + " Stück, dann in " + M.qty[2] + "er-Schritten", "qty"], ["Lieferzeit", "voraussichtlich ca. " + M.days + " Werktage ab Bestellung", "lead"]]);
-  const about = M.about + "\n- Maße " + M.dims.join(" × ") + " mm (B × H × T)\n- Druckfläche " + mmTxt(M.area) + " je Seite – Vorderseite oder Vorder- und Rückseite\n- Logodruck 1- bis 4-farbig in Sonderfarben (Pantone)\n- " + M.colors.length + " Gehäusefarben\n- ab " + de(M.qty[0]) + " Stück, in " + M.qty[2] + "er-Schritten bis " + de(M.qty[1]) + " Stück\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung";
+  const about = M.about + "\n- Maße " + M.dims.join(" × ") + " mm (B × H × T)\n- Druckfläche " + mmTxt(M.area) + " je Seite – Vorderseite oder Vorder- und Rückseite\n- Logodruck 1- bis 4-farbig in Sonderfarben (Pantone)\n- " + M.colors.length + " Gehäusefarben\n- ab " + de(M.qty[0]) + " Stück, in " + M.qty[2] + "er-Schritten bis " + de(M.qty[1]) + " Stück\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung\n\nDie Abbildungen und die 3D-Ansicht dienen nur zur Visualisierung – Form, Details und Farben können vom Original abweichen.";
   return { key, title: M.title, icon: "🔥", desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days,
     bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: [],
     dims: null, dimsArea: false, sizeLabel: M.dims.join(" × ") + " mm", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
     defaults: { color: M.def, druck: "vorne", farben: "1" }, white: null, cat: { main: group, sub: "" },
-    img: imgUrl(key, "multi"), images: [imgUrl(key, M.def), imgUrl(key, "multi")], about, summary: M.desc, mock: mockOf(key) };
+    img: imgUrl(key, "multi"), images: [imgUrl(key, M.def), imgUrl(key, "multi")], about, summary: M.desc, mock: mockOf(key), glb: glb(key) ? "/print/eigen/" + key + ".glb?v=1" : null };
 }
 
 // ── Produktbilder (eigene Zeichnung, keine Fotos des Lieferanten): Feuerzeug liegend, Gehäuse in der gewählten Farbe, Druckfläche gestrichelt ──
@@ -96,7 +110,7 @@ const mix = (h, t, a) => { const x = hexRgb(h), y = hexRgb(t); return "#" + x.ma
 const lum = h => { const c = hexRgb(h); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; };
 // Lage eines Feuerzeugs: Länge (H) waagrecht, Breite (B) senkrecht; Körper links, Metallkappe rechts
 function geo(key, len) {
-  const M = MODELS[key], L = M.dims[1], D = M.dims[0], s = len / L, hood = (M.brand === "bic" ? 0.2 : 0.22) * L;
+  const M = MODELS[key], L = M.dims[1], D = M.dims[0], s = len / L, hood = (M.brand === "bic" ? 0.2 : key === "feuerzeug-cricket-mini" ? 0.16 : 0.15) * L;   // Kappenhöhe wie im Blender-Modell (Cricket-Kappe ca. 11–12 mm)
   return { M, s, L, D, hood, body: L - hood };
 }
 function lighter(key, hex, cx, cy, len, uid, area) {
@@ -171,4 +185,4 @@ function orderText(o, logoUrl) {
     (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr]).join("\n");
 }
 
-module.exports = { SUPPLIER, MODELS, KEYS, COLORS, PURCHASE, SETUP, isOwn, cost, product, svg, png, mockOf, orderInfo, orderText, colorOf, imgUrl };
+module.exports = { SUPPLIER, MODELS, KEYS, COLORS, PURCHASE, SETUP, isOwn, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };

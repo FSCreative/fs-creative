@@ -1033,7 +1033,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",
-      own: p.own || undefined, mock: p.own ? p.mock : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -5653,6 +5653,7 @@ module.exports = function (D) {
   const xmlEsc = v => String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c]);
   // Produktbild als absolute Adresse über unseren Bild-Proxy (JPEG, 1200 px) – nur gültige Contentful-Pfade, kein SVG, kein Lieferanten-Name im Dateinamen
   function feedImg(u) {
+    if (/^\/print\/eigen\/[a-z0-9-]+\.jpg\?/.test(String(u || ""))) return SITE + u;   // eigene Produktfotos (Blender-Renders der Werbefeuerzeuge)
     const m = String(u || "").match(/^https:\/\/images\.ctfassets\.net\/([^?#]+)/); if (!m || /\.svg$/i.test(m[1])) return "";
     const pth = PRINT_BILD.PREFIX + m[1]; if (SUPPLIER_RX.test(pth) || !PRINT_BILD.upstreamUrl(pth, "")) return "";
     const bump = FEED_IMG_BUMP.find(x => pth.indexOf(x[0]) > -1);
@@ -5685,7 +5686,7 @@ module.exports = function (D) {
       const seg = String(it.label || "").split(" · ").map(v => v.trim()).filter(Boolean);
       const fmt = kind === "textile" || kind === "promo" ? "" : fmtNice(a.fmt || seg.find(v => /^((DIN\s)?[A-C]\d{1,2}|DL)\b|\d+(,\d+)?\s*[x×]\s*\d+/i.test(v)) || "");
       const verb = kind === "textile" || kind === "promo" ? (/\bmit Logo\b/i.test(title) ? "bedrucken" : "mit Logo bedrucken") : "drucken";
-      const t = clip(title + (fmt && title.indexOf(fmt) < 0 ? " " + fmt : "") + " " + verb + " – " + n.toLocaleString("de-AT") + " Stück", 150);
+      const t = clip(title + (fmt && title.indexOf(fmt) < 0 ? " " + fmt : "") + " " + verb + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
       // Beschreibung: Produkttext (Aufzählungen als Sätze, keine offene Überschrift am Ende), Standard-Ausführung, Ablauf – ohne Preis-/Versandwerbung (Google-Richtlinie)
       const lines = scrubText(noHtml(x.about || x.desc || it.desc || "")).split(/\n+/).map(l => l.replace(/^[-*•–\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
       const about = lines.map(l => /[.!?:]$/.test(l) ? l : l + ".").join(" ").replace(/(^|[.!?]\s+)[^.!?]*:$/, "$1").trim(), logo = kind === "textile" || kind === "promo";
@@ -5712,7 +5713,7 @@ module.exports = function (D) {
       for (const f of it.formats || []) {
         const row = f.rows.filter(r => r && r.gross > 0 && r.copies > 0).sort((a, b) => a.copies - b.copies)[0]; if (!row) continue;
         const ff = fmtNice(f.label), lb = fmtSwap(it.label, f.label, f.from);
-        const ft = clip(title + " " + ff + " " + verb + " – " + row.copies.toLocaleString("de-AT") + " Stück", 150);
+        const ft = clip(title + " " + ff + " " + verb + " – " + String(Math.round(row.copies)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);
         const fd = clip(desc.replace("Ausführung: " + scrubText(it.label || ""), "Ausführung: " + scrubText(lb)), 4900);
         const link = prodLink(it.key, true, "format=" + encodeURIComponent(f.v) + (row.copies !== it.start ? "&menge=" + row.copies : ""));
         const fx = itemXml(fid(it.key + "-" + f.v.replace(/[^a-z0-9]+/gi, "-")), ft, fd, link, row.gross, row.copies); if (!SUPPLIER_RX.test(fx)) items.push(fx);
@@ -6200,7 +6201,7 @@ module.exports = function (D) {
   // Version aus dem Inhalt der Shop-Dateien: beim Umschalten eines Deploys kann eine Anfrage noch beim alten Server landen – der liefert dann seine
   // (alte) Datei nur unter seiner eigenen Version aus, für fremde Versionen ohne Zwischenspeichern (siehe unten), sonst bliebe alter Code stundenlang im Cache
   const ASSET_BUF = {};   // Shop-Dateien einmal je Start lesen (ändern sich nur mit Deploy)
-  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print.html"].forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
+  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print/model-viewer.min.js", "print.html"].forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
     catch (e) { return String(process.env.RAILWAY_GIT_COMMIT_SHA || Date.now()).replace(/[^\w.-]/g, "").slice(0, 12); } })();
   // Aktionsbanner in der Kopfzeile: aktiver Gutschein mit banner:true bzw. WILLKOMMEN10 (endet automatisch mit Ablauf/Deaktivierung im Cockpit)
   function promoOf() { const t = today(), ok = x => x && x.active !== false && (!x.until || t <= x.until) && !(x.maxUses && (x.used || 0) >= x.maxUses) && +x.pct > 0, L = Object.values(VOUCHERS || {});
@@ -6269,11 +6270,14 @@ module.exports = function (D) {
     await settings().catch(() => null);
     const open = live(), view = viewOnly(), admin = !!(D.adminAuthed && D.adminAuthed(req));
     // Produktbilder der eigenen Produkte (print-own.js, gezeichnet – keine Lieferantenfotos): /print/eigen/<key>.png|svg?f=<farbe>|multi
-    { const em = p.match(/^\/print\/eigen\/([a-z0-9-]{1,60})\.(png|svg)$/); if (em && (req.method === "GET" || req.method === "HEAD")) {
+    // .jpg = Foto aus Blender (fehlt es, die Zeichnung als PNG), .glb = 3D-Modell für die 3D-Ansicht (Simon 04.12.2026)
+    { const em = p.match(/^\/print\/eigen\/([a-z0-9-]{1,60})\.(png|svg|jpg|glb)$/); if (em && (req.method === "GET" || req.method === "HEAD")) {
       const k = em[1], f0 = String(u.searchParams.get("f") || "multi"), M = OWN.MODELS[k]; if (!M) return D.send(res, 404, "Not found");
       const f = f0 === "multi" || M.colors.indexOf(f0) > -1 ? f0 : M.def, wq = parseInt(u.searchParams.get("w"), 10), w = [400, 800, 1200].find(x => x >= (wq > 0 ? wq : 1200)) || 1200;
-      const body = em[2] === "svg" ? OWN.svg(k, f) : OWN.png(k, f, w); if (!body) return D.send(res, 404, "Not found");
-      return D.send(res, 200, req.method === "HEAD" ? "" : body, em[2] === "svg" ? "image/svg+xml" : "image/png", { "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" }); } }
+      const CT = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", glb: "model/gltf-binary" };
+      const body = em[2] === "svg" ? OWN.svg(k, f) : em[2] === "glb" ? OWN.glb(k) : em[2] === "jpg" ? (OWN.photo(k, f, wq > 0 ? wq : 1200) || OWN.png(k, f, w)) : OWN.png(k, f, w); if (!body) return D.send(res, 404, "Not found");
+      const ct = em[2] === "jpg" && body[0] === 0x89 ? "image/png" : CT[em[2]];
+      return D.send(res, 200, req.method === "HEAD" ? "" : body, ct, { "Cache-Control": u.searchParams.get("v") ? "public, max-age=604800" : "public, max-age=86400", "X-Content-Type-Options": "nosniff" }); } }
     // früheres Print.com-Feuerzeug (/print/feuerzeug) → eigenes Cricket-Feuerzeug
     if ((p === "/print/feuerzeug" || p === "/print/feuerzeug/") && (req.method === "GET" || req.method === "HEAD")) return D.send(res, 301, "", "text/plain", { Location: "/print/feuerzeug-cricket" + (u.search || ""), "Cache-Control": "public, max-age=86400" });
     const gated = !(p.indexOf("/print-files/") === 0 || p === "/print/mollie-webhook" || p.indexOf("/print/printcom-webhook/") === 0);
@@ -6316,7 +6320,7 @@ module.exports = function (D) {
         buf = await pcVariant(buf, fm, o);
         return D.send(res, 200, req.method === "HEAD" ? "" : buf, "application/pdf", { "Content-Length": String(buf.length), "Content-Disposition": 'inline; filename="' + o.nr + '.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
       }
-      if (p === "/print/app.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/print.css") {
+      if (p === "/print/app.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/model-viewer.min.js" || p === "/print/print.css") {   // model-viewer.min.js = Google model-viewer 4.3.1 (Apache-2.0) für die 3D-Ansicht der Feuerzeuge
         let js = ""; try { js = ASSET_BUF[p] || (ASSET_BUF[p] = fs.readFileSync(path.join(__dirname, "print", p.slice(7)))); } catch (e) { return D.send(res, 404, "Not found"); }
         const vq = u && u.searchParams ? u.searchParams.get("v") : "";
         /* Speed 13.11.2026: mit aktueller Versionsnummer (= Prüfsumme der Dateien) darf Cloudflare/der Browser die Datei 1 Jahr behalten – jeder Deploy hat einen neuen Link */

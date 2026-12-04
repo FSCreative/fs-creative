@@ -2641,3 +2641,20 @@ html.light .ps-kft{color:#c2410c}
 @media (max-width:760px){.ps-stu-view .ps-stu-bgt{display:none}}
 .ps-stu-view.v3 .ps-stu-edg,.ps-stu-view.v3 .ps-stu-bgt{display:none}
 @media (max-width:900px){.ps-stu-body{grid-template-rows:auto auto}.ps-stu-mid{min-height:auto}}
+
+/* 3D-Ansicht eigener Produkte (Werbefeuerzeuge, Simon 04.12.2026) */
+.ps-gal.own .main{background:#f3f3f5}.ps-gal.own .main img{object-fit:contain}
+.ps-3dbtn{position:absolute;left:8px;bottom:8px;z-index:2;border:0;border-radius:999px;background:rgba(17,17,17,.78);color:#fff;font-weight:700;font-size:13px;line-height:1;padding:10px 14px;cursor:pointer;backdrop-filter:blur(6px)}
+.ps-3dbtn:hover{background:#111}
+.ps-3dlogo{margin:10px 0 2px}
+.ps-3dpop{padding:44px 16px}
+.ps-3dwrap{width:min(920px,100%);display:flex;flex-direction:column;align-items:center;gap:12px}
+.ps-3dbox{width:100%;height:min(66vh,620px);background:#f3f3f5;border-radius:16px;overflow:hidden;position:relative;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.ps-3dbox model-viewer{width:100%;height:100%;background:#f3f3f5;--poster-color:#f3f3f5}
+.ps-3dload{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;margin:0;padding:20px;color:#555;font-weight:600;text-align:center}
+.ps-3dcols{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+.ps-3dcols button{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.5);padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.ps-3dcols button[aria-pressed=true]{outline:3px solid #fff;outline-offset:2px}
+.ps-3dcap{margin:0;max-width:680px;color:rgba(255,255,255,.78);font-size:13px;text-align:center}
+@media(max-width:640px){.ps-3dpop{padding:56px 8px 16px}.ps-3dbox{height:58vh}}
+.ps-visnote{position:absolute;left:8px;top:8px;z-index:2;font-size:11px;font-weight:600;line-height:1;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.82);color:#444;pointer-events:none}

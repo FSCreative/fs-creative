@@ -2069,7 +2069,45 @@
   function galleryHtml(p) {
     var im = galImgs(p); if (!im.length) return "";
     var i = Math.min(S.gal, im.length - 1);
-    return '<div class="ps-gal"><div class="main"><img src="' + esc(im[i]) + '" alt="' + esc(p.title) + '" data-galzoom="1"><button type="button" class="ps-gal-z" data-galzoom="1" aria-label="Bild vergrößern" title="Vergrößern">⤢</button>' + (im.length > 1 ? '<span class="ps-gal-n">' + (i + 1) + " / " + im.length + "</span>" : "") + "</div>" + (im.length > 1 ? '<div class="th">' + im.map(function (u, k) { return '<button type="button" data-gal="' + k + '" aria-label="Bild ' + (k + 1) + '" aria-pressed="' + (k === i) + '"><img src="' + esc(u.replace(/w=\d+/, "w=160")) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") + "</div>";
+    return '<div class="ps-gal' + (p.own ? " own" : "") + '"><div class="main"><img src="' + esc(im[i]) + '" alt="' + esc(p.title) + '" data-galzoom="1"><button type="button" class="ps-gal-z" data-galzoom="1" aria-label="Bild vergrößern" title="Vergrößern">⤢</button>' + (p.glb ? '<button type="button" class="ps-3dbtn" data-own3d="1" aria-label="In 3D ansehen und drehen">↻ 3D ansehen</button>' : "") + (p.own ? '<span class="ps-visnote">Abbildung dient nur zur Visualisierung</span>' : "") + (im.length > 1 ? '<span class="ps-gal-n">' + (i + 1) + " / " + im.length + "</span>" : "") + "</div>" + (im.length > 1 ? '<div class="th">' + im.map(function (u, k) { return '<button type="button" data-gal="' + k + '" aria-label="Bild ' + (k + 1) + '" aria-pressed="' + (k === i) + '"><img src="' + esc(u.replace(/w=\d+/, "w=160")) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") + "</div>";
+  }
+  /* 3D-Ansicht der eigenen Werbefeuerzeuge (Simon 04.12.2026): Blender-Modell in echten Maßen (GLB) mit Google model-viewer (erst bei Bedarf geladen),
+     Gehäusefarbe zum Ansehen umschaltbar, im Logo-Schritt mit dem eigenen Logo vorne/hinten auf der echten Druckfläche (Materialien Logo_vorne/Logo_hinten) */
+  var mvLoad = null;
+  function needMV() {
+    if (!window.customElements) return Promise.resolve(false); if (customElements.get("model-viewer")) return Promise.resolve(true);
+    if (!mvLoad) mvLoad = new Promise(function (res) { var s = document.createElement("script"); s.type = "module"; s.src = "/print/model-viewer.min.js?v=" + (window.PRINT_V || "1"); s.onload = function () { customElements.whenDefined("model-viewer").then(function () { res(true); }); }; s.onerror = function () { mvLoad = null; res(false); }; document.head.appendChild(s); });
+    return mvLoad;
+  }
+  // Logo mittig in die Druckfläche (Seitenverhältnis aw:ah) setzen → PNG mit Transparenz für die Logo-Fläche des Modells
+  function logoTex(src, aw, ah) { return new Promise(function (res) { var im = new Image(); if (!/^data:/.test(src)) im.crossOrigin = "anonymous";
+    im.onload = function () { try { var W = 1024, H = Math.max(16, Math.round(W * ah / aw)), cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d"), f = Math.min(W * 0.96 / im.naturalWidth, H * 0.96 / im.naturalHeight), w = im.naturalWidth * f, h = im.naturalHeight * f; x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); res(cv.toDataURL("image/png")); } catch (e) { res(null); } };
+    im.onerror = function () { res(null); }; im.src = src; }); }
+  function own3dPop() {
+    var p = S.prod; if (!p || !p.glb) return; var back = document.activeElement;
+    var cp = (p.props || []).filter(function (x) { return x.slug === "color"; })[0], cols = cp ? cp.options : [], cur = (S.sel && S.sel.color) || (p.defaults && p.defaults.color) || (cols[0] && cols[0].slug);
+    var L = isLogo() && S.pmkL ? S.pmkL.filter(function (x) { return x && x.src; }) : [];
+    var m = document.createElement("div"); m.className = "ps-lb ps-3dpop"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", p.title + " – 3D-Ansicht");
+    m.innerHTML = '<div class="ps-3dwrap"><div class="ps-3dbox"><p class="ps-3dload"><span class="ps-spin"></span> 3D-Ansicht wird geladen …</p></div>' +
+      (cols.length > 1 ? '<div class="ps-3dcols" role="group" aria-label="Gehäusefarbe ansehen">' + cols.map(function (o) { return '<button type="button" data-c3d="' + esc(o.slug) + '" aria-pressed="' + (o.slug === cur) + '" aria-label="' + esc(o.name) + '" title="' + esc(o.name) + '" style="background:' + esc(o.color || "#ccc") + '"></button>'; }).join("") + "</div>" : "") +
+      '<p class="ps-3dcap">' + (L.length ? "Dein Logo " + (L.length > 1 ? "vorne und hinten" : "auf der Druckfläche") + " · " : "") + "Ziehen zum Drehen, zoomen mit Mausrad oder zwei Fingern · echte Maße " + esc(p.sizeLabel || "") + "<br><b>Dient nur zur Visualisierung</b> – Form, Details und Farben können vom Original abweichen.</p></div>" +
+      '<button type="button" class="ps-lb-x" aria-label="Schließen">×</button>';
+    var mv = null, matBy = function (n) { return mv && mv.model ? mv.model.materials.filter(function (x) { return x.name === n; })[0] : null; };
+    var paint = function (slug) { var o = cols.filter(function (c) { return c.slug === slug; })[0], mt = matBy("Gehaeuse"); if (o && mt && o.color) mt.pbrMetallicRoughness.setBaseColorFactor(o.color); };
+    var close = function () { m.remove(); document.removeEventListener("keydown", key); document.documentElement.classList.remove("ps-noscroll"); if (back && back.focus) back.focus(); };
+    var key = function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    m.addEventListener("click", function (e) { var c = e.target.closest("[data-c3d]"); if (c) { cur = c.getAttribute("data-c3d"); [].forEach.call(m.querySelectorAll("[data-c3d]"), function (b) { b.setAttribute("aria-pressed", String(b === c)); }); paint(cur); return; }
+      if (e.target === m || e.target.closest(".ps-lb-x")) close(); });
+    document.addEventListener("keydown", key); document.documentElement.classList.add("ps-noscroll"); document.body.appendChild(m); var x0 = m.querySelector(".ps-lb-x"); if (x0) x0.focus();
+    needMV().then(function (ok) { var box = m.querySelector(".ps-3dbox"); if (!box || !m.parentNode) return;
+      if (!ok) { box.innerHTML = '<p class="ps-3dload">Die 3D-Ansicht wird von diesem Browser leider nicht unterstützt.</p>'; return; }
+      box.innerHTML = '<model-viewer src="' + esc(p.glb) + '" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="2500" rotation-per-second="16deg" shadow-intensity="1" shadow-softness="0.9" exposure="1.05" environment-image="neutral" camera-orbit="-28deg 74deg auto" interaction-prompt="none" alt="' + esc(p.title) + ' in 3D"></model-viewer>';
+      mv = box.querySelector("model-viewer");
+      mv.addEventListener("load", function () { paint(cur);
+        L.forEach(function (l) { var mt = matBy(l.slug === "area2" || l.slug === "positions_back" ? "Logo_hinten" : "Logo_vorne"), a = l.area || [50, 20]; if (!mt) return;
+          logoTex(l.src, a[0], a[1]).then(function (u) { return u ? mv.createTexture(u) : null; }).then(function (t) { if (t) mt.pbrMetallicRoughness.baseColorTexture.setTexture(t); }).catch(function () {}); }); }, { once: true });
+      mv.addEventListener("error", function () { box.innerHTML = '<p class="ps-3dload">Das 3D-Modell konnte nicht geladen werden.</p>'; }, { once: true });
+    });
   }
   // Großansicht der Produktbilder: Klick aufs Bild, Pfeile/Wischen zum Blättern, Esc oder Klick daneben schließt
   // own = { title, ims, alts } für andere Bilderreihen (Druckprojekte aus der Region, Wunsch Simon 06.11.2026)
@@ -3237,7 +3275,7 @@
     if (isLogo()) jobs = logoPositions().filter(function (x) { return S.logos[x.slug] && !S.logos[x.slug].blocked; }).map(function (x) { return pmkSrc(S.logos[x.slug], true).then(function (a) { return a && { slug: x.slug, title: x.title, area: x.area, src: a[0] }; }); });
     else if (S.file) { var sz = S.file.size || sizeOf(); jobs = sz ? [pmkSrc(S.file, false).then(function (a) { var i = pmkSides() && a && a[S.pmkSide || 0] ? S.pmkSide || 0 : 0; return a && { slug: "area", title: "Dein Druck", area: [sz.w, sz.h], src: a[i], pages: i ? [a[i], a[0]] : a, all: a, full: true }; })] : []; }
     if (!jobs || !jobs.length) { box.hidden = true; return; }
-    Promise.all(jobs).then(function (L) { L = L.filter(Boolean); var b2 = document.getElementById("psPmk"); if (!b2 || (S.file ? S.file.fileId : "") !== fid) return;
+    Promise.all(jobs).then(function (L) { L = L.filter(Boolean); var b2 = document.getElementById("psPmk"); if (!b2 || (S.file ? S.file.fileId : "") !== fid) return; S.pmkL = L;   // auch für die 3D-Ansicht (own3dPop)
       if (!L.length) { b2.hidden = true; return; }
       if (!isLogo() && S.file && S.file.kind === "upload" && !S.previews && L[0].pages) S.previews = (L[0].all || L[0].pages).map(function (u) { return thumbOf(u); }).filter(Boolean);   // Warenkorb-Vorschau für hochgeladene Dateien
       b2.querySelector(".ps-pmk-c").innerHTML = onPhoto() ? photoMock(L) : sheetMock(L[0].pages || [L[0].src]); if (onPhoto()) pmkLayout(); else mount3d(b2.querySelector(".ps-pmk-c"), L[0].all || L[0].pages || [L[0].src]); });
@@ -3328,7 +3366,8 @@
       return '<div class="ov' + (x.full ? " full" : "") + '" data-pmkey="' + esc(p.key + ":" + x.slug) + '" data-aw="' + x.area[0] + '" data-ah="' + x.area[1] + '" style="aspect-ratio:' + x.area[0] + " / " + x.area[1] + '" title="' + esc(x.title) + ' – zum Verschieben ziehen"><img src="' + x.src + '" alt="' + esc(x.title) + '" draggable="false"></div>'; }).join("");
     return '<div class="ps-pmk-ph"><div class="st"><img class="bg" src="' + esc(ims[i]) + '" crossorigin="anonymous" alt="' + esc(p.title) + '">' + ov + "</div></div>" +
       (ims.length > 1 ? '<div class="ps-pmk-th">' + ims.slice(0, 6).map(function (u, n) { return '<button type="button" data-pmkimg="' + n + '" aria-pressed="' + (n === i) + '" aria-label="Foto ' + (n + 1) + '"><img src="' + esc(u) + '" alt=""></button>'; }).join("") + "</div>" : "") +
-      '<p class="pd-muted ps-pmk-n">' + (back ? (p.mock ? "Rückseite: dein Logo wird auch auf der Rückseite gedruckt (auf dem Bild nicht sichtbar). " : "Rücken: dein Logo „" + esc(back.title) + "“ wird hinten gedruckt (auf dem Foto nicht sichtbar). ") : "") + "Motiv ziehen, um die Wirkung zu sehen – gedruckt wird " + (isLogo() ? "mittig in der Druckfläche" : "genau wie in deiner Datei") + ".</p>";
+      (p.glb ? '<button type="button" class="ps-btn small ps-3dlogo" data-own3d="1">↻ In 3D drehen – mit deinem Logo' + (back ? " vorne und hinten" : "") + "</button>" : "") +
+      '<p class="pd-muted ps-pmk-n">' + (back ? (p.mock ? "Rückseite: dein Logo wird auch auf der Rückseite gedruckt (" + (p.glb ? "in der 3D-Ansicht zu sehen" : "auf dem Bild nicht sichtbar") + "). " : "Rücken: dein Logo „" + esc(back.title) + "“ wird hinten gedruckt (auf dem Foto nicht sichtbar). ") : "") + "Motiv ziehen, um die Wirkung zu sehen – gedruckt wird " + (isLogo() ? "mittig in der Druckfläche" : "genau wie in deiner Datei") + "." + (p.own ? " Die Abbildung dient nur zur Visualisierung." : "") + "</p>";
   }
   // Produkt im Foto finden: Textil = zusammenhängende Shirtfarbe um die Bildmitte, sonst alles, was sich vom Hintergrund (Ecken) abhebt
   function prodBox(img, tex) {
@@ -3530,6 +3569,7 @@
     if (alt && S.alts && S.alts[+alt.getAttribute("data-alt")]) { var A = S.alts[+alt.getAttribute("data-alt")]; S.sel = Object.assign({}, A.sel); S.copies = A.copies; S.alts = null; S.priceErr = ""; if (S.file && !isLogo()) { S.file = null; S.previews = null; } toast("Übernommen: " + A.label); render(); loadPrice(); return; }
     var dc = e.target.closest("[data-ddcat]");
     if (dc) { var cv = dc.getAttribute("data-ddcat"), ci = cv.indexOf("|"); S.ddCat[cv.slice(0, ci)] = cv.slice(ci + 1); render(); var ds2 = root.querySelector(".ps-ddl.big .ps-dds"); if (ds2) ds2.scrollTop = 0; return; }
+    if (e.target.closest("[data-own3d]")) { own3dPop(); return; }
     if (e.target.closest("[data-galzoom]")) { galPop(S.gal); return; }
     var gp = e.target.closest("[data-galpop]"); if (gp) { galPop(+gp.getAttribute("data-galpop")); return; }
     var opf = e.target.closest("[data-opf]");

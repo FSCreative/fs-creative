@@ -1160,16 +1160,23 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.deepStrictEqual(pj.product.props.map(p => p.slug), ["color", "druck", "farben"]); assert.strictEqual(pj.product.props[0].options.length, 8); assert.strictEqual(pj.product.kind, "promo");
     assert.ok(!SECRET_RX.test(JSON.stringify(pj)), "Produkt ohne Lieferant/Einkauf");
     const cj = await (await fetch(B + "/print/api/product?key=feuerzeug-cricket")).json(); assert.deepStrictEqual(cj.product.qty[0].ranges, [{ min: 500, max: 20000, step: 100 }]); assert.strictEqual(cj.product.props[0].options.length, 11);
-    const im = await fetch(B + pj.product.img); assert.strictEqual(im.status, 200); assert.strictEqual(im.headers.get("content-type"), "image/png");
-    assert.strictEqual(Buffer.from(await im.arrayBuffer()).readUInt32BE(0), 0x89504E47, "PNG");
+    // Produktfotos aus Blender (JPEG je Farbe + Gruppenbild), kleine Fassung, 3D-Modell (GLB) – Zeichnung (PNG/SVG) bleibt als Ersatz
+    assert.ok(/^\/print\/eigen\/feuerzeug-bic-j26\.jpg\?f=multi/.test(pj.product.img), pj.product.img); assert.ok(/\.jpg\?f=rot/.test(pj.product.images[0]), "Foto in der Standardfarbe zuerst");
+    const im = await fetch(B + pj.product.img); assert.strictEqual(im.status, 200); assert.strictEqual(im.headers.get("content-type"), "image/jpeg");
+    const ib = Buffer.from(await im.arrayBuffer()); assert.strictEqual(ib.readUInt16BE(0), 0xFFD8, "JPEG");
+    const is = Buffer.from(await (await fetch(B + "/print/eigen/feuerzeug-cricket.jpg?f=violett&w=400")).arrayBuffer()); assert.ok(is.readUInt16BE(0) === 0xFFD8 && is.length < ib.length, "kleine Fassung");
+    assert.strictEqual(pj.product.glb, "/print/eigen/feuerzeug-bic-j26.glb?v=1"); const gl = await fetch(B + pj.product.glb); assert.strictEqual(gl.headers.get("content-type"), "model/gltf-binary");
+    const gb = Buffer.from(await gl.arrayBuffer()); assert.strictEqual(gb.toString("ascii", 0, 4), "glTF"); assert.ok(/"Logo_vorne"/.test(gb.toString("utf8", 20, 20 + gb.readUInt32LE(12))) && /"Gehaeuse"/.test(gb.toString("utf8", 20, 20 + gb.readUInt32LE(12))), "Materialien für Farbe/Logo");
+    assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-bic-j26.png?f=rot")).headers.get("content-type"), "image/png");
+    const mvj = await fetch(B + "/print/model-viewer.min.js"); assert.strictEqual(mvj.status, 200); assert.ok(/javascript/.test(mvj.headers.get("content-type")));
     assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-cricket.svg?f=violett")).status, 200); assert.strictEqual((await fetch(B + "/print/eigen/nicht-da.png")).status, 404);
     const rd = await fetch(B + "/print/feuerzeug", { redirect: "manual" }); assert.strictEqual(rd.status, 301); assert.strictEqual(rd.headers.get("location"), "/print/feuerzeug-cricket");
     // Produktseite (Suchmaschinen/KI): eigener Text, Mindestmenge, voraussichtliche Lieferzeit, Bild als volle Adresse – nie Lieferant; Sitemap ja, Google-Feed (noch) nicht
     const ph = await (await fetch(B + "/print/feuerzeug-bic-j26")).text();
-    assert.ok(/<h1>BIC J26 Maxi Feuerzeug mit Logo bedrucken</.test(ph) && /Ab 600 Stück, danach in 200er-Schritten/.test(ph) && /Voraussichtlich ca\. 17 Werktage/.test(ph) && /https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.png/.test(ph), "Produktseite " + (ph.match(/<h1>[^<]*/) || [""])[0]);
+    assert.ok(/<h1>BIC J26 Maxi Feuerzeug mit Logo bedrucken</.test(ph) && /Ab 600 Stück, danach in 200er-Schritten/.test(ph) && /Voraussichtlich ca\. 17 Werktage/.test(ph) && /https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.jpg/.test(ph), "Produktseite " + (ph.match(/<h1>[^<]*/) || [""])[0]);
     assert.ok(!/Gaschnitz|001928|Print\.com/i.test(ph.replace(/<script[\s\S]*?<\/script>/g, "")), "Produktseite ohne Lieferant");
     assert.ok(/\/print\/feuerzeug-cricket-mini</.test(await (await fetch(B + "/sitemap.xml")).text()), "Sitemap");
-    const feed = await (await fetch(B + "/print/merchant.xml")).text(); assert.ok(!/feuerzeug/i.test(feed), "nicht im Google-Feed (kein Foto)");
+    const feed = await (await fetch(B + "/print/merchant.xml")).text(); assert.ok(/<g:image_link>https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.jpg\?f=multi/.test(feed), "im Google-Feed mit Foto"); assert.ok(!/Gaschnitz|001928/i.test(feed), "Feed ohne Lieferant");
     // (b) Preise: Kontrollwerte netto je Stück (1-farbig, eine Seite)
     const P = (k, copies, sel) => post("/print/api/price", { product: k, copies, sel: Object.assign({ druck: "vorne", farben: "1" }, sel || {}) });
     const unit = async (k, q, sel) => { const r = await P(k, q, sel); assert.strictEqual(r.status, 200, k + " " + q + ": " + JSON.stringify(r.j)); assert.ok(!SECRET_RX.test(JSON.stringify(r.j)), "Preis ohne Einkauf"); assert.strictEqual(r.j.price.gross, r2t(r.j.price.net * 1.2)); return Math.round(r.j.price.net / q * 100) / 100; };

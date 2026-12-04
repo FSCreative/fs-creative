@@ -180,8 +180,9 @@ const ldOf = html => (html.match(/<script type="application\/ld\+json">([\s\S]*?
         assert.ok(/<g:shipping><g:country>AT<\/g:country><g:service>Standard<\/g:service><g:price>0\.00 EUR<\/g:price><\/g:shipping>/.test(it), "Versand im Preis enthalten");
         assert.ok(/ (drucken|bedrucken) – [\d.  ]+ Stück$/.test(tagOf(it, "title")) && tagOf(it, "title").length <= 150, tagOf(it, "title"));
         assert.ok(tagOf(it, "link").indexOf(SITE + "/print/" + baseOf(it) + (baseOf(it) === id ? "" : "?format=")) === 0 && !/produkt=/.test(tagOf(it, "link")), tagOf(it, "link"));
-        const img = tagOf(it, "image_link"); assert.ok(img.indexOf(SITE + "/print/bild/") === 0 && /\?fm=jpg&w=1200&v=2$/.test(img), img);
-        assert.ok(require(path.join(ROOT, "print-bild.js")).upstreamUrl(img.slice(SITE.length).split("?")[0], "?fm=jpg&w=1200"), "Bild-Proxy nimmt den Pfad an: " + img);
+        const img = tagOf(it, "image_link"), own = /^\/print\/eigen\/feuerzeug-[a-z0-9-]+\.jpg\?f=multi&v=2$/.test(img.slice(SITE.length));   // eigene Produktfotos (Werbefeuerzeuge) direkt
+        assert.ok(own || (img.indexOf(SITE + "/print/bild/") === 0 && /\?fm=jpg&w=1200&v=2$/.test(img)), img);
+        if (!own) assert.ok(require(path.join(ROOT, "print-bild.js")).upstreamUrl(img.slice(SITE.length).split("?")[0], "?fm=jpg&w=1200"), "Bild-Proxy nimmt den Pfad an: " + img);
         assert.ok(tagOf(it, "description").length > 40 && tagOf(it, "description").length <= 5000);
       }
       const fl = items.find(i => tagOf(i, "id") === "flyer"); assert.ok(fl, "Flyer im Feed");
