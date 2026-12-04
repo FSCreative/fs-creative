@@ -1179,7 +1179,10 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const is = Buffer.from(await (await fetch(B + "/print/eigen/feuerzeug-cricket.jpg?f=violett&w=400")).arrayBuffer()); assert.ok(is.readUInt16BE(0) === 0xFFD8 && is.length < ib.length, "kleine Fassung");
     assert.strictEqual(pj.product.glb, "/print/eigen/feuerzeug-bic-j26.glb?v=1"); const gl = await fetch(B + pj.product.glb); assert.strictEqual(gl.headers.get("content-type"), "model/gltf-binary");
     const gb = Buffer.from(await gl.arrayBuffer()); assert.strictEqual(gb.toString("ascii", 0, 4), "glTF"); assert.ok(/"Logo_vorne"/.test(gb.toString("utf8", 20, 20 + gb.readUInt32LE(12))) && /"Gehaeuse"/.test(gb.toString("utf8", 20, 20 + gb.readUInt32LE(12))), "Materialien für Farbe/Logo");
-    assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-bic-j26.png?f=rot")).headers.get("content-type"), "image/png");
+    const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } catch (e) { return false; } })();   // am Mac fehlt die Linux-Bibliothek – PNG nur prüfen, wo sie läuft
+    if (RESVG) { assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-bic-j26.png?f=rot")).headers.get("content-type"), "image/png"); assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-bic-j26.png?f=mass")).headers.get("content-type"), "image/png"); }
+    const ms = await (await fetch(B + "/print/eigen/feuerzeug-bic-j26.svg?f=mass")).text(); assert.ok(/82 mm/.test(ms) && /25 mm/.test(ms) && /15 mm/.test(ms) && /Bankomatkarte/.test(ms), "Maßzeichnung mit Länge, Breite, Tiefe und Vergleich");
+    assert.ok(pj.product.images.some(u => /f=mass/.test(u)), "Maßzeichnung in der Galerie"); assert.ok(/Größenvergleich: BIC J26 Maxi 82 × 25 × 15 mm, BIC J23 Slim 76 × 22 × 11 mm/.test(pj.product.about), "Größenvergleich im Text");
     const mvj = await fetch(B + "/print/model-viewer.min.js"); assert.strictEqual(mvj.status, 200); assert.ok(/javascript/.test(mvj.headers.get("content-type")));
     assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-cricket.svg?f=violett")).status, 200); assert.strictEqual((await fetch(B + "/print/eigen/nicht-da.png")).status, 404);
     const rd = await fetch(B + "/print/feuerzeug", { redirect: "manual" }); assert.strictEqual(rd.status, 301); assert.strictEqual(rd.headers.get("location"), "/print/feuerzeug-cricket");
@@ -1188,7 +1191,12 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.ok(/<h1>BIC J26 Maxi Feuerzeug mit Logo bedrucken</.test(ph) && /Ab 600 Stück, danach in 200er-Schritten/.test(ph) && /Voraussichtlich ca\. 17 Werktage/.test(ph) && /https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.jpg/.test(ph), "Produktseite " + (ph.match(/<h1>[^<]*/) || [""])[0]);
     assert.ok(!/Gaschnitz|001928|Print\.com/i.test(ph.replace(/<script[\s\S]*?<\/script>/g, "")), "Produktseite ohne Lieferant");
     assert.ok(/\/print\/feuerzeug-cricket-mini</.test(await (await fetch(B + "/sitemap.xml")).text()), "Sitemap");
-    const feed = await (await fetch(B + "/print/merchant.xml")).text(); assert.ok(/<g:image_link>https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.jpg\?f=multi/.test(feed), "im Google-Feed mit Foto"); assert.ok(!/Gaschnitz|001928/i.test(feed), "Feed ohne Lieferant");
+    const feed = await (await fetch(B + "/print/merchant.xml")).text(); const fi = (feed.match(/<item>(?:(?!<\/item>).)*<g:id>feuerzeug-bic-j26-rot<\/g:id>(?:(?!<\/item>).)*<\/item>/s) || [""])[0];
+    assert.ok(/<g:image_link>https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.jpg\?f=rot/.test(fi), "Foto in dieser Farbe: " + fi.slice(0, 300)); assert.ok(/<g:additional_image_link>[^<]*f=multi/.test(fi), "Gruppenbild dazu");
+    assert.ok(/<g:brand>BIC<\/g:brand>/.test(fi) && /<g:color>Rot<\/g:color>/.test(fi) && /<g:item_group_id>feuerzeug-bic-j26<\/g:item_group_id>/.test(fi) && /<g:google_product_category>503774</.test(fi), "Marke, Farbe, Gruppe, Kategorie Feuerzeuge");
+    assert.ok(/<g:title>BIC J26 Maxi Feuerzeug 82 × 25 mm mit Logo bedrucken – Rot – /.test(fi), "Größe im Titel"); assert.ok(/f=mass/.test(fi), "Maßzeichnung im Feed");
+    assert.ok(/<g:max_handling_time>17<\/g:max_handling_time>/.test(fi) && /<g:link>[^<]*\?farbe=rot/.test(fi), "Bearbeitungszeit + Link mit Farbe"); assert.ok(!/kleinen Stückzahlen/.test(fi));
+    assert.strictEqual((feed.match(/<g:item_group_id>feuerzeug-bic-j26</g) || []).length, 8, "je Gehäusefarbe ein Eintrag"); assert.ok(/<g:brand>Cricket<\/g:brand>/.test(feed)); assert.ok(!/Gaschnitz|001928/i.test(feed), "Feed ohne Lieferant");
     // (b) Preise: Kontrollwerte netto je Stück (1-farbig, eine Seite)
     const P = (k, copies, sel) => post("/print/api/price", { product: k, copies, sel: Object.assign({ druck: "vorne", farben: "1" }, sel || {}) });
     const unit = async (k, q, sel) => { const r = await P(k, q, sel); assert.strictEqual(r.status, 200, k + " " + q + ": " + JSON.stringify(r.j)); assert.ok(!SECRET_RX.test(JSON.stringify(r.j)), "Preis ohne Einkauf"); assert.strictEqual(r.j.price.gross, r2t(r.j.price.net * 1.2)); return Math.round(r.j.price.net / q * 100) / 100; };

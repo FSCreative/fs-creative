@@ -4241,7 +4241,7 @@ module.exports = function (D) {
         if (!base) { if (tf && oldBy[key]) { items.push(oldBy[key]); kept++; } continue; }   // nur bei Störung – ausgeblendete Produkte fallen sofort weg
         const okQ = n => p.kind === "textile" ? n >= (((p.methods || [])[0] || {}).min || 1) : p.qty && p.qty.length ? p.qty.some(r => qtyIn(r, n)) : (p.tiers || []).indexOf(n) > -1;
         const big = p.kind === "banner" || /^(outdoor-advertising|indoor-interior|displays-pos-material|outdoor-furniture)$/.test((p.cat && p.cat.main) || p.group || "") || /roll|bauzaun|banner/i.test(p.key);
-        let qs = (big ? PUB_Q.banner : PUB_Q[p.kind] || PUB_Q.flat).filter(okQ).slice(0, 4); if (!qs.length) qs = [base.copies];
+        let qs = p.own ? (p.tiers || []).filter(okQ).slice(0, 4) : (big ? PUB_Q.banner : PUB_Q[p.kind] || PUB_Q.flat).filter(okQ).slice(0, 4); if (!qs.length) qs = [base.copies];   // eigene Feuerzeuge: alle Mengenstufen (Staffelpreis für Google & SEO)
         const rows = []; let label = "", attrs = null, startN = null, temp = false;   // temp: Print.com gedrosselt/gestört – dann gilt der letzte Stand dieses Produkts
         // Startauflage des Konfigurators und je Menge, ob der Link (/print?produkt=…[&menge=…]) genau diese Ausführung zeigt – für den Google-Shopping-Feed (Preis UND Menge
         // auf der Zielseite gleich). print/app.js übernimmt die Startausführung nur, wenn ihre Auflage eine der Stufen ist (Textil: immer), ?menge= nur für Stufen (nie Textil).
@@ -5005,6 +5005,12 @@ module.exports = function (D) {
     const ld = Object.assign({ "@context": "https://schema.org" }, it ? offersLd(it) : { "@type": "Product", name: x.title, description: desc || x.title, url, image: absImg(x.img) || undefined, brand: { "@type": "Brand", name: "FS Creative" } });
     const rv = (await ratings())[key]; if (rv && rv.n >= RATING_MIN) ld.aggregateRating = { "@type": "AggregateRating", ratingValue: rv.avg.toFixed(1), bestRating: "5", worstRating: "1", ratingCount: rv.n };
     if (!ld.image && x.img) ld.image = absImg(x.img);
+    // eigene Werbefeuerzeuge: echte Marke (BIC/Cricket) und alle Fotos (Gruppenbild + je Gehäusefarbe) für Google-Bilder und KI-Suchen
+    if (OWN.isOwn(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brand === "bic" ? "BIC" : "Cricket" };
+      ld.image = ["multi", "mass"].concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)); ld.color = OM.colors.map(c => OWN.COLORS[c][0]).join(", ");
+      ld.additionalProperty = [["Maße (B × H × T)", OM.dims.join(" × ") + " mm"], ["Druckfläche", OM.area.join(" × ") + " mm je Seite"], ["Mindestmenge", OM.qty[0] + " Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]].map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
+      const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 3), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
+      (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
     if (typeof ld.image === "string") ld.image = absImg(ld.image);
     if (desc && it) ld.description = cutWords(desc, 300) + (it.label && desc.indexOf("Standard-Ausführung:") < 0 ? " Standard-Ausführung: " + scrubText(it.label) + "." : "");   // KI und Suchmaschinen: Text + Ausführung statt nur Optionsliste
     if (typeof ld.image === "string" && /[?&]w=\d+/.test(ld.image)) ld.image = [ld.image.replace(/([?&])w=\d+/, "$1w=1200"), ld.image];   // Google/KI: großes Bild bevorzugt
@@ -5659,7 +5665,7 @@ module.exports = function (D) {
   // mit aktuellem Preis und Bild (über unseren Bild-Proxy). Texte immer durch scrubText; Einträge mit Lieferanten-Namen (auch in Bild-Dateinamen) fallen weg.
   // Zwischengespeichert: neu nur bei neuem Preis-/Katalog-/Einstellungsstand, höchstens stündlich (viele Abrufe möglich).
   const SUPPLIER_RX = /(?<![a-z])print[\s._-]{0,2}com(?![a-z])|drukwerkdeal|printdeal/i;
-  const GPC_RULES = [[/visitenkarte|business.?card/i, 957], [/einladung|invitation/i, 1371], [/postkarte|postcard/i, 3871], [/kuvert|briefumschl|envelope/i, 958], [/briefpapier|letterhead/i, 3457],
+  const GPC_RULES = [[/feuerzeug|lighter/i, 503774], [/visitenkarte|business.?card/i, 957], [/einladung|invitation/i, 1371], [/postkarte|postcard/i, 3871], [/kuvert|briefumschl|envelope/i, 958], [/briefpapier|letterhead/i, 3457],
     [/haftnotiz|sticky/i, 2689], [/kalender|calendar|diar(y|ies)|planer/i, 927], [/notizbl|notizbuch|notepad|notebook|schreibbl|blocknote/i, 961], [/präsentationsmappe|presentation.?folder/i, 5863],
     [/grußkarte|klappkarte|weihnachtskarte|greeting|\bkarten?\b|\bcards?\b/i, 95], [/plakat|poster/i, 500044], [/flyer|folder|faltbl|leaflet|broschüre|brochure|prospekt|magazin|katalog/i, 5884],
     [/roll.?up|roller.?banner|display|messe|theke|aufsteller|kundenstopper/i, 5865], [/fahne|flagge|\bflags?\b/i, 701], [/banner|bauzaun|schild|\bsigns?\b|plane|mesh|hohlkammer|forex|dibond/i, 976],
@@ -5717,12 +5723,24 @@ module.exports = function (D) {
       const ms = x.methods || [], mT = ms.find(m => m.key === "transfer"), mS = ms.find(m => /^screen/.test(m.key || ""));
       const hl = (kind === "textile" ? [mT ? "Logo per Transferdruck schon ab " + (mT.min || 1) + " Stück" + (mS ? ", ab " + mS.min + " Stück auch Siebdruck" : "") : mS ? "Siebdruck ab " + mS.min + " Stück" : "Mit eigenem Logo bedruckt", "Größen in einer Bestellung frei kombinierbar"] : kind === "promo" ? ["Mit eigenem Logo bedruckt, schon ab kleinen Stückzahlen"] : [])
         .concat(["Versand innerhalb Österreichs inklusive", "Automatischer Datencheck vor dem Druck"]);
+      // eigene Werbefeuerzeuge (Simon 04.12.2026): echte Marke (BIC/Cricket), sachliche Highlights, Bearbeitungszeit laut Lieferzeit (Konto-Versand 6–11 WT passt hier nicht)
+      const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, brand = OM ? (OM.brand === "bic" ? "BIC" : "Cricket") : "FS Creative";
+      if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
+      const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
-      const itemXml = (id, title, dsc, link, gross, cnt) => "<item>" + tag("id", id) + grp + tag("title", title) + tag("description", dsc) + tag("link", link) +
-        tag("image_link", imgs[0]) + imgs.slice(1, 6).map(u => tag("additional_image_link", u)).join("") + tag("availability", "in_stock") + tag("condition", "new") + tag("price", gross.toFixed(2) + " EUR") +
+      const itemXml = (id, title, dsc, link, gross, cnt, ex) => "<item>" + tag("id", id) + ((ex && ex.grp) || grp) + tag("title", title) + tag("description", dsc) + tag("link", link) +
+        tag("image_link", ((ex && ex.imgs) || imgs)[0]) + ((ex && ex.imgs) || imgs).slice(1, 6).map(u => tag("additional_image_link", u)).join("") + tag("availability", "in_stock") + tag("condition", "new") + tag("price", gross.toFixed(2) + " EUR") +
         (cnt > 1 ? tag("unit_pricing_measure", cnt + " ct") + tag("unit_pricing_base_measure", "1 ct") : "") + hl.map(h => tag("product_highlight", h)).join("") + tag("custom_label_0", lbl) +
-        tag("brand", "FS Creative") + tag("identifier_exists", "no") + tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel +
+        tag("brand", brand) + tag("identifier_exists", "no") + tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel + ((ex && ex.color) ? tag("color", ex.color) : "") + handling +
         "<g:shipping><g:country>AT</g:country><g:service>Standard</g:service><g:price>0.00 EUR</g:price></g:shipping></item>\n";
+      if (OM) {   // je Gehäusefarbe ein Eintrag (Farbfilter und passendes Foto bei Google), Link wählt Farbe und Menge vor (?farbe=…&menge=…); Preis ist für alle Farben gleich
+        const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key));
+        [OM.def].concat(OM.colors.filter(c => c !== OM.def)).forEach(c => { const cn = OWN.COLORS[c][0], im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "mass"), SITE + OWN.imgUrl(it.key, "multi")];   // Maßzeichnung gleich als 2. Bild
+          const ct = clip(title.replace(/ Feuerzeug\b/, " Feuerzeug " + OM.dims[1] + " × " + OM.dims[0] + " mm") + " " + verb + " – " + cn + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);
+          const cd = clip(desc.replace(/Ausführung: [^.]*\./, "Ausführung: Gehäuse " + cn + seg.slice(1).map(v => " · " + scrubText(v)).join("") + "."), 4900);
+          const cx = itemXml(fid(it.key + "-" + c), ct, cd, prodLink(it.key, true, "farbe=" + c + fm), pk.row.gross, n, { grp: g0, imgs: im, color: cn }); if (!SUPPLIER_RX.test(cx)) items.push(cx); });
+        continue;
+      }
       const xml = itemXml(fid(it.key), t, desc, pk.link, pk.row.gross, n);
       if (SUPPLIER_RX.test(xml)) { skipped.push(it.key + " (Lieferanten-Name)"); continue; }
       items.push(xml);
@@ -6290,7 +6308,7 @@ module.exports = function (D) {
     // .jpg = Foto aus Blender (fehlt es, die Zeichnung als PNG), .glb = 3D-Modell für die 3D-Ansicht (Simon 04.12.2026)
     { const em = p.match(/^\/print\/eigen\/([a-z0-9-]{1,60})\.(png|svg|jpg|glb)$/); if (em && (req.method === "GET" || req.method === "HEAD")) {
       const k = em[1], f0 = String(u.searchParams.get("f") || "multi"), M = OWN.MODELS[k]; if (!M) return D.send(res, 404, "Not found");
-      const f = f0 === "multi" || M.colors.indexOf(f0) > -1 ? f0 : M.def, wq = parseInt(u.searchParams.get("w"), 10), w = [400, 800, 1200].find(x => x >= (wq > 0 ? wq : 1200)) || 1200;
+      const f = f0 === "multi" || f0 === "mass" || M.colors.indexOf(f0) > -1 ? f0 : M.def, wq = parseInt(u.searchParams.get("w"), 10), w = [400, 800, 1200].find(x => x >= (wq > 0 ? wq : 1200)) || 1200;
       const CT = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", glb: "model/gltf-binary" };
       const body = em[2] === "svg" ? OWN.svg(k, f) : em[2] === "glb" ? OWN.glb(k) : em[2] === "jpg" ? (OWN.photo(k, f, wq > 0 ? wq : 1200) || OWN.png(k, f, w)) : OWN.png(k, f, w); if (!body) return D.send(res, 404, "Not found");
       const ct = em[2] === "jpg" && body[0] === 0x89 ? "image/png" : CT[em[2]];

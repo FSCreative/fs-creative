@@ -95,12 +95,14 @@ function product(key, group) {
   ];
   const specs = [["Maße (B × H × T)", M.dims.join(" × ") + " mm", "dims"], ["Druckfläche", mmTxt(M.area) + " je Seite", "area"]].concat(M.feats.map(f => [f[0], f[1], "feat"]))
     .concat([["Logodruck", "1- bis 4-farbig in Sonderfarben (Pantone)", "print"], ["Mindestmenge", de(M.qty[0]) + " Stück, dann in " + M.qty[2] + "er-Schritten", "qty"], ["Lieferzeit", "voraussichtlich ca. " + M.days + " Werktage ab Bestellung", "lead"]]);
-  const about = M.about + "\n- Maße " + M.dims.join(" × ") + " mm (B × H × T)\n- Druckfläche " + mmTxt(M.area) + " je Seite – Vorderseite oder Vorder- und Rückseite\n- Logodruck 1- bis 4-farbig in Sonderfarben (Pantone)\n- " + M.colors.length + " Gehäusefarben\n- ab " + de(M.qty[0]) + " Stück, in " + M.qty[2] + "er-Schritten bis " + de(M.qty[1]) + " Stück\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung\n\nDie Abbildungen und die 3D-Ansicht dienen nur zur Visualisierung – Form, Details und Farben können vom Original abweichen.";
+  const sib = KEYS.filter(k => k !== key && MODELS[k].brand === M.brand).map(k => MODELS[k])[0];
+  const cmp = sib ? "\n- Größenvergleich: " + M.short + " " + M.dims[1] + " × " + M.dims[0] + " × " + M.dims[2] + " mm, " + sib.short + " " + sib.dims[1] + " × " + sib.dims[0] + " × " + sib.dims[2] + " mm (Länge × Breite × Tiefe) – " + (M.dims[1] > sib.dims[1] ? "das größere Modell" : "das kleinere Modell") : "";
+  const about = M.about + "\n- Größe " + M.dims[1] + " × " + M.dims[0] + " × " + M.dims[2] + " mm (Länge × Breite × Tiefe) – " + (M.dims[1] >= 80 ? "fast so lang" : M.dims[1] >= 70 ? "etwas kürzer, als" : "rund zwei Drittel so lang, wie") + (M.dims[1] >= 80 ? ", wie" : "") + " eine Bankomatkarte breit ist (85,6 mm)" + cmp + "\n- Maße " + M.dims.join(" × ") + " mm (B × H × T)\n- Druckfläche " + mmTxt(M.area) + " je Seite – Vorderseite oder Vorder- und Rückseite\n- Logodruck 1- bis 4-farbig in Sonderfarben (Pantone)\n- " + M.colors.length + " Gehäusefarben\n- ab " + de(M.qty[0]) + " Stück, in " + M.qty[2] + "er-Schritten bis " + de(M.qty[1]) + " Stück\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung\n\nDie Abbildungen und die 3D-Ansicht dienen nur zur Visualisierung – Form, Details und Farben können vom Original abweichen.";
   return { key, title: M.title, icon: "🔥", desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days,
     bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: [],
     dims: null, dimsArea: false, sizeLabel: M.dims.join(" × ") + " mm", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
     defaults: { color: M.def, druck: "vorne", farben: "1" }, white: null, cat: { main: group, sub: "" },
-    img: imgUrl(key, "multi"), images: [imgUrl(key, M.def), imgUrl(key, "multi")], about, summary: M.desc, mock: mockOf(key), glb: glb(key) ? "/print/eigen/" + key + ".glb?v=1" : null };
+    img: imgUrl(key, "multi"), images: [imgUrl(key, M.def), imgUrl(key, "multi"), imgUrl(key, "mass")], about, summary: M.desc, mock: mockOf(key), glb: glb(key) ? "/print/eigen/" + key + ".glb?v=1" : null };
 }
 
 // ── Produktbilder (eigene Zeichnung, keine Fotos des Lieferanten): Feuerzeug liegend, Gehäuse in der gewählten Farbe, Druckfläche gestrichelt ──
@@ -142,7 +144,7 @@ function mockOf(key) {
   return { cx: Math.round(cx / VW * 1e4) / 1e4, cy: 0.5, w: Math.round(g.M.area[0] * s / VW * 1e4) / 1e4, aw: g.M.area[0], ah: g.M.area[1] };
 }
 function svg(key, f) {
-  const M = MODELS[key]; if (!M) return null;
+  const M = MODELS[key]; if (!M) return null; if (f === "mass") return massSvg(key);
   let inner = "";
   if (f === "multi") {   // Übersicht: vier Gehäusefarben, leicht versetzt
     const pick = [M.def].concat(M.colors.filter(c => c !== M.def && ["weiss", "schwarz", "grau"].indexOf(c) < 0)).slice(0, 3).concat(["schwarz"]);
@@ -153,13 +155,49 @@ function svg(key, f) {
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + VW + " " + VH + '" width="' + VW + '" height="' + VH + '"><rect width="' + VW + '" height="' + VH + '" fill="#f3f3f5"/>' + inner + "</svg>";
 }
+// Maßzeichnung (Simon 04.12.2026: Fotos von J26/J23 bzw. Cricket/Mini wirken gleich groß): alle Modelle im selben Maßstab (6 px je mm), Länge, Breite, Tiefe,
+// Druckfläche und eine Bankomatkarte (85,6 × 54 mm) zum Vergleich – Bild /print/eigen/<key>.png?f=mass
+const MK = 6, numDe = v => String(v).replace(".", ",");
+function dimLine(x1, y1, x2, y2, label, vert) {
+  const t = 9, c = "#4a4f57"; let o = '<g stroke="' + c + '" stroke-width="2.5"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"/>';
+  o += vert ? '<line x1="' + (x1 - t) + '" y1="' + y1 + '" x2="' + (x1 + t) + '" y2="' + y1 + '"/><line x1="' + (x2 - t) + '" y1="' + y2 + '" x2="' + (x2 + t) + '" y2="' + y2 + '"/>'
+    : '<line x1="' + x1 + '" y1="' + (y1 - t) + '" x2="' + x1 + '" y2="' + (y1 + t) + '"/><line x1="' + x2 + '" y1="' + (y2 - t) + '" x2="' + x2 + '" y2="' + (y2 + t) + '"/>';
+  o += "</g>";
+  return o + (vert ? '<text x="' + (x1 - 20) + '" y="' + ((y1 + y2) / 2) + '" transform="rotate(-90 ' + (x1 - 20) + " " + ((y1 + y2) / 2) + ')" text-anchor="middle" font-size="28" font-weight="700" fill="#1c1d21">' + label + "</text>"
+    : '<text x="' + ((x1 + x2) / 2) + '" y="' + (y1 + 38) + '" text-anchor="middle" font-size="30" font-weight="700" fill="#1c1d21">' + label + "</text>");
+}
+function massSvg(key) {
+  const M = MODELS[key]; if (!M) return null;
+  const B = M.dims[0], L = M.dims[1], T = M.dims[2], hex = COLORS[M.def][1], len = L * MK, x0 = 110, cy = 330, h = B * MK, y0 = cy - h / 2;
+  let o = '<rect width="' + VW + '" height="' + VH + '" fill="#f3f3f5"/>';
+  o += '<text x="60" y="84" font-size="46" font-weight="700" fill="#1c1d21">' + M.short + ' – Größe</text>';
+  o += '<text x="60" y="128" font-size="26" fill="#555a62">' + L + " × " + B + " × " + T + " mm (Länge × Breite × Tiefe) · Druckfläche " + mmTxt(M.area) + " je Seite</text>";
+  o += '<text x="' + (x0 + len / 2) + '" y="' + (y0 - 22) + '" text-anchor="middle" font-size="22" fill="#6b7078">gestrichelt: Druckfläche ' + mmTxt(M.area) + "</text>";
+  o += lighter(key, hex, x0 + len / 2, cy, len, "m", true);
+  o += dimLine(x0, y0 + h + 46, x0 + len, y0 + h + 46, L + " mm");
+  o += dimLine(x0 - 26, y0, x0 - 26, y0 + h, B + " mm", true);
+  // Seitenansicht: Tiefe
+  const sy = y0 + h + 128, sw = T * MK;
+  o += '<rect x="' + x0 + '" y="' + sy + '" width="' + sw + '" height="' + h + '" rx="' + (sw * 0.3) + '" fill="' + hex + '" stroke="#8d949c" stroke-width="2"/>';
+  o += dimLine(x0, sy + h + 22, x0 + sw, sy + h + 22, T + " mm");
+  o += '<text x="' + (x0 + sw + 28) + '" y="' + (sy + h / 2 + 9) + '" font-size="24" fill="#555a62">Seitenansicht (Tiefe)</text>';
+  // Bankomatkarte im selben Maßstab
+  const cw = 85.6 * MK, ch = 54 * MK, cx0 = VW - 50 - cw, cy0 = 210;
+  o += '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + cw + '" height="' + ch + '" rx="' + (3.2 * MK) + '" fill="#ffffff" stroke="#b6bac1" stroke-width="3" stroke-dasharray="16 10"/>';
+  o += '<rect x="' + (cx0 + 9 * MK) + '" y="' + (cy0 + 20 * MK) + '" width="' + (11 * MK) + '" height="' + (8.5 * MK) + '" rx="10" fill="#e3e5e9" stroke="#c3c7cd" stroke-width="2"/>';
+  o += '<text x="' + (cx0 + cw / 2) + '" y="' + (cy0 + ch - 70) + '" text-anchor="middle" font-size="30" font-weight="700" fill="#8a8f97">Bankomatkarte</text>';
+  o += '<text x="' + (cx0 + cw / 2) + '" y="' + (cy0 + ch - 32) + '" text-anchor="middle" font-size="26" fill="#9a9fa7">' + numDe(85.6) + " × 54 mm</text>";
+  o += '<text x="' + (cx0 + cw / 2) + '" y="' + (cy0 + ch + 44) + '" text-anchor="middle" font-size="24" fill="#555a62">zum Größenvergleich – alles im selben Maßstab</text>';
+  o += '<text x="' + (VW - 50) + '" y="' + (VH - 28) + '" text-anchor="end" font-size="20" fill="#8a8f97">Zeichnung zur Visualisierung – Maße laut Hersteller</text>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + VW + " " + VH + '" width="' + VW + '" height="' + VH + '" font-family="Carlito, Calibri, Arial, sans-serif">' + o + "</svg>";
+}
 let Resvg;   // erst beim ersten Bild laden (Serverstart nicht verlangsamen)
 const PNG = new Map();
 function png(key, f, w) {
   const k = key + "|" + f + "|" + w; if (PNG.has(k)) return PNG.get(k);
   if (Resvg === undefined) { try { Resvg = require("@resvg/resvg-js").Resvg; } catch (e) { Resvg = null; } }
   const s = svg(key, f); if (!s || !Resvg) return null;
-  const buf = Buffer.from(new Resvg(s, { fitTo: { mode: "width", value: w }, font: { loadSystemFonts: false } }).render().asPng());
+  const buf = Buffer.from(new Resvg(s, { fitTo: { mode: "width", value: w }, font: f === "mass" ? { loadSystemFonts: false, fontFiles: ["Regular", "Bold"].map(x => path.join(__dirname, "print-fonts", "Carlito-" + x + ".ttf")), defaultFontFamily: "Carlito" } : { loadSystemFonts: false } }).render().asPng());
   if (PNG.size > 200) PNG.clear(); PNG.set(k, buf); return buf;
 }
 
