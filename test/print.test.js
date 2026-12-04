@@ -148,6 +148,18 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const r2 = await post("/print/api/price", Object.assign({ country: "AT", zip: "6780" }, BC, { copies: 100 })); assert.strictEqual(r2.j.price.net, 7.4); assert.strictEqual(r2.j.price.rate, 20);
     M.price.salesPrice = 20; M.price.shipping = 5;
   });
+  await t("Regional gesperrt (Rubbellos 04.12.2026): kein Versand nach AT, aber nach NL → klare Meldung, danach ohne neue Print.com-Anfrage", async () => {
+    const one = (u, d) => [{ carrier: "DHG", method: "DHG_EUROPLUS", deliveryDate: d, pickupDate: d, urgency: u, price: { base: 6.95, cost: 6.95, urgency: 0 }, reliability: 1, submission: "x", transitDuration: 2, allowedDeliveryPromises: [0] }];
+    try {
+      M.possOf = (u, b) => b.address.country === "AT" ? [] : one(u, "2027-01-11"); await admin("/admin/api/print/pricecache", {});
+      const a = await post("/print/api/price", Object.assign({ country: "AT" }, BC)); assert.strictEqual(a.status, 400); assert.match(a.j.error, /nicht nach Österreich lieferbar/);
+      assert.ok(M.log.some(l => l.path === "/pc/shipping/shipping-possibilities" && l.body.address.country === "NL"), "Gegenprobe Niederlande");
+      const n0 = M.log.length, b = await post("/print/api/price", Object.assign({ country: "AT" }, BC, { copies: 1000 })); assert.match(b.j.error, /nicht nach Österreich lieferbar/);
+      assert.ok(!M.log.slice(n0).some(l => /^\/pc\//.test(l.path)), "zweite Anfrage aus dem Zwischenspeicher");
+      M.possOf = () => []; await admin("/admin/api/print/pricecache", {});   // überall leer = Störung → bisherige Meldung
+      const c = await post("/print/api/price", Object.assign({ country: "AT" }, BC)); assert.match(c.j.error, /Versand in dieses Land/);
+    } finally { delete M.possOf; await admin("/admin/api/print/pricecache", {}); }
+  });
   await t("Print.com-Rabatt steigt (10 → 12 %): Kundenpreis bleibt, nur die Marge steigt; Aktionsrabatte bleiben unberührt", async () => {
     try {
       M.price.normalPrice = 20 / 0.9; M.price.disc = 10; await admin("/admin/api/print/pricecache", {});

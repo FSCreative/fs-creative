@@ -1065,7 +1065,7 @@
           var pr0 = S.prod.props.filter(function (x) { return x.slug === u.slug; })[0], o0 = pr0 && pr0.options.filter(function (x) { return x.slug === u.val; })[0];
           S.sel = u.sel; toast("„" + (o0 ? o0.name : u.val) + "“ ist in dieser Kombination nicht lieferbar – deine vorige Auswahl ist wiederhergestellt.", true); render(); loadPrice(); wishAlts(u, o0 ? o0.name : u.val); return;
         }
-        else { S.price = null; S.priceErr = j.error || "Preis nicht verfügbar"; findAlts(); }
+        else { S.price = null; S.priceErr = j.error || "Preis nicht verfügbar"; if (/nach Österreich lieferbar/i.test(S.priceErr)) { altSeq++; S.alts = []; } else findAlts(); }   // regional gesperrt: keine Alternativen suchen (gilt für alle Ausführungen)
         if (j.ok) { S.undo = null; S.autoFix = null; S.good = { key: S.prod.key, sel: JSON.parse(JSON.stringify(S.sel)) }; }
         if (j.ok) { S.alts = null; altSeq++; dlPaint(); dlKick(); urRefresh(); tierKick(); vinylKick(); }
         var pe = S.step === 2 && root.querySelector("[data-pmtile]"); if (pe) { var nt = pmTile(); if (pe.getAttribute("data-sig") !== nt) { var tmp = document.createElement("div"); tmp.innerHTML = nt; var ne = tmp.firstChild; ne.setAttribute("data-sig", nt); pe.replaceWith(ne); fillRows(); } }   // Verfahren + Preise zur aktuellen Auswahl
@@ -1097,6 +1097,7 @@
   function altsHtml() {
     if (!S.priceErr || S.priceBusy) return "";
     if (S.alts === "busy") return '<p class="note"><span class="ps-spin"></span> Wir suchen passende Alternativen …</p>';
+    if (/nach Österreich lieferbar/i.test(S.priceErr)) return '<p class="note">Eine andere Ausführung hilft hier leider nicht. <a class="ps-link" href="#" data-chat-open>Frag uns im Chat</a> – wir suchen gern ein ähnliches Produkt.</p>';
     if (!S.alts || !S.alts.length) return '<p class="note">Bitte eine andere Option wählen – oder <a class="ps-link" href="#" data-chat-open>frag uns im Chat</a>, wir finden eine Lösung.</p>';
     var co = S.ctype === "company";
     return '<div class="ps-alts"><p class="ps-alts-h">Das geht – ähnliche Ausführungen:</p>' + S.alts.map(function (a, i) { return '<button type="button" class="ps-alt" data-alt="' + i + '"><span>' + esc(a.label) + "</span><b>" + eur(co ? a.price.net : a.price.gross) + "</b><small>Übernehmen →</small></button>"; }).join("") + "</div>";
