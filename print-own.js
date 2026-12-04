@@ -117,7 +117,7 @@ function geo(key, len) {
 }
 function lighter(key, hex, cx, cy, len, uid, area) {
   const g = geo(key, len), s = g.s, W = g.L * s, H = g.D * s, x0 = cx - W / 2, y0 = cy - H / 2, bw = g.body * s, hw = g.hood * s, bic = g.M.brand === "bic";
-  const r = bic ? H * 0.42 : H * 0.16, light = lum(hex) > 0.8, dark = lum(hex) < 0.25;
+  const r = bic ? H * 0.22 : H * 0.16, light = lum(hex) > 0.8, dark = lum(hex) < 0.25;
   const top = mix(hex, "#ffffff", light ? 0.0 : 0.28), bot = mix(hex, "#000000", light ? 0.1 : 0.22), edge = light ? "#c9ccd1" : mix(hex, "#000000", 0.35);
   const body = "M" + (x0 + r) + " " + y0 + " H" + (x0 + bw + 4) + " V" + (y0 + H) + " H" + (x0 + r) + " A" + r + " " + r + " 0 0 1 " + x0 + " " + (y0 + H - r) + " V" + (y0 + r) + " A" + r + " " + r + " 0 0 1 " + (x0 + r) + " " + y0 + " Z";
   const hx = x0 + bw, hy = y0 + H * 0.03, hh = H * 0.94, wheelW = hw * 0.34, wheelH = H * 0.42;
@@ -178,9 +178,11 @@ function massSvg(key) {
   o += dimLine(x0 - 26, y0, x0 - 26, y0 + h, B + " mm", true);
   // Seitenansicht: Tiefe
   const sy = y0 + h + 128, sw = T * MK;
-  o += '<rect x="' + x0 + '" y="' + sy + '" width="' + sw + '" height="' + h + '" rx="' + (sw * 0.3) + '" fill="' + hex + '" stroke="#8d949c" stroke-width="2"/>';
+  // Ansicht von unten (Breite × Tiefe): BIC oval, Cricket flach mit gerundeten Ecken
+  o += M.brand === "bic" ? '<ellipse cx="' + (x0 + sw / 2) + '" cy="' + (sy + h / 2) + '" rx="' + (sw / 2) + '" ry="' + (h / 2) + '" fill="' + hex + '" stroke="#8d949c" stroke-width="2"/>'
+    : '<rect x="' + x0 + '" y="' + sy + '" width="' + sw + '" height="' + h + '" rx="' + (sw * 0.3) + '" fill="' + hex + '" stroke="#8d949c" stroke-width="2"/>';
   o += dimLine(x0, sy + h + 22, x0 + sw, sy + h + 22, T + " mm");
-  o += '<text x="' + (x0 + sw + 28) + '" y="' + (sy + h / 2 + 9) + '" font-size="24" fill="#555a62">Seitenansicht (Tiefe)</text>';
+  o += '<text x="' + (x0 + sw + 28) + '" y="' + (sy + h / 2 + 9) + '" font-size="24" fill="#555a62">Ansicht von unten (Breite × Tiefe)</text>';
   // Bankomatkarte im selben Maßstab
   const cw = 85.6 * MK, ch = 54 * MK, cx0 = VW - 50 - cw, cy0 = 210;
   o += '<rect x="' + cx0 + '" y="' + cy0 + '" width="' + cw + '" height="' + ch + '" rx="' + (3.2 * MK) + '" fill="#ffffff" stroke="#b6bac1" stroke-width="3" stroke-dasharray="16 10"/>';
