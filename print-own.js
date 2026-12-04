@@ -81,7 +81,7 @@ const hasPhoto = (key, f) => !!eigFile(key + "-" + (f || "multi") + ".jpg");
 // Foto (JPEG) der Farbe f bzw. „multi“, w ≤ 600 → kleine Fassung
 function photo(key, f, w) { return (w && w <= 600 && eigFile(key + "-" + f + "-600.jpg")) || eigFile(key + "-" + f + ".jpg"); }
 const glb = key => eigFile(key + ".glb");
-const imgUrl = (key, f) => hasPhoto(key, f || "multi") ? "/print/eigen/" + key + ".jpg?f=" + encodeURIComponent(f || "multi") + "&v=2" : "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + "&v=1";
+const imgUrl = (key, f) => hasPhoto(key, f || "multi") ? "/print/eigen/" + key + ".jpg?f=" + encodeURIComponent(f || "multi") + "&v=2" : "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + (f === "mass" ? "&v=2" : "&v=1");   // mass v=2: BIC-Form korrigiert (alte Fassung war bis 7 Tage zwischengespeichert)
 
 // Internes Produkt-Objekt (gleiche Felder wie parseProduct in print-shop.js) – ohne Lieferantennamen und Einkaufspreise
 function product(key, group) {
