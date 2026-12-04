@@ -2101,7 +2101,7 @@
     document.addEventListener("keydown", key); document.documentElement.classList.add("ps-noscroll"); document.body.appendChild(m); var x0 = m.querySelector(".ps-lb-x"); if (x0) x0.focus();
     needMV().then(function (ok) { var box = m.querySelector(".ps-3dbox"); if (!box || !m.parentNode) return;
       if (!ok) { box.innerHTML = '<p class="ps-3dload">Die 3D-Ansicht wird von diesem Browser leider nicht unterstützt.</p>'; return; }
-      box.innerHTML = '<model-viewer src="' + esc(p.glb) + '" camera-controls touch-action="pan-y" auto-rotate auto-rotate-delay="2500" rotation-per-second="16deg" shadow-intensity="1" shadow-softness="0.9" exposure="1.05" environment-image="neutral" camera-orbit="-28deg 74deg auto" interaction-prompt="none" alt="' + esc(p.title) + ' in 3D"></model-viewer>';
+      box.innerHTML = '<model-viewer src="' + esc(p.glb) + '" camera-controls touch-action="pan-y" shadow-intensity="1" shadow-softness="0.9" exposure="1.05" environment-image="neutral" camera-orbit="0deg 84deg auto" interaction-prompt="none" alt="' + esc(p.title) + ' in 3D"></model-viewer>';
       mv = box.querySelector("model-viewer");
       mv.addEventListener("load", function () { paint(cur);
         L.forEach(function (l) { var mt = matBy(l.slug === "area2" || l.slug === "positions_back" ? "Logo_hinten" : "Logo_vorne"), a = l.area || [50, 20]; if (!mt) return;
