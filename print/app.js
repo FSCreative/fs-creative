@@ -52,7 +52,7 @@
   // Produktbilder (CMS von Print.com auf images.ctfassets.net) über unseren Server laden: /print/bild/… – keine direkte Verbindung zu Contentful
   var CTF = "https://images.ctfassets.net/";
   var viaUs = function (v) { if (typeof v === "string") return v.indexOf(CTF) === 0 ? "/print/bild/" + v.slice(CTF.length) : v; if (v && typeof v === "object") Object.keys(v).forEach(function (k) { v[k] = viaUs(v[k]); }); return v; };
-  var imgOk = function (u) { return /^(https:\/\/images\.ctfassets\.net\/|\/print\/bild\/)/.test(String(u || "")); };
+  var imgOk = function (u) { return /^(https:\/\/images\.ctfassets\.net\/|\/print\/bild\/|\/print\/eigen\/)/.test(String(u || "")); };   // /print/eigen/ = gezeichnete Bilder der eigenen Produkte (Werbefeuerzeuge)
   // Warenkorb erst hier laden: cartLoad braucht viaUs – vorher lief es ins Leere und jede neu geladene Seite (z. B. Klick ins Menü) hatte einen leeren Warenkorb (Simon 09.11.2026)
   S.cart = cartLoad(); setTimeout(cartKeep, 2500);
   function api(path, body, method, tries) {
@@ -1182,6 +1182,7 @@
     var t = new Date(); t.setDate(t.getDate() + 1); return (!add ? "heute" : dl.toDateString() === t.toDateString() ? "morgen" : dl.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })) + ", 14:00 Uhr"; }
   function dueHtml() { var p = S.price; if (!p || !p.deliveryDate) return ""; var d = new Date(p.deliveryDate + "T12:00:00"); if (isNaN(d)) return "";
     var day = d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" }), v = vienna(), work = ["Sat", "Sun"].indexOf(v.wd) < 0, left = (14 * 60) - (v.h * 60 + v.m);
+    if (S.prod && S.prod.own) return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>bei Bestellung heute – die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt. Die Zustellung kann sich durch den Paketdienst verschieben.</small></p>";
     // ruhig statt Countdown (06.11.2026): Liefertag groß, Bestellschluss nur als kleine Zeile
     // Bestellschluss wie bei Print.com (Wunsch Simon 07.11.2026): Der Liefertag gilt bei Upload und Bestellung bis 14:00 am nächsten Produktionstag –
     // heute vor 14 Uhr (Mo–Fr), sonst am nächsten Werktag (Fr nach 14 Uhr und am Wochenende: Montag)
@@ -1909,7 +1910,8 @@
     var sel = ddHtml("copies", "Anzahl", qi, S.copies);
     var own = "";
     if (p.qty && p.qty.length) { var r = [].concat.apply([], p.qty.map(function (x) { return x.ranges; })), mn = Math.min.apply(null, r.map(function (g) { return g.min; })), mx = Math.max.apply(null, r.map(function (g) { return g.max; }));
-      own = '<label class="ps-own"><span>oder eigene Menge</span><input id="psQty" class="ps-sel" type="number" inputmode="numeric" min="' + mn + '" max="' + mx + '" value="' + (inT ? "" : S.copies) + '" placeholder="' + mn + "–" + mx.toLocaleString(LOC) + " " + U() + '"></label>'; }
+      var st1 = p.own && r.length === 1 && r[0].step > 1 ? r[0].step : 0;   // eigene Feuerzeuge: nur in festen Schritten (z. B. 200er)
+      own = '<label class="ps-own"><span>oder eigene Menge' + (st1 ? " (in " + st1 + "er-Schritten)" : "") + '</span><input id="psQty" class="ps-sel" type="number" inputmode="numeric" min="' + mn + '" max="' + mx + '"' + (st1 ? ' step="' + st1 + '"' : "") + ' value="' + (inT ? "" : S.copies) + '" placeholder="' + mn + "–" + mx.toLocaleString(LOC) + " " + U() + '"></label>'; }
     var ur = urTile(p);
     return '<div class="ps-tile' + (bt.indexOf(S.copies) > -1 ? " best" : "") + (S.dd === "copies" ? " open" : "") + '"><span class="ps-tl">' + (U(p) === "m" ? "Länge" : "Anzahl") + (bt.indexOf(S.copies) > -1 ? ' <span class="ps-bb">★ Bestseller</span>' : "") + (U(p) !== "m" && motOk() ? ' <span class="pd-muted">· so viele Stück werden insgesamt gedruckt</span>' : "") + "</span>" + sel + own + meterHint(p) + motNote() + "</div>" + motHtml() + ur   // Motive direkt unter der Auflage, Lieferung/Kalender immer zuletzt (Simon 04.11.2026);
   }
@@ -2061,7 +2063,9 @@
     });
     document.addEventListener("keydown", k0); document.body.appendChild(m); var tf = q("bfText"); if (tf) tf.focus();
   }
-  function galImgs(p) { var im = (p.images || []).filter(imgOk); if (!im.length && imgOk(p.img)) im = [p.img]; return im; }
+  function galImgs(p) { var im = (p.images || []).filter(imgOk); if (!im.length && imgOk(p.img)) im = [p.img];
+    if (p.own && S.prod === p && S.sel && S.sel.color && im.length) im = [im[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(S.sel.color))].concat(im.slice(1));   // eigenes Feuerzeug: Bild in der gewählten Gehäusefarbe
+    return im; }
   function galleryHtml(p) {
     var im = galImgs(p); if (!im.length) return "";
     var i = Math.min(S.gal, im.length - 1);
@@ -2558,7 +2562,7 @@
     var slots = pos.map(function (x) { var l = S.logos[x.slug];
       return '<div class="ps-logo"><div class="ps-logo-h"><b>' + esc(x.title) + '</b><span class="pd-muted">max. ' + x.area[0] + " × " + x.area[1] + " mm</span></div>" +
         (l ? '<div class="ps-file" style="margin-top:8px"><div><b>' + esc(l.name) + '</b><div class="pd-muted">' + (l.blocked ? '<span style="color:var(--ps-bad)">bitte anderes Logo</span>' : "Logo geprüft") + '</div></div><button type="button" class="ps-btn small" data-act="clearlogo:' + esc(x.slug) + '">Anderes Logo</button></div>' + checksHtml(l.checks.filter(function (c) { return c.level !== "ok"; }))
-          : '<label class="ps-drop small" data-logo="' + esc(x.slug) + '"><input type="file" data-logo="' + esc(x.slug) + '" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"><b>Logo auswählen oder hierher ziehen</b><small>PNG mit transparentem Hintergrund (mind. 1000 px) oder Vektor-PDF · max. 500 MB</small><div class="ps-prog" hidden><i></i></div></label>') +
+          : (S.prod.own && x.slug === "area2" && S.logos.area && !S.logos.area.blocked ? '<button type="button" class="ps-btn small" data-act="samelogo:area2" style="margin:8px 0">Gleiches Logo wie Vorderseite</button>' : "") + '<label class="ps-drop small" data-logo="' + esc(x.slug) + '"><input type="file" data-logo="' + esc(x.slug) + '" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"><b>Logo auswählen oder hierher ziehen</b><small>PNG mit transparentem Hintergrund (mind. 1000 px) oder Vektor-PDF · max. 500 MB</small><div class="ps-prog" hidden><i></i></div></label>') +
         '<div class="ps-uperr" data-err="' + esc(x.slug) + '"></div></div>'; }).join("");
     var merged = S.file ? '<div class="ps-file"><div><b>Logo-PDF für den Druck</b><div class="pd-muted">' + (S.file.pages || pos.length) + " Seite(n) – eine je Position · " + (S.file.blocked ? '<span style="color:var(--ps-bad)">bitte korrigieren</span>' : "bereit") + '</div></div><a class="ps-btn small" target="_blank" rel="noopener" href="/print/api/file/' + esc(S.file.fileId) + "?t=" + esc(S.file.token) + '&pdf=1">PDF ansehen</a></div>' + checksHtml(S.file.checks.filter(function (c) { return c.level === "error"; })) : "";
     var tx = kind() === "textile", tdz = tx ? texDesignHtml(pos) : "";
@@ -3318,12 +3322,13 @@
   }
   function photoMock(L) {
     var p = S.prod, ims = galImgs(p), i = Math.min(S.pmkImg || 0, ims.length - 1), hasFront = L.some(function (x) { return x.slug === "positions_front"; }), back = null;
+    if (p.mock) { ims = ims.slice(0, 1); i = 0; }   // eigenes Produkt: nur das Bild mit eingezeichneter Druckfläche
     var ov = L.map(function (x) {
-      if (x.slug === "positions_back" && hasFront) { back = x; return ""; }
+      if ((x.slug === "positions_back" && hasFront) || (p.mock && x.slug === "area2")) { back = x; return ""; }
       return '<div class="ov' + (x.full ? " full" : "") + '" data-pmkey="' + esc(p.key + ":" + x.slug) + '" data-aw="' + x.area[0] + '" data-ah="' + x.area[1] + '" style="aspect-ratio:' + x.area[0] + " / " + x.area[1] + '" title="' + esc(x.title) + ' – zum Verschieben ziehen"><img src="' + x.src + '" alt="' + esc(x.title) + '" draggable="false"></div>'; }).join("");
     return '<div class="ps-pmk-ph"><div class="st"><img class="bg" src="' + esc(ims[i]) + '" crossorigin="anonymous" alt="' + esc(p.title) + '">' + ov + "</div></div>" +
       (ims.length > 1 ? '<div class="ps-pmk-th">' + ims.slice(0, 6).map(function (u, n) { return '<button type="button" data-pmkimg="' + n + '" aria-pressed="' + (n === i) + '" aria-label="Foto ' + (n + 1) + '"><img src="' + esc(u) + '" alt=""></button>'; }).join("") + "</div>" : "") +
-      '<p class="pd-muted ps-pmk-n">' + (back ? "Rücken: dein Logo „" + esc(back.title) + "“ wird hinten gedruckt (auf dem Foto nicht sichtbar). " : "") + "Motiv ziehen, um die Wirkung zu sehen – gedruckt wird " + (isLogo() ? "mittig in der Druckfläche" : "genau wie in deiner Datei") + ".</p>";
+      '<p class="pd-muted ps-pmk-n">' + (back ? (p.mock ? "Rückseite: dein Logo wird auch auf der Rückseite gedruckt (auf dem Bild nicht sichtbar). " : "Rücken: dein Logo „" + esc(back.title) + "“ wird hinten gedruckt (auf dem Foto nicht sichtbar). ") : "") + "Motiv ziehen, um die Wirkung zu sehen – gedruckt wird " + (isLogo() ? "mittig in der Druckfläche" : "genau wie in deiner Datei") + ".</p>";
   }
   // Produkt im Foto finden: Textil = zusammenhängende Shirtfarbe um die Bildmitte, sonst alles, was sich vom Hintergrund (Ecken) abhebt
   function prodBox(img, tex) {
@@ -3356,7 +3361,7 @@
         var rel = tex ? (TEX_REL[sl] || [.5, .42]) : [.5, .5], wf = tex ? bx.w * aw / 500 : pm && pm.w ? bx.w * .9 * aw / pm.w : bx.w * .55;
         if (ov.classList.contains("full") && !(pm && pm.w)) wf = bx.w * .6;
         wf = Math.max(.06, Math.min(bx.w * .95, wf));
-        var at = [bx.l + rel[0] * bx.w, bx.t + rel[1] * bx.h]; ov.setAttribute("data-at", at.join(","));
+        var at = [bx.l + rel[0] * bx.w, bx.t + rel[1] * bx.h], mk = S.prod.mock; if (mk) { wf = mk.w; at = [mk.cx, mk.cy]; } ov.setAttribute("data-at", at.join(","));   // eigenes Produkt (mock): genau auf der eingezeichneten Druckfläche
         ov.style.width = (wf * 100).toFixed(2) + "%"; ov.style.left = ((at[0] + mv[0]) * 100).toFixed(2) + "%"; ov.style.top = ((at[1] + mv[1]) * 100).toFixed(2) + "%"; ov.style.visibility = "visible"; }); };
     if (bg.complete && bg.naturalWidth) go(); else { bg.onload = go; bg.onerror = function () { bg.removeAttribute("crossorigin"); bg.onerror = null; bg.onload = go; bg.src = bg.src + (bg.src.indexOf("?") > -1 ? "&" : "?") + "nc=1"; }; }
   }
@@ -3591,6 +3596,7 @@
     // ohne Datei immer zur Auswahl (Designer oder Upload), nicht wieder direkt in den Upload
     if (k === "next2") { if (S.price && !S.priceBusy) { var n2 = function () { if (!S.file && S.mode === "upload") S.mode = ""; go(3); }; if (!mattPop(n2)) n2(); } else toast(S.priceBusy ? "Einen Moment – der Preis wird noch berechnet" : "Diese Ausführung ist so nicht bestellbar – bitte eine andere Option wählen", true); return; }   // nur mit gültigem, aktuellem Preis weiter
     if (k === "clearlogo") { delete S.logos[v]; S.file = null; render(); return; }
+    if (k === "samelogo") { if (S.logos.area) { S.logos[v] = S.logos.area; S.file = null; render(); mergeLogos(); toast("Gleiches Logo für die Rückseite ✓"); } return; }   // eigene Feuerzeuge: Rückseite = Logo der Vorderseite
     if (k === "texdesign") return openTexDesigner();
     if (k === "texscreen" || k === "textransfer") { var mm = S.prod.methods.filter(function (x) { return x.key === (k === "texscreen" ? "screen1" : "transfer"); })[0]; if (!mm) return; delete S.textile.pm; S.textile.method = mm.key; S.textile.positions = S.textile.positions.filter(function (x) { return mm.positions.indexOf(x) > -1; }); if (!S.textile.positions.length) S.textile.positions = [mm.positions[0]]; render(); loadPrice(); toast("Druckart: " + mm.label.replace(/ \(.*$/, "") + " – Preis wird neu berechnet"); return; }
     if (k === "mode") { if (v === "design") return openDesigner(); S.mode = v; if (v) stepPush(3, v); render(); var hb = document.getElementById("psHibox"); if (hb && hb.scrollIntoView) hb.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }

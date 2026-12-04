@@ -14,6 +14,7 @@ const path = require("path");
 const crypto = require("crypto");
 const XMAS = require("./print-xmas.js");   // Weihnachtsabteilung /print/weihnachten (Themen, Texte, Bilder, Saison)
 const PRINT_BILD = require("./print-bild.js");   // Bild-Proxy /print/bild/… (Produktbilder im Google-Shopping-Feed)
+const OWN = require("./print-own.js");   // eigene Produkte ohne Print.com (Werbefeuerzeuge, Simon 04.12.2026): Daten, Einkauf, Bilder, Bestelltext
 
 const MM_PT = 72 / 25.4;
 // nur Österreich: Print.com liefert direkt aus den NL – bei Lieferung nach DE wäre es kein ig. Erwerb in AT mehr (Dreiecksgeschäft bzw. DE-Registrierung)
@@ -123,8 +124,8 @@ const CURATED = [
   // Werbeartikel: Logo-Upload, Logo mittig auf der Druckfläche
   { key: "kugelschreiber", group: PROMO, kind: "promo", title: "Kugelschreiber", icon: "🖊️", desc: "Kugelschreiber mit vollfarbigem Logo-Druck.", skus: ["pen-apollo-hardcolor"], expose: ["color", "printtype"], titles: { color: "Farbe", printtype: "Druck" },
     skipOpts: { printtype: ["00"] }, prefer: { printtype: ["40"] }, fixedOpts: { printingmethod: "digital_uv" }, tiers: [50, 150, 500, 2500], areaProp: "printing_size", printArea: [70, 6] },
-  { key: "feuerzeug", group: PROMO, kind: "promo", title: "Feuerzeug", icon: "🔥", desc: "Cricket-Feuerzeuge mit deinem Logo.", skus: ["cricket-original"], expose: ["color", "printtype"], titles: { color: "Farbe", printtype: "Druck" },
-    optLabels: { color: { yellow_pms_102c: "Gelb", red_pms_192c: "Rot", blue_pms_2118c: "Blau", "440002_15_black": "Schwarz", "440002_13_white": "Weiß" } }, skipOpts: { printtype: ["00"] }, prefer: { printtype: ["40"] }, fixedOpts: { printingmethod: "digital_uv" }, tiers: [100, 250, 500, 1000], areaProp: "size", printArea: [60, 15] },
+  // Feuerzeuge: nur noch eigene Produkte (Einkauf beim Lieferanten, Bestellung durch Simon) – Print.com-Feuerzeuge sind gesperrt (isInternal, Simon 04.12.2026)
+  ...OWN.KEYS.map(k => ({ key: k, own: true, group: PROMO, kind: "promo", title: OWN.MODELS[k].title, icon: "🔥", desc: OWN.MODELS[k].desc, skus: [] })),
   { key: "schluesselband", group: PROMO, kind: "promo", title: "Schlüsselband", icon: "🔑", desc: "Lanyards mit vollflächigem Druck für Events und Team.", skus: ["subyard-standard"], expose: ["size", "printtype", "accessories"], titles: { size: "Breite", printtype: "Druck", accessories: "Ausweishülle" },
     optLabels: { size: { "15_x_430_mm": "15 mm", "20_x_430_mm": "20 mm" }, accessories: { none: "Ohne" } }, skipOpts: { printtype: ["00"] }, prefer: { printtype: ["40"], accessories: ["none"] }, fixedOpts: { printingmethod: "sublimation" }, tiers: [50, 100, 250, 500], areaProp: "size", printArea: [20, 430] },
   { key: "baumwolltasche", group: PROMO, kind: "promo", title: "Baumwolltasche", icon: "👜", desc: "Robuste Stofftasche mit deinem Logo im Siebdruck.", skus: ["canvas-tote-bags"], expose: ["color_material", "print_position", "printtype"],
@@ -436,7 +437,7 @@ module.exports = function (D) {
     await accLoad(); if (accBusy || (!force && ACC_MAP.at && Date.now() - Date.parse(ACC_MAP.at) < 864e5) || !cfg().pcKey) return; accBusy = true;
     try {
       const s = await settings(), cat = await catalog(), all = await catalogAll().catch(() => null), list = publicCatalog(cat, s, all), map = {};
-      for (const p of list) { const pr = (cat.products || []).find(x => x.key === p.key), sku = pr ? pr.sku : p.key; if (!sku || map[sku]) continue;
+      for (const p of list) { const pr = (cat.products || []).find(x => x.key === p.key), sku = pr ? pr.sku : p.key; if (!sku || map[sku] || (pr && pr.own)) continue;
         try { const raw = await pcApi("GET", "/accessories/" + encodeURIComponent(sku), undefined, { low: true }); map[sku] = (Array.isArray(raw) ? raw : []).filter(a => a && a.sku).map(a => ({ sku: String(a.sku), conf: a.configuration || {} })); } catch (e) { if (ACC_MAP.map[sku]) map[sku] = ACC_MAP.map[sku]; }
         await new Promise(r => setTimeout(r, 250)); }
       ACC_MAP = { at: new Date().toISOString(), map }; ACC_ON.clear(); Object.values(map).forEach(l => l.forEach(x => ACC_ON.add(x.sku))); ACC_CACHE.clear();
@@ -906,6 +907,7 @@ module.exports = function (D) {
     }
     const out = { at: nowIso(), cv: CUR_V, products: [], errors: [] };
     for (const c of CURATED) {
+      if (c.own) continue;   // eigene Produkte: nie bei Print.com abfragen, kommen über ownFill dazu
       const ov = s.products[c.key] || {};
       let sku = ov.sku || "";
       if (!sku) { let ex = null; for (const k of c.skus) { ex = items.find(p => String(p.sku).toLowerCase() === k); if (ex) break; } sku = ex ? ex.sku : (c.rx && (items.find(p => c.rx.test(p.sku) || c.rx.test(p.titlePlural || "") || c.rx.test(p.titleSingle || "")) || {}).sku) || ""; }
@@ -917,10 +919,19 @@ module.exports = function (D) {
     // kuratierte Produkte einmalig freischalten (danach entscheidet nur noch das Cockpit)
     let seed = false; out.products.forEach(p => { if (!s.seeded[p.sku]) { s.seeded[p.sku] = true; if (s.enabled[p.sku] === undefined) s.enabled[p.sku] = true; seed = true; } });
     if (seed) await store.setMeta("print_settings", s);
-    await store.setMeta("print_catalog", out); CAT = out; PRICE_CACHE.clear(); PC_DIRTY = true;
+    await store.setMeta("print_catalog", out); CAT = ownFill(out); PRICE_CACHE.clear(); PC_DIRTY = true;
     if (out.errors.length) log("Katalog:", out.errors.join(" · "));
     if (process.env.PRINT_IMPORT !== "0") importAll(false).catch(e => log("Sortiment-Import:", e.message));
     return out;
+  }
+  // Eigene Produkte (print-own.js) immer frisch aus dem Code in den Katalog – nie gespeichert, nie bei Print.com abgefragt; ein gespeicherter Katalog
+  // mit altem Print.com-Feuerzeug (vor dem Deploy) verliert es sofort. Je Prozess ein Objekt je Produkt (Startausführung wird daran gemerkt).
+  const OWN_PROD = {}, ownProd = k => OWN_PROD[k] || (OWN_PROD[k] = OWN.product(k, PROMO));
+  function ownFill(c) {
+    if (!c || !Array.isArray(c.products) || c.__own) return c;
+    c.products = c.products.filter(p => p && !p.own && !OWN.isOwn(p.key) && !isInternal(p.sku, p.title) && p.key !== "feuerzeug").concat(OWN.KEYS.map(ownProd));
+    Object.defineProperty(c, "__own", { value: true, enumerable: false, configurable: true });
+    return c;
   }
   async function catalog(force) {
     if (!cfg().pcKey) return null;
@@ -928,9 +939,9 @@ module.exports = function (D) {
     const stale = !CAT || !CAT.at || Date.now() - Date.parse(CAT.at) > 24 * 3600e3 || CAT.cv !== CUR_V;   // kuratierte Auswahl geändert → neu einlesen
     if (force || stale) {
       if (!catLoading) catLoading = catalogRefresh().catch(e => { log("Katalog:", e.message); if (CAT) CAT.errors = [e.message]; return CAT; }).finally(() => { catLoading = null; });
-      if (force || !CAT || !CAT.products || !CAT.products.length) return catLoading;
+      if (force || !CAT || !CAT.products || !CAT.products.length) return ownFill(await catLoading);
     }
-    return CAT;
+    return ownFill(CAT);
   }
   async function catalogAll(force) {
     if (!cfg().pcKey) return null;
@@ -948,7 +959,8 @@ module.exports = function (D) {
   function productOf(cat, key, s, any) {
     const p = cat && (cat.products || []).find(x => x.key === key); if (!p) return null;
     const g = catOf(p.sku, s, p.group || OTHER, p.cat);
-    if (!any && !shown(s, p.sku, p.key, g)) return null;
+    // eigene Produkte: sichtbar, außer im Cockpit ausgeschaltet (products[key].enabled bzw. enabled[sku] = false)
+    if (!any && (p.own ? ((s.products[p.key] || {}).enabled === false || s.enabled[p.sku] === false) : !shown(s, p.sku, p.key, g))) return null;
     // gespeicherter Katalog kann noch 1,5 mm Beschnitt enthalten → immer mindestens 3 mm (Simon 24.11.2026)
     const bl = p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? {} : { bleed: Math.max(3, +p.bleed) };
     return withStart(p, Object.assign(withAllow(p, s), { group: g.main, cat: g }, bl), s);
@@ -974,7 +986,9 @@ module.exports = function (D) {
   }
   // Kurzbeschreibung für die Karte: Untertitel bzw. erste Zeile der Print.com-Beschreibung
   // Print.com-interne Produkte (z. B. „Probe intern“ / samples-internal, Test-Artikel) nie im Shop zeigen
-  const INTERNAL_RX = /(^|[-_\s])(intern|internal|test|dummy)([-_\s]|$)/i, isInternal = (sku, title) => INTERNAL_RX.test(String(sku || "")) || INTERNAL_RX.test(String(title || ""));
+  // Feuerzeuge von Print.com (auch künftige) nie im Shop – es gibt nur noch die eigenen Werbefeuerzeuge (print-own.js, Simon 04.12.2026); BIC-Kugelschreiber bleiben
+  const PC_LIGHTER_RX = /cricket|lighter|feuerzeug|aansteker|\bbic[\s_-]*j\d/i;
+  const INTERNAL_RX = /(^|[-_\s])(intern|internal|test|dummy)([-_\s]|$)/i, isInternal = (sku, title) => !OWN.isOwn(String(sku || "").replace(/^fs-/, "")) && (INTERNAL_RX.test(String(sku || "")) || INTERNAL_RX.test(String(title || "")) || PC_LIGHTER_RX.test(String(sku || "")) || PC_LIGHTER_RX.test(String(title || "")));
   // Lieferantentexte bereinigen: keine Lieferzeit-Versprechen (der Termin kommt immer live aus der Preisabfrage), keine Verweise „hier bestellen“ auf die Lieferanten-Seite
   const CMS_LINK = /<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>|\[([^\]]*)\]\s*\(([^)]*)\)/gi, EXT_URL = /print\.com|ctfassets\.net|downloads\./i;
   const CTA_RX = /\b(hier|klick|bestell|konfigur|findest du|sieh dir|erhältlich|übersicht)/i;
@@ -1017,8 +1031,9 @@ module.exports = function (D) {
   // unbedruckt geliefert (Roll-Up Banner Systeme u. a., Simon 23.11.2026): kein Online-Designer, Karte/Preisfeld zeigen „ohne Druck“
   const blankFx = p => p.kind !== "textile" && p.kind !== "promo" && !!p.fixed && (String(p.fixed.printingmethod || "") === "raw_material" || /^0+$/.test(String(p.fixed.printtype || "")));
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
-    return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: cp && cp.i ? IMG(cp.i, 600) : "",
-      pop: (cp && cp.pp) || 0, images: cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : [], about: cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : "", summary: cp ? clip(noHtml(cmsClean(cp.s)), 200) : "",
+    return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
+      pop: (cp && cp.pp) || 0, images: cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",
+      own: p.own || undefined, mock: p.own ? p.mock : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -1205,6 +1220,8 @@ module.exports = function (D) {
       if (!(copies > 0 && copies <= 1e6)) throw bad("Ungültige Anzahl");
       // Probedruck/Muster (Option „sample“, z. B. Kartensets): Print.com liefert ihn nur als 1 Stück – sonst „nicht lieferbar“ (Simon 06.11.2026)
       if (/^sample_/.test(String(sel.sample || ""))) copies = 1;
+      else if (prod.own && !prod.qty.some(r => qtyIn(r, copies))) { const g = prod.qty[0].ranges[0], lo = Math.max(g.min, copies - (copies - g.min) % g.step), hi = Math.min(g.max, lo + g.step);
+        throw bad(copies < g.min ? "Mindestmenge " + g.min.toLocaleString("de-AT") + " Stück" : copies > g.max ? "Höchstens " + g.max.toLocaleString("de-AT") + " Stück je Bestellung" : "Diese Menge ist nicht möglich: ab " + g.min.toLocaleString("de-AT") + " Stück in " + g.step + "er-Schritten – z. B. " + lo.toLocaleString("de-AT") + " oder " + hi.toLocaleString("de-AT") + " Stück"); }
       else if (prod.qty && prod.qty.length) { if (!prod.qty.some(r => qtyIn(r, copies))) throw bad("Diese Anzahl ist nicht möglich – bitte eine der vorgeschlagenen Mengen bzw. einen passenden Schritt wählen"); }
       else if (prod.tiers.indexOf(copies) < 0) throw bad("Ungültige Anzahl");
     }
@@ -1232,8 +1249,8 @@ module.exports = function (D) {
       variants = tex.sizes.map(x => Object.assign({ textile_sizes: x.slug }, all.color_textile != null ? { color_textile: all.color_textile } : {}, { copies: x.n }));
       if (variants.some(v => hitRules(prod.excludes, Object.assign({}, all, { textile_sizes: v.textile_sizes })))) excl = true;
     }
-    if (kind === "promo") { const a = areaOf(prod, all), two = /^(44|11)$/.test(String(all.printtype || ""));
-      positions = two ? [{ slug: "area", title: "Vorderseite", area: [a.w, a.h] }, { slug: "area2", title: "Rückseite", area: [a.w, a.h] }] : [{ slug: "area", title: "Druckfläche", area: [a.w, a.h] }]; fileSel = { pos: positions.map(x => x.slug), area: [a.w, a.h] }; more.push(["Druckfläche", a.w + " × " + a.h + " mm"]); }
+    if (kind === "promo") { const a = areaOf(prod, all), two = prod.own ? String(all.druck) === "beidseitig" : /^(44|11)$/.test(String(all.printtype || ""));   // eigene Feuerzeuge: Auswahl „Druck“ (Vorderseite / Vorder- und Rückseite)
+      positions = two ? [{ slug: "area", title: "Vorderseite", area: [a.w, a.h] }, { slug: "area2", title: "Rückseite", area: [a.w, a.h] }] : [{ slug: "area", title: prod.own ? "Vorderseite" : "Druckfläche", area: [a.w, a.h] }]; fileSel = { pos: positions.map(x => x.slug), area: [a.w, a.h] }; more.push(["Druckfläche", a.w + " × " + a.h + " mm"]); }
     const pcOpts = Object.assign({}, all, { copies }); if (prod.urgency.length) pcOpts.urgency = urgency;
     if (prod.white && prod.white.yes && /^5/.test(String(all.printtype || ""))) pcOpts.white_print = prod.white.yes;   // sonst wie bisher nicht senden
     if (kind === "flat" && !size) size = sizeOf(prod, all);
@@ -1425,7 +1442,29 @@ module.exports = function (D) {
   /* Anzeigename eines Druckverfahrens – nie den technischen Schlüssel zeigen (Komplett-Check 23.11.2026: „lfp_latex_320“ stand in der Zusammenfassung von Bannern/Bauzaun) */
   const pmDe = pm => { const k = String(pm || ""), b = k.replace(/_\d+$/, ""), hit = PM_DE[k] || PM_MORE[k] || PM_DE[b] || PM_MORE[b]; if (hit) return hit;
     return /latex/.test(k) ? "Latex-Großformatdruck" : /^lfp/.test(k) ? "Großformatdruck" : /transfer/.test(k) ? "Transferdruck" : /uv/.test(k) ? "UV-Druck" : /digital|toner/.test(k) ? "Digitaldruck" : "Druck (" + k.replace(/_/g, " ") + ")"; };
+  /* Eigene Produkte (print-own.js): Preis = eigener Einkauf (Tabelle des Lieferanten inkl. Versand-Schätzung) × (1 + Aufschlag), auf 10 Cent aufgerundet.
+     Aufschlag: Produkt-Aufschlag im Cockpit (products[key].markupPct), sonst Standard je Modell (BIC 18 %, Cricket 30 %). Keine Preisanker, keine Werbeartikel-Grenze (promoCap),
+     keine Lieferstufen; Kundenrabatte wie überall, nie unter die Mindestmarge nach Zahlungsgebühr. Gleiche Rückgabe wie quote(). */
+  async function ownQuote(prod, n, country, postcode, cust) {
+    if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
+    const s = await settings(), ov = s.products[prod.key] || {}, M = OWN.MODELS[prod.key];
+    const sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, parseInt((n.sel || {}).farben, 10) || 1));
+    const c = OWN.cost(prod.key, n.copies, colors, sides), markup = ov.markupPct != null ? +ov.markupPct : M.markup;
+    const tax = taxFor(country, cust), fee = payFee(), minPct = s.minMarginPct != null ? s.minMarginPct : 10;
+    const floor = Math.ceil((c.raw * (1 + minPct / 100) + fee.fix) / (1 - (1 + tax.rate / 100) * fee.pct / 100) * 10 - 1e-6) / 10;
+    const list = Math.max(Math.ceil(c.raw * (1 + markup / 100) * 10 - 1e-6) / 10, floor);
+    const dl = (cust && Array.isArray(cust.disc) ? cust.disc : []).filter(d => d && +d.pct > 0).map(d => ({ label: String(d.label || "Rabatt").slice(0, 60), pct: Math.min(50, +d.pct) }));
+    const fac = dl.reduce((f, d) => f * (1 - d.pct / 100), 1), bp = dl.length, net0 = bp ? Math.floor(list * fac * 10 + 1e-6) / 10 : list;
+    const net = Math.max(net0, floor), vat = r2(net * tax.rate / 100), payCost = r2((net + vat) * fee.pct / 100 + fee.fix);
+    const deliveryDate = workdayAfter(today(), M.days);
+    const purchase = { product: c.product, shipping: c.shipping, total: c.total, deliveryDate, method: "", own: true };
+    return { anchor: null, rule: ov.markupPct != null ? "product" : "own", methods: null, pm: null, net: r2(net), vat, gross: r2(net + vat),
+      bonus: bp ? { pct: r2((1 - fac) * 100), tier: dl.map(d => d.label).join(" + "), items: dl, listNet: r2(list), saved: r2(Math.max(0, list - net)), capped: net > net0 + 0.004, best: false } : null,
+      rate: tax.rate, taxCase: tax.case, taxNote: tax.note, uid: tax.uid, purchase, payFee: payCost, margin: r2(net - c.total - payCost), markupPct: r2(markup), minMarginEur: 0,
+      deliveryDate, defDate: deliveryDate, wish: "", days: [], at: nowIso() };
+  }
   async function quote(prod, n, country, postcode, cust) {
+    if (prod && prod.own) return ownQuote(prod, n, country, postcode, cust);
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
     const s = await settings(), ov = s.products[prod.key] || {}, c = cfg();
     // Ziel-Marge je Kategorie (Cockpit, z. B. Werbeartikel 5 %): Marge in % vom Nettopreis NACH Zahlungsgebühr → Aufschlag und Mindestmarge daraus (Produkt-Aufschlag geht vor)
@@ -1776,7 +1815,7 @@ module.exports = function (D) {
   }
   async function workfileGet(rel, i) { const f = (await workfileZip(rel))[i]; return f || null; }
   async function workfileList(prod, n) {
-    if (!prod.sku) return [];
+    if (!prod.sku || prod.own) return [];   // eigene Produkte: keine Print.com-Vorlagen
     const opts = (n && n.pcOpts) || Object.assign({}, prod.fixed || {}), key = prod.sku + JSON.stringify(opts);
     const hit = WF_LIST.get(key); if (hit && Date.now() - hit.at < 864e5) return hit.files;
     const r = await pcApi("POST", "/products/" + encodeURIComponent(prod.sku) + "/workfile", { options: opts }, { low: true });
@@ -1816,7 +1855,7 @@ module.exports = function (D) {
   const tplPlanT = setInterval(async () => { if (TPL_PLAN === undefined) TPL_PLAN = (await store.getMeta("print_tplaudit_plan").catch(() => null)) || null; const pl = TPL_PLAN;
     if (!pl || !pl.runAt || Date.parse(pl.runAt) > Date.now() || TPL_AUDIT.busy) return; TPL_PLAN = {}; await store.setMeta("print_tplaudit_plan", {}).catch(() => {}); tplAuditRun().catch(() => {}); }, 60e3); if (tplPlanT.unref) tplPlanT.unref();
   async function accessoryList(prod) {
-    if (!prod.sku) return []; const hit = ACC_CACHE.get(prod.sku); if (hit && Date.now() - hit.at < 864e5) return hit.items;
+    if (!prod.sku || prod.own) return []; const hit = ACC_CACHE.get(prod.sku); if (hit && Date.now() - hit.at < 864e5) return hit.items;
     await accLoad(); const known = ACC_MAP.map && ACC_MAP.map[prod.sku];
     const raw = known ? known.map(x => ({ sku: x.sku, configuration: x.conf })) : await pcApi("GET", "/accessories/" + encodeURIComponent(prod.sku), undefined, { low: true }), cat = await catalog(), items = [], seen = {};
     const pub = publicCatalog(cat, await settings(), await catalogAll().catch(() => null)); await slugMap().catch(() => null);
@@ -2782,7 +2821,9 @@ module.exports = function (D) {
     const given = objOf(input.logos), metas = [];
     for (const p of n.positions) {
       const g = objOf(given[p.slug]); const fm = await store.fileMeta(String(g.fileId || ""));
-      if (!fm || !sigOk("file", fm.id, g.token) || fm.kind !== "logo" || fm.product !== prod.key || fm.pos !== p.slug) throw bad("Bitte für „" + p.title + "“ ein Logo hochladen");
+      // dasselbe Logo für eine weitere Position mit gleicher Druckfläche (z. B. Vorder- und Rückseite, Simon 04.12.2026: „Seite 2 darf dasselbe Logo sein“)
+      const posOk = fm && (fm.pos === p.slug || n.positions.some(q => q.slug === fm.pos && q.area[0] === p.area[0] && q.area[1] === p.area[1]));
+      if (!fm || !sigOk("file", fm.id, g.token) || fm.kind !== "logo" || fm.product !== prod.key || !posOk) throw bad("Bitte für „" + p.title + "“ ein Logo hochladen");
       if (await fileBusy(fm)) throw Object.assign(new Error("Dieses Logo gehört schon zu einer Bestellung – bitte erneut hochladen"), { status: 409 });
       metas.push([p, fm]);
     }
@@ -3284,6 +3325,8 @@ module.exports = function (D) {
       price: { net: q.net, vat: q.vat, gross: q.gross, rate: q.rate, taxCase: q.taxCase, taxNote: q.taxNote, deliveryDate: q.deliveryDate, wish: q.wish || undefined, purchase: q.purchase, margin: q.margin, markupPct: q.markupPct, minMarginEur: q.minMarginEur, bonus: q.bonus || undefined },
       payment: { method, status: method === "invoice" ? "invoice" : method === "intern" ? "intern" : "open" }, invoice: {}, printcom: {}, mails: {}, history: [],
       consent: { agbVersion: AGB_VERSION, agbAcceptedAt: nowIso(), faggNotice: true, proofConfirmed: true } };
+    // eigenes Produkt: nie an Print.com – Simon bestellt beim Lieferanten (Cockpit „Beim Lieferanten bestellt“); Lieferant/Einkauf nur intern
+    if (prod.own) { o.own = OWN.orderInfo(prod.key, n, q); o.extern = { supplier: OWN.SUPPLIER, ordered: false }; }
     if (n.envPc) { const ev = envOf(n); o.envelope = { sku: "colored-envelope", options: Object.assign({}, n.envPc, { copies: n.copies }), color: ev ? ev.name : "", size: ev ? ev.sizeName : "" }; }
     if (fm && fm.briefId) {   // von FS Creative gestaltet (Gestaltungsanfrage): Grafik-Aufschlag ist Pflicht und nicht abwählbar
       const br = (await briefsGet()).find(x => x.id === fm.briefId), of = br && br.offer;
@@ -3432,16 +3475,18 @@ module.exports = function (D) {
           "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
           "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG).",
           "Bei Fragen antworte einfach auf diese Mail."]), D.notifyTo, 0) ? nowIso() : null;
-      if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " : "") + "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf " + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
+      if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " : "") + (o.own ? "Eigenes Produkt: bitte im Cockpit unter „Druckaufträge“ prüfen, beim Lieferanten bestellen (Bestelltext im Auftrag) und „Beim Lieferanten bestellt“ klicken. Einkauf ca. " : "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf ") + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
       await store.putOrder(o);
     }
     const s = await settings();
     const directOf = x => x.check === "self" && !(x.fileChecks || []).some(c => c.level === "error") && !(x.clientChecks || []).some(t => /wird sichtbar unscharf/.test(t));
     // Profi-Datencheck bezahlt → nie automatisch senden, Simon prüft persönlich (Bestellung D-261104-33V2 ging trotz „pro“ direkt raus)
-    const autoOk = x => ((s.autoSend && x.check !== "pro" && x.check !== "graphic" && !x.cover) || (directOf(x) && !x.cover) || (isIntern(x) && !x.cover && x.check !== "pro" && x.check !== "graphic")) && x.status === "paid";
+    // eigene Produkte (o.own) gehen nie an Print.com – Simon bestellt sie selbst beim Lieferanten
+    const autoOk = x => ((s.autoSend && x.check !== "pro" && x.check !== "graphic" && !x.cover) || (directOf(x) && !x.cover) || (isIntern(x) && !x.cover && x.check !== "pro" && x.check !== "graphic")) && x.status === "paid" && !x.own;
     // Warenkorb (Simon 13.11.2026): nur gemeinsam – erst wenn alle Positionen bezahlt und automatisch freigebbar sind; sonst gibt Simon den ganzen Warenkorb im Cockpit frei
+    // (eigene Produkte im Warenkorb zählen dabei nicht – sie werden nie an Print.com gesendet)
     let go = autoOk(o);
-    if (go && isGroup(o)) { const sib = await siblingsOf(o); go = sib.length >= (o.groupSize || 1) && sib.every(x => (x.printcom && x.printcom.orderNumber) || autoOk(x)); }
+    if (go && isGroup(o)) { const sib = await siblingsOf(o); go = sib.length >= (o.groupSize || 1) && sib.filter(x => !x.own).every(x => (x.printcom && x.printcom.orderNumber) || autoOk(x)); }
     if (go) { const fresh = await store.getOrder(o.id).catch(() => null); if (fresh && fresh.printcom && fresh.printcom.orderNumber) go = false; }   // schon mit dem Warenkorb gesendet
     if (go) { try { await placeOrder(o.id, isIntern(o) ? "intern (im Shop als Admin bestellt)" : directOf(o) ? "automatisch (vom Kunden direkt freigegeben)" : "automatisch (Einstellung)"); } catch (e) { hist(o, "Automatisch senden fehlgeschlagen: " + e.message); await store.putOrder(o).catch(() => {}); log("Automatisch senden", o.nr, e.message); } }
   }
@@ -3607,6 +3652,7 @@ module.exports = function (D) {
   // Bei Print.com bestellen – nur per Klick im Cockpit (bzw. Einstellung „automatisch“ für bezahlte Bestellungen)
   // Positionen einer Bestellung für Print.com (Datei-Links, Motive, Varianten, Lieferadresse)
   async function pcItemsOf(o) {
+    if (o.own) throw new Error(o.nr + ": eigenes Produkt – wird beim Lieferanten bestellt, nicht bei Print.com");
     if (!(o.status === "paid" || o.status === "invoice_requested" || (o.status === "problem" && !o.printcom.orderNumber))) throw new Error(o.nr + ": Status „" + (STATUS_DE[o.status] || o.status) + "“ – kann nicht bestellt werden");
     if (redoOpen(o)) throw new Error(o.nr + ": wartet auf neue Druckdaten vom Kunden (Druckdaten abgelehnt)");
     const fm = o.noFile ? null : await store.fileMeta(o.fileId); if (!fm && !o.noFile) throw new Error(o.nr + ": Druckdatei fehlt");
@@ -3674,8 +3720,10 @@ module.exports = function (D) {
     // Schon bei Print.com (z. B. mit dem ganzen Warenkorb in einem Auftrag) → nie ein zweites Mal senden.
     // 17.11.2026: Warenkorb OF St. Gallenkirch – Position 1 schickte den ganzen Warenkorb, die Positionen 2–4 wurden danach einzeln NOCHMAL bestellt
     if (o0.printcom && o0.printcom.orderNumber) throw new Error("Schon bei Print.com bestellt (Auftrag " + o0.printcom.orderNumber + ")");
+    if (o0.own) throw new Error("Eigenes Produkt – wird beim Lieferanten bestellt, nicht bei Print.com");
     let list = [o0];
-    if (isGroup(o0)) { const sib = await siblingsOf(o0); list = sib.filter(x => !(x.printcom && x.printcom.orderNumber) && x.status !== "rejected"); if (!list.some(x => x.id === o0.id)) throw new Error("Schon mit dem Warenkorb bei Print.com bestellt"); }
+    // eigene Produkte im Warenkorb bleiben draußen (Simon bestellt sie selbst beim Lieferanten)
+    if (isGroup(o0)) { const sib = await siblingsOf(o0); list = sib.filter(x => !(x.printcom && x.printcom.orderNumber) && x.status !== "rejected" && !x.own); if (!list.some(x => x.id === o0.id)) throw new Error("Schon mit dem Warenkorb bei Print.com bestellt"); }
     if (list.some(x => LOCK.has(x.id))) throw new Error("Wird gerade gesendet");
     list.forEach(x => LOCK.add(x.id));
     try {
@@ -4907,6 +4955,7 @@ module.exports = function (D) {
     Object.keys(by).forEach(k => { by[k].avg = Math.round(by[k].sum / by[k].n * 10) / 10; }); RV = { at: Date.now(), by }; return by;
   }
   const RATING_MIN = 3;
+  const absImg = u => (u && String(u).charAt(0) === "/" ? SITE + u : u || "");   // eigene Produktbilder (/print/eigen/…) als volle Adresse für Suchmaschinen/Vorschaubilder
   async function productSeo(html, key, fmt) {
     const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), x = pub.find(y => y.key === key); if (!x) return html;
     await slugMap().catch(() => null); const P = await pubState(), url = prodUrl(key, true); let it = P && P.items ? P.items.find(y => y.key === key) : null;
@@ -4918,7 +4967,7 @@ module.exports = function (D) {
     const specs = full ? [].concat((full.props || []).slice(0, 8).map(pr => [pr.title, pr.options.slice(0, 12).map(o => o.name).join(", ") + (pr.options.length > 12 ? " …" : "")]), (full.specs || []).map(z => [z[0], z[1]])) : [];
     let desc = scrubText(noHtml(OWN_DESC[key] || x.about || x.desc || "")).replace(/\s+/g, " ").slice(0, OWN_DESC[key] ? 600 : 400).replace(/(^|[.!?])\s*[^.!?]*:\s*$/, "$1").trim();   // kein „Vorteile …:“ ohne Liste   // Texte aus dem Lieferanten-CMS: nie den Produktionspartner nennen
     // Textil/Werbeartikel: gesucht wird „… bedrucken“ / „mit Logo“, verglichen wird der Stückpreis (10 Shirts „ab 124 €“ wirken teuer, „ab 12,46 € pro Stück“ nicht)
-    const logoK = !!(full && (full.kind === "textile" || full.kind === "promo")) || (x.cat && x.cat.main === "clothing-textile");
+    const logoK = !!(full && (full.kind === "textile" || full.kind === "promo")) || (x.cat && x.cat.main === "clothing-textile"), wLogo = /\bmit Logo\b/i.test(x.title);   // Titel sagt schon „mit Logo“ (eigene Feuerzeuge) → nicht doppelt
     // Unbedruckte Produkte (Simon 23.11.2026: „Roll-Up Banner Systeme“ = nur Kassette ohne Banner): nie „drucken“, klar „ohne Druck“
     let fxK = (full && full.fixed) || ((PD_CACHE.get(key) || {}).p || {}).fixed || null;   // Katalog-Produkt hat oft noch keine fixen Optionen → aus dem Produkt-Cache
     // nach Neustart ist der Produkt-Cache kalt (Fund 23.11.2026: 52 unbedruckte Produkte wieder „… drucken“) → Produkt kurz nachladen, höchstens 1,5 s
@@ -4931,23 +4980,24 @@ module.exports = function (D) {
     // Dünne Lieferanten-Texte („Individuell bedruckt – Druckdaten hochladen.“, nur ein Druckername wie „HP Latex 3600“, „Ab 100 Stück“) ergänzen –
     // aus echten Produktdaten (Ausführungen, Standard-Ausführung, Einstiegspreis), für Kunden, Google, Bing und KI-Assistenten (Wunsch Simon 05.11.2026, gilt für alle Produkte)
     if (!OWN_DESC[key]) desc = enrichDesc(desc, x, full, it, lo, logoK);
-    const block = '<div class="ps-loading ps-seo" id="psLoading"><article style="padding:24px 0">' + crumbsHtml(x.cat, x.title) + '<p class="eyebrow">FS Creative Druckshop' + (x.cat && x.cat.mainName ? " · " + escH(x.cat.mainName) : "") + "</p><h1>" + escH(x.title + (fv ? " " + fmtNice(fv.label) : "")) + (logoK ? " mit Logo bedrucken" : blankK ? (blankIn ? "" : " – unbedruckt, ohne Druck") : " online drucken") + "</h1>" + (desc ? "<p>" + escH(desc) + "</p>" : "") +
+    const block = '<div class="ps-loading ps-seo" id="psLoading"><article style="padding:24px 0">' + crumbsHtml(x.cat, x.title) + '<p class="eyebrow">FS Creative Druckshop' + (x.cat && x.cat.mainName ? " · " + escH(x.cat.mainName) : "") + "</p><h1>" + escH(x.title + (fv ? " " + fmtNice(fv.label) : "")) + (logoK ? (wLogo ? " bedrucken" : " mit Logo bedrucken") : blankK ? (blankIn ? "" : " – unbedruckt, ohne Druck") : " online drucken") + "</h1>" + (desc ? "<p>" + escH(desc) + "</p>" : "") +
       (it ? "<h2>" + (it.entry ? "Einstiegspreise" : "Preise") + " (Stand " + escH(dateDe(it.at || P.at)) + ", inkl. 20 % USt und Versand in Österreich)</h2><p>" + escH(it.label) + "</p><ul>" + it.rows.map(r => "<li>" + r.copies.toLocaleString("de-AT") + " Stück: " + eurDe(r.gross) + (r.copies > 1 ? " (" + pieceDe(r.gross, r.copies) + " pro Stück)" : "") + "</li>").join("") + "</ul>" : "<p>Preis inkl. USt und Versand sofort im Konfigurator.</p>") +
       (specs.length ? "<h2>Ausführungen</h2><ul>" + specs.map(z => "<li><b>" + escH(scrubText(z[0])) + ":</b> " + escH(scrubText(z[1])) + "</li>").join("") + "</ul>" : "") +
       seoFormats(it0, key, x.title) + faqHtml(faq) +
       '<p><a href="/print/online-designer">Online gestalten</a> (Vorlagen und gratis KI-Assistent) oder Druckdatei hochladen, automatischer Datencheck, Lieferung in ganz Österreich. <a href="/print/preise">Alle Preise im Überblick</a> · Ratgeber: <a href="/print/ratgeber/druckformate">Formate &amp; Maße</a>, <a href="/print/ratgeber/papier">Papier</a>, <a href="/print/ratgeber/druckdaten">Druckdaten</a></p>' + simHtml(pub, x) + '<p class="pd-muted">Konfigurator wird geladen …</p></article></div>';
-    const ld = Object.assign({ "@context": "https://schema.org" }, it ? offersLd(it) : { "@type": "Product", name: x.title, description: desc || x.title, url, image: x.img || undefined, brand: { "@type": "Brand", name: "FS Creative" } });
+    const ld = Object.assign({ "@context": "https://schema.org" }, it ? offersLd(it) : { "@type": "Product", name: x.title, description: desc || x.title, url, image: absImg(x.img) || undefined, brand: { "@type": "Brand", name: "FS Creative" } });
     const rv = (await ratings())[key]; if (rv && rv.n >= RATING_MIN) ld.aggregateRating = { "@type": "AggregateRating", ratingValue: rv.avg.toFixed(1), bestRating: "5", worstRating: "1", ratingCount: rv.n };
-    if (!ld.image && x.img) ld.image = x.img;
+    if (!ld.image && x.img) ld.image = absImg(x.img);
+    if (typeof ld.image === "string") ld.image = absImg(ld.image);
     if (desc && it) ld.description = cutWords(desc, 300) + (it.label && desc.indexOf("Standard-Ausführung:") < 0 ? " Standard-Ausführung: " + scrubText(it.label) + "." : "");   // KI und Suchmaschinen: Text + Ausführung statt nur Optionsliste
     if (typeof ld.image === "string" && /[?&]w=\d+/.test(ld.image)) ld.image = [ld.image.replace(/([?&])w=\d+/, "$1w=1200"), ld.image];   // Google/KI: großes Bild bevorzugt
     ld.sku = key; if (x.cat && x.cat.mainName) ld.category = x.cat.mainName + (x.cat.subName ? " > " + x.cat.subName : "");
     // Titel/Beschreibung: Produkt (+ Format), günstigster Preis der Preisübersicht, Versand inkl. – Beschreibung an der Wortgrenze gekürzt
-    const t = escH(logoK ? x.title + " bedrucken mit Logo" + (loP ? " – ab " + (loP.copies > 1 ? pieceDe(loP.gross, loP.copies) : eurDe(loP.gross)) + " pro Stück" : "") + " | FS Creative"
+    const t = escH(logoK ? x.title + (wLogo ? " bedrucken" : " bedrucken mit Logo") + (loP ? " – ab " + (loP.copies > 1 ? pieceDe(loP.gross, loP.copies) : eurDe(loP.gross)) + " pro Stück" : "") + " | FS Creative"
       : LOOKBOOK_SKUS[key] ? x.title + (lo ? " – ab " + eurDe(lo.gross) + " inkl. Versand" : "") + " | FS Creative"   // Musterordner: kein „drucken“
       : blankK ? x.title + fvT + (blankIn ? "" : " (ohne Druck)") + (lo ? " – ab " + eurDe(lo.gross) + " inkl. Versand" : "") + " | FS Creative"
       : x.title + fvT + (lo ? " drucken – ab " + eurDe(lo.gross) + " inkl. Versand" : " online drucken – Preis sofort") + " | FS Creative");
-    const d = escH(logoK ? cutWords(x.title + " mit deinem Logo bedrucken" + (loP ? ": ab " + (loP.copies > 1 ? pieceDe(loP.gross, loP.copies) : eurDe(loP.gross)) + " pro Stück (" + loP.copies.toLocaleString("de-AT") + " Stück " + eurDe(loP.gross) + ") inkl. 20 % USt und Versand in ganz Österreich." : ", Preis sofort im Konfigurator, Versand in Österreich inklusive.") + (lo && lo.copies === 1 ? " Schon ab 1 Stück." : "") + " Logo hochladen, Druckposition wählen, automatischer Datencheck.", 158)
+    const d = escH(logoK ? cutWords(x.title + (wLogo ? " bedrucken" : " mit deinem Logo bedrucken") + (loP ? ": ab " + (loP.copies > 1 ? pieceDe(loP.gross, loP.copies) : eurDe(loP.gross)) + " pro Stück (" + loP.copies.toLocaleString("de-AT") + " Stück " + eurDe(loP.gross) + ") inkl. 20 % USt und Versand in ganz Österreich." : ", Preis sofort im Konfigurator, Versand in Österreich inklusive.") + (lo && lo.copies === 1 ? " Schon ab 1 Stück." : "") + " Logo hochladen, Druckposition wählen, automatischer Datencheck.", 158)
       : LOOKBOOK_SKUS[key] ? cutWords(x.title + ": echte Papier- und Materialmuster im neutral schwarzen Ordner, deutsch beschriftet" + (lo ? " – ab " + eurDe(lo.gross) + " inkl. 20 % USt und Versand in ganz Österreich." : "."), 155)
       : blankK ? cutWords(x.title + fvT + (blankIn ? " – ohne Druck, keine Druckdaten nötig" : " unbedruckt – ohne Druck, keine Druckdaten nötig") + (lo ? ": ab " + eurDe(lo.gross) + " inkl. 20 % USt und Versand in ganz Österreich." : ", Preis sofort im Konfigurator, Versand in Österreich inklusive.") + " FS Creative aus dem Montafon.", 158)
       : cutWords(x.title + fvT + " drucken" + (lo ? ": " + lo.copies.toLocaleString("de-AT") + " Stück ab " + eurDe(lo.gross) + " inkl. 20 % USt und Versand in ganz Österreich." : " mit Preis sofort im Konfigurator, Versand in ganz Österreich inklusive.") + " Online gestalten oder Druckdaten hochladen, automatischer Datencheck. FS Creative aus dem Montafon.", 158));
@@ -4955,7 +5005,7 @@ module.exports = function (D) {
     return html.replace(/<div class="ps-loading" id="psLoading">[\s\S]*?<\/section><\/div>/, () => rvP ? block.replace('<p class="pd-muted">Konfigurator wird geladen', rvP + '<p class="pd-muted">Konfigurator wird geladen') : block)
       .replace(/<title>[^<]*<\/title>/, "<title>" + t + "</title>").replace(/(<meta name="description" content=")[^"]*/, "$1" + d)
       .replace(/<link rel="canonical" href="[^"]*"/, '<link rel="canonical" href="' + escH(url) + '"').replace(/(<meta property="og:url" content=")[^"]*/, "$1" + escH(url)).replace(/(<meta property="og:title" content=")[^"]*/, "$1" + t)
-      .replace(/(<meta property="og:description" content=")[^"]*/, "$1" + d).replace(/(<meta property="og:image" content=")[^"]*/, "$1" + escH(x.img ? x.img.replace(/w=\d+/, "w=1200") : SITE + "/og-image.png"))
+      .replace(/(<meta property="og:description" content=")[^"]*/, "$1" + d).replace(/(<meta property="og:image" content=")[^"]*/, "$1" + escH(x.img ? absImg(x.img).replace(/w=\d+/, "w=1200") : SITE + "/og-image.png"))
       .replace(/<script type="application\/ld\+json">\{"@context": "https:\/\/schema.org", "@type": "BreadcrumbList"[^<]*<\/script>/, () => ldTag(crumbsLd(x.cat, x.title, url)))
       .replace("</head>", () => (SLUGS.byKey[key] && !fv ? '<link rel="alternate" type="text/markdown" href="' + escH(url + ".md") + '" title="Produktinfos als Markdown (für KI-Assistenten)">\n' : "") + ldTag(ld) + (faq.length ? "\n" + ldTag({ "@type": "FAQPage", mainEntity: faq.map(q => ({ "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } })) }) : "") + "\n</head>");
   }
@@ -5051,12 +5101,15 @@ module.exports = function (D) {
       q.push(["Gibt es weitere Modelle?", "Ja – alle " + tp.name + " mit Logo und Stückpreis im Vergleich: " + SITE + "/print/" + tp.slug + (tp !== TEX_PAGES[0] ? " · alle Bekleidung: " + SITE + "/print/" + TEX_PAGES[0].slug : "")]); }
     // Für Google-KI-Übersicht, ChatGPT & Co. („Wo bekomme ich … in Österreich?“): Anbieter, Herkunft und Liefergebiet bei jedem Produkt (Wunsch Simon 05.11.2026)
     const logoQ = kind === "textile" || kind === "promo" || (x.cat && LOGO_MAINS[x.cat.main]);
-    q.push(["Wo kann ich in Österreich " + T + (logoQ ? " mit Logo bedrucken" : " drucken") + " lassen?", "Online im Druckshop von FS Creative aus Gaschurn im Montafon (Vorarlberg): " + T + " mit Preis sofort im Konfigurator, Versand in ganz Österreich inklusive. Bei Fragen erreichst du uns per Chat, Mail (simon@fs-creative.at) oder Telefon (+43 664 1430620)."]);
+    q.push(["Wo kann ich in Österreich " + T + (logoQ ? (/\bmit Logo\b/i.test(T) ? " bedrucken" : " mit Logo bedrucken") : " drucken") + " lassen?", "Online im Druckshop von FS Creative aus Gaschurn im Montafon (Vorarlberg): " + T + " mit Preis sofort im Konfigurator, Versand in ganz Österreich inklusive. Bei Fragen erreichst du uns per Chat, Mail (simon@fs-creative.at) oder Telefon (+43 664 1430620)."]);
     if (kind === "textile" || kind === "promo") q.push(["Was brauche ich für den Druck?", "Dein Logo als PDF (am besten mit Vektorgrafik) oder als hochauflösendes PNG bzw. JPG – PNG gern mit transparentem Hintergrund. Druckfläche und Vorschau siehst du vor der Bestellung."]);
     else q.push(["Welche Druckdaten brauche ich?", "Am besten ein PDF (oder JPG/PNG in hoher Auflösung) im Endformat plus " + String(bl).replace(".", ",") + " mm Beschnitt rundum; wichtige Texte und Logos mindestens " + String(sf).replace(".", ",") + " mm vom Rand." + (des ? " Du kannst " + x.title + " auch direkt im Browser gestalten – ohne Grafikprogramm." : "")]);
     if (des && kind === "flat") q.push(["Kann ich einen QR-Code auf " + x.title + " drucken?", "Ja, gratis: Im Online-Designer oder mit dem kostenlosen QR-Code-Generator (" + SITE + "/print/qr-code-generator) einen QR-Code für Link, Visitenkarte (vCard), WLAN, E-Mail oder Telefon erstellen – er wird als scharfe Vektorgrafik gedruckt und läuft nie ab. Es fallen keine Zusatzkosten an."]);
     q.push(["Werden meine Druckdaten geprüft?", "Ja. Jede Datei wird vor dem Druck automatisch geprüft (Format, Beschnitt, Auflösung, Farben) – du siehst das Ergebnis sofort. Auf Wunsch gibt es zusätzlich den Profi-Datencheck, bei dem wir deine Daten persönlich kontrollieren."]);
-    q.push(["Wie lange dauert die Lieferung?", "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
+    // eigene Werbefeuerzeuge: Mindestmenge/Schritte und längere Fertigung (print-own.js)
+    const ow = full && full.own && OWN.MODELS[full.key], oq = ow && full.qty && full.qty[0] && full.qty[0].ranges[0];
+    if (oq) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück, danach in " + oq.step + "er-Schritten bis " + oq.max.toLocaleString("de-AT") + " Stück. Gehäusefarbe, Druck auf einer oder beiden Seiten und 1 bis 4 Druckfarben wählst du im Konfigurator – der Preis steht sofort da."]);
+    q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt. Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
     q.push(["Kann ich als Firma auf Rechnung bestellen?", "Ja. Firmen können auch auf Rechnung bestellen, Preise werden für Firmen netto angezeigt. Privatkunden bezahlen sicher online."]);
     return own.length ? [q[0]].concat(own, q.slice(1)) : q;
   }
@@ -6181,7 +6234,7 @@ module.exports = function (D) {
     const all = { id: "all", kicker: "Online-Druckerei", title: "Online drucken in Österreich", sub: "Flyer, Visitenkarten, Banner, Textilien & mehr – Preis sofort online", imgs: best };
     if (kind === "p") { const x = pub.find(y => y.key === id); if (!x) return ogMod().get(all);
       const sub = clip(String(x.desc || "").replace(/\s+/g, " ").trim(), 70);
-      return ogMod().get({ id: "p-" + id, kicker: x.cat && x.cat.mainName ? x.cat.mainName : "", title: x.title, sub: (sub ? sub + " · " : "") + "Preis sofort online", imgs: x.img ? [x.img] : best }); }
+      return ogMod().get({ id: "p-" + id, kicker: x.cat && x.cat.mainName ? x.cat.mainName : "", title: x.title, sub: (sub ? sub + " · " : "") + "Preis sofort online", imgs: x.img ? [absImg(x.img)] : best }); }
     if (kind === "c") { const [m, su] = String(id).split("~"), g = groups.find(x => x.slug === m), sg = g && su ? g.subs.find(x => x.slug === su) : null; if (!g) return ogMod().get(all);
       const list = byPop(pub.filter(x => x.cat && x.cat.main === g.slug && (!sg || x.cat.sub === sg.slug))), top = list.find(x => x.img);
       return ogMod().get({ id: "c-" + id, kicker: sg ? g.name : "Kategorie", title: sg ? sg.name : g.name, sub: list.length + " Produkte online drucken – Preis sofort, Versand inklusive", imgs: top ? [top.img] : best }); }
@@ -6215,6 +6268,14 @@ module.exports = function (D) {
     const J = (res, code, o) => J0(res, code, o && typeof o.error === "string" ? Object.assign({}, o, { error: pubErr(o.error) }) : o);
     await settings().catch(() => null);
     const open = live(), view = viewOnly(), admin = !!(D.adminAuthed && D.adminAuthed(req));
+    // Produktbilder der eigenen Produkte (print-own.js, gezeichnet – keine Lieferantenfotos): /print/eigen/<key>.png|svg?f=<farbe>|multi
+    { const em = p.match(/^\/print\/eigen\/([a-z0-9-]{1,60})\.(png|svg)$/); if (em && (req.method === "GET" || req.method === "HEAD")) {
+      const k = em[1], f0 = String(u.searchParams.get("f") || "multi"), M = OWN.MODELS[k]; if (!M) return D.send(res, 404, "Not found");
+      const f = f0 === "multi" || M.colors.indexOf(f0) > -1 ? f0 : M.def, wq = parseInt(u.searchParams.get("w"), 10), w = [400, 800, 1200].find(x => x >= (wq > 0 ? wq : 1200)) || 1200;
+      const body = em[2] === "svg" ? OWN.svg(k, f) : OWN.png(k, f, w); if (!body) return D.send(res, 404, "Not found");
+      return D.send(res, 200, req.method === "HEAD" ? "" : body, em[2] === "svg" ? "image/svg+xml" : "image/png", { "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" }); } }
+    // früheres Print.com-Feuerzeug (/print/feuerzeug) → eigenes Cricket-Feuerzeug
+    if ((p === "/print/feuerzeug" || p === "/print/feuerzeug/") && (req.method === "GET" || req.method === "HEAD")) return D.send(res, 301, "", "text/plain", { Location: "/print/feuerzeug-cricket" + (u.search || ""), "Cache-Control": "public, max-age=86400" });
     const gated = !(p.indexOf("/print-files/") === 0 || p === "/print/mollie-webhook" || p.indexOf("/print/printcom-webhook/") === 0);
     if (gated && !open && !admin && !view) { if (p.indexOf("/print/api/") === 0) return J(res, 404, { ok: false, error: "not_found" }); return soonPage(res); }
     if (view && !open && !admin && req.method === "POST" && /^\/print\/api\/(order|draft|upload)$/.test(p)) return J(res, 403, { ok: false, error: VIEW_MSG });
@@ -6228,7 +6289,7 @@ module.exports = function (D) {
       return D.send(res, 302, "", "text/plain", { Location: x ? x.u : "/print", "Cache-Control": "no-store" }); } }
     if (p === "/print" || p === "/print/" || p === "/print.html") { if (p !== "/print") return D.send(res, 301, "", "text/plain", { Location: "/print" + (u.search || "") });
       // alter Produktlink /print?produkt=… → dauerhaft auf die sprechende Adresse (übrige Abfrageteile wie ?format=, ?menge=, ?c= bleiben)
-      const pk0 = u.searchParams.get("produkt"); if (pk0 && (req.method === "GET" || req.method === "HEAD")) { const M = await slugMap().catch(() => null), sl = M && M.byKey[pk0];
+      const pk0 = u.searchParams.get("produkt"); if (pk0 && (req.method === "GET" || req.method === "HEAD")) { const M = await slugMap().catch(() => null), sl = M && M.byKey[pk0 === "feuerzeug" ? "feuerzeug-cricket" : pk0];
         if (sl) { const q2 = new URLSearchParams(u.search); q2.delete("produkt"); const qs = q2.toString(); return D.send(res, 301, "", "text/plain", { Location: "/print/" + sl + (qs ? "?" + qs : ""), "Cache-Control": "public, max-age=3600" }); } }
       return shopPage(req, res, open ? false : (view && !admin) ? "view" : true, u); }
     if ((p === "/print/preise" || p === "/print/preise/") && (req.method === "GET" || req.method === "HEAD")) return pricesPage(req, res);
@@ -6970,7 +7031,7 @@ module.exports = function (D) {
     return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : STATUS_DE[o.status] || o.status, review: needsReview(o), product: o.product.title, copies: o.copies,
       // Intern (ohne Bezahlung): kein Umsatz, keine Marge in Kennzahlen/Listen (Simon 17.11.2026) – Einkauf bleibt sichtbar
       customer: o.customer.company || (o.customer.firstName + " " + o.customer.lastName), country: o.customer.country, gross: isIntern(o) ? internRev(o).gross : o.price.gross, net: isIntern(o) ? internRev(o).net : o.price.net, margin: isIntern(o) ? internRev(o).margin : o.price.margin, intern: isIntern(o), internRevenue: isIntern(o) && o.internRevenue ? o.internRevenue : undefined, purchase: o.price.purchase && o.price.purchase.total,
-      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
+      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), own: !!o.own, pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
       email: (o.customer && o.customer.email) || "", zip: shipOf(o).zip || "", city: shipOf(o).city || "", region: regionOf(shipOf(o).country, shipOf(o).zip), groupId: o.groupId || "", groupSize: o.groupSize || 1, check: o.check || "review", origin: o.origin || null, found: foundOf(o),
       invoice: o.invoice && o.invoice.id && !o.invoice.deleted ? { id: String(o.invoice.id), nr: o.invoice.nr || "", sentAt: o.invoice.sentAt || "", draft: !!o.invoice.draft, needsStorno: !!o.invoice.needsStorno } : null };
   }
@@ -7084,7 +7145,7 @@ module.exports = function (D) {
         if (ch) await store.setMeta("print_settings", st0); }
       await startFixLoad();
       const s = await settings(), cat = await catalog(false), all = await catalogAll();
-      const list = (cat && cat.products || []).map(p => ({ key: p.key, sku: p.sku, title: p.title, cur: true }));
+      const list = (cat && cat.products || []).filter(p => !p.own).map(p => ({ key: p.key, sku: p.sku, title: p.title, cur: true }));   // eigene Produkte nicht bei Print.com prüfen
       ((all && all.items) || []).forEach(it => { if (!list.some(y => y.sku === it.sku)) list.push({ key: it.sku, sku: it.sku, title: it.title, it }); });
       AUDIT.total = Math.min(list.length, max || 5000); const doneKeys = new Set(AUDIT.items.map(z => z.key));
       for (const x of list.slice(0, AUDIT.total)) { if (doneKeys.has(x.key)) continue;
@@ -7159,7 +7220,7 @@ module.exports = function (D) {
       catalogAt: (cat && cat.at) || "", catalogProducts: ((cat && cat.products) || []).length, catalogErrors: ((cat && cat.errors) || []).slice(0, 5), lastPoll: lastTrack ? new Date(lastTrack).toISOString() : "" };
     if (!ping) return out;
     if (c.pcKey && ping.printcom) {
-      const sku = (cat && cat.products && cat.products[0] && cat.products[0].sku) || CURATED[0].skus[0];
+      const sku = ((cat && cat.products || []).find(x => x && !x.own) || {}).sku || CURATED[0].skus[0];
       try { await pcApi("GET", "/products/" + encodeURIComponent(sku) + "?view=reseller", undefined, { low: true, timeout: 15000 }); out.pcPing = { ok: true }; }
       catch (e) { out.pcPing = { ok: false, status: e.status || 0, error: String(e.message || e).slice(0, 200) }; }
     }
@@ -7178,7 +7239,7 @@ module.exports = function (D) {
     const blogNew = ((await blogMod().data().catch(() => ({ posts: [] }))).posts || []).filter(x => x.status === "draft").length;   // Ratgeber-Entwürfe zur Freigabe
     return { ok: true, briefsNew, blogNew, live: live(), envLive: process.env.PRINT_SHOP_LIVE === "1", mollieMode: c.mollieKey ? (/^test_/.test(c.mollieKey) ? "test" : "live") : "", configured: { printcom: !!c.pcKey, mollie: !!c.mollieKey, preflight: c.preflight, db: useDb(), base: c.pcBase }, defaults: { markupPct: SETTINGS && SETTINGS.markupPct != null ? SETTINGS.markupPct : c.markup, minMarginEur: SETTINGS && SETTINGS.minMarginEur != null ? SETTINGS.minMarginEur : c.minMargin, envMarkupPct: c.markup, envMinMarginEur: c.minMargin },
       settings: s, groups: mainsList().map(m => ({ slug: m.slug, name: m.name })), catalog: cat ? { at: cat.at, errors: cat.errors || [], products: (cat.products || []).map(p => ({ key: p.key, title: p.title, sku: p.sku, group: p.group, kind: p.kind, props: p.props.map(x => ({ slug: x.slug, title: x.title, options: x.options.map(o => ({ slug: o.slug, name: o.name })) })), tiers: p.tiers })) } : null,
-      curated: CURATED.map(x => { const p = cat && (cat.products || []).find(y => y.key === x.key), g = p ? catOf(p.sku, s, p.group, p.cat) : { main: x.group || OTHER }; return { key: x.key, title: x.title, group: groupName(g.main) }; }), review: orders.filter(needsReview).length, orders: orders.slice(0, 300).map(orderSummary), margins: marginStats(orders) };
+      curated: CURATED.map(x => { const p = cat && (cat.products || []).find(y => y.key === x.key), g = p ? catOf(p.sku, s, p.group, p.cat) : { main: x.group || OTHER }; return Object.assign({ key: x.key, title: x.title, group: groupName(g.main) }, x.own ? { own: true, markupDefault: OWN.MODELS[x.key].markup } : {}); }), review: orders.filter(needsReview).length, orders: orders.slice(0, 300).map(orderSummary), margins: marginStats(orders) };
   }
   // Marge des Druckshops (Kachel „Für dich, jetzt“): bestätigte Bestellungen (wie Treuebonus: bezahlt bis zugestellt) – dieser Monat, dieses Jahr, gesamt
   function marginStats(orders) {
@@ -7410,7 +7471,9 @@ module.exports = function (D) {
         const docs = mot ? await Promise.all(o.motifs.map((m, i) => dv(m.fileId, "Motiv " + (i + 1) + " · " + m.copies + " Stk.", i))) : o.fileId ? [await dv(o.fileId, "Druckdatei", null)] : [];
         const allF = Array.from(new Set([o.fileId].concat((o.motifs || []).map(m => m.fileId), (o.fileHistory || []).map(h => h.old), (o.fileHistory || []).map(h => h.new), (o.pool || []).map(x => x.fid)).filter(Boolean))).slice(0, 60), pagesOf = {};
         const upAt = {}; for (const f of allF) { const mm = await store.fileMeta(f).catch(() => null); if (mm) { pagesOf[f] = +mm.pages || 1; if (mm.createdAt) upAt[f] = mm.createdAt; } }   // Uploaddatum je Datei (Studio-Sortierung)
-        return J(res, 200, { ok: true, docs, pagesOf, upAt, order: Object.assign({}, o, { fileChecks: dropMidRes(o.fileChecks, prodX) }), file: fm ? { id: fm.id, name: fm.name, kind: fm.kind, bytes: fm.bytes, pages: fm.pages, checks: dropMidRes(fm.checks, prodX), preflight: fm.preflight || null, dpi: fm.dpi || null, src: !!fm.src } : null, statusText: STATUS_DE[o.status] || o.status, progress: progressOf(o), autoSend: (await settings()).autoSend });
+        // eigenes Produkt: Bestelltext für den Lieferanten (nur Cockpit) – Logo-PDF über den Download im Auftrag
+        const ownText = o.own ? OWN.orderText(o) : undefined;
+        return J(res, 200, { ok: true, docs, pagesOf, upAt, ownText, order: Object.assign({}, o, { fileChecks: dropMidRes(o.fileChecks, prodX) }), file: fm ? { id: fm.id, name: fm.name, kind: fm.kind, bytes: fm.bytes, pages: fm.pages, checks: dropMidRes(fm.checks, prodX), preflight: fm.preflight || null, dpi: fm.dpi || null, src: !!fm.src } : null, statusText: STATUS_DE[o.status] || o.status, progress: progressOf(o), autoSend: (await settings()).autoSend });
       }
       // Print.com-Sortiment (nur lesend): alle Produkte bzw. ein Produkt mit Eigenschaften – zum Auswählen fürs Shop-Sortiment
       if (p === "/admin/api/print/pcproducts" && req.method === "GET") {
@@ -7768,6 +7831,27 @@ module.exports = function (D) {
       if (p === "/admin/api/print/op") {
         if (b.confirm !== true) return J(res, 400, { ok: false, error: "Bestätigung fehlt" });
         const id = String(b.id || ""); const op = String(b.op || "");
+        // eigene Produkte (Werbefeuerzeuge): keine Print.com-Aktionen – bestellt wird beim Lieferanten (op ownordered)
+        if (/^(place|coupon|envelope|recheck|pcextra|pclink|pcreset|swapitem)$/.test(op) || (op === "fixup" && String(b.orderNumber || "").trim())) {
+          const ox = await store.getOrder(id).catch(() => null); if (ox && ox.own) return J(res, 400, { ok: false, error: "Eigenes Produkt – läuft nicht über Print.com, sondern über „Beim Lieferanten bestellt“" }); }
+        // Eigenes Produkt beim Lieferanten bestellt (Simon klickt nach seiner Bestellung): In Produktion, Rechnung fertigstellen und senden (Warenkorb: Sammelrechnung,
+        // sobald alle Positionen bestellt sind). Optional ref = Auftragsnummer des Lieferanten, purchase = tatsächlicher Einkauf netto.
+        if (op === "ownordered") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          if (!o.own) return J(res, 400, { ok: false, error: "Nur für eigene Produkte" });
+          if (o.extern && o.extern.ordered) return J(res, 400, { ok: false, error: "Schon beim Lieferanten bestellt" });
+          if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
+          if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
+          const ref = clip(b.ref, 60), buy = Math.round((parseFloat(String(b.purchase == null ? "" : b.purchase).replace(",", ".")) || 0) * 100) / 100;
+          o.extern = Object.assign({}, o.extern, { supplier: OWN.SUPPLIER, ordered: true, orderedAt: nowIso(), by: "Cockpit" }, ref ? { ref } : {});
+          if (buy > 0 && o.price) { const old = +(o.price.purchase && o.price.purchase.total) || 0; o.price.purchase = Object.assign({}, o.price.purchase, { total: buy, actual: true }); o.price.margin = r2((o.price.margin || 0) + old - buy);
+            hist(o, "Einkauf beim Lieferanten: " + eur(buy) + (old ? " (geplant " + eur(old) + ")" : "")); }
+          o.statusAt = o.statusAt || {}; if (!o.statusAt.ordered) o.statusAt.ordered = nowIso();
+          o.status = "in_production"; stamp(o); hist(o, "Beim Lieferanten " + OWN.SUPPLIER + " bestellt" + (ref ? " (Auftrag " + ref + ")" : "") + " – In Produktion");
+          await store.putOrder(o);
+          await finishInvoices(isGroup(o) ? await siblingsOf(o) : [o]);
+          return J(res, 200, { ok: true, order: await store.getOrder(id) });
+        }
         /* Fremdauftrag übernehmen (Simon 30.11.2026, Kessl-Hütte: Shirts direkt bei Print.com bestellt, Feuerzeuge anderswo): Auftrag nur zur Übersicht in „In Arbeit“,
            intern (keine Mails, keine Shop-Rechnung – Rechnung läuft separat), Einkauf + Verkauf für Umsatz/Marge. Wird nie bei Print.com bestellt (Status in_production);
            mit Print.com-Nummer holt die Statusabfrage Produktion/Versand/Tracking wie bei Shop-Aufträgen. */
@@ -7881,7 +7965,7 @@ module.exports = function (D) {
           return J(res, 200, { ok: true, order: await store.getOrder(id) }); }
         if (op === "sendinv") {   // Rechnung eines schon bestellten Auftrags fertigstellen und an den Kunden senden (nie doppelt)
           const o1 = await store.getOrder(id); if (!o1) throw new Error("Bestellung nicht gefunden");
-          if (!(o1.printcom && o1.printcom.orderNumber)) return J(res, 400, { ok: false, error: "Noch nicht bei Print.com bestellt – die Rechnung geht beim Bestellen automatisch raus" });
+          if (!(o1.printcom && o1.printcom.orderNumber) && !(o1.own && o1.extern && o1.extern.ordered)) return J(res, 400, { ok: false, error: o1.own ? "Noch nicht beim Lieferanten bestellt – die Rechnung geht mit „Beim Lieferanten bestellt“ raus" : "Noch nicht bei Print.com bestellt – die Rechnung geht beim Bestellen automatisch raus" });
           await finishInvoices(isGroup(o1) ? await siblingsOf(o1) : [o1]); return J(res, 200, { ok: true, order: await store.getOrder(id) }); }
         if (op === "revenue") {   // interner Auftrag: Rechnungsbetrag (brutto) als Einnahme hinterlegen → Umsatz/Marge im Cockpit; gross 0 = entfernen
           const o1 = await store.getOrder(id); if (!o1) throw new Error("Bestellung nicht gefunden"); if (!isIntern(o1)) return J(res, 400, { ok: false, error: "Nur für interne Aufträge" });
@@ -8157,7 +8241,8 @@ module.exports = function (D) {
           const o = await store.getOrder(id); if (!o) throw new Error("Bestellung nicht gefunden");
           const prod = await findProduct(o.product.key, null, true);
           if (!prod) throw new Error("Produkt nicht mehr im Katalog");
-          const buy = await purchase(Object.assign({}, prod, { sku: o.product.sku }), { pcOpts: o.pcOptions, urgency: o.urgency, nocache: true }, shipOf(o).country, shipOf(o).zip);   // nur dieser Preis frisch (Simon 16.11.2026: nicht mehr den ganzen Zwischenspeicher leeren)
+          const buy = prod.own ? OWN.cost(prod.key, o.copies, (o.own || {}).colors || 1, (o.own || {}).sides || 1)   /* eigenes Produkt: Einkaufstabelle des Lieferanten */
+            : await purchase(Object.assign({}, prod, { sku: o.product.sku }), { pcOpts: o.pcOptions, urgency: o.urgency, nocache: true }, shipOf(o).country, shipOf(o).zip);   // nur dieser Preis frisch (Simon 16.11.2026: nicht mehr den ganzen Zwischenspeicher leeren)
           o.price.liveCheck = { at: nowIso(), total: buy.total, product: buy.product, shipping: buy.shipping, margin: r2(o.price.net - buy.total) }; hist(o, "Einkaufspreis neu geprüft: " + eur(buy.total)); await store.putOrder(o);
           return J(res, 200, { ok: true, order: o });
         }

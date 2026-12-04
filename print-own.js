@@ -1,0 +1,174 @@
+"use strict";
+/* Eigene Produkte des Druckshops (nicht über Print.com): Werbefeuerzeuge mit Logo (Simon 04.12.2026).
+   Einkauf beim Lieferanten (Name nur intern: Cockpit/Admin-APIs – nie in Shop, öffentlichen APIs, Kundenmails, Rechnungen, Feed, llms, Sitemap),
+   bestellt wird von Simon selbst; der Shop rechnet den Preis aus der Einkaufstabelle + Aufschlag (Standard BIC 18 %, Cricket 30 %,
+   im Cockpit je Produkt über den Produkt-Aufschlag änderbar).
+   Einkaufsmodell netto, exakt aus dem Preisrechner des Lieferanten vom 04.12.2026:
+   Stückpreis je Stufe × Menge × 0,95 (5 % Online-Rabatt) + je Druckposition (Druckpreis je Stück für c Farben × Menge + 48 € Druckvorkosten × c)
+   + Versand-Schätzung 15 € + Gewicht (g/Stk.) × Menge / 1000 × 0,60 €. */
+
+const SUPPLIER = "Gaschnitz";
+const SETUP = 48;   // Druckvorkosten je Farbe und Druckposition (netto)
+const ONLINE = 0.95;   // 5 % Online-Rabatt auf den Artikelpreis
+const BR = [250, 500, 1000, 2500, 5000], CR = [500, 1000, 2500, 5000, 10000];
+const PC_BIC = [[0.111, 0.222, 0.333, 0.444], [0.093, 0.186, 0.279, 0.372], [0.086, 0.172, 0.258, 0.344], [0.083, 0.166, 0.249, 0.332], [0.072, 0.144, 0.216, 0.288]];
+const PC_CRI = [[0.144, 0.204, 0.264, 0.324], [0.125, 0.194, 0.263, 0.332], [0.095, 0.151, 0.207, 0.263], [0.087, 0.133, 0.179, 0.225], [0.080, 0.125, 0.170, 0.215]];
+// br = Mengenstufen, u = Artikelpreis je Stück, pc = Druckpreis je Stück für 1–4 Farben (je Stufe), w = Gewicht g/Stk.
+const PURCHASE = {
+  j26: { br: BR, u: [1.154, 1.021, 0.955, 0.908, 0.855], pc: PC_BIC, w: 21 },
+  j23: { br: BR, u: [0.99, 0.876, 0.819, 0.78, 0.734], pc: PC_BIC, w: 12 },
+  co: { br: CR, u: [0.425, 0.416, 0.401, 0.393, 0.387], pc: PC_CRI, w: 15 },
+  cm: { br: CR, u: [0.425, 0.416, 0.401, 0.393, 0.387], pc: PC_CRI, w: 11 },
+};
+// Gehäusefarben: Name im Shop, Farbwert, Schreibweise beim Lieferanten
+const COLORS = {
+  weiss: ["Weiß", "#FFFFFF", "Weiss"], gelb: ["Gelb", "#FFE500", "Gelb"], orange: ["Orange", "#F8931F", "Orange"], rot: ["Rot", "#E2231A", "Rot"],
+  violett: ["Violett", "#662E91", "Violett"], hellblau: ["Hellblau", "#90C6F4", "Hellblau"], blau: ["Blau", "#0047BB", "Blau"], dunkelblau: ["Dunkelblau", "#0B1F5C", "Dunkelblau"],
+  hellgruen: ["Hellgrün", "#5BC236", "Hellgrün"], gruen: ["Grün", "#009A44", "Grün"], grau: ["Grau", "#9EA0A3", "Grau"], schwarz: ["Schwarz", "#111111", "Schwarz"],
+};
+// dims = Breite × Höhe × Tiefe (mm), area = Druckfläche je Seite (Breite × Höhe, mm, quer zum stehenden Feuerzeug), days = voraussichtliche Lieferzeit in Werktagen ab Bestellung
+const MODELS = {
+  "feuerzeug-bic-j26": { calc: "j26", brand: "bic", art: "001928", title: "BIC J26 Maxi Feuerzeug mit Logo", short: "BIC J26 Maxi", dims: [25, 82, 15], area: [50, 20], markup: 18, days: 17, lead: "2–3 Wochen",
+    colors: ["weiss", "gelb", "orange", "rot", "hellblau", "dunkelblau", "hellgruen", "schwarz"], def: "rot", tiers: [600, 1000, 2000, 5000], qty: [600, 10000, 200],
+    feats: [["Zündung", "Reibrad"], ["Sicherheit", "Kindersicherung"], ["Brenndauer", "bis zu 3.000 Zündungen"]],
+    desc: "Der Klassiker: BIC J26 Maxi mit deinem Logo – ab 600 Stück.",
+    about: "Der Klassiker unter den Werbefeuerzeugen: das BIC J26 Maxi mit deinem Logo. Zuverlässiges Reibrad, Kindersicherung und bis zu 3.000 Zündungen – ein Werbeartikel, der monatelang in Hosentaschen, Autos und auf Tischen mit deiner Marke unterwegs ist." },
+  "feuerzeug-bic-j23": { calc: "j23", brand: "bic", art: "000216", title: "BIC J23 Slim Feuerzeug mit Logo", short: "BIC J23 Slim", dims: [22, 76, 11], area: [50, 16], markup: 18, days: 17, lead: "2–3 Wochen",
+    colors: ["weiss", "gelb", "orange", "rot", "hellblau", "blau", "dunkelblau", "hellgruen", "gruen", "schwarz"], def: "blau", tiers: [600, 1000, 2000, 5000], qty: [600, 10000, 200],
+    feats: [["Zündung", "Reibrad"], ["Sicherheit", "Kindersicherung"]],
+    desc: "Das schlanke BIC J23 Slim mit deinem Logo – ab 600 Stück.",
+    about: "Das schlanke BIC J23 Slim mit deinem Logo: handlich, leicht und mit Reibrad und Kindersicherung – ideal als Give-away für Events, Gastronomie und Kundengeschenke." },
+  "feuerzeug-cricket": { calc: "co", brand: "cricket", art: "000895", title: "Cricket Original Feuerzeug mit Logo", short: "Cricket Original", dims: [22, 78, 10], area: [57, 13], markup: 30, days: 22, lead: "3–4 Wochen",
+    colors: ["weiss", "gelb", "orange", "rot", "violett", "blau", "dunkelblau", "hellgruen", "gruen", "grau", "schwarz"], def: "rot", tiers: [500, 1000, 2500, 5000], qty: [500, 20000, 100],
+    feats: [["Zündung", "Reibrad"], ["Nachfüllbar", "ja"], ["Norm", "ISO 9994"], ["Herkunft", "hergestellt in den Niederlanden"]],
+    desc: "Das Cricket Original mit deinem Logo – nachfüllbar, ab 500 Stück.",
+    about: "Das Cricket Original mit deinem Logo: das flache Kult-Feuerzeug mit Reibrad, nachfüllbar, geprüft nach ISO 9994 und hergestellt in den Niederlanden. Große, quer liegende Druckfläche – dein Logo ist bei jeder Benutzung im Blick." },
+  "feuerzeug-cricket-mini": { calc: "cm", brand: "cricket", art: "000552", title: "Cricket Mini Feuerzeug mit Logo", short: "Cricket Mini", dims: [22, 58, 10], area: [40, 13], markup: 30, days: 22, lead: "3–4 Wochen",
+    colors: ["weiss", "gelb", "orange", "rot", "violett", "blau", "dunkelblau", "gruen", "schwarz"], def: "gelb", tiers: [500, 1000, 2500, 5000], qty: [500, 20000, 100],
+    feats: [["Zündung", "Reibrad"]],
+    desc: "Das kleine Cricket Mini mit deinem Logo – ab 500 Stück.",
+    about: "Das Cricket Mini mit deinem Logo: die kompakte Variante des Cricket-Feuerzeugs mit Reibrad – passt in jede Tasche und ist ein günstiges Give-away für Messen, Vereine und Gastronomie." },
+};
+const KEYS = Object.keys(MODELS);
+const isOwn = k => Object.prototype.hasOwnProperty.call(MODELS, String(k || ""));
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const mmTxt = a => a[0] + " × " + a[1] + " mm";
+const de = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
+
+// Einkauf netto (Lieferant) für Menge q, c Druckfarben, sides Druckpositionen (1 = Vorderseite, 2 = Vorder- und Rückseite)
+function cost(key, q, c, sides) {
+  const M = MODELS[key]; if (!M) throw new Error("kein eigenes Produkt: " + key);
+  const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1;
+  let i = 0; P.br.forEach((b, k) => { if (q >= b) i = k; });
+  const goods = P.u[i] * q * ONLINE, printPer = P.pc[i][c - 1] * q, setup = SETUP * c, print = sides * (printPer + setup), ship = 15 + q * P.w / 1000 * 0.6;
+  return { tier: P.br[i], unit: P.u[i], goods: r2(goods), print: r2(sides * printPer), setup: r2(sides * setup), ship: r2(ship),
+    product: r2(goods + print), shipping: r2(ship), total: r2(goods + print + ship), raw: goods + print + ship };
+}
+
+// Gehäusefarbe → Werte (Name, Hex, Lieferanten-Schreibweise)
+const colorOf = slug => COLORS[slug] ? { slug, name: COLORS[slug][0], hex: COLORS[slug][1], supplier: COLORS[slug][2] } : null;
+const imgUrl = (key, f) => "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + "&v=1";
+
+// Internes Produkt-Objekt (gleiche Felder wie parseProduct in print-shop.js) – ohne Lieferantennamen und Einkaufspreise
+function product(key, group) {
+  const M = MODELS[key]; if (!M) return null;
+  const sides = "Logo auf einer Seite – Druckfläche " + mmTxt(M.area), both = "Logo auf beiden Seiten (je " + mmTxt(M.area) + ") – gleiches oder anderes Logo";
+  const props = [
+    { slug: "color", title: "Gehäusefarbe", options: M.colors.map(s => ({ slug: s, name: COLORS[s][0], w: null, h: null, color: COLORS[s][1] })) },
+    { slug: "druck", title: "Druck", options: [{ slug: "vorne", name: "Vorderseite", w: null, h: null, desc: sides }, { slug: "beidseitig", name: "Vorder- und Rückseite", w: null, h: null, desc: both }] },
+    { slug: "farben", title: "Druckfarben", options: [1, 2, 3, 4].map(c => ({ slug: String(c), name: c + "-farbig", w: null, h: null,
+      desc: c === 1 ? "Eine Druckfarbe je Seite, z. B. Weiß, Schwarz oder deine Firmenfarbe als Sonderfarbe (Pantone)." : c + " Druckfarben je Seite als Sonderfarben (Pantone) – jede Farbe deines Logos zählt (ohne Farbverläufe/Fotos)." })) },
+  ];
+  const specs = [["Maße (B × H × T)", M.dims.join(" × ") + " mm", "dims"], ["Druckfläche", mmTxt(M.area) + " je Seite", "area"]].concat(M.feats.map(f => [f[0], f[1], "feat"]))
+    .concat([["Logodruck", "1- bis 4-farbig in Sonderfarben (Pantone)", "print"], ["Mindestmenge", de(M.qty[0]) + " Stück, dann in " + M.qty[2] + "er-Schritten", "qty"], ["Lieferzeit", "voraussichtlich ca. " + M.days + " Werktage ab Bestellung", "lead"]]);
+  const about = M.about + "\n- Maße " + M.dims.join(" × ") + " mm (B × H × T)\n- Druckfläche " + mmTxt(M.area) + " je Seite – Vorderseite oder Vorder- und Rückseite\n- Logodruck 1- bis 4-farbig in Sonderfarben (Pantone)\n- " + M.colors.length + " Gehäusefarben\n- ab " + de(M.qty[0]) + " Stück, in " + M.qty[2] + "er-Schritten bis " + de(M.qty[1]) + " Stück\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung";
+  return { key, title: M.title, icon: "🔥", desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days,
+    bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: [],
+    dims: null, dimsArea: false, sizeLabel: M.dims.join(" × ") + " mm", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
+    defaults: { color: M.def, druck: "vorne", farben: "1" }, white: null, cat: { main: group, sub: "" },
+    img: imgUrl(key, "multi"), images: [imgUrl(key, M.def), imgUrl(key, "multi")], about, summary: M.desc, mock: mockOf(key) };
+}
+
+// ── Produktbilder (eigene Zeichnung, keine Fotos des Lieferanten): Feuerzeug liegend, Gehäuse in der gewählten Farbe, Druckfläche gestrichelt ──
+const VW = 1200, VH = 800;
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (h, t, a) => { const x = hexRgb(h), y = hexRgb(t); return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * a).toString(16).padStart(2, "0")).join(""); };
+const lum = h => { const c = hexRgb(h); return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; };
+// Lage eines Feuerzeugs: Länge (H) waagrecht, Breite (B) senkrecht; Körper links, Metallkappe rechts
+function geo(key, len) {
+  const M = MODELS[key], L = M.dims[1], D = M.dims[0], s = len / L, hood = (M.brand === "bic" ? 0.2 : 0.22) * L;
+  return { M, s, L, D, hood, body: L - hood };
+}
+function lighter(key, hex, cx, cy, len, uid, area) {
+  const g = geo(key, len), s = g.s, W = g.L * s, H = g.D * s, x0 = cx - W / 2, y0 = cy - H / 2, bw = g.body * s, hw = g.hood * s, bic = g.M.brand === "bic";
+  const r = bic ? H * 0.42 : H * 0.16, light = lum(hex) > 0.8, dark = lum(hex) < 0.25;
+  const top = mix(hex, "#ffffff", light ? 0.0 : 0.28), bot = mix(hex, "#000000", light ? 0.1 : 0.22), edge = light ? "#c9ccd1" : mix(hex, "#000000", 0.35);
+  const body = "M" + (x0 + r) + " " + y0 + " H" + (x0 + bw + 4) + " V" + (y0 + H) + " H" + (x0 + r) + " A" + r + " " + r + " 0 0 1 " + x0 + " " + (y0 + H - r) + " V" + (y0 + r) + " A" + r + " " + r + " 0 0 1 " + (x0 + r) + " " + y0 + " Z";
+  const hx = x0 + bw, hy = y0 + H * 0.03, hh = H * 0.94, wheelW = hw * 0.34, wheelH = H * 0.42;
+  let out = '<defs><linearGradient id="b' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + top + '"/><stop offset=".55" stop-color="' + hex + '"/><stop offset="1" stop-color="' + bot + '"/></linearGradient>' +
+    '<linearGradient id="m' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef0f3"/><stop offset=".35" stop-color="#ffffff"/><stop offset=".7" stop-color="#c4c9cf"/><stop offset="1" stop-color="#9aa1a9"/></linearGradient>' +
+    '<filter id="s' + uid + '" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="' + (H * 0.09).toFixed(1) + '"/></filter></defs>';
+  out += '<ellipse cx="' + (cx + 6) + '" cy="' + (y0 + H + H * 0.16) + '" rx="' + (W * 0.47) + '" ry="' + (H * 0.1) + '" fill="#000" opacity=".18" filter="url(#s' + uid + ')"/>';
+  // Rad (Reibrad) ragt rechts aus der Kappe, Drücker darunter
+  out += '<rect x="' + (hx + hw - wheelW * 0.55) + '" y="' + (y0 + H * 0.1) + '" width="' + wheelW + '" height="' + wheelH + '" rx="' + (wheelW * 0.3) + '" fill="#3a3d42"/>';
+  for (let i = 1; i < 6; i++) out += '<line x1="' + (hx + hw - wheelW * 0.55 + wheelW * i / 6) + '" y1="' + (y0 + H * 0.12) + '" x2="' + (hx + hw - wheelW * 0.55 + wheelW * i / 6) + '" y2="' + (y0 + H * 0.1 + wheelH - 2) + '" stroke="#202225" stroke-width="2"/>';
+  out += '<rect x="' + hx + '" y="' + hy + '" width="' + hw + '" height="' + hh + '" rx="' + (bic ? H * 0.12 : H * 0.08) + '" fill="url(#m' + uid + ')" stroke="#8d949c" stroke-width="2"/>';
+  out += '<rect x="' + (hx + hw * 0.18) + '" y="' + (y0 + H * 0.56) + '" width="' + (hw * 0.62) + '" height="' + (H * 0.3) + '" rx="' + (H * 0.06) + '" fill="' + (bic ? "#2b2d31" : mix(hex, "#000000", 0.45)) + '"/>';
+  out += '<path d="' + body + '" fill="url(#b' + uid + ')" stroke="' + edge + '" stroke-width="2"/>';
+  out += '<rect x="' + (x0 + r * 0.6) + '" y="' + (y0 + H * 0.1) + '" width="' + (bw - r * 0.6) + '" height="' + (H * 0.1) + '" rx="' + (H * 0.05) + '" fill="#fff" opacity="' + (light ? ".55" : ".22") + '"/>';
+  if (area) {
+    const aw = g.M.area[0] * s, ah = g.M.area[1] * s, ax = x0 + bw / 2 - aw / 2, ay = cy - ah / 2;
+    out += '<rect x="' + ax.toFixed(1) + '" y="' + ay.toFixed(1) + '" width="' + aw.toFixed(1) + '" height="' + ah.toFixed(1) + '" rx="6" fill="none" stroke="' + (dark ? "rgba(255,255,255,.6)" : "rgba(0,0,0,.38)") + '" stroke-width="3" stroke-dasharray="14 10"/>';
+  }
+  return out;
+}
+// Lage der Druckfläche im Einzelbild (Anteile der Bildbreite/-höhe) – für die Logo-Vorschau im Shop
+function mockOf(key) {
+  const g = geo(key, VW * 0.82), s = g.s, x0 = VW / 2 - g.L * s / 2, cx = x0 + g.body * s / 2;
+  return { cx: Math.round(cx / VW * 1e4) / 1e4, cy: 0.5, w: Math.round(g.M.area[0] * s / VW * 1e4) / 1e4, aw: g.M.area[0], ah: g.M.area[1] };
+}
+function svg(key, f) {
+  const M = MODELS[key]; if (!M) return null;
+  let inner = "";
+  if (f === "multi") {   // Übersicht: vier Gehäusefarben, leicht versetzt
+    const pick = [M.def].concat(M.colors.filter(c => c !== M.def && ["weiss", "schwarz", "grau"].indexOf(c) < 0)).slice(0, 3).concat(["schwarz"]);
+    pick.forEach((c, i) => { inner += '<g transform="rotate(-8 600 400)">' + lighter(key, COLORS[c][1], 600 + (i - 1.5) * 34, 400 + (i - 1.5) * 128, VW * 0.56, "x" + i, false) + "</g>"; });
+  } else {
+    const c = COLORS[f] && M.colors.indexOf(f) > -1 ? f : M.def;
+    inner = lighter(key, COLORS[c][1], VW / 2, VH / 2, VW * 0.82, "o", true);
+  }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + VW + " " + VH + '" width="' + VW + '" height="' + VH + '"><rect width="' + VW + '" height="' + VH + '" fill="#f3f3f5"/>' + inner + "</svg>";
+}
+let Resvg;   // erst beim ersten Bild laden (Serverstart nicht verlangsamen)
+const PNG = new Map();
+function png(key, f, w) {
+  const k = key + "|" + f + "|" + w; if (PNG.has(k)) return PNG.get(k);
+  if (Resvg === undefined) { try { Resvg = require("@resvg/resvg-js").Resvg; } catch (e) { Resvg = null; } }
+  const s = svg(key, f); if (!s || !Resvg) return null;
+  const buf = Buffer.from(new Resvg(s, { fitTo: { mode: "width", value: w }, font: { loadSystemFonts: false } }).render().asPng());
+  if (PNG.size > 200) PNG.clear(); PNG.set(k, buf); return buf;
+}
+
+// Angaben für die Bestellung (intern, nur Cockpit): Modell, Art.-Nr., Farbe in Lieferanten-Schreibweise, Druck, Einkauf
+function orderInfo(key, n, q) {
+  const M = MODELS[key], col = colorOf(n.sel && n.sel.color) || colorOf(M.def), sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, +(n.sel && n.sel.farben) || 1));
+  const c = cost(key, n.copies, colors, sides);
+  return { key, supplier: SUPPLIER, model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
+    cost: { goods: c.goods, print: c.print, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : M.markup };
+}
+// Bestelltext für den Lieferanten (zum Kopieren im Cockpit)
+function orderText(o, logoUrl) {
+  const w = o.own || {}, a = (o.shipTo || o.customer || {}), c = o.customer || {}, area = (w.area || []).join(" × ");
+  return ["Bestellung Werbefeuerzeuge mit Logo – " + o.nr, "",
+    "Artikel: " + (w.model || (o.product && o.product.title) || "") + " (Art.-Nr. " + (w.art || "") + ")",
+    "Gehäusefarbe: " + (w.colorSupplier || w.color || ""),
+    "Menge: " + de(o.copies) + " Stück",
+    "Druck: " + (w.sides === 2 ? "Vorder- und Rückseite (2 Druckpositionen)" : "Vorderseite (1 Druckposition)"),
+    "Druckfarben: " + (w.colors || 1) + "-farbig je Druckposition (Sonderfarben/Pantone laut Logo)",
+    "Druckfläche: " + area + " mm",
+    "Logo: Druck-PDF" + (w.sides === 2 ? " (Seite 1 = Vorderseite, Seite 2 = Rückseite)" : "") + (logoUrl ? " – " + logoUrl : " – liegt bei"), "",
+    "Lieferadresse:"].concat([a.company, ((a.firstName || "") + " " + (a.lastName || "")).trim(), a.street, ((a.zip || "") + " " + (a.city || "")).trim(), a.country === "AT" || !a.country ? "Österreich" : a.country,
+    (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr]).join("\n");
+}
+
+module.exports = { SUPPLIER, MODELS, KEYS, COLORS, PURCHASE, SETUP, isOwn, cost, product, svg, png, mockOf, orderInfo, orderText, colorOf, imgUrl };

@@ -240,7 +240,7 @@ const stop = srv => new Promise(r => { srv.once("exit", r); srv.kill(); });
       assert.ok(/if \(lk\) \{ if \(!S\.cat \|\| e\.metaKey/.test(app) && /function prodByKey\(k\) \{ return \(\(S\.cat && S\.cat\.products\) \|\| \[\]\)/.test(app), "Klick auf Produktkarte, bevor der Shop geladen ist: normaler Link statt Fehler");
     });
     await t("Preise & Liefertermine: im Hintergrund geprüft und zwischengespeichert (nicht je Seitenaufruf), Produkte ohne Preis verschwinden", async () => {
-      let h = ""; for (let i = 0; i < 100; i++) { h = await (await fetch(B + "/print/weihnachten")).text(); if (/data-prod="hangtags"[\s\S]*?xm-p"/.test(h) && /Lieferung voraussichtlich ab/.test(h) && /Weihnachtsabteilung geprüft/.test(srv.out)) break; await sleep(150); }   // Hintergrund-Prüfung erst ganz fertig
+      let h = ""; for (let i = 0; i < 100; i++) { h = await (await fetch(B + "/print/weihnachten")).text(); if (/data-prod="hangtags"[\s\S]*?xm-p"/.test(h) && /Lieferung voraussichtlich ab/.test(h) && /Weihnachtsabteilung geprüft/.test(srv.out) && /Startseite geprüft/.test(srv.out)) break; await sleep(150); }   // Hintergrund-Prüfungen (Weihnachten + Startseite) erst ganz fertig – sonst zählt der Startseiten-Check als Seitenaufruf
       assert.ok(/data-prod="magnetic-gift-boxes"[^>]*>[\s\S]*?ab <b>[\d.,  ]+ €<\/b><small>für 500 Stk\./.test(h), "Preis zur Startausführung");
       assert.ok(/Lieferung voraussichtlich ab/.test(h), "Liefertermin");
       const n0 = M.log.filter(l => /\/price$/.test(l.path)).length; for (let i = 0; i < 3; i++) await fetch(B + "/print/weihnachten"); await sleep(200);

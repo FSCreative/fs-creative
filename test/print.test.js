@@ -18,7 +18,7 @@ async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; fai
 
 function copyApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-"));
-  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
+  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
     .forEach((f) => fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)));
   const cpDir = (d) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach((e) => { if (e.isDirectory()) cpDir(path.join(d, e.name)); else fs.copyFileSync(path.join(ROOT, d, e.name), path.join(dir, d, e.name)); }); };
   ["admin-cockpit", "print"].forEach(cpDir);
@@ -127,7 +127,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.deepStrictEqual(pp.map(p => p.key), ["flyer", "folder", "plakate", "visitenkarten"]);
     assert.ok(pp.every((p, i) => !i || (pp[i - 1].pop || 0) >= (p.pop || 0)), "absteigend nach Beliebtheit");
     assert.ok(cat.products.some(p => p.best) && cat.products.find(p => p.key === "flyer").best, "Bestseller markiert");
-    assert.deepStrictEqual(cat.products.map(p => p.key).sort(), ["aufkleber", "flyer", "folder", "kugelschreiber", "plakate", "pvc-banner", "rollups", "tshirt-basic", "visitenkarten"], "nur kuratierte (einmalig freigeschaltet)");
+    assert.deepStrictEqual(cat.products.map(p => p.key).sort(), ["aufkleber", "feuerzeug-bic-j23", "feuerzeug-bic-j26", "feuerzeug-cricket", "feuerzeug-cricket-mini", "flyer", "folder", "kugelschreiber", "plakate", "pvc-banner", "rollups", "tshirt-basic", "visitenkarten"], "nur kuratierte (einmalig freigeschaltet) + eigene Werbefeuerzeuge");
     // Print.com-CMS: echte Bilder, Namen der Gruppen
     const fl = cat.products.find(p => p.key === "flyer"); assert.ok(/^https:\/\/images\.ctfassets\.net\/.+\?fm=webp&w=600$/.test(fl.img), fl.img); assert.deepStrictEqual([fl.cat.mainName, fl.cat.subName], ["Papier & Druck", "Flyer, Faltblätter & Plakate"]);
     assert.strictEqual(cat.groups[0].name, "Papier & Druck"); assert.ok(cat.groups[0].subs.some(x => x.slug === "cards-envelopes"));
@@ -1144,6 +1144,82 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const s4b = (await (await fetch(B + "/print/api/order/" + r.j.orders[1].id + "?t=" + r.j.orders[1].token)).json()).order; assert.strictEqual(s4b.status, "ordered", "zweite Position mitbestellt");
     assert.strictEqual(sevMock.state.invoices.length, nInv + 1, "eine Sammelrechnung für den Warenkorb");
     const ginv = sevMock.state.invoices[sevMock.state.invoices.length - 1]; assert.strictEqual(ginv.invoicePosSave.length, 3, JSON.stringify(ginv.invoicePosSave.map(x => x.name)));
+  });
+  // Eigene Werbefeuerzeuge (print-own.js, Simon 04.12.2026): nie Print.com, Preis = Einkaufstabelle × Aufschlag, Lieferant nur im Cockpit
+  await t("Eigene Werbefeuerzeuge: Katalog ohne Print.com-Feuerzeug, Preise aus der Einkaufstabelle, Mengen-Schritte, Bestellung nie an Print.com, Lieferant nur intern", async () => {
+    const OWNK = ["feuerzeug-bic-j26", "feuerzeug-bic-j23", "feuerzeug-cricket", "feuerzeug-cricket-mini"], SECRET_RX = /Gaschnitz|001928|000216|000895|000552|"purchase"/;
+    const log0 = M.log.length, n0 = M.orders.length;
+    // (a) Katalog: eigene Produkte sichtbar, kein Print.com-Feuerzeug (auch nicht als allgemeines Produkt oder alter Schlüssel)
+    const c = await (await fetch(B + "/print/api/catalog")).json(), keys = c.products.map(p => p.key);
+    OWNK.forEach(k => assert.ok(keys.indexOf(k) > -1, k + " fehlt im Katalog"));
+    assert.ok(keys.indexOf("feuerzeug") < 0 && !c.products.some(p => /cricket-original|lighter/i.test(p.key)), "kein Print.com-Feuerzeug");
+    assert.ok(!SECRET_RX.test(JSON.stringify(c)), "Katalog ohne Lieferant/Einkauf");
+    assert.strictEqual((await fetch(B + "/print/api/product?key=cricket-original")).status, 404); assert.strictEqual((await fetch(B + "/print/api/product?key=feuerzeug")).status, 404);
+    const pj = await (await fetch(B + "/print/api/product?key=feuerzeug-bic-j26")).json(); assert.ok(pj.ok, JSON.stringify(pj));
+    assert.deepStrictEqual(pj.product.tiers, [600, 1000, 2000, 5000]); assert.deepStrictEqual(pj.product.qty[0].ranges, [{ min: 600, max: 10000, step: 200 }]);
+    assert.deepStrictEqual(pj.product.props.map(p => p.slug), ["color", "druck", "farben"]); assert.strictEqual(pj.product.props[0].options.length, 8); assert.strictEqual(pj.product.kind, "promo");
+    assert.ok(!SECRET_RX.test(JSON.stringify(pj)), "Produkt ohne Lieferant/Einkauf");
+    const cj = await (await fetch(B + "/print/api/product?key=feuerzeug-cricket")).json(); assert.deepStrictEqual(cj.product.qty[0].ranges, [{ min: 500, max: 20000, step: 100 }]); assert.strictEqual(cj.product.props[0].options.length, 11);
+    const im = await fetch(B + pj.product.img); assert.strictEqual(im.status, 200); assert.strictEqual(im.headers.get("content-type"), "image/png");
+    assert.strictEqual(Buffer.from(await im.arrayBuffer()).readUInt32BE(0), 0x89504E47, "PNG");
+    assert.strictEqual((await fetch(B + "/print/eigen/feuerzeug-cricket.svg?f=violett")).status, 200); assert.strictEqual((await fetch(B + "/print/eigen/nicht-da.png")).status, 404);
+    const rd = await fetch(B + "/print/feuerzeug", { redirect: "manual" }); assert.strictEqual(rd.status, 301); assert.strictEqual(rd.headers.get("location"), "/print/feuerzeug-cricket");
+    // Produktseite (Suchmaschinen/KI): eigener Text, Mindestmenge, voraussichtliche Lieferzeit, Bild als volle Adresse – nie Lieferant; Sitemap ja, Google-Feed (noch) nicht
+    const ph = await (await fetch(B + "/print/feuerzeug-bic-j26")).text();
+    assert.ok(/<h1>BIC J26 Maxi Feuerzeug mit Logo bedrucken</.test(ph) && /Ab 600 Stück, danach in 200er-Schritten/.test(ph) && /Voraussichtlich ca\. 17 Werktage/.test(ph) && /https:\/\/www\.fs-creative\.at\/print\/eigen\/feuerzeug-bic-j26\.png/.test(ph), "Produktseite " + (ph.match(/<h1>[^<]*/) || [""])[0]);
+    assert.ok(!/Gaschnitz|001928|Print\.com/i.test(ph.replace(/<script[\s\S]*?<\/script>/g, "")), "Produktseite ohne Lieferant");
+    assert.ok(/\/print\/feuerzeug-cricket-mini</.test(await (await fetch(B + "/sitemap.xml")).text()), "Sitemap");
+    const feed = await (await fetch(B + "/print/merchant.xml")).text(); assert.ok(!/feuerzeug/i.test(feed), "nicht im Google-Feed (kein Foto)");
+    // (b) Preise: Kontrollwerte netto je Stück (1-farbig, eine Seite)
+    const P = (k, copies, sel) => post("/print/api/price", { product: k, copies, sel: Object.assign({ druck: "vorne", farben: "1" }, sel || {}) });
+    const unit = async (k, q, sel) => { const r = await P(k, q, sel); assert.strictEqual(r.status, 200, k + " " + q + ": " + JSON.stringify(r.j)); assert.ok(!SECRET_RX.test(JSON.stringify(r.j)), "Preis ohne Einkauf"); assert.strictEqual(r.j.price.gross, r2t(r.j.price.net * 1.2)); return Math.round(r.j.price.net / q * 100) / 100; };
+    assert.deepStrictEqual([await unit("feuerzeug-bic-j26", 600), await unit("feuerzeug-bic-j26", 1000), await unit("feuerzeug-bic-j26", 5000), await unit("feuerzeug-bic-j23", 1000), await unit("feuerzeug-cricket", 500), await unit("feuerzeug-cricket", 2500)],
+      [1.39, 1.26, 1.07, 1.10, 0.89, 0.66]);
+    assert.ok(await unit("feuerzeug-bic-j26", 1000, { farben: "2" }) > 1.26 && await unit("feuerzeug-bic-j26", 1000, { druck: "beidseitig" }) > 1.26, "mehr Farben/Seiten kosten mehr");
+    const two = await P("feuerzeug-cricket-mini", 1000, { druck: "beidseitig", color: "violett" }); assert.deepStrictEqual(two.j.positions.map(x => [x.slug, x.area]), [["area", [40, 13]], ["area2", [40, 13]]]);
+    assert.ok(/^\d{4}-\d\d-\d\d$/.test(two.j.price.deliveryDate) && !two.j.price.days.length, "voraussichtlicher Termin, keine Lieferstufen");
+    // (c) Mengen: BIC ab 600 in 200er-Schritten, Cricket ab 500 in 100er-Schritten
+    for (const [k, q, st] of [["feuerzeug-bic-j26", 400, 400], ["feuerzeug-bic-j26", 700, 400], ["feuerzeug-bic-j23", 500, 400], ["feuerzeug-bic-j26", 600, 200], ["feuerzeug-bic-j26", 800, 200], ["feuerzeug-bic-j26", 10200, 400], ["feuerzeug-cricket", 550, 400], ["feuerzeug-cricket", 600, 200], ["feuerzeug-cricket-mini", 450, 400]]) {
+      const r = await P(k, q); assert.strictEqual(r.status, st, k + " " + q + ": " + JSON.stringify(r.j)); }
+    assert.ok(/200er-Schritten.*600 oder 800/.test((await P("feuerzeug-bic-j26", 700)).j.error), "verständlicher Hinweis");
+    assert.strictEqual(M.log.slice(log0).filter(l => /feuerzeug|cricket|^\/pc\/(products|shipping)/.test(l.path)).length, 0, "keine Print.com-Anfrage für eigene Produkte");
+    // (d) Bestellung mit Datencheck „self“, bezahlt → NICHT an Print.com, „Zur Prüfung“; Rückseite mit demselben Logo
+    const em = "feuerzeug@example.com", base = { customer: Object.assign({}, cust, { email: em }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true, check: "self" };
+    const L = { product: "feuerzeug-bic-j26", sel: { color: "rot", druck: "beidseitig", farben: "2" }, copies: 1000, urgency: "standard" };
+    const l1 = await upload(png(1200, 600, [0, 0, 0]), "logo.png", Object.assign({}, L, { logo: "area" })); assert.strictEqual(l1.status, 200, JSON.stringify(l1.j));
+    const mg = await post("/print/api/logos", Object.assign({}, L, { logos: { area: { fileId: l1.j.fileId, token: l1.j.token }, area2: { fileId: l1.j.fileId, token: l1.j.token } } }));
+    assert.strictEqual(mg.status, 200, JSON.stringify(mg.j)); assert.strictEqual(mg.j.pages, 2, "gleiches Logo vorne und hinten");
+    const pr = await post("/print/api/price", L);
+    let r = await post("/print/api/checkout", Object.assign({ items: [Object.assign({}, L, { fileId: mg.j.fileId, fileToken: mg.j.token, expectedGross: pr.j.price.gross })] }, base), { "x-forwarded-for": "203.0.113.60" }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+    let pid = r.j.checkoutUrl.split("/").pop(); M.payments[pid].status = "paid"; await fetch(B + "/print/mollie-webhook", { method: "POST", body: "id=" + pid });
+    const pub = await (await fetch(B + "/print/api/order/" + r.j.orderId + "?t=" + r.j.token)).json(); assert.strictEqual(pub.order.status, "paid"); assert.strictEqual(M.orders.length, n0, "nicht an Print.com");
+    assert.ok(!SECRET_RX.test(JSON.stringify(pub)), "Bestellseite ohne Lieferant/Einkauf");
+    const st = await admin("/admin/api/print/state"), sx = st.orders.find(o => o.id === r.j.orderId); assert.ok(sx.review && sx.own && sx.extern === "Gaschnitz" && sx.externOpen, JSON.stringify(sx));
+    const d = await admin("/admin/api/print/order?id=" + r.j.orderId); assert.strictEqual(d.order.own.art, "001928"); assert.strictEqual(d.order.own.colorSupplier, "Rot"); assert.strictEqual(d.order.own.sides, 2);
+    assert.ok(/Art\.-Nr\. 001928/.test(d.ownText) && /Gehäusefarbe: Rot/.test(d.ownText) && /Menge: 1\.000 Stück/.test(d.ownText) && /Vorder- und Rückseite/.test(d.ownText) && /2-farbig/.test(d.ownText) && /Silvrettastraße 12/.test(d.ownText), d.ownText);
+    const pl = await admin("/admin/api/print/op", { op: "place", id: r.j.orderId, confirm: true }); assert.strictEqual(pl.ok, false); assert.strictEqual(M.orders.length, n0, "„Bei Print.com bestellen“ gesperrt");
+    // (f) Cockpit „Beim Lieferanten bestellt“ → In Produktion, Rechnung fertiggestellt und gesendet, danach abschließen
+    const ob = await admin("/admin/api/print/op", { op: "ownordered", id: r.j.orderId, ref: "GA-4711", purchase: "1500,50", confirm: true }); assert.strictEqual(ob.ok, true, JSON.stringify(ob));
+    assert.strictEqual(ob.order.status, "in_production"); assert.strictEqual(ob.order.extern.ordered, true); assert.ok(ob.order.invoice.sentAt, "Rechnung gesendet"); assert.strictEqual(ob.order.price.purchase.total, 1500.5);
+    assert.strictEqual((await admin("/admin/api/print/op", { op: "ownordered", id: r.j.orderId, confirm: true })).ok, false, "nicht doppelt");
+    const sx2 = (await admin("/admin/api/print/state")).orders.find(o => o.id === r.j.orderId); assert.ok(!sx2.review && !sx2.externOpen, "jetzt in Arbeit");
+    const inv = sevMock.state.invoices.find(x => x.invoice && x.invoice.reference === ob.order.nr); assert.ok(inv && !SECRET_RX.test(JSON.stringify(inv)), "Rechnung ohne Lieferant");
+    assert.ok(M.mails.filter(m => m.to === em).length && M.mails.filter(m => m.to === em).every(m => !/Gaschnitz|001928/.test(JSON.stringify(m))), "Kundenmails ohne Lieferant");
+    assert.strictEqual((await admin("/admin/api/print/op", { op: "complete", id: r.j.orderId, confirm: true })).order.status, "delivered");
+    // (e) gemischter Warenkorb: Visitenkarten (direkt freigegeben) gehen an Print.com, das Feuerzeug nicht; Sammelrechnung erst, wenn beides bestellt ist
+    const ub = await upload(await pdfOf(91, 61, 2), "mix.pdf", BC), bcG = (await post("/print/api/price", BC)).j.price.gross;
+    const L2 = { product: "feuerzeug-cricket", sel: { color: "violett", druck: "vorne", farben: "1" }, copies: 500, urgency: "standard" };
+    const l2 = await upload(png(1200, 600, [0, 0, 0]), "logo2.png", Object.assign({}, L2, { logo: "area" })), mg2 = await post("/print/api/logos", Object.assign({}, L2, { logos: { area: { fileId: l2.j.fileId, token: l2.j.token } } }));
+    assert.strictEqual(mg2.status, 200, JSON.stringify(mg2.j)); const g2 = (await post("/print/api/price", L2)).j.price.gross;
+    r = await post("/print/api/checkout", Object.assign({ items: [Object.assign({}, BC, { fileId: ub.j.fileId, fileToken: ub.j.token, expectedGross: bcG }), Object.assign({}, L2, { fileId: mg2.j.fileId, fileToken: mg2.j.token, expectedGross: g2 })] }, base, { customer: Object.assign({}, cust, { email: "mix@example.com" }) }), { "x-forwarded-for": "203.0.113.61" });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.j)); pid = r.j.checkoutUrl.split("/").pop(); M.payments[pid].status = "paid"; await fetch(B + "/print/mollie-webhook", { method: "POST", body: "id=" + pid });
+    const [ob1, ob2] = await Promise.all(r.j.orders.map(async x => (await (await fetch(B + "/print/api/order/" + x.id + "?t=" + x.token)).json()).order));
+    assert.strictEqual(ob1.status, "ordered", "Visitenkarten direkt an Print.com"); assert.strictEqual(ob2.status, "paid", "Feuerzeug wartet auf Simon");
+    assert.strictEqual(M.orders.length, n0 + 1); const po = M.orders[M.orders.length - 1]; assert.strictEqual(po.items.length, 1); assert.ok(!/feuerzeug|cricket/i.test(JSON.stringify(po)), "Feuerzeug nicht im Print.com-Auftrag");
+    let a1 = await admin("/admin/api/print/order?id=" + r.j.orders[0].id); assert.ok(!a1.order.invoice.sentAt, "Sammelrechnung wartet auf das Feuerzeug");
+    assert.strictEqual((await admin("/admin/api/print/op", { op: "ownordered", id: r.j.orders[1].id, confirm: true })).ok, true);
+    a1 = await admin("/admin/api/print/order?id=" + r.j.orders[0].id); const a2 = await admin("/admin/api/print/order?id=" + r.j.orders[1].id);
+    assert.ok(a1.order.invoice.sentAt && a2.order.invoice.sentAt && a1.order.invoice.id === a2.order.invoice.id, "Sammelrechnung gesendet, sobald alles bestellt ist"); assert.strictEqual(M.orders.length, n0 + 1);
   });
   await t("Nach abgebrochener Zahlung denselben Warenkorb erneut bestellen (Datei wieder frei); offene Zahlung → Hinweis statt „gehört schon zu einer Bestellung“", async () => {
     const base = { customer: Object.assign({}, cust, { email: "retry@example.com" }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true, check: "self" };
