@@ -3444,7 +3444,7 @@ const WMO = [[[0], "sonnig", "klar", "sun"], [[1], "heiter", "überwiegend klar"
 function weatherNow() {
   if (WEATHER.at && Date.now() - WEATHER.at < (WEATHER.data ? 30 : 5) * 60e3) return Promise.resolve(WEATHER.data);   // Fehler nur 5 min merken
   if (WEATHER.p) return WEATHER.p;
-  const q = "?latitude=" + WEATHER_AT.lat + "&longitude=" + WEATHER_AT.lon + "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=freezing_level_height&timezone=Europe%2FVienna&forecast_days=4";
+  const q = "?latitude=" + WEATHER_AT.lat + "&longitude=" + WEATHER_AT.lon + "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum&hourly=freezing_level_height,snow_depth&timezone=Europe%2FVienna&forecast_days=4";
   WEATHER.p = (async () => {
     try {
       const r = await fetch(WEATHER_URL + q, { signal: AbortSignal.timeout(3000) }); if (!r.ok) throw new Error("HTTP " + r.status);
@@ -3455,7 +3455,13 @@ function weatherNow() {
         min: isFinite(+(dl.temperature_2m_min || [])[0]) ? Math.round(+dl.temperature_2m_min[0]) : null, max: isFinite(+(dl.temperature_2m_max || [])[0]) ? Math.round(+dl.temperature_2m_max[0]) : null, at: new Date().toISOString() };
       // Vorschau heute + 3 Tage (Tageswerte: Symbol aus dem Tages-Wettercode, Tiefst/Höchst, Niederschlagsrisiko)
       out.days = (Array.isArray(dl.time) ? dl.time : []).slice(0, 4).map((d, i) => { const cd = +(dl.weather_code || [])[i], ww = WMO.find(x => x[0].indexOf(cd) > -1) || [[], "wechselhaft", "", "cloud"], n = k => isFinite(+((dl[k] || [])[i])) && (dl[k] || [])[i] != null ? Math.round(+dl[k][i]) : null;
-        return { date: String(d).slice(0, 10), icon: ww[3], text: ww[1], min: n("temperature_2m_min"), max: n("temperature_2m_max"), pop: n("precipitation_probability_max") }; }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date));
+        const ds = String(d).slice(0, 10), hrs = (Array.isArray(h.time) ? h.time : []).map((t, k) => String(t).slice(0, 10) === ds ? k : -1).filter(k => k > -1);
+        // Simon 04.12.2026: Vorschau ausgebaut – Niederschlagsmenge (mm), Neuschnee (cm), Schneefallgrenze an Niederschlagstagen (tiefste Nullgradgrenze − 300 m), erwartete Schneehöhe am Abend
+        const mm = isFinite(+((dl.precipitation_sum || [])[i])) ? Math.round(+dl.precipitation_sum[i] * 10) / 10 : null, cm = isFinite(+((dl.snowfall_sum || [])[i])) ? Math.round(+dl.snowfall_sum[i]) : null;
+        const fls = hrs.map(k => +(h.freezing_level_height || [])[k]).filter(v => isFinite(v)), flm = fls.length ? Math.min.apply(null, fls) : NaN;
+        const sl = mm != null && mm >= 0.5 && isFinite(flm) ? Math.max(0, Math.round((flm - 300) / 100) * 100) : null;
+        const sdk = hrs.length ? hrs[Math.min(hrs.length - 1, 18)] : -1, sdv = sdk > -1 ? +(h.snow_depth || [])[sdk] : NaN, sd = isFinite(sdv) && (h.snow_depth || [])[sdk] != null ? Math.round(sdv * 100) : null;
+        return { date: ds, icon: ww[3], text: ww[1], min: n("temperature_2m_min"), max: n("temperature_2m_max"), pop: n("precipitation_probability_max"), mm, snow: cm, snowLine: sl, snowDepth: sd }; }).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.date));
       // Schneefallgrenze ≈ Nullgradgrenze − 300 m (nur bei Niederschlag und wenn sie über dem Tal liegt)
       const hi = Array.isArray(h.time) ? h.time.indexOf(String(c.time || "").slice(0, 13) + ":00") : -1, fl = hi > -1 ? +(h.freezing_level_height || [])[hi] : NaN;
       if (+c.weather_code >= 51 && isFinite(fl)) { const sl = Math.round((fl - 300) / 100) * 100; if (sl >= 1000 && sl <= 3500) out.snowLine = sl; }

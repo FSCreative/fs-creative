@@ -120,13 +120,25 @@ function wxLine(){ var w=F.D.weather; if(!w||w.temp==null||!isFinite(+w.temp)) r
   if(w.snowLine!=null&&isFinite(+w.snowLine)&&+w.snowLine>0) parts.push("Schneefallgrenze "+Math.round(+w.snowLine).toLocaleString("de-AT")+" m");
   var txt=parts.filter(Boolean).join(" · ");
   return '<span class="hx-wx" title="'+esc(txt)+'">'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,w.icon)?w.icon:"cloud")+'<span>'+esc(txt)+'</span></span>'; }
-/* Vorschau heute + 3 Tage (Wunsch Simon 31.10.2026): Symbol, Höchst/Tiefst, Regenrisiko ab 30 % */
+/* Vorschau heute + 3 Tage (Wunsch Simon 31.10.2026): Symbol, Höchst/Tiefst, Regenrisiko ab 30 %.
+   Simon 04.12.2026: ausgebaut – Niederschlagsmenge, bei Schnee Neuschnee + erwartete Schneehöhe, Schneefallgrenze an Niederschlagstagen */
+var WX_DROP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.2 4 5.5 7.1 5.5 10a5.5 5.5 0 0 1-11 0c0-2.9 2.3-6 5.5-10z"/></svg>';
+var WX_FLAKE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2.5L15 4M9 20l3-2.5 3 2.5"/></svg>';
+function wxNum(v,d){ var n=Number(v); return d?n.toLocaleString("de-AT",{maximumFractionDigits:d}):String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"."); }
+function wxPrec(d){ var mm=+d.mm, cm=+d.snow, sl=d.snowLine!=null&&isFinite(+d.snowLine)?+d.snowLine:null, sd=d.snowDepth!=null&&isFinite(+d.snowDepth)?+d.snowDepth:null, main="", ex=[];
+  if(cm>0){ main='<em class="hx-pr sn">'+WX_FLAKE+wxNum(cm)+' cm neu</em>'; }
+  else if(mm>0) main='<em class="hx-pr">'+WX_DROP+wxNum(mm,1)+' mm</em>';
+  else if(d.mm!=null||d.snow!=null) main='<em class="hx-pr dry">trocken</em>';
+  if((cm>0||mm>0)&&sl!=null) ex.push(sl<=1000?"Schnee bis ins Tal":"Grenze "+wxNum(sl)+" m");
+  if(cm>0&&sd!=null&&sd>0) ex.push("Schneehöhe "+wxNum(sd)+" cm");
+  return main+(ex.length?'<em class="hx-fx">'+esc(ex.join(" · "))+'</em>':''); }
 function wxDays(){ var ds=(F.D.weather&&F.D.weather.days)||[]; if(ds.length<2) return "";
   return '<div class="hx-fc" role="list" aria-label="Wetter der nächsten Tage">'+ds.slice(0,4).map(function(d,i){
     var dt=new Date(d.date+"T12:00:00"), lbl=i===0||d.date===F.D.today?"Heute":dt.toLocaleDateString("de-AT",{weekday:"short"}).replace(/\.$/,""), ok=d.max!=null&&d.min!=null, rain=d.pop!=null&&d.pop>=30;
-    var t=dt.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+": "+(d.text||"")+(ok?", "+d.min+"° bis "+d.max+"°":"")+(d.pop!=null?", Niederschlag "+d.pop+" %":"");
-    return '<span class="hx-fd" role="listitem" title="'+esc(t)+'"><b>'+esc(lbl)+'</b>'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,d.icon)?d.icon:"cloud")+
-      (ok?'<span>'+d.max+'°<i>/'+d.min+'°</i></span>':'')+(rain?'<i class="hx-pop">'+d.pop+' %</i>':'')+'</span>'; }).join("")+'</div>'; }
+    var t=dt.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+": "+(d.text||"")+(ok?", "+d.min+"° bis "+d.max+"°":"")+(d.pop!=null?", Niederschlag "+d.pop+" %":"")+
+      (+d.mm>0?", "+wxNum(d.mm,1)+" mm":"")+(+d.snow>0?", Neuschnee "+wxNum(d.snow)+" cm":"")+(d.snowDepth>0&&+d.snow>0?", Schneehöhe "+wxNum(d.snowDepth)+" cm":"")+(d.snowLine!=null&&(+d.mm>0||+d.snow>0)?", Schneefallgrenze "+wxNum(d.snowLine)+" m":"");
+    return '<span class="hx-fd" role="listitem" title="'+esc(t)+'"><span class="hx-fh"><b>'+esc(lbl)+'</b>'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,d.icon)?d.icon:"cloud")+'</span>'+
+      (ok?'<span class="hx-ft">'+d.max+'°<i>/'+d.min+'°</i></span>':'')+'<span class="hx-fp">'+wxPrec(d)+(rain?'<i class="hx-pop">'+d.pop+' %</i>':'')+'</span></span>'; }).join("")+'</div>'; }
 function chips(){ var out="", nl=F.newLeads().length, cust=(F.D.sites||[]).filter(function(s){ return !s.own&&s.active; }), bad=cust.filter(F.siteBad).length;
   if(nl) out+='<button type="button" class="hx-chip glow" data-go="kunden">'+nl+(nl===1?" neue Anfrage":" neue Anfragen")+'</button>';
   if(bad) out+='<button type="button" class="hx-chip bad" data-go="web">'+bad+(bad===1?" Website mit Problem":" Websites mit Problem")+'</button>';
@@ -135,7 +147,8 @@ function headHtml(f){ var dl=new Date().toLocaleDateString("de-AT",{weekday:"lon
   return F.head(esc(greet())+", Simon",esc(dl)+" · "+esc(openTxt(f.length))); }
 function topHtml(){ var ch=safe(chips);
   /* Simon 03.12.2026: „Die Stadt aber lassen bitte“ – die gezeichnete Montafon-Landschaft mit Dorf (zwetter.js hängt sich an .ag-hero) liegt hinter dieser Karte */
-  return '<div class="hx-strip ag-hero"><div class="hx-now ag-greet"><time class="hx-clock ag-clock" id="agClock"></time>'+safe(wxLine)+'</div>'+safe(wxDays).replace('class="hx-fc"','class="hx-fc ag-fc4"')+(ch?'<div class="hx-chips">'+ch+'</div>':'')+'</div>'; }
+  /* Simon 04.12.2026: am Desktop Uhr + Wetter untereinander in einer Glas-Karte (.hx-glass), dahinter das ganze breite Bild; am Handy wie bisher (display:contents) */
+  return '<div class="hx-strip ag-hero"><div class="hx-glass"><div class="hx-now ag-greet"><time class="hx-clock ag-clock" id="agClock"></time>'+safe(wxLine)+'</div>'+safe(wxDays).replace('class="hx-fc"','class="hx-fc ag-fc4"')+'</div>'+(ch?'<div class="hx-chips">'+ch+'</div>':'')+'</div>'; }
 /* Schnellaktionen (gleich wie „+ Neu“ oben, plus Beleg) als Kachel-Reihe: Symbol-Kachel + Text */
 function scanIn(cap){ return '<input type="file" class="fsd-scan" accept="image/*,application/pdf"'+(cap?' capture="environment"':'')+' multiple hidden>'; }
 var QA=[["compose","mail","Neue Mail","glow"],["newevent:","cal","Termin","ok"],["newinvoice","inv","Rechnung","warn"]];
@@ -467,6 +480,29 @@ F.css(
 ".view-heute .hx-fd{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:var(--sunk);font-size:12.5px;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}"+
 ".view-heute .hx-fd b{font-weight:700;color:var(--ink-2)}.view-heute .hx-fd svg{width:16px;height:16px;flex:none;color:var(--ink-2)}.view-heute .hx-fd i{font-style:normal;color:var(--ink-3)}.view-heute .hx-fd .hx-pop{color:var(--glow);font-weight:700;font-size:11.5px}"+
 ".view-heute .hx-chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}"+
+".view-heute .hx-glass{display:contents}"+
+".view-heute .hx-fh{display:inline-flex;align-items:center;gap:5px}.view-heute .hx-ft,.view-heute .hx-fp{display:inline-flex;align-items:center;gap:5px}"+
+".view-heute .hx-fd em{font-style:normal}.view-heute .hx-pr{display:inline-flex;align-items:center;gap:3px;font-weight:700;color:var(--glow)}.view-heute .hx-pr svg{width:12px;height:12px}"+
+".view-heute .hx-pr.sn{color:var(--ink)}.view-heute .hx-pr.dry{font-weight:600;color:var(--ink-3)}.view-heute .hx-fx{display:none}"+
+/* Desktop: eigenes Feld mit dem ganzen breiten Bild (Höhe ≈ Breite/5 wie das Bild), Uhr + Wetter in einer leichten Glas-Karte links (Simon 04.12.2026) */
+"@media (min-width:901px){"+
+  ".view-heute .hx-d{container-type:inline-size}"+
+  ".view-heute .hx-strip.has-alp{height:clamp(330px,20cqw,470px);min-height:0;align-items:flex-start;align-content:flex-start;padding:18px}"+
+  ".view-heute .hx-glass{display:flex;flex-direction:column;gap:14px;width:min(470px,100%);padding:16px 18px 18px;border-radius:20px;color:var(--ink);"+
+    "background:color-mix(in srgb,var(--panel) 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35);"+
+    "box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 38%,transparent),0 10px 30px rgba(15,23,42,.10)}"+
+  ":root[data-theme='dark'] .view-heute .hx-glass{box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.35)}"+
+  ".view-heute .hx-glass .hx-now{flex:none;flex-direction:column;align-items:flex-start;gap:6px}"+
+  ".view-heute .hx-glass .hx-clock{font-size:46px;letter-spacing:-.03em}"+
+  ".view-heute .hx-glass .hx-wx{align-items:flex-start;font-size:14px;color:var(--ink-2)}.view-heute .hx-glass .hx-wx span{white-space:normal}"+
+  ".view-heute .hx-glass .hx-fc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}"+
+  ".view-heute .hx-strip.has-alp .hx-glass .hx-fd{flex-direction:column;align-items:flex-start;gap:4px;padding:9px 10px 10px;border-radius:14px;white-space:normal;"+
+    "background:color-mix(in srgb,var(--panel) 50%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent)}"+
+  ".view-heute .hx-glass .hx-fh{width:100%;justify-content:space-between}.view-heute .hx-glass .hx-ft{font-size:15px;font-weight:800}.view-heute .hx-glass .hx-fp{flex-wrap:wrap;gap:2px 6px;font-size:12px}"+
+  ".view-heute .hx-glass .hx-fx{display:block;width:100%;font-size:11px;line-height:1.3;color:var(--ink-3)}"+
+  ".view-heute .hx-strip.has-alp>.hx-chips{flex-basis:auto;align-self:flex-start}"+
+"}"+
+
 ".view-heute .hx-chip{border:0;border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.view-heute .hx-chip.glow{background:var(--glow-soft);color:var(--glow-ink)}.view-heute .hx-chip.bad{background:var(--bad-soft);color:var(--bad)}"+
 
 /* Symbol-Kacheln (Braucht dich, Überblick, Schnellaktionen) */
@@ -588,7 +624,7 @@ F.css(
   ".view-heute .hx-clock{font-size:26px}"+
   ".view-heute .hx-wx{align-items:flex-start;font-size:13.5px;padding-top:2px}.view-heute .hx-wx span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}"+
   ".view-heute .hx-fc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}"+
-  ".view-heute .hx-fd{flex-direction:column;gap:2px;padding:7px 4px;border-radius:14px}.view-heute .hx-fd b{font-size:12px}"+
+  ".view-heute .hx-fd{flex-direction:column;gap:2px;padding:7px 4px;border-radius:14px}.view-heute .hx-fd b{font-size:12px}.view-heute .hx-fp{flex-direction:column;gap:1px;font-size:11.5px}"+
   ".view-heute .hx-chip{min-height:40px}"+
   ".view-heute .hx-h h2{font-size:17px}.view-heute .hx-lk{min-height:44px}.view-heute .hx-ib{width:40px;height:40px}"+
   /* Braucht dich: Zeile antippen = Aktions-Blatt (mobile.js); Symbol-Kachel bleibt sichtbar */

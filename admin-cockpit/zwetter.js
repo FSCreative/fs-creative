@@ -823,13 +823,16 @@ function fit(){
       rects.push([q.left-hb.left,q.top-hb.top,x1,q.bottom-hb.top]); all=Math.max(all,x1); if(c==="ag-clock"||c==="ag-date") big=Math.max(big,x1); } });
   /* rechter Rand der Schnellknöpfe (die Gebäude des größeren Dorfs bleiben rechts davon) */
   var qr=0, qa=hero.querySelector(".ag-qa"); if(qa) for(var k=0;k<qa.children.length;k++){ var cb=qa.children[k].getBoundingClientRect(); if(cb.width) qr=Math.max(qr,cb.right-hb.left); }
-  var sig=[W,H,Math.round(all),Math.round(big),Math.round(qr),rects.length,rects.map(function(q){ return Math.round(q[1])+","+Math.round(q[2]); }).join(";")].join("|");
+  /* Desktop mit Glas-Karte (Simon 04.12.2026): eigenes Feld – keine Ausblendung, Bild ganz zeigen, alle Gebäude und die Seilbahn (hinter der Milchglas-Karte nur weich durchscheinend) */
+  var gl=hero.querySelector(".hx-glass"), gb=gl&&getComputedStyle(gl).display!=="contents"?gl.getBoundingClientRect():null, cm=!!(gb&&gb.width), gr=cm?gb.right-hb.left:0;
+  if(cm){ big=all=gr; }
+  var sig=[cm?1:0,W,H,Math.round(all),Math.round(big),Math.round(qr),rects.length,rects.map(function(q){ return Math.round(q[1])+","+Math.round(q[2]); }).join(";")].join("|");
   var sc=Math.max(W/VW,H/VH);
   if(sig!==LASTFIT){ LASTFIT=sig;
     el.style.width=W.toFixed(1)+"px"; el.style.height=H.toFixed(1)+"px"; el.style.setProperty("--sc",sc.toFixed(4)); el.classList.toggle("alp-mob",mob);
-    var m=maskSvg(W,H,big||all,rects,mob,CUR.st.theme); el.style.webkitMaskImage=m; el.style.maskImage=m;
+    var m=cm?"none":maskSvg(W,H,big||all,rects,mob,CUR.st.theme); el.style.webkitMaskImage=m; el.style.maskImage=m;
     /* größeres Dorf: nur Gebäude zeigen, die ganz im voll sichtbaren Teil stehen (nie hinter Uhr, Text oder Schnellknöpfen) */
-    var thr=Math.max(fadeEnd(W,big||all,mob)-24,qr?qr+28:0,all+16), vx=VW-(W-thr)/sc;
+    var thr=cm?0:Math.max(fadeEnd(W,big||all,mob)-24,qr?qr+28:0,all+16), vx=VW-(W-thr)/sc;
     if(!el._vbm) measure(el);
     el.querySelectorAll("[data-vb]").forEach(function(g){ g.style.display=+g.getAttribute("data-vb")>=vx?"":"none"; });
     /* Fahrzeuge: erst ab der Dorfgrenze sichtbar (weich eingeblendet), Bus und weitere Autos nur mit „ihrem“ Dorfteil */
@@ -846,7 +849,7 @@ function fit(){
   var sl=el.querySelector(".alp-slb"); if(sl){ var sy=P(0,+sl.getAttribute("data-y"))[1], smin=(CUR.st.theme==="light"?Math.min(.16*H,44):Math.min(.2*H,56))+20;
     sl.style.top=Math.max(sy,smin).toFixed(1)+"px"; sl.classList.toggle("up",sy<smin-4); }
   /* Schneefallgrenze: gestrichelt erst dort, wo die Kulisse voll sichtbar ist (nie als Verlängerung der Textzeile) */
-  var sll=el.querySelector(".alp-sll"); if(sll){ var sx=Math.max(fadeEnd(W,big||all,mob)-70,all+60), sm='linear-gradient(90deg,transparent '+Math.round(sx)+'px,#000 '+Math.round(sx+70)+'px)';
+  var sll=el.querySelector(".alp-sll"); if(sll){ var sx=cm?gr+30:Math.max(fadeEnd(W,big||all,mob)-70,all+60), sm='linear-gradient(90deg,transparent '+Math.round(sx)+'px,#000 '+Math.round(sx+70)+'px)';
     sll.style.webkitMaskImage=sm; sll.style.maskImage=sm; sll.style.display=W-sx<150?"none":""; }
   /* Regen unten, Schnee oben: weich ineinander übergehend um die Höhe der Schneefallgrenze */
   el.querySelectorAll(".alp-pz").forEach(function(z){ var y=P(0,+z.getAttribute("data-y"))[1], up=z.getAttribute("data-pz")==="up",
