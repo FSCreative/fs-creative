@@ -49,15 +49,50 @@ const MODELS = {
     desc: "Das kleine Cricket Mini mit deinem Logo – ab 500 Stück.",
     about: "Das Cricket Mini mit deinem Logo: die kompakte Variante des Cricket-Feuerzeugs mit Reibrad – passt in jede Tasche und ist ein günstiges Give-away für Messen, Vereine und Gastronomie." },
 };
+// ── Bestickte Flexfit-Caps über Printful (Simon 07.12.2026) ──
+// Einkauf laut Printful-Kostenschätzung (07.12.2026, EUR netto, Versand nach AT): Stückpreis inkl. Stick vorne, Versand 4,49 € + 1,25 € je weiteres Stück,
+// Digitalisierung des Logos einmalig 5,75 € je Bestellung, 3D-Stick ca. +1,35 €. Aufschlag nach Menge (CAP_MARKUP).
+const CAP_SHIP = { first: 4.49, add: 1.25 }, CAP_DIGI = 5.75, CAP_PUFF = 1.35;
+const CAP_MARKUP = [[1, 30], [10, 30], [25, 25], [50, 20], [100, 18]];
+// Farben je Modell: slug → [Name, Farbe, Zweitfarbe, {Größe: Printful-Varianten-ID}, Printful-Farbname]
+const CAPCOLS = {"flexfit-6277": {"schwarz": ["Schwarz", "#1b1b1b", "", {"L/XL": 5277, "S/M": 5276}, "Black"], "dunkelgrau": ["Dunkelgrau", "#554e46", "", {"L/XL": 5281, "S/M": 5280}, "Dark Grey"], "dunkelnavy": ["Dunkles Navy", "#171822", "", {"L/XL": 5279, "S/M": 5278}, "Dark Navy"], "grau": ["Grau", "#717171", "", {"L/XL": 5283, "S/M": 5282}, "Grey"], "khaki": ["Khaki", "#bdaa97", "", {"L/XL": 5293, "S/M": 5292}, "Khaki"], "multicam-schwarz": ["Multicam Schwarz", "#131211", "#58534a", {"L/XL": 15898, "S/M": 15897}, "Multicam Black"], "multicam-gruen": ["Multicam Grün", "#585c30", "#c3b3a2", {"L/XL": 15900, "S/M": 15899}, "Multicam Green"], "oliv": ["Oliv", "#483d20", "", {"L/XL": 15902, "S/M": 15901}, "Olive"], "rot": ["Rot", "#bf0a1b", "", {"L/XL": 5289, "S/M": 5288}, "Red"], "royalblau": ["Royalblau", "#0b3466", "", {"L/XL": 5287, "S/M": 5286}, "Royal Blue"], "weiss": ["Weiß", "#ffffff", "", {"L/XL": 5275, "S/M": 5274}, "White"]}, "flexfit-trucker-6606": {"schwarz": ["Schwarz", "#181818", "", {"one": 8747}, "Black"], "schwarz-weiss": ["Schwarz/Weiß", "#181818", "#FFFFFF", {"one": 8748}, "Black/White"], "braun-khaki": ["Braun/Khaki", "#4e3c32", "#b3a58e", {"one": 8749}, "Brown/Khaki"], "karamell": ["Karamell", "#97622e", "", {"one": 20394}, "Caramel"], "anthrazit-schwarz": ["Anthrazit/Schwarz", "#3f3c38", "#101010", {"one": 16709}, "Charcoal/Black"], "cranberry": ["Cranberry", "#7e293b", "", {"one": 20395}, "Cranberry"], "dunkelgrau-meliert": ["Dunkelgrau meliert", "#434344", "", {"one": 20391}, "Dark Heather Gray"], "tannengruen": ["Tannengrün", "#385e3d", "", {"one": 20393}, "Evergreen"], "grau-meliert-weiss": ["Grau meliert/Weiß", "#a4a3a3", "#FFFFFF", {"one": 22454}, "Heather Grey/White"], "grau-meliert-schwarz": ["Grau meliert/Schwarz", "#a4a3a3", "#101010", {"one": 16710}, "Heather/Black"], "khaki": ["Khaki", "#b3a58e", "", {"one": 8752}, "Khaki"], "moos-khaki": ["Moosgrün/Khaki", "#fcd18a", "#554d18", {"one": 8750}, "Moss/Khaki"], "navy": ["Navy", "#24303b", "", {"one": 8751}, "Navy"], "navy-weiss": ["Navy/Weiß", "#24303b", "#FFFFFF", {"one": 8755}, "Navy/White"], "rot": ["Rot", "#c6172f", "", {"one": 8754}, "Red"], "silber": ["Silber", "#a4a4a3", "", {"one": 20392}, "Silver"], "weiss": ["Weiß", "#FFFFFF", "", {"one": 8746}, "White"]}, "flexfit-snapback-6089m": {"schwarz": ["Schwarz", "#2a2a2a", "", {"one": 4792}, "Black"], "schwarz-rot": ["Schwarz/Rot", "#2a2a2a", "#dd0b2e", {"one": 4794}, "Black/ Red"], "schwarz-silber": ["Schwarz/Silber", "#2a2a2a", "#9f9da5", {"one": 4795}, "Black/ Silver"], "schwarz-petrol": ["Schwarz/Petrol", "#2a2a2a", "#12A7C7", {"one": 4796}, "Black/ Teal"], "dunkelgrau": ["Dunkelgrau", "#666061", "", {"one": 4797}, "Dark Grey"], "dunkelnavy": ["Dunkles Navy", "#15293a", "", {"one": 4798}, "Dark Navy"], "camo-gruen": ["Camouflage Grün", "#4d573e", "#9e7853", {"one": 7835}, "Green Camo"], "grau-meliert": ["Grau meliert", "#A8A59E", "", {"one": 7836}, "Heather Grey"], "grau-meliert-schwarz": ["Grau meliert/Schwarz", "#A8A59E", "#2a2a2a", {"one": 7837}, "Heather/Black"], "bordeaux": ["Bordeaux", "#651929", "", {"one": 4799}, "Maroon"], "natur-schwarz": ["Natur/Schwarz", "#f5eee1", "#2a2a2a", {"one": 4801}, "Natural/ Black"], "navy": ["Navy", "#303044", "", {"one": 4802}, "Navy"], "royalblau": ["Royalblau", "#10337a", "", {"one": 4807}, "Royal Blue"], "silber": ["Silber", "#9f9da5", "", {"one": 4808}, "Silver"], "fichtengruen": ["Fichtengrün", "#183e41", "", {"one": 4809}, "Spruce"], "weiss": ["Weiß", "#ffffff", "#ffffff", {"one": 22453}, "White"]}, "flexfit-dadcap-6245cm": {"schwarz": ["Schwarz", "#181717", "", {"one": 7854}, "Black"], "hellblau": ["Hellblau", "#b5cbda", "", {"one": 7856}, "Light Blue"], "navy": ["Navy", "#182031", "", {"one": 7857}, "Navy"], "rosa": ["Rosa", "#fab2ba", "", {"one": 7858}, "Pink"], "stein": ["Stein", "#d6bdad", "", {"one": 7859}, "Stone"], "weiss": ["Weiß", "#ffffff", "", {"one": 7853}, "White"], "cranberry": ["Cranberry", "#a3001b", "", {"one": 12735}, "Cranberry"], "dunkelgrau": ["Dunkelgrau", "#39353a", "", {"one": 12736}, "Dark Grey"]}};
+const CAPS = {
+  "flexfit-6277": { pf: 140, unit: 15.25, title: "Flexfit 6277 Cap mit Logo besticken", short: "Flexfit 6277", model: "Flexfit 6277 Wooly Combed", def: "schwarz", cy: 0.37, mw: 0.40,
+    sizes: [["S/M", "S/M (ca. 55–58 cm)"], ["L/XL", "L/XL (ca. 58–61 cm)"]],
+    feats: [["Marke / Modell", "Flexfit 6277 (Original Flexfit „Wooly Combed“)"], ["Passform", "Flexfit-Stretchband, geschlossene Rückseite – 2 Größen (S/M, L/XL)"], ["Form", "strukturiert, 6 Panels, Mid-Profile, gebogener Schirm"], ["Material", "63 % Polyester, 34 % Baumwolle, 3 % Elasthan"]],
+    desc: "Das Original-Flexfit mit Stretchband und deinem Logo bestickt – schon ab 1 Stück.",
+    about: "Das Flexfit 6277 ist das Original unter den Stretch-Caps: geschlossene Rückseite, elastisches Flexfit-Band, strukturierte Front und leicht gebogener Schirm. Wir besticken es mit deinem Logo vorne – sauber, langlebig und waschbar. Ideal für Firmen, Vereine, Teams und Merchandise." },
+  "flexfit-trucker-6606": { pf: 252, unit: 11.21, title: "Trucker Cap Flexfit 6606 mit Logo besticken", short: "Trucker Cap 6606", model: "YP Classics by Flexfit 6606 Retro Trucker", def: "schwarz-weiss", cy: 0.38, mw: 0.40,
+    feats: [["Marke / Modell", "YP Classics by Flexfit 6606 Retro Trucker"], ["Passform", "verstellbarer Snapback-Verschluss, Einheitsgröße"], ["Form", "6 Panels, Mid-Profile, Netzrücken (atmungsaktiv), gebogener Schirm"], ["Material", "Front Baumwolle/Polyester, Rückseite Polyester-Mesh"]],
+    desc: "Das Retro Trucker Cap von Flexfit mit Netzrücken – mit deinem Logo bestickt, ab 1 Stück.",
+    about: "Das Retro Trucker Cap 6606 aus der YP-Classics-Linie von Flexfit: feste Front für dein besticktes Logo, luftiger Netzrücken und verstellbarer Snapback-Verschluss. In vielen Farben und zweifarbigen Kombinationen – der Klassiker für Events, Werbung und Team-Merch." },
+  "flexfit-snapback-6089m": { pf: 99, unit: 12.74, title: "Snapback Cap Flexfit 6089M mit Logo besticken", short: "Snapback 6089M", model: "YP Classics by Flexfit 6089M Premium Snapback", def: "schwarz", cy: 0.43, mw: 0.42,
+    feats: [["Marke / Modell", "YP Classics by Flexfit 6089M Premium Snapback"], ["Passform", "Snapback-Druckknopfverschluss, Einheitsgröße"], ["Form", "strukturiert, 6 Panels, High-Profile, flacher Schirm"], ["Material", "80 % Acryl, 20 % Wolle (Camouflage: 60 % Baumwolle, 40 % Polyester)"]],
+    desc: "Das Premium-Snapback von Flexfit mit flachem Schirm – mit deinem Logo bestickt, ab 1 Stück.",
+    about: "Das Premium Snapback 6089M von Flexfit (YP Classics) mit hoher, strukturierter Front und flachem Schirm – der Streetwear-Klassiker. Dein Logo wird vorne gestickt; der Druckknopf-Verschluss passt fast jedem Kopf." },
+  "flexfit-dadcap-6245cm": { pf: 206, unit: 13.76, title: "Dad Cap Flexfit 6245CM mit Logo besticken", short: "Dad Cap 6245CM", model: "YP Classics by Flexfit 6245CM Classic Dad Cap", def: "schwarz", cy: 0.33, mw: 0.38,
+    feats: [["Marke / Modell", "YP Classics by Flexfit 6245CM Classic Dad Cap"], ["Passform", "verstellbarer Riemen mit Metallschnalle, Einheitsgröße"], ["Form", "unstrukturiert, 6 Panels, Low-Profile, gebogener Schirm"], ["Material", "100 % Baumwoll-Chino-Twill"]],
+    desc: "Die lässige Dad Cap von Flexfit aus Baumwolle – mit deinem Logo bestickt, ab 1 Stück.",
+    about: "Die Classic Dad Cap 6245CM von Flexfit (YP Classics): weich, unstrukturiert und flach geschnitten aus Baumwoll-Twill, mit verstellbarem Riemen und Metallschnalle. Dein Logo wird vorne gestickt – dezent und hochwertig." },
+};
+Object.keys(CAPS).forEach(k => { const C = CAPS[k]; MODELS[k] = Object.assign({ family: "cap", calc: "cap", brand: "flexfit", brandName: "Flexfit", supplier: "Printful", group: "clothing-textile", icon: "🧢", art: String(C.pf),
+  area: [110, 45], dims: null, markup: 30, days: 9, lead: "ca. 1–2 Wochen", colors: Object.keys(CAPCOLS[k]), tiers: [1, 5, 10, 25, 50, 100], qty: [1, 500, 1] }, C); });
 const KEYS = Object.keys(MODELS);
+const isCap = k => !!(MODELS[k] && MODELS[k].family === "cap");
+const supplierOf = k => (MODELS[k] && MODELS[k].supplier) || SUPPLIER;
+const brandName = k => { const M = MODELS[k]; return !M ? "" : M.brandName || (M.brand === "bic" ? "BIC" : "Cricket"); };
+const colorName = (k, c) => isCap(k) ? ((CAPCOLS[k] || {})[c] || [c])[0] : (COLORS[c] || [c])[0];
+const markupFor = (k, q) => { const M = MODELS[k]; if (!isCap(k)) return M ? M.markup : 0; let m = CAP_MARKUP[0][1]; CAP_MARKUP.forEach(r => { if (+q >= r[0]) m = r[1]; }); return m; };
 const isOwn = k => Object.prototype.hasOwnProperty.call(MODELS, String(k || ""));
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 const mmTxt = a => a[0] + " × " + a[1] + " mm";
 const de = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
 
 // Einkauf netto (Lieferant) für Menge q, c Druckfarben, sides Druckpositionen (1 = Vorderseite, 2 = Vorder- und Rückseite)
-function cost(key, q, c, sides) {
+function cost(key, q, c, sides, sel) {
   const M = MODELS[key]; if (!M) throw new Error("kein eigenes Produkt: " + key);
+  if (M.family === "cap") { q = Math.max(1, +q || 1); const unit = M.unit + (sel && sel.stick === "3d" ? CAP_PUFF : 0), goods = unit * q, ship = CAP_SHIP.first + CAP_SHIP.add * (q - 1);
+    return { tier: q, unit: r2(unit), goods: r2(goods), print: 0, setup: CAP_DIGI, ship: r2(ship), product: r2(goods + CAP_DIGI), shipping: r2(ship), total: r2(goods + CAP_DIGI + ship), raw: goods + CAP_DIGI + ship }; }
   const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1;
   let i = 0; P.br.forEach((b, k) => { if (q >= b) i = k; });
   const goods = P.u[i] * q * ONLINE, printPer = P.pc[i][c - 1] * q, setup = SETUP * c, print = sides * (printPer + setup), ship = 15 + q * P.w / 1000 * 0.6;
@@ -84,8 +119,21 @@ const glb = key => eigFile(key + ".glb");
 const imgUrl = (key, f) => hasPhoto(key, f || "multi") ? "/print/eigen/" + key + ".jpg?f=" + encodeURIComponent(f || "multi") + "&v=2" : "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + (f === "mass" ? "&v=2" : "&v=1");   // mass v=2: BIC-Form korrigiert (alte Fassung war bis 7 Tage zwischengespeichert)
 
 // Internes Produkt-Objekt (gleiche Felder wie parseProduct in print-shop.js) – ohne Lieferantennamen und Einkaufspreise
+function capProduct(key, group) {
+  const M = MODELS[key], C = CAPCOLS[key], n = M.colors.length;
+  const props = [{ slug: "color", title: "Farbe", options: M.colors.map(s => ({ slug: s, name: C[s][0], w: null, h: null, color: C[s][1], color2: C[s][2] || undefined })) }]
+    .concat(M.sizes ? [{ slug: "groesse", title: "Größe", options: M.sizes.map(z => ({ slug: z[0].toLowerCase().replace("/", "-"), name: z[1], w: null, h: null })) }] : [])
+    .concat([{ slug: "stick", title: "Stickart", options: [{ slug: "flach", name: "Flachstick", w: null, h: null, desc: "Klassischer Stick – fein, flach und langlebig." }, { slug: "3d", name: "3D-Stick (erhaben)", w: null, h: null, desc: "Erhabener 3D-Stick (Puff) für einen plastischen Look – ideal für einfache, große Logos." }] }]);
+  const specs = M.feats.map(f => [f[0], f[1], "feat"]).concat([["Stick", "vorne mittig, bis ca. 11 × 4,5 cm, bis zu 6 Garnfarben", "area"], ["Mindestmenge", "ab 1 Stück", "qty"], ["Lieferzeit", "voraussichtlich ca. " + M.days + " Werktage ab Bestellung", "lead"]]);
+  const about = M.about + "\n- Modell: " + M.model + "\n- " + M.feats.slice(1).map(f => f[0] + ": " + f[1]).join("\n- ") + "\n- Stick vorne mittig, Logo bis ca. 11 × 4,5 cm, bis zu 6 Garnfarben (Flachstick oder erhabener 3D-Stick)\n- " + n + " Farben\n- schon ab 1 Stück, ohne Einrichtungskosten pro Farbe\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung\n\nDie Abbildungen dienen zur Visualisierung – Farben können am Bildschirm leicht abweichen. Flexfit® ist eine eingetragene Marke von Yupoong, Inc.";
+  return { key, title: M.title, icon: M.icon, desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days, cap: true,
+    bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: [],
+    dims: null, dimsArea: false, sizeLabel: "Stick bis 11 × 4,5 cm", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
+    defaults: Object.assign({ color: M.def, stick: "flach" }, M.sizes ? { groesse: M.sizes[1][0].toLowerCase().replace("/", "-") } : {}), white: null, cat: { main: group, sub: "" },
+    img: imgUrl(key, M.def), images: [imgUrl(key, M.def), imgUrl(key, "multi")], about, summary: M.desc, mock: { cx: 0.5, cy: M.cy, w: M.mw, aw: M.area[0], ah: M.area[1] }, glb: null };
+}
 function product(key, group) {
-  const M = MODELS[key]; if (!M) return null;
+  const M = MODELS[key]; if (!M) return null; if (M.family === "cap") return capProduct(key, M.group || group);
   const sides = "Logo auf einer Seite – Druckfläche " + mmTxt(M.area), both = "Logo auf beiden Seiten (je " + mmTxt(M.area) + ") – gleiches oder anderes Logo";
   const props = [
     { slug: "color", title: "Gehäusefarbe", options: M.colors.map(s => ({ slug: s, name: COLORS[s][0], w: null, h: null, color: COLORS[s][1] })) },
@@ -144,7 +192,7 @@ function mockOf(key) {
   return { cx: Math.round(cx / VW * 1e4) / 1e4, cy: 0.5, w: Math.round(g.M.area[0] * s / VW * 1e4) / 1e4, aw: g.M.area[0], ah: g.M.area[1] };
 }
 function svg(key, f) {
-  const M = MODELS[key]; if (!M) return null; if (f === "mass") return massSvg(key);
+  const M = MODELS[key]; if (!M || M.family === "cap") return null; if (f === "mass") return massSvg(key);
   let inner = "";
   if (f === "multi") {   // Übersicht: vier Gehäusefarben, leicht versetzt
     const pick = [M.def].concat(M.colors.filter(c => c !== M.def && ["weiss", "schwarz", "grau"].indexOf(c) < 0)).slice(0, 3).concat(["schwarz"]);
@@ -205,6 +253,10 @@ function png(key, f, w) {
 
 // Angaben für die Bestellung (intern, nur Cockpit): Modell, Art.-Nr., Farbe in Lieferanten-Schreibweise, Druck, Einkauf
 function orderInfo(key, n, q) {
+  if (isCap(key)) { const M = MODELS[key], C = CAPCOLS[key], col = (n.sel && C[n.sel.color]) ? n.sel.color : M.def, sz = M.sizes ? String((n.sel && n.sel.groesse) || M.sizes[1][0]).toUpperCase().replace("-", "/") : "one";
+    const c = cost(key, n.copies, 1, 1, n.sel), vid = C[col][3][sz] || C[col][3].one || Object.values(C[col][3])[0];
+    return { key, family: "cap", supplier: "Printful", model: M.model, art: M.art, color: C[col][0], colorSupplier: C[col][4], size: M.sizes ? sz : "", variantId: vid, stick: (n.sel && n.sel.stick) === "3d" ? "3D-Stick (Puff)" : "Flachstick",
+      sides: 1, colors: 1, area: M.area.slice(), lead: M.lead, days: M.days, cost: { goods: c.goods, print: 0, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : markupFor(key, n.copies) }; }
   const M = MODELS[key], col = colorOf(n.sel && n.sel.color) || colorOf(M.def), sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, +(n.sel && n.sel.farben) || 1));
   const c = cost(key, n.copies, colors, sides);
   return { key, supplier: SUPPLIER, model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
@@ -212,6 +264,10 @@ function orderInfo(key, n, q) {
 }
 // Bestelltext für den Lieferanten (zum Kopieren im Cockpit)
 function orderText(o, logoUrl) {
+  if ((o.own || {}).family === "cap") { const w = o.own, a = (o.shipTo || o.customer || {}), c = o.customer || {};
+    return ["Printful-Bestellung bestickte Caps – " + o.nr, "", "Artikel: " + w.model + " (Printful-Produkt " + w.art + ", Variante " + w.variantId + ")", "Farbe: " + w.colorSupplier + " (" + w.color + ")" + (w.size ? " · Größe " + w.size : ""),
+      "Menge: " + de(o.copies) + " Stück", "Stick: vorne (embroidery_front), " + w.stick + " – Garnfarben passend zum Logo wählen (max. 6)", "Logo: " + (logoUrl || "liegt bei"), "", "Lieferadresse:"].concat([a.company, ((a.firstName || "") + " " + (a.lastName || "")).trim(), a.street, ((a.zip || "") + " " + (a.city || "")).trim(), a.country === "AT" || !a.country ? "Österreich" : a.country,
+      (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Neutral versenden (Absender = Firma des Kunden, Packzettel ohne Preise)." : ""].filter(Boolean), ["", "Referenz: " + o.nr]).join("\n"); }
   const w = o.own || {}, a = (o.shipTo || o.customer || {}), c = o.customer || {}, area = (w.area || []).join(" × ");
   return ["Bestellung Werbefeuerzeuge mit Logo – " + o.nr, "",
     "Artikel: " + (w.model || (o.product && o.product.title) || "") + " (Art.-Nr. " + (w.art || "") + ")",
@@ -225,4 +281,4 @@ function orderText(o, logoUrl) {
     (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr]).join("\n");
 }
 
-module.exports = { SUPPLIER, MODELS, KEYS, COLORS, PURCHASE, SETUP, isOwn, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };
+module.exports = { SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };

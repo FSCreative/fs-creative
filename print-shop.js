@@ -125,7 +125,7 @@ const CURATED = [
   { key: "kugelschreiber", group: PROMO, kind: "promo", title: "Kugelschreiber", icon: "🖊️", desc: "Kugelschreiber mit vollfarbigem Logo-Druck.", skus: ["pen-apollo-hardcolor"], expose: ["color", "printtype"], titles: { color: "Farbe", printtype: "Druck" },
     skipOpts: { printtype: ["00"] }, prefer: { printtype: ["40"] }, fixedOpts: { printingmethod: "digital_uv" }, tiers: [50, 150, 500, 2500], areaProp: "printing_size", printArea: [70, 6] },
   // Feuerzeuge: nur noch eigene Produkte (Einkauf beim Lieferanten, Bestellung durch Simon) – Print.com-Feuerzeuge sind gesperrt (isInternal, Simon 04.12.2026)
-  ...OWN.KEYS.map(k => ({ key: k, own: true, group: PROMO, kind: "promo", title: OWN.MODELS[k].title, icon: "🔥", desc: OWN.MODELS[k].desc, skus: [] })),
+  ...OWN.KEYS.map(k => ({ key: k, own: true, group: OWN.isCap(k) ? TEX : PROMO, kind: "promo", title: OWN.MODELS[k].title, icon: OWN.MODELS[k].icon || "🔥", desc: OWN.MODELS[k].desc, skus: [] })),
   { key: "schluesselband", group: PROMO, kind: "promo", title: "Schlüsselband", icon: "🔑", desc: "Lanyards mit vollflächigem Druck für Events und Team.", skus: ["subyard-standard"], expose: ["size", "printtype", "accessories"], titles: { size: "Breite", printtype: "Druck", accessories: "Ausweishülle" },
     optLabels: { size: { "15_x_430_mm": "15 mm", "20_x_430_mm": "20 mm" }, accessories: { none: "Ohne" } }, skipOpts: { printtype: ["00"] }, prefer: { printtype: ["40"], accessories: ["none"] }, fixedOpts: { printingmethod: "sublimation" }, tiers: [50, 100, 250, 500], areaProp: "size", printArea: [20, 430] },
   { key: "baumwolltasche", group: PROMO, kind: "promo", title: "Baumwolltasche", icon: "👜", desc: "Robuste Stofftasche mit deinem Logo im Siebdruck.", skus: ["canvas-tote-bags"], expose: ["color_material", "print_position", "printtype"],
@@ -932,7 +932,7 @@ module.exports = function (D) {
   }
   // Eigene Produkte (print-own.js) immer frisch aus dem Code in den Katalog – nie gespeichert, nie bei Print.com abgefragt; ein gespeicherter Katalog
   // mit altem Print.com-Feuerzeug (vor dem Deploy) verliert es sofort. Je Prozess ein Objekt je Produkt (Startausführung wird daran gemerkt).
-  const OWN_PROD = {}, ownProd = k => OWN_PROD[k] || (OWN_PROD[k] = OWN.product(k, PROMO));
+  const OWN_PROD = {}, ownProd = k => OWN_PROD[k] || (OWN_PROD[k] = OWN.product(k, OWN.isCap(k) ? TEX : PROMO));
   function ownFill(c) {
     if (!c || !Array.isArray(c.products) || c.__own) return c;
     c.products = c.products.filter(p => p && !p.own && !OWN.isOwn(p.key) && !isInternal(p.sku, p.title) && p.key !== "feuerzeug").concat(OWN.KEYS.map(ownProd));
@@ -1472,7 +1472,7 @@ module.exports = function (D) {
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
     const s = await settings(), ov = s.products[prod.key] || {}, M = OWN.MODELS[prod.key];
     const sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, parseInt((n.sel || {}).farben, 10) || 1));
-    const c = OWN.cost(prod.key, n.copies, colors, sides), markup = ov.markupPct != null ? +ov.markupPct : M.markup;
+    const c = OWN.cost(prod.key, n.copies, colors, sides, n.sel), markup = ov.markupPct != null ? +ov.markupPct : OWN.markupFor(prod.key, n.copies);   // Caps: Aufschlag nach Menge
     const tax = taxFor(country, cust), fee = payFee(), minPct = s.minMarginPct != null ? s.minMarginPct : 10;
     const floor = Math.ceil((c.raw * (1 + minPct / 100) + fee.fix) / (1 - (1 + tax.rate / 100) * fee.pct / 100) * 10 - 1e-6) / 10;
     const list = Math.max(Math.ceil(c.raw * (1 + markup / 100) * 10 - 1e-6) / 10, floor);
@@ -3356,7 +3356,7 @@ module.exports = function (D) {
       payment: { method, status: method === "invoice" ? "invoice" : method === "intern" ? "intern" : "open" }, invoice: {}, printcom: {}, mails: {}, history: [],
       consent: { agbVersion: AGB_VERSION, agbAcceptedAt: nowIso(), faggNotice: true, proofConfirmed: true } };
     // eigenes Produkt: nie an Print.com – Simon bestellt beim Lieferanten (Cockpit „Beim Lieferanten bestellt“); Lieferant/Einkauf nur intern
-    if (prod.own) { o.own = OWN.orderInfo(prod.key, n, q); o.extern = { supplier: OWN.SUPPLIER, ordered: false }; }
+    if (prod.own) { o.own = OWN.orderInfo(prod.key, n, q); o.extern = { supplier: OWN.supplierOf(prod.key), ordered: false }; }
     if (n.envPc) { const ev = envOf(n); o.envelope = { sku: "colored-envelope", options: Object.assign({}, n.envPc, { copies: n.copies }), color: ev ? ev.name : "", size: ev ? ev.sizeName : "" }; }
     if (fm && fm.briefId) {   // von FS Creative gestaltet (Gestaltungsanfrage): Grafik-Aufschlag ist Pflicht und nicht abwählbar
       const br = (await briefsGet()).find(x => x.id === fm.briefId), of = br && br.offer;
@@ -5023,7 +5023,12 @@ module.exports = function (D) {
     const rv = (await ratings())[key]; if (rv && rv.n >= RATING_MIN) ld.aggregateRating = { "@type": "AggregateRating", ratingValue: rv.avg.toFixed(1), bestRating: "5", worstRating: "1", ratingCount: rv.n };
     if (!ld.image && x.img) ld.image = absImg(x.img);
     // eigene Werbefeuerzeuge: echte Marke (BIC/Cricket) und alle Fotos (Gruppenbild + je Gehäusefarbe) für Google-Bilder und KI-Suchen
-    if (OWN.isOwn(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brand === "bic" ? "BIC" : "Cricket" };
+    if (OWN.isCap(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brandName }; ld.model = OM.model;   // Flexfit-Caps (Printful): Marke, alle Farbfotos, Eigenschaften, Lieferzeit
+      ld.image = ["multi"].concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)); ld.color = OM.colors.map(c => OWN.colorName(key, c)).join(", ");
+      ld.additionalProperty = OM.feats.concat([["Stick", "vorne, bis ca. 11 × 4,5 cm, Flach- oder 3D-Stick"], ["Mindestmenge", "1 Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
+      const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 4), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
+      (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
+    else if (OWN.isOwn(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brand === "bic" ? "BIC" : "Cricket" };
       ld.image = ["multi", "mass"].concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)); ld.color = OM.colors.map(c => OWN.COLORS[c][0]).join(", ");
       ld.additionalProperty = [["Maße (B × H × T)", OM.dims.join(" × ") + " mm"], ["Druckfläche", OM.area.join(" × ") + " mm je Seite"], ["Mindestmenge", OM.qty[0] + " Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]].map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
       const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 3), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
@@ -5152,8 +5157,12 @@ module.exports = function (D) {
     q.push(["Werden meine Druckdaten geprüft?", "Ja. Jede Datei wird vor dem Druck automatisch geprüft (Format, Beschnitt, Auflösung, Farben) – du siehst das Ergebnis sofort. Auf Wunsch gibt es zusätzlich den Profi-Datencheck, bei dem wir deine Daten persönlich kontrollieren."]);
     // eigene Werbefeuerzeuge: Mindestmenge/Schritte und längere Fertigung (print-own.js)
     const ow = full && full.own && OWN.MODELS[full.key], oq = ow && full.qty && full.qty[0] && full.qty[0].ranges[0];
-    if (oq) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück, danach in " + oq.step + "er-Schritten bis " + oq.max.toLocaleString("de-AT") + " Stück. Gehäusefarbe, Druck auf einer oder beiden Seiten und 1 bis 4 Druckfarben wählst du im Konfigurator – der Preis steht sofort da."]);
-    q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt. Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
+    const owCap = ow && ow.family === "cap";
+    if (oq && owCap) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Schon ab 1 Stück – ohne Mindestmenge und ohne Einrichtungskosten je Farbe. Ab 25 und 50 Stück wird jede Cap günstiger. Farbe" + (ow.sizes ? ", Größe (S/M oder L/XL)" : "") + " und Stickart (Flach- oder 3D-Stick) wählst du im Konfigurator – der Preis steht sofort da."],
+      ["Wie groß kann mein Logo auf der Cap sein?", "Gestickt wird vorne mittig, das Logo darf bis ca. 11 × 4,5 cm groß sein und bis zu 6 Garnfarben haben. Feine Details unter ca. 1 mm und Farbverläufe lassen sich nicht sticken – am besten ein klares Logo als PNG oder PDF hochladen. Vor der Produktion prüfen wir die Datei."],
+      ["Ist das ein echtes Flexfit?", "Ja – " + ow.model + ". Flexfit® ist eine eingetragene Marke von Yupoong, Inc.; YP Classics ist die Flexfit-Linie für Snapback-, Trucker- und Dad-Caps."]);
+    else if (oq) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück, danach in " + oq.step + "er-Schritten bis " + oq.max.toLocaleString("de-AT") + " Stück. Gehäusefarbe, Druck auf einer oder beiden Seiten und 1 bis 4 Druckfarben wählst du im Konfigurator – der Preis steht sofort da."]);
+    q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – " + (owCap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
     q.push(["Kann ich als Firma auf Rechnung bestellen?", "Ja. Firmen können auch auf Rechnung bestellen, Preise werden für Firmen netto angezeigt. Privatkunden bezahlen sicher online."]);
     return own.length ? [q[0]].concat(own, q.slice(1)) : q;
   }
@@ -5689,7 +5698,7 @@ module.exports = function (D) {
   const BRANDS = [[/stanley.?stella/i, "Stanley/Stella"], [/fruit of the loom|\bfotl\b/i, "Fruit of the Loom"], [/russell/i, "Russell"], [/\bb&c\b|b-and-c/i, "B&C"], [/gildan/i, "Gildan"],
     [/tic.?tac/i, "Tic Tac"], [/mentos/i, "Mentos"], [/oreo/i, "Oreo"], [/m.?(&|and).?m/i, "M&M's"], [/dextro/i, "Dextro Energy"], [/trodat/i, "Trodat"], [/colop/i, "Colop"], [/tyvek/i, "Tyvek"]];
   // Werbeartikel (Simon 07.12.2026: „mach das auch für die anderen Werbeartikel“) – vor den allgemeinen Regeln, sonst landet z. B. „playing-cards“ bei Grußkarten, der Adventskalender bei Kalendern
-  const GPC_RULES = [[/feuerzeug|lighter/i, 503774], [/advent/i, 5359], [/spielkarten|playing.?cards/i, 1247], [/luftballon|balloon/i, 2587], [/beer.?mats|bierdeckel|untersetzer|coaster/i, 2363],
+  const GPC_RULES = [[/feuerzeug|lighter/i, 503774], [/flexfit|trucker|snapback|dad.?cap|basic-cap|base caps|basic caps/i, 173], [/advent/i, 5359], [/spielkarten|playing.?cards/i, 1247], [/luftballon|balloon/i, 2587], [/beer.?mats|bierdeckel|untersetzer|coaster/i, 2363],
     [/puzzle/i, 2618], [/sonnenbrille|sunglasses/i, 178], [/\bbuttons?\b|anstecker|ansteckbutton/i, 4179], [/stempel|\bstamps?(_|\b)|trodat|colop/i, 4341],
     [/strandt|beach.?towel/i, 4126], [/handt|towel|waschlappen|washcloth/i, 576], [/mütze|beanie|\bhats?\b/i, 173], [/aufnäher|\bpatch/i, 6955],
     [/fruchtgummi|gummy|gummib|mentos|tic.?tac|oreo|keks|cookie|schoko|chocolate|m.?and.?m|lebkuchen|gingerbread|zimtstern|cinnamon|dextro|prince|brezel|pretzel|süß|bonbon|candy/i, 4748],
@@ -5754,8 +5763,9 @@ module.exports = function (D) {
         .concat(["Versand innerhalb Österreichs inklusive", "Automatischer Datencheck vor dem Druck"]);
       // eigene Werbefeuerzeuge (Simon 04.12.2026): echte Marke (BIC/Cricket), sachliche Highlights, Bearbeitungszeit laut Lieferzeit (Konto-Versand 6–11 WT passt hier nicht)
       // echte Marke, wenn das Produkt ein Markenartikel ist (Textil, Süßwaren, Stempel …) – sonst wir als Hersteller der bedruckten Ware
-      const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, mb = BRANDS.find(r => r[0].test(title + " " + it.key)), brand = OM ? (OM.brand === "bic" ? "BIC" : "Cricket") : mb ? mb[1] : "FS Creative";
-      if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
+      const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, mb = BRANDS.find(r => r[0].test(title + " " + it.key)), brand = OM ? OWN.brandName(it.key) : mb ? mb[1] : "FS Creative", capM = OM && OWN.isCap(it.key);
+      if (capM) hl.splice(0, hl.length, "Original " + OM.brandName + " " + OM.short.replace(/^(Trucker Cap|Snapback|Dad Cap)\s*/, "") + " mit deinem Logo bestickt", "Schon ab 1 Stück, " + OM.colors.length + " Farben", "Stick vorne bis ca. 11 × 4,5 cm, Flach- oder 3D-Stick", "Versand innerhalb Österreichs inklusive");
+      else if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
       const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
       // Produktdetails (Google/Bing „product_detail“, auch für KI-Shopping): Maße, Material, Druckfläche … aus den Produktdaten, ohne Lieferanten-Namen
@@ -5763,8 +5773,17 @@ module.exports = function (D) {
       const itemXml = (id, title, dsc, link, gross, cnt, ex) => "<item>" + tag("id", id) + ((ex && ex.grp) || grp) + tag("title", title) + tag("description", dsc) + tag("link", link) +
         tag("image_link", ((ex && ex.imgs) || imgs)[0]) + ((ex && ex.imgs) || imgs).slice(1, 6).map(u => tag("additional_image_link", u)).join("") + tag("availability", "in_stock") + tag("condition", "new") + tag("price", gross.toFixed(2) + " EUR") +
         (cnt > 1 ? tag("unit_pricing_measure", cnt + " ct") + tag("unit_pricing_base_measure", "1 ct") : "") + hl.map(h => tag("product_highlight", h)).join("") + tag("custom_label_0", lbl) +
-        tag("brand", brand) + tag("identifier_exists", "no") + det + tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel + ((ex && ex.color) ? tag("color", ex.color) : "") + handling +
+        tag("brand", brand) + tag("identifier_exists", "no") + det + tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel + ((ex && ex.color) ? tag("color", ex.color) : "") + ((ex && ex.extra) || "") + handling +
         "<g:shipping><g:country>AT</g:country><g:service>Standard</g:service><g:price>0.00 EUR</g:price></g:shipping></item>\n";
+      if (capM) {   // Caps (Printful): je Farbe ein Eintrag mit Farbfoto, Bekleidungs-Angaben für Google (Unisex, Erwachsene, Größe)
+        const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key)), szT = OM.sizes ? "S/M, L/XL" : "Einheitsgröße";
+        [OM.def].concat(OM.colors.filter(c => c !== OM.def)).forEach(c => { const cn = OWN.colorName(it.key, c), im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "multi")];
+          const ct = clip(OM.title + " – " + cn + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);
+          const cd = clip(desc.replace(/Ausführung: [^.]*\./, "Ausführung: Farbe " + cn + ", Stick vorne."), 4900);
+          const cx = itemXml(fid(it.key + "-" + c), ct, cd, prodLink(it.key, true, "farbe=" + c + fm), pk.row.gross, n, { grp: g0, imgs: im, color: cn, extra: tag("gender", "unisex") + tag("age_group", "adult") + tag("size", szT) });
+          if (!SUPPLIER_RX.test(cx)) items.push(cx); });
+        continue;
+      }
       if (OM) {   // je Gehäusefarbe ein Eintrag (Farbfilter und passendes Foto bei Google), Link wählt Farbe und Menge vor (?farbe=…&menge=…); Preis ist für alle Farben gleich
         const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key));
         [OM.def].concat(OM.colors.filter(c => c !== OM.def)).forEach(c => { const cn = OWN.COLORS[c][0], im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "mass"), SITE + OWN.imgUrl(it.key, "multi")];   // Maßzeichnung gleich als 2. Bild
@@ -7946,11 +7965,11 @@ module.exports = function (D) {
           if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
           if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
           const ref = clip(b.ref, 60), buy = Math.round((parseFloat(String(b.purchase == null ? "" : b.purchase).replace(",", ".")) || 0) * 100) / 100;
-          o.extern = Object.assign({}, o.extern, { supplier: OWN.SUPPLIER, ordered: true, orderedAt: nowIso(), by: "Cockpit" }, ref ? { ref } : {});
+          o.extern = Object.assign({}, o.extern, { supplier: (o.extern && o.extern.supplier) || OWN.supplierOf(o.product.key), ordered: true, orderedAt: nowIso(), by: "Cockpit" }, ref ? { ref } : {});
           if (buy > 0 && o.price) { const old = +(o.price.purchase && o.price.purchase.total) || 0; o.price.purchase = Object.assign({}, o.price.purchase, { total: buy, actual: true }); o.price.margin = r2((o.price.margin || 0) + old - buy);
             hist(o, "Einkauf beim Lieferanten: " + eur(buy) + (old ? " (geplant " + eur(old) + ")" : "")); }
           o.statusAt = o.statusAt || {}; if (!o.statusAt.ordered) o.statusAt.ordered = nowIso();
-          o.status = "in_production"; stamp(o); hist(o, "Beim Lieferanten " + OWN.SUPPLIER + " bestellt" + (ref ? " (Auftrag " + ref + ")" : "") + " – In Produktion");
+          o.status = "in_production"; stamp(o); hist(o, "Beim Lieferanten " + ((o.extern && o.extern.supplier) || OWN.supplierOf(o.product.key)) + " bestellt" + (ref ? " (Auftrag " + ref + ")" : "") + " – In Produktion");
           await store.putOrder(o);
           await finishInvoices(isGroup(o) ? await siblingsOf(o) : [o]);
           return J(res, 200, { ok: true, order: await store.getOrder(id) });
@@ -8344,7 +8363,7 @@ module.exports = function (D) {
           const o = await store.getOrder(id); if (!o) throw new Error("Bestellung nicht gefunden");
           const prod = await findProduct(o.product.key, null, true);
           if (!prod) throw new Error("Produkt nicht mehr im Katalog");
-          const buy = prod.own ? OWN.cost(prod.key, o.copies, (o.own || {}).colors || 1, (o.own || {}).sides || 1)   /* eigenes Produkt: Einkaufstabelle des Lieferanten */
+          const buy = prod.own ? OWN.cost(prod.key, o.copies, (o.own || {}).colors || 1, (o.own || {}).sides || 1, o.sel)   /* eigenes Produkt: Einkaufstabelle des Lieferanten */
             : await purchase(Object.assign({}, prod, { sku: o.product.sku }), { pcOpts: o.pcOptions, urgency: o.urgency, nocache: true }, shipOf(o).country, shipOf(o).zip);   // nur dieser Preis frisch (Simon 16.11.2026: nicht mehr den ganzen Zwischenspeicher leeren)
           o.price.liveCheck = { at: nowIso(), total: buy.total, product: buy.product, shipping: buy.shipping, margin: r2(o.price.net - buy.total) }; hist(o, "Einkaufspreis neu geprüft: " + eur(buy.total)); await store.putOrder(o);
           return J(res, 200, { ok: true, order: o });

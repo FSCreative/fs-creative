@@ -293,9 +293,12 @@ function prNext(o,j,can){ var id=esc(o.id), docs=j.docs||[], nb=0, nw=0, r=o.red
 var OWNTXT={};
 function ownTile(o,j){ var w=o.own||{}, c=w.cost||{}, ex=o.extern||{}; OWNTXT[o.id]=j.ownText||"";
   return '<div class="pr-tile"><h4>'+ico("box")+'Lieferant '+esc(w.supplier||ex.supplier||"")+(ex.ordered?' <span class="pr-chip ok">bestellt</span>':' <span class="pr-chip warn">noch nicht bestellt</span>')+'</h4><div class="pr-kv">'+
+    (w.family==="cap"?'<span>Artikel</span><b>'+esc(w.model||"")+' · Printful-Variante '+esc(String(w.variantId||""))+'</b><span>Farbe</span><b>'+esc(w.colorSupplier||"")+' ('+esc(w.color||"")+')'+(w.size?' · Größe '+esc(w.size):'')+'</b>'+
+      '<span>Stick</span><b>vorne · '+esc(w.stick||"Flachstick")+' · bis '+esc((w.area||[]).join(" × "))+' mm</b>'+
+      '<span>Einkauf (Printful)</span><b>'+eur(c.total)+' <span class="muted" style="font-weight:400">(Caps '+eur(c.goods)+' + Digitalisierung '+eur(c.setup)+' + Versand '+eur(c.ship)+')</span></b>':
     '<span>Artikel</span><b>'+esc(w.model||"")+' · Art.-Nr. '+esc(w.art||"")+'</b><span>Gehäusefarbe</span><b>'+esc(w.colorSupplier||w.color||"")+'</b>'+
     '<span>Druck</span><b>'+(w.sides===2?"Vorder- und Rückseite":"Vorderseite")+' · '+esc(String(w.colors||1))+'-farbig · '+esc((w.area||[]).join(" × "))+' mm</b>'+
-    '<span>Einkauf (Tabelle)</span><b>'+eur(c.total)+' <span class="muted" style="font-weight:400">(Artikel '+eur(c.goods)+' + Druck '+eur(c.print)+' + Vorkosten '+eur(c.setup)+' + Versand ca. '+eur(c.ship)+')</span></b>'+
+    '<span>Einkauf (Tabelle)</span><b>'+eur(c.total)+' <span class="muted" style="font-weight:400">(Artikel '+eur(c.goods)+' + Druck '+eur(c.print)+' + Vorkosten '+eur(c.setup)+' + Versand ca. '+eur(c.ship)+')</span></b>')+
     '<span>Lieferzeit</span><b>'+esc(w.lead||"")+' ab Druckfreigabe</b>'+(ex.ref?'<span>Auftrag</span><b>'+esc(ex.ref)+'</b>':'')+'</div>'+
     '<p class="row wrap" style="margin:8px 0 0;gap:6px"><button type="button" class="btn" data-act="prowncopy:'+esc(o.id)+'">Bestelltext kopieren</button>'+(!ex.ordered&&(o.status==="paid"||o.status==="invoice_requested")?'<button type="button" class="btn primary" data-act="prown:'+esc(o.id)+'">Beim Lieferanten bestellt …</button>':'')+'</p></div>'; }
 function ownCopy(id,done){ var t=OWNTXT[id]||""; if(!t){ F.toast("Bestelltext fehlt – Auftrag neu öffnen",true); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Bestelltext kopiert"); if(done) done(); },function(){ window.prompt("Bestelltext kopieren:",t); }); }

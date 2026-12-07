@@ -1189,7 +1189,7 @@
     var t = new Date(); t.setDate(t.getDate() + 1); return (!add ? "heute" : dl.toDateString() === t.toDateString() ? "morgen" : dl.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })) + ", 14:00 Uhr"; }
   function dueHtml() { var p = S.price; if (!p || !p.deliveryDate) return ""; var d = new Date(p.deliveryDate + "T12:00:00"); if (isNaN(d)) return "";
     var day = d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" }), v = vienna(), work = ["Sat", "Sun"].indexOf(v.wd) < 0, left = (14 * 60) - (v.h * 60 + v.m);
-    if (S.prod && S.prod.own) return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>bei Bestellung heute – die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt. Die Zustellung kann sich durch den Paketdienst verschieben.</small></p>";
+    if (S.prod && S.prod.own) return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>bei Bestellung heute – " + (S.prod.cap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Die Zustellung kann sich durch den Paketdienst verschieben.</small></p>";
     // ruhig statt Countdown (06.11.2026): Liefertag groß, Bestellschluss nur als kleine Zeile
     // Bestellschluss wie bei Print.com (Wunsch Simon 07.11.2026): Der Liefertag gilt bei Upload und Bestellung bis 14:00 am nächsten Produktionstag –
     // heute vor 14 Uhr (Mo–Fr), sonst am nächsten Werktag (Fr nach 14 Uhr und am Wochenende: Montag)
