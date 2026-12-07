@@ -433,11 +433,13 @@
     // Lage nach üblichen Druckmaßen ab Halsansatz (Größe L): Brustlogo Mitte ca. 19–21 cm tief und 10 cm neben der Mitte, Frontdruck ca. 7 cm unter
     // dem Ausschnitt, Rückendruck ca. 7 cm unter dem Kragen (Hoodie/Zip unter der Kapuze), Ärmel Mitte ca. 10 cm (kurz) bzw. 17 cm (lang) unter der Schulter
     if (/sleeve/.test(s)) { var right = /right/.test(s); return { view: right ? "sleeveR" : "sleeveL", ax: -w / 2, ay: (heavy ? 170 : 100) - h / 2, side: right ? "rechts" : "links" }; }
-    var cy = { tee: 145, polo: 150, hoodie: 160, zip: 160, sweat: 145 }[k], cx = k === "zip" ? 55 : 50;
+    // Brustlogo (Simon 07.12.2026: „nicht die richtige Brustposition“ – saß zu tief und zu mittig): Druckfläche 10 × 10 cm ab ca. 10,5–12 cm unter dem Halsansatz,
+    // Mitte ca. 11 cm (Hoodie/Zip 12 cm, neben Kordel bzw. Reißverschluss) neben der Mitte
+    var cy = { tee: 105, polo: 115, hoodie: 120, zip: 120, sweat: 105 }[k], cx = k === "zip" || k === "hoodie" ? 70 : 60;
     if (/chest_right/.test(s)) return { view: "front", ax: -cx - w, ay: cy };
     if (/chest/.test(s)) return { view: "front", ax: cx, ay: cy };
     if (/back/.test(s)) return { view: "back", ax: -w / 2, ay: k === "hoodie" || k === "zip" ? 230 : 95 };
-    return { view: "front", ax: -w / 2, ay: { tee: 170, polo: 210, hoodie: 170, zip: 170, sweat: 160 }[k] };
+    return { view: "front", ax: -w / 2, ay: { tee: 140, polo: 200, hoodie: 170, zip: 170, sweat: 135 }[k] };   // Vorne groß: ca. 7 cm unter dem Ausschnitt (07.12.2026 etwas höher)
   }
   function texGeom(i) {
     if (!D.tex) return; var a = D.tex.pages[i].area;
