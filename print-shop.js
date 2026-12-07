@@ -7439,6 +7439,13 @@ module.exports = function (D) {
         const url = cfg().publicUrl + "/print?wk=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(sig("cartrem", id));
         return J(res, 200, { ok: true, id, url, short: await shortMake(url).catch(() => url), replaced: repl.map(r => r.id) });
       }
+      // Printful (Flexfit-Caps, Simon 07.12.2026): nur lesende Abfragen bzw. Kostenschätzung zum Prüfen – keine Bestellung über diesen Weg
+      if (p === "/admin/api/print/pfprobe" && req.method === "POST") {
+        const pb = await readJson(req, 40000); const PF = require("./print-printful.js");
+        if (!PF.probeAllowed(pb.method || "GET", pb.path || "")) return J(res, 400, { ok: false, error: "Abfrage nicht erlaubt" });
+        try { return J(res, 200, { ok: true, result: await PF.pf(pb.method || "GET", pb.path, pb.body || null, { headers: pb.storeId ? { "X-PF-Store-Id": String(pb.storeId) } : {} }) }); }
+        catch (e) { return J(res, 200, { ok: false, error: e.message, status: e.status || 0, detail: e.detail || null }); }
+      }
       // QR-Leser für den QR-Check im Cockpit (jsQR 1.4.0 aus npm, fest im Projekt unter vendor/jsqr) – nur angemeldet, nie im Shop
       if (p === "/admin/api/print/jsqr.js" && req.method === "GET") {
         let src; try { src = require("fs").readFileSync(require("path").join(__dirname, "vendor", "jsqr", "jsQR.js")); } catch (e) { return J(res, 404, { ok: false, error: "jsQR fehlt" }); }

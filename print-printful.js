@@ -1,0 +1,17 @@
+"use strict";
+/* Printful-Anbindung (Simon 07.12.2026: bestickte Flexfit-Caps) – Schlüssel nur aus der Umgebung (PRINTFUL_TOKEN, in Railway gesetzt), nie im Code.
+   Store-Token (ein Shop „FS Creative Druckshop“, Typ API). Preise in EUR über die v2-Katalog-API, Versand über /shipping/rates. */
+const BASE = "https://api.printful.com";
+const on = () => !!process.env.PRINTFUL_TOKEN;
+async function pf(method, path, body, opt) {
+  const t = process.env.PRINTFUL_TOKEN; if (!t) throw Object.assign(new Error("Printful ist noch nicht verbunden (PRINTFUL_TOKEN fehlt)"), { status: 503 });
+  const r = await fetch(BASE + path, { method, headers: Object.assign({ Authorization: "Bearer " + t, "Content-Type": "application/json" }, (opt && opt.headers) || {}), body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout((opt && opt.timeout) || 25000) });
+  const txt = await r.text(); let j = {}; try { j = JSON.parse(txt); } catch (e) { j = { raw: txt.slice(0, 500) }; }
+  if (!r.ok) throw Object.assign(new Error("Printful: " + ((j.error && (j.error.message || j.error.reason)) || (typeof j.result === "string" ? j.result : "") || ("Fehler " + r.status))), { status: r.status, detail: j });
+  return j.result !== undefined ? j.result : j.data !== undefined ? j : j;
+}
+// Nur lesende Abfragen bzw. Kostenschätzung für die Admin-Prüfung – keine Bestellung möglich
+const PROBE_OK = [/^GET \/(stores|store)(\/|$|\?)/, /^GET \/v2\/catalog-products\/\d+(\/prices|\/availability|\/catalog-variants)?(\?|$)/, /^GET \/v2\/catalog-variants\/\d+\/prices(\?|$)/, /^GET \/products\/\d+(\?|$)/,
+  /^POST \/shipping\/rates$/, /^POST \/orders\/estimate-costs$/, /^GET \/orders(\?|$|\/@?[\w-]+$)/, /^GET \/v2\/stores(\?|$)/];
+const probeAllowed = (method, path) => PROBE_OK.some(rx => rx.test(String(method).toUpperCase() + " " + String(path)));
+module.exports = { on, pf, probeAllowed };
