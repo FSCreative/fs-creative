@@ -2551,7 +2551,7 @@
     return '<div class="ps-req ps-req-logo" ><div class="ps-req-b"><ul class="ps-req-l">' +
       '<li><span class="ri" aria-hidden="true">🖼️</span><div><b>Beste Qualität</b><span>Vektor-PDF oder <b>PNG mit transparentem Hintergrund</b>, mindestens 1000 px breit</span></div></li>' +
       '<li><span class="ri" aria-hidden="true">📏</span><div><b>Druckfläche</b><span>' + pos.map(function (x) { return esc(x.title) + " max. " + x.area[0] + " × " + x.area[1] + " mm"; }).join(" · ") + (kind() === "textile" ? " – dein Logo wird in Originalgröße oben mittig platziert, zu große Logos werden verkleinert" : " – dein Logo wird in Originalgröße mittig platziert, zu große Logos werden verkleinert") + "</span></div></li>" +
-      '<li><span class="ri" aria-hidden="true">🎨</span><div><b>Farben</b><span>Kräftige, klare Farben; sehr feine Linien und Schrift unter 2 mm Höhe werden auf Textil bzw. kleinen Werbeartikeln unscharf</span></div></li>' +
+      '<li><span class="ri" aria-hidden="true">🎨</span><div><b>' + (S.prod.cap ? "Stick" : "Farben") + "</b><span>" + (S.prod.cap ? "Bis zu 6 der 15 Garnfarben, keine Farbverläufe oder Schatten; Schrift mindestens 6,35 mm hoch, Linien mindestens 1,3 mm, Zwischenräume nicht zu eng – beim 3D-Stick nur kräftige Formen (Linien 5–12,7 mm)" : "Kräftige, klare Farben; sehr feine Linien und Schrift unter 2 mm Höhe werden auf Textil bzw. kleinen Werbeartikeln unscharf") + '</span></div></li>' +
       '<li><span class="ri" aria-hidden="true">✓</span><div><b>Kein Rahmen, kein Hintergrund</b><span>Nur das Logo selbst – weiße Flächen um das Logo werden sonst mitgedruckt</span></div></li></ul></div></div>';
   }
   // Schritt 3: Gestalten / Druckdatei (Drucksachen, Banner)
@@ -3396,17 +3396,27 @@
       // weißer Hintergrund (keine Transparenz): vom Rand her zusammenhängendes Weiß gilt als Hintergrund
       var opaqueBg = d[3] > 250 && d[(W - 1) * 4 + 3] > 250 && d[(n - 1) * 4 + 3] > 250, bg = new Uint8Array(n);
       if (opaqueBg) { var st = [0, W - 1, n - W, n - 1], white = function (i) { return d[i * 4] > 235 && d[i * 4 + 1] > 235 && d[i * 4 + 2] > 235; };
-        while (st.length) { var i0 = st.pop(); if (i0 < 0 || i0 >= n || bg[i0] || !white(i0)) continue; bg[i0] = 1; var cx = i0 % W; if (cx > 0) st.push(i0 - 1); if (cx < W - 1) st.push(i0 + 1); st.push(i0 - W); st.push(i0 + W); } }
-      var uniq = {}, used = 0;
-      for (var i = 0; i < n; i++) { var o = i * 4; if (d[o + 3] < 110 || bg[i]) { d[o + 3] = 0; continue; }
-        var r = d[o], g = d[o + 1], b = d[o + 2], best = T[0], bd = 1e9; uniq[(r >> 4) + "," + (g >> 4) + "," + (b >> 4)] = 1;
-        for (var k = 0; k < T.length; k++) { var t = T[k], dr = r - t.r, dg = g - t.g, db = b - t.b, rm = (r + t.r) / 2, dd = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (dd < bd) { bd = dd; best = t; } }
-        best.n++; used++;
-        var sh = ((i % W) + Math.floor(i / W)) % 6 < 2 ? 0.9 : 1.04;   // Stichstruktur (schräge Linien)
-        d[o] = Math.min(255, best.r * sh); d[o + 1] = Math.min(255, best.g * sh); d[o + 2] = Math.min(255, best.b * sh); d[o + 3] = 255; }
+        while (st.length) { var i0 = st.pop(); if (i0 < 0 || i0 >= n || bg[i0] || !white(i0)) continue; bg[i0] = 1; var cx = i0 % W; if (cx > 0) st.push(i0 - 1); if (cx < W - 1) st.push(i0 + 1); st.push(i0 - W); st.push(i0 + W); }
+        for (var pass = 0; pass < 2; pass++) { var add = []; for (var j = 0; j < n; j++) { if (bg[j]) continue; var q = j * 4; if (Math.min(d[q], d[q + 1], d[q + 2]) < 170) continue; var jx = j % W;   // heller Kantensaum am Hintergrund
+            if ((jx > 0 && bg[j - 1]) || (jx < W - 1 && bg[j + 1]) || (j >= W && bg[j - W]) || (j + W < n && bg[j + W])) add.push(j); } add.forEach(function (j2) { bg[j2] = 1; }); } }
+      // Farbverlauf: viele Nachbarpixel mit kleinem, aber vorhandenem Farbunterschied (harte Logo-Kanten zählen nicht)
+      var smooth = 0, opq = 0; for (var y0 = 0; y0 < H; y0 += 2) for (var x0 = 0; x0 < W - 2; x0 += 2) { var a0 = (y0 * W + x0), b0 = a0 + 2; if (d[a0 * 4 + 3] < 200 || d[b0 * 4 + 3] < 200 || bg[a0] || bg[b0]) continue; opq++;
+        var df = Math.abs(d[a0 * 4] - d[b0 * 4]) + Math.abs(d[a0 * 4 + 1] - d[b0 * 4 + 1]) + Math.abs(d[a0 * 4 + 2] - d[b0 * 4 + 2]); if (df >= 2 && df <= 24) smooth++; }
+      var Q = new Int8Array(n).fill(-1), used = 0;
+      for (var i = 0; i < n; i++) { var o = i * 4; if (d[o + 3] < 110 || bg[i]) continue;
+        var r = d[o], g = d[o + 1], b = d[o + 2], bi = 0, bd = 1e9;
+        for (var k = 0; k < T.length; k++) { var t = T[k], dr = r - t.r, dg = g - t.g, db = b - t.b, rm = (r + t.r) / 2, dd = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (dd < bd) { bd = dd; bi = k; } }
+        Q[i] = bi; }
+      // Glätten: Kantenpixel (Anti-Aliasing) übernehmen die häufigste Garnfarbe der Umgebung
+      var Q2 = new Int8Array(Q); for (var i2 = 0; i2 < n; i2++) { if (Q[i2] < 0) continue; var cx2 = i2 % W, cy2 = (i2 / W) | 0, cnt = {}, same = 0, bk = Q[i2], bc = 0;
+        for (var yy = -1; yy <= 1; yy++) for (var xx = -1; xx <= 1; xx++) { var nx = cx2 + xx, ny = cy2 + yy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; var v = Q[ny * W + nx]; if (v < 0) continue; cnt[v] = (cnt[v] || 0) + 1; if (v === Q[i2]) same++; }
+        if (same <= 2) for (var kk in cnt) if (cnt[kk] > bc) { bc = cnt[kk]; bk = +kk; } Q2[i2] = bk; }
+      for (var i3 = 0; i3 < n; i3++) { var o3 = i3 * 4; if (Q2[i3] < 0) { d[o3 + 3] = 0; continue; } var t3 = T[Q2[i3]]; t3.n++; used++;
+        var sh = ((i3 % W) + Math.floor(i3 / W)) % 6 < 2 ? 0.9 : 1.04;   // Stichstruktur (schräge Linien)
+        d[o3] = Math.min(255, t3.r * sh); d[o3 + 1] = Math.min(255, t3.g * sh); d[o3 + 2] = Math.min(255, t3.b * sh); d[o3 + 3] = 255; }
       x.putImageData(D, 0, 0);
-      var cols = T.filter(function (t) { return used && t.n / used > 0.004; }).sort(function (a, b) { return b.n - a.n; });
-      res({ src: cv.toDataURL("image/png"), colors: cols.map(function (t) { return { hex: t.hex, name: t.name, nr: t.nr }; }), bg: opaqueBg && bg.some ? Array.prototype.some.call(bg, function (v) { return v; }) : false, grad: Object.keys(uniq).length > 260, puff: !!puff });
+      var cols = T.filter(function (t) { return used && t.n / used > 0.015; }).sort(function (a, b) { return b.n - a.n; });
+      res({ src: cv.toDataURL("image/png"), colors: cols.map(function (t) { return { hex: t.hex, name: t.name, nr: t.nr }; }), bg: opaqueBg && bg.some ? Array.prototype.some.call(bg, function (v) { return v; }) : false, grad: opq > 50 && smooth / opq > 0.12, puff: !!puff });
     } catch (e) { res(null); } };
     im.onerror = function () { res(null); }; im.src = src; }); }
   function capMock(L) {
