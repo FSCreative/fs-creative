@@ -1222,7 +1222,11 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.strictEqual((feed.match(/<g:item_group_id>feuerzeug-bic-j26</g) || []).length, 8, "je Gehäusefarbe ein Eintrag"); assert.ok(/<g:brand>Cricket<\/g:brand>/.test(feed)); assert.ok(!/Gaschnitz|001928/i.test(feed), "Feed ohne Lieferant");
     // Flexfit-Caps über Printful (07.12.2026): Textil-Gruppe, Farbe/Größe/Stickart, ab 1 Stück, Farbfotos, Feed je Farbe mit Marke Flexfit und Bekleidungs-Angaben – nie „Printful“ öffentlich
     const cp = (await (await fetch(B + "/print/api/product?key=flexfit-6277")).json()).product;
-    assert.deepStrictEqual(cp.props.map(x => x.slug), ["color", "groesse", "stick"]); assert.strictEqual(cp.props[0].options.length, 11); assert.strictEqual(cp.group, "clothing-textile"); assert.deepStrictEqual(cp.qty[0].ranges, [{ min: 1, max: 500, step: 1 }]);
+    assert.deepStrictEqual(cp.props.map(x => x.slug), ["color", "groesse", "stick", "hinten", "links", "rechts"]);
+    const OWNX = require(require("path").join(__dirname, "..", "print-own.js"));
+    // Printful-Vorgaben (07.12.2026): Front groß 150 × 50 mm, Zusatzstick +2,60 €/Stk., 3D +1,30 €/Stk. – gleich wie die Printful-Kostenschätzung
+    assert.deepStrictEqual(cp.printArea, [150, 50]); assert.strictEqual(OWNX.cost("flexfit-6277", 10, 1, 1, { stick: "flach" }).total, 173.99); assert.strictEqual(OWNX.cost("flexfit-6277", 10, 1, 1, { stick: "3d", hinten: "ja", links: "ja" }).total, 238.99);
+    assert.strictEqual(OWNX.product("flexfit-trucker-6606", "clothing-textile").props.some(x => x.slug === "hinten"), false); assert.strictEqual(cp.threads.length, 15); assert.strictEqual(cp.props[0].options.length, 11); assert.strictEqual(cp.group, "clothing-textile"); assert.deepStrictEqual(cp.qty[0].ranges, [{ min: 1, max: 500, step: 1 }]);
     assert.ok(!/printful/i.test(JSON.stringify(cp)), "Produkt ohne Lieferant"); assert.strictEqual((await fetch(B + "/print/eigen/flexfit-6277.jpg?f=rot")).headers.get("content-type"), "image/jpeg");
     const cq1 = await post("/print/api/price", { product: "flexfit-6277", copies: 1, sel: { color: "schwarz", groesse: "l-xl", stick: "flach" } }), cq25 = await post("/print/api/price", { product: "flexfit-6277", copies: 25, sel: { color: "schwarz", groesse: "l-xl", stick: "flach" } });
     assert.strictEqual(cq1.status, 200, JSON.stringify(cq1.j)); assert.ok(cq1.j.price.net > 30 && cq1.j.price.net < 36, "1 Stück: Einkauf 25,49 + 30 % ≈ 33 netto: " + cq1.j.price.net);

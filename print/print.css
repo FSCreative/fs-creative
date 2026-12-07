@@ -1481,6 +1481,14 @@ html.promo-x .ps-promo,html:not(.has-promo) .ps-promo{display:none}
 .ps-pmk-th img{width:100%;height:100%;object-fit:cover}
 .ps-pmk-n{margin:8px 0 0;font-size:13px}
 .ps-pmk .ps-mock{min-height:220px}
+/* Caps: Stickvorschau je Position (vorne, hinten, Seite) + Garnfarben */
+.ps-cap-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.ps-cap-st{margin:0}.ps-cap-st figcaption{font-size:12.5px;text-align:center;margin-top:5px;color:var(--ps-muted,#666)}
+.ps-cap-grid .ps-pmk-ph .bg{max-height:360px}
+.ps-cap-na{padding:20px;align-items:center}.ps-cap-na img{max-width:70%;max-height:160px}
+.ps-thr-l{margin-top:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ps-thr{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border:1px solid var(--ps-line2);border-radius:999px;background:var(--ps-card)}
+.ps-thr i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}.ps-thr small{opacity:.6}
 /* ── Ausführung als ruhige Liste (Entwurf B, Okt. 2026) ── */
 .ps-cfgv{grid-template-columns:minmax(0,1fr) 360px;gap:36px}
 .ps-cfgm{min-width:0}

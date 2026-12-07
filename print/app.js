@@ -2071,6 +2071,9 @@
     document.addEventListener("keydown", k0); document.body.appendChild(m); var tf = q("bfText"); if (tf) tf.focus();
   }
   function galImgs(p) { var im = (p.images || []).filter(imgOk); if (!im.length && imgOk(p.img)) im = [p.img];
+    if (p.cap && p.capViews && im.length) {   // Caps (Simon 07.12.2026): vorne, hinten, Seiten, flach – jeweils in der gewählten Farbe
+      var cc = (S.prod === p && S.sel && S.sel.color) || (p.defaults && p.defaults.color), mk = function (f) { return im[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(f)); };
+      return [mk(cc)].concat((p.capViews[cc] || []).map(function (v) { return mk(cc + "-" + v); }), im.filter(function (u) { return /[?&]f=multi\b/.test(u); })); }
     if (p.own && S.prod === p && S.sel && S.sel.color && im.length) im = [im[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(S.sel.color))].concat(im.slice(1));   // eigenes Feuerzeug: Bild in der gewählten Gehäusefarbe
     return im; }
   function galleryHtml(p) {
@@ -2607,7 +2610,7 @@
     var slots = pos.map(function (x) { var l = S.logos[x.slug];
       return '<div class="ps-logo"><div class="ps-logo-h"><b>' + esc(x.title) + '</b><span class="pd-muted">max. ' + x.area[0] + " × " + x.area[1] + " mm</span></div>" +
         (l ? '<div class="ps-file" style="margin-top:8px"><div><b>' + esc(l.name) + '</b><div class="pd-muted">' + (l.blocked ? '<span style="color:var(--ps-bad)">bitte anderes Logo</span>' : "Logo geprüft") + '</div></div><button type="button" class="ps-btn small" data-act="clearlogo:' + esc(x.slug) + '">Anderes Logo</button></div>' + checksHtml(l.checks.filter(function (c) { return c.level !== "ok"; }))
-          : (S.prod.own && x.slug === "area2" && S.logos.area && !S.logos.area.blocked ? '<button type="button" class="ps-btn small" data-act="samelogo:area2" style="margin:8px 0">Gleiches Logo wie Vorderseite</button>' : "") + '<label class="ps-drop small" data-logo="' + esc(x.slug) + '"><input type="file" data-logo="' + esc(x.slug) + '" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"><b>Logo auswählen oder hierher ziehen</b><small>PNG mit transparentem Hintergrund (mind. 1000 px) oder Vektor-PDF · max. 500 MB</small><div class="ps-prog" hidden><i></i></div></label>') +
+          : (S.prod.own && x.slug !== "area" && S.logos.area && !S.logos.area.blocked ? '<button type="button" class="ps-btn small" data-act="samelogo:' + esc(x.slug) + '" style="margin:8px 0">Gleiches Logo wie ' + (x.slug === "area2" ? "Vorderseite" : "vorne") + "</button>" : "") + '<label class="ps-drop small" data-logo="' + esc(x.slug) + '"><input type="file" data-logo="' + esc(x.slug) + '" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"><b>Logo auswählen oder hierher ziehen</b><small>PNG mit transparentem Hintergrund (mind. 1000 px) oder Vektor-PDF · max. 500 MB' + (S.prod.cap ? "<br>Für den Stick: bis 6 Garnfarben, keine Verläufe, Schrift ab 6,35 mm, Linien ab 1,3 mm" : "") + '</small><div class="ps-prog" hidden><i></i></div></label>') +
         '<div class="ps-uperr" data-err="' + esc(x.slug) + '"></div></div>'; }).join("");
     var merged = S.file ? '<div class="ps-file"><div><b>Logo-PDF für den Druck</b><div class="pd-muted">' + (S.file.pages || pos.length) + " Seite(n) – eine je Position · " + (S.file.blocked ? '<span style="color:var(--ps-bad)">bitte korrigieren</span>' : "bereit") + '</div></div><a class="ps-btn small" target="_blank" rel="noopener" href="/print/api/file/' + esc(S.file.fileId) + "?t=" + esc(S.file.token) + '&pdf=1">PDF ansehen</a></div>' + checksHtml(S.file.checks.filter(function (c) { return c.level === "error"; })) : "";
     var tx = kind() === "textile", tdz = tx ? texDesignHtml(pos) : "";
@@ -3286,6 +3289,8 @@
       if (!L.length) { b2.hidden = true; return; }
       if (!isLogo() && S.file && S.file.kind === "upload" && !S.previews && L[0].pages) S.previews = (L[0].all || L[0].pages).map(function (u) { return thumbOf(u); }).filter(Boolean);   // Warenkorb-Vorschau für hochgeladene Dateien
       if (kind() === "textile" && isLogo() && !S.prod.mock) { texPmk(b2.querySelector(".ps-pmk-c"), L); return; }
+      if (S.prod.cap && isLogo()) { var cseq = (S.pmkTx = (S.pmkTx || 0) + 1); Promise.all(L.map(function (l) { return stickify(l.src, S.prod.threads || [], S.sel && S.sel.stick === "3d").then(function (r) { l.stick = r; return l; }); }))
+        .then(function () { var b3 = document.getElementById("psPmk"); if (cseq !== S.pmkTx || !b3) return; b3.querySelector(".ps-pmk-c").innerHTML = capMock(L); pmkLayout(); }); return; }
       b2.querySelector(".ps-pmk-c").innerHTML = onPhoto() ? photoMock(L) : sheetMock(L[0].pages || [L[0].src]); if (onPhoto()) pmkLayout(); else mount3d(b2.querySelector(".ps-pmk-c"), L[0].all || L[0].pages || [L[0].src]); });
   }
   function thumbOf(u) { try { var im = new Image(); im.src = u; if (!im.complete || !im.naturalWidth) return u.length < 90000 ? u : ""; var f = Math.min(1, 320 / im.naturalWidth), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * f); cv.height = Math.round(im.naturalHeight * f); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.8); } catch (e) { return ""; } }
@@ -3381,6 +3386,41 @@
           '<p class="pd-muted ps-pmk-n">Nur Vorschau zur Visualisierung – gedruckt wird dein Logo mittig in der Druckfläche. Schnitt, Farbe und Lage können am gelieferten Kleidungsstück leicht abweichen.</p>'; })
       .catch(function () { if (seq !== S.pmkTx || !c.isConnected) return; c.innerHTML = photoMock(L); pmkLayout(); });
   }
+  /* Stickvorschau für Caps (Printful-Vorgaben, Simon 07.12.2026): Logo auf die 15 Printful-Garnfarben reduziert, harte Kanten wie Garn, feine Stichstruktur;
+     zählt die Garnfarben (Standard max. 6), erkennt weißen Hintergrund und Farbverläufe */
+  function stickify(src, threads, puff) { return new Promise(function (res) { var im = new Image(); if (!/^data:/.test(src)) im.crossOrigin = "anonymous";
+    im.onload = function () { try {
+      var M = 640, f = Math.min(1, M / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.max(1, Math.round(im.naturalWidth * f)), H = Math.max(1, Math.round(im.naturalHeight * f)), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      var x = cv.getContext("2d"); x.drawImage(im, 0, 0, W, H); var D = x.getImageData(0, 0, W, H), d = D.data, n = W * H;
+      var T = threads.map(function (t) { var h = t[0].replace("#", ""); return { hex: t[0], name: t[1], nr: t[2], r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), n: 0 }; });
+      // weißer Hintergrund (keine Transparenz): vom Rand her zusammenhängendes Weiß gilt als Hintergrund
+      var opaqueBg = d[3] > 250 && d[(W - 1) * 4 + 3] > 250 && d[(n - 1) * 4 + 3] > 250, bg = new Uint8Array(n);
+      if (opaqueBg) { var st = [0, W - 1, n - W, n - 1], white = function (i) { return d[i * 4] > 235 && d[i * 4 + 1] > 235 && d[i * 4 + 2] > 235; };
+        while (st.length) { var i0 = st.pop(); if (i0 < 0 || i0 >= n || bg[i0] || !white(i0)) continue; bg[i0] = 1; var cx = i0 % W; if (cx > 0) st.push(i0 - 1); if (cx < W - 1) st.push(i0 + 1); st.push(i0 - W); st.push(i0 + W); } }
+      var uniq = {}, used = 0;
+      for (var i = 0; i < n; i++) { var o = i * 4; if (d[o + 3] < 110 || bg[i]) { d[o + 3] = 0; continue; }
+        var r = d[o], g = d[o + 1], b = d[o + 2], best = T[0], bd = 1e9; uniq[(r >> 4) + "," + (g >> 4) + "," + (b >> 4)] = 1;
+        for (var k = 0; k < T.length; k++) { var t = T[k], dr = r - t.r, dg = g - t.g, db = b - t.b, rm = (r + t.r) / 2, dd = (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; if (dd < bd) { bd = dd; best = t; } }
+        best.n++; used++;
+        var sh = ((i % W) + Math.floor(i / W)) % 6 < 2 ? 0.9 : 1.04;   // Stichstruktur (schräge Linien)
+        d[o] = Math.min(255, best.r * sh); d[o + 1] = Math.min(255, best.g * sh); d[o + 2] = Math.min(255, best.b * sh); d[o + 3] = 255; }
+      x.putImageData(D, 0, 0);
+      var cols = T.filter(function (t) { return used && t.n / used > 0.004; }).sort(function (a, b) { return b.n - a.n; });
+      res({ src: cv.toDataURL("image/png"), colors: cols.map(function (t) { return { hex: t.hex, name: t.name, nr: t.nr }; }), bg: opaqueBg && bg.some ? Array.prototype.some.call(bg, function (v) { return v; }) : false, grad: Object.keys(uniq).length > 260, puff: !!puff });
+    } catch (e) { res(null); } };
+    im.onerror = function () { res(null); }; im.src = src; }); }
+  function capMock(L) {
+    var p = S.prod, ims = galImgs(p), cc = (S.sel && S.sel.color) || (p.defaults && p.defaults.color), views = (p.capViews || {})[cc] || [], R = p.stickRules || {};
+    var stage = function (l) { var pos = l.slug === "area" ? null : (p.capPos || {})[l.slug], v = pos && pos.view, u = !pos ? ims[0] : views.indexOf(v) > -1 ? ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(cc + "-" + v)) : "", src = l.stick ? l.stick.src : l.src;
+      return '<figure class="ps-cap-st">' + (u ? '<div class="ps-pmk-ph"><div class="st" data-capslug="' + esc(l.slug) + '"><img class="bg" src="' + esc(u) + '" crossorigin="anonymous" alt="' + esc(p.title + " – " + l.title) + '"><div class="ov" data-pmkey="' + esc(p.key + ":" + l.slug) + '" data-aw="' + l.area[0] + '" data-ah="' + l.area[1] + '" style="aspect-ratio:' + l.area[0] + " / " + l.area[1] + '" title="' + esc(l.title) + ' – zum Verschieben ziehen"><img src="' + src + '" alt="' + esc(l.title) + '" draggable="false"></div></div></div>' : '<div class="ps-pmk-ph ps-cap-na"><img src="' + src + '" alt=""></div>') +
+        "<figcaption>" + esc(l.title) + " · bis " + l.area[0] / 10 + " × " + String(l.area[1] / 10).replace(".", ",") + " cm</figcaption></figure>"; };
+    var all = {}, warn = []; L.forEach(function (l) { var k = l.stick; if (!k) return; k.colors.forEach(function (c) { all[c.hex] = c; }); if (k.colors.length > (R.maxColors || 6)) warn.push(l.title + ": " + k.colors.length + " Garnfarben erkannt – beim Standardstick sind höchstens " + (R.maxColors || 6) + " möglich. Bitte das Logo vereinfachen; ähnliche Farben fassen wir sonst zusammen.");
+      if (k.grad) warn.push(l.title + ": Das Logo enthält Farbverläufe oder Schatten – die lassen sich nicht sticken und werden zu Flächen in Garnfarben (siehe Vorschau)."); if (k.bg) warn.push(l.title + ": Der weiße Hintergrund wird nicht mitgestickt – für die Vorschau haben wir ihn entfernt. Am besten ein PNG mit transparentem Hintergrund hochladen."); });
+    var chips = Object.keys(all).map(function (h) { var c = all[h]; return '<span class="ps-thr"><i style="background:' + esc(h) + '"></i>' + esc(c.name) + " <small>" + esc(c.nr) + "</small></span>"; }).join("");
+    return '<div class="ps-cap-grid">' + L.map(stage).join("") + "</div>" +
+      (chips ? '<div class="ps-thr-l"><b>Garnfarben laut Vorschau:</b> ' + chips + "</div>" : "") + (warn.length ? '<ul class="ps-checks">' + warn.map(function (w) { return '<li class="warn">' + esc(w) + "</li>"; }).join("") + "</ul>" : "") +
+      '<p class="pd-muted ps-pmk-n">Stickvorschau in den echten Garnfarben – zur Visualisierung. Vor der Produktion wird dein Logo von Hand fürs Sticken digitalisiert: Schrift ab ' + String(R.minText || 6.35).replace(".", ",") + " mm Höhe, Linien ab " + String(R.minLine || 1.27).replace(".", ",") + " mm" + (S.sel && S.sel.stick === "3d" ? ", beim 3D-Stick Linien " + (R.puffLine || [5, 12.7]).join("–").replace(".", ",") + " mm breit" : "") + "; kleinere Details werden vereinfacht. Motiv ziehen, um die Wirkung zu sehen – gestickt wird mittig in der Stickfläche.</p>";
+  }
   function photoMock(L) {
     var p = S.prod, ims = galImgs(p), i = Math.min(S.pmkImg || 0, ims.length - 1), hasFront = L.some(function (x) { return x.slug === "positions_front"; }), back = null;
     if (p.mock) { ims = ims.slice(0, 1); i = 0; }   // eigenes Produkt: nur das Bild mit eingezeichneter Druckfläche
@@ -3415,15 +3455,16 @@
   }
   // Lage der Motive: Textil – Positionen relativ zum Shirt (Brust, Rücken, Ärmel), sonst mittig in der Produktfläche im Maßstab der Produktgröße
   var TEX_REL = { positions_chest: [.68, .24], positions_chest_right: [.32, .24], positions_front: [.5, .42], positions_back: [.5, .42], positions_sleeve_left: [.95, .12], positions_sleeve_right: [.05, .12] };
-  function pmkLayout() {
-    var st = document.querySelector(".ps-pmk-ph .st"), bg = st && st.querySelector(".bg"); if (!bg) return;
+  function pmkLayout() { var sts = document.querySelectorAll(".ps-pmk-ph .st"); if (sts.length > 1) { [].forEach.call(sts, function (x) { pmkLayout1(x); }); return; } pmkLayout1(sts[0]); }
+  function pmkLayout1(st) {
+    var bg = st && st.querySelector(".bg"); if (!bg) return;
     var go = function () { var tex = kind() === "textile", bx = prodBox(bg, tex), pm = prodMm(S.prod), pos = S.pmkPos || {};
       if (!bx) bx = tex ? { l: .3, t: .28, w: .4, h: .45 } : { l: .2, t: .2, w: .6, h: .6 };
       [].forEach.call(st.querySelectorAll(".ov"), function (ov) { var key = ov.getAttribute("data-pmkey"), sl = key.slice(S.prod.key.length + 1), aw = +ov.getAttribute("data-aw"), mv = pos[key] || [0, 0];
         var rel = tex ? (TEX_REL[sl] || [.5, .42]) : [.5, .5], wf = tex ? bx.w * aw / 500 : pm && pm.w ? bx.w * .9 * aw / pm.w : bx.w * .55;
         if (ov.classList.contains("full") && !(pm && pm.w)) wf = bx.w * .6;
         wf = Math.max(.06, Math.min(bx.w * .95, wf));
-        var at = [bx.l + rel[0] * bx.w, bx.t + rel[1] * bx.h], mk = S.prod.mock; if (mk) { wf = mk.w; at = [mk.cx, mk.cy]; } ov.setAttribute("data-at", at.join(","));   // eigenes Produkt (mock): genau auf der eingezeichneten Druckfläche
+        var at = [bx.l + rel[0] * bx.w, bx.t + rel[1] * bx.h], mk = (S.prod.capPos && S.prod.capPos[sl]) || S.prod.mock; if (mk) { wf = mk.w; at = [mk.cx, mk.cy]; } ov.setAttribute("data-at", at.join(","));   // eigenes Produkt (mock): genau auf der eingezeichneten Druckfläche
         ov.style.width = (wf * 100).toFixed(2) + "%"; ov.style.left = ((at[0] + mv[0]) * 100).toFixed(2) + "%"; ov.style.top = ((at[1] + mv[1]) * 100).toFixed(2) + "%"; ov.style.visibility = "visible"; }); };
     if (bg.complete && bg.naturalWidth) go(); else { bg.onload = go; bg.onerror = function () { bg.removeAttribute("crossorigin"); bg.onerror = null; bg.onload = go; bg.src = bg.src + (bg.src.indexOf("?") > -1 ? "&" : "?") + "nc=1"; }; }
   }
@@ -3660,7 +3701,7 @@
     // ohne Datei immer zur Auswahl (Designer oder Upload), nicht wieder direkt in den Upload
     if (k === "next2") { if (S.price && !S.priceBusy) { var n2 = function () { if (!S.file && S.mode === "upload") S.mode = ""; go(3); }; if (!mattPop(n2)) n2(); } else toast(S.priceBusy ? "Einen Moment – der Preis wird noch berechnet" : "Diese Ausführung ist so nicht bestellbar – bitte eine andere Option wählen", true); return; }   // nur mit gültigem, aktuellem Preis weiter
     if (k === "clearlogo") { delete S.logos[v]; S.file = null; render(); return; }
-    if (k === "samelogo") { if (S.logos.area) { S.logos[v] = S.logos.area; S.file = null; render(); mergeLogos(); toast("Gleiches Logo für die Rückseite ✓"); } return; }   // eigene Feuerzeuge: Rückseite = Logo der Vorderseite
+    if (k === "samelogo") { if (S.logos.area) { S.logos[v] = S.logos.area; S.file = null; render(); mergeLogos(); toast(v === "area2" ? "Gleiches Logo für die Rückseite ✓" : "Gleiches Logo übernommen ✓"); } return; }   // eigene Feuerzeuge: Rückseite = Logo der Vorderseite
     if (k === "texdesign") return openTexDesigner();
     if (k === "texscreen" || k === "textransfer") { var mm = S.prod.methods.filter(function (x) { return x.key === (k === "texscreen" ? "screen1" : "transfer"); })[0]; if (!mm) return; delete S.textile.pm; S.textile.method = mm.key; S.textile.positions = S.textile.positions.filter(function (x) { return mm.positions.indexOf(x) > -1; }); if (!S.textile.positions.length) S.textile.positions = [mm.positions[0]]; render(); loadPrice(); toast("Druckart: " + mm.label.replace(/ \(.*$/, "") + " – Preis wird neu berechnet"); return; }
     if (k === "mode") { if (v === "design") return openDesigner(); S.mode = v; if (v) stepPush(3, v); render(); var hb = document.getElementById("psHibox"); if (hb && hb.scrollIntoView) hb.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }

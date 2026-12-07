@@ -886,8 +886,8 @@ module.exports = function (D) {
   // Kategorie einer SKU: Hand-Zuordnung (Cockpit) → Print.com-Kategorie → Stichwort-Ersatz
   function catOf(sku, s, auto, own) {
     const o = s && s.catOverride[sku]; if (o) { const x = o.split("/"); return { main: x[0], sub: x[1] || "" }; }
-    if (own && own.main) return own;
     if (/^fs-/.test(String(sku)) && OWN.isCap(String(sku).slice(3))) return { main: TEX, sub: "clothing" };   // Flexfit-Caps unter Textilien → Bekleidung (Simon 07.12.2026)
+    if (own && own.main) return own;
     const x = SKUS && SKUS.items[sku]; if (x && x.c && x.c[0]) return { main: x.c[0], sub: x.c[1] || "" };
     return { main: auto || OTHER, sub: "" };
   }
@@ -1040,7 +1040,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: p.own && p.added ? p.added : addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",
-      own: p.own || undefined, cap: p.cap || undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -1258,7 +1258,8 @@ module.exports = function (D) {
       if (variants.some(v => hitRules(prod.excludes, Object.assign({}, all, { textile_sizes: v.textile_sizes })))) excl = true;
     }
     if (kind === "promo") { const a = areaOf(prod, all), two = prod.own ? String(all.druck) === "beidseitig" : /^(44|11)$/.test(String(all.printtype || ""));   // eigene Feuerzeuge: Auswahl „Druck“ (Vorderseite / Vorder- und Rückseite)
-      positions = two ? [{ slug: "area", title: "Vorderseite", area: [a.w, a.h] }, { slug: "area2", title: "Rückseite", area: [a.w, a.h] }] : [{ slug: "area", title: prod.own ? "Vorderseite" : "Druckfläche", area: [a.w, a.h] }]; fileSel = { pos: positions.map(x => x.slug), area: [a.w, a.h] }; more.push(["Druckfläche", a.w + " × " + a.h + " mm"]); }
+      positions = two ? [{ slug: "area", title: "Vorderseite", area: [a.w, a.h] }, { slug: "area2", title: "Rückseite", area: [a.w, a.h] }] : [{ slug: "area", title: prod.own ? "Vorderseite" : "Druckfläche", area: [a.w, a.h] }];
+      if (prod.cap) positions = [{ slug: "area", title: "Vorne", area: [a.w, a.h] }].concat(OWN.capExtras(prod.key, all).map(x => ({ slug: x[1], title: x[2], area: OWN.CAP_EXTRA_AREA.slice() })));   /* Caps: Stick vorne + gewählte Zusatzpositionen (hinten/Seite) */ fileSel = { pos: positions.map(x => x.slug), area: [a.w, a.h] }; more.push(["Druckfläche", a.w + " × " + a.h + " mm"]); }
     const pcOpts = Object.assign({}, all, { copies }); if (prod.urgency.length) pcOpts.urgency = urgency;
     if (prod.white && prod.white.yes && /^5/.test(String(all.printtype || ""))) pcOpts.white_print = prod.white.yes;   // sonst wie bisher nicht senden
     if (kind === "flat" && !size) size = sizeOf(prod, all);
@@ -5027,7 +5028,7 @@ module.exports = function (D) {
     // eigene Werbefeuerzeuge: echte Marke (BIC/Cricket) und alle Fotos (Gruppenbild + je Gehäusefarbe) für Google-Bilder und KI-Suchen
     if (OWN.isCap(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brandName }; ld.model = OM.model;   // Flexfit-Caps (Printful): Marke, alle Farbfotos, Eigenschaften, Lieferzeit
       ld.image = ["multi"].concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)); ld.color = OM.colors.map(c => OWN.colorName(key, c)).join(", ");
-      ld.additionalProperty = OM.feats.concat([["Stick", "vorne, bis ca. 11 × 4,5 cm, Flach- oder 3D-Stick"], ["Mindestmenge", "1 Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
+      ld.additionalProperty = OM.feats.concat([["Stick", "vorne bis " + OM.area.join(" × ") + " mm, Flach- oder 3D-Stick" + (OM.extra ? ", optional hinten/seitlich je bis 50 × 25 mm" : "")], ["Garnfarben", "bis zu 6 aus 15"], ["Mindestmenge", "1 Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
       const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 4), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
       (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
     else if (OWN.isOwn(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brand === "bic" ? "BIC" : "Cricket" };
@@ -5162,7 +5163,7 @@ module.exports = function (D) {
     const ow = full && full.own && OWN.MODELS[full.key], oq = ow && full.qty && full.qty[0] && full.qty[0].ranges[0];
     const owCap = ow && ow.family === "cap";
     if (oq && owCap) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Schon ab 1 Stück – ohne Mindestmenge und ohne Einrichtungskosten je Farbe. Ab 25 und 50 Stück wird jede Cap günstiger. Farbe" + (ow.sizes ? ", Größe (S/M oder L/XL)" : "") + " und Stickart (Flach- oder 3D-Stick) wählst du im Konfigurator – der Preis steht sofort da."],
-      ["Wie groß kann mein Logo auf der Cap sein?", "Gestickt wird vorne mittig, das Logo darf bis ca. 11 × 4,5 cm groß sein und bis zu 6 Garnfarben haben. Feine Details unter ca. 1 mm und Farbverläufe lassen sich nicht sticken – am besten ein klares Logo als PNG oder PDF hochladen. Vor der Produktion prüfen wir die Datei."],
+      ["Wie groß kann mein Logo auf der Cap sein?", "Gestickt wird vorne mittig, das Logo darf bis " + ow.area[0] / 10 + " × " + String(ow.area[1] / 10).replace(".", ",") + " cm groß sein und bis zu 6 der 15 Garnfarben haben." + (ow.extra ? " Auf Wunsch sticken wir zusätzlich hinten und/oder seitlich (je bis 5 × 2,5 cm)." : "") + " Schrift sollte mindestens 6,35 mm hoch sein, Linien mindestens 1,3 mm breit; Farbverläufe und Schatten lassen sich nicht sticken. Am besten ein klares Logo als PNG mit transparentem Hintergrund oder als PDF hochladen – im Shop siehst du sofort eine Stickvorschau in Garnfarben. Vor der Produktion prüfen wir die Datei."],
       ["Ist das ein echtes Flexfit?", "Ja – " + ow.model + ". Flexfit® ist eine eingetragene Marke von Yupoong, Inc.; YP Classics ist die Flexfit-Linie für Snapback-, Trucker- und Dad-Caps."]);
     else if (oq) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück, danach in " + oq.step + "er-Schritten bis " + oq.max.toLocaleString("de-AT") + " Stück. Gehäusefarbe, Druck auf einer oder beiden Seiten und 1 bis 4 Druckfarben wählst du im Konfigurator – der Preis steht sofort da."]);
     q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – " + (owCap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
@@ -5767,7 +5768,7 @@ module.exports = function (D) {
       // eigene Werbefeuerzeuge (Simon 04.12.2026): echte Marke (BIC/Cricket), sachliche Highlights, Bearbeitungszeit laut Lieferzeit (Konto-Versand 6–11 WT passt hier nicht)
       // echte Marke, wenn das Produkt ein Markenartikel ist (Textil, Süßwaren, Stempel …) – sonst wir als Hersteller der bedruckten Ware
       const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, mb = BRANDS.find(r => r[0].test(title + " " + it.key)), brand = OM ? OWN.brandName(it.key) : mb ? mb[1] : "FS Creative", capM = OM && OWN.isCap(it.key);
-      if (capM) hl.splice(0, hl.length, "Original " + OM.brandName + " " + OM.short.replace(/^(Trucker Cap|Snapback|Dad Cap)\s*/, "") + " mit deinem Logo bestickt", "Schon ab 1 Stück, " + OM.colors.length + " Farben", "Stick vorne bis ca. 11 × 4,5 cm, Flach- oder 3D-Stick", "Versand innerhalb Österreichs inklusive");
+      if (capM) hl.splice(0, hl.length, "Original " + OM.brandName + " " + OM.short.replace(/^(Trucker Cap|Snapback|Dad Cap)\s*/, "") + " mit deinem Logo bestickt", "Schon ab 1 Stück, " + OM.colors.length + " Farben", "Stick vorne bis " + OM.area[0] / 10 + " × " + String(OM.area[1] / 10).replace(".", ",") + " cm" + (OM.extra ? ", auch hinten/seitlich" : "") + ", Flach- oder 3D-Stick", "Versand innerhalb Österreichs inklusive");
       else if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
       const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
@@ -5780,7 +5781,7 @@ module.exports = function (D) {
         "<g:shipping><g:country>AT</g:country><g:service>Standard</g:service><g:price>0.00 EUR</g:price></g:shipping></item>\n";
       if (capM) {   // Caps (Printful): je Farbe ein Eintrag mit Farbfoto, Bekleidungs-Angaben für Google (Unisex, Erwachsene, Größe)
         const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key)), szT = OM.sizes ? "S/M, L/XL" : "Einheitsgröße";
-        [OM.def].concat(OM.colors.filter(c => c !== OM.def)).forEach(c => { const cn = OWN.colorName(it.key, c), im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "multi")];
+        [OM.def].concat(OM.colors.filter(c => c !== OM.def)).forEach(c => { const cn = OWN.colorName(it.key, c), im = [SITE + OWN.imgUrl(it.key, c)].concat(((OWN.capViews(it.key) || {})[c] || []).map(v => SITE + OWN.imgUrl(it.key, c + "-" + v)), [SITE + OWN.imgUrl(it.key, "multi")]);
           const ct = clip(OM.title + " – " + cn + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);
           const cd = clip(desc.replace(/Ausführung: [^.]*\./, "Ausführung: Farbe " + cn + ", Stick vorne."), 4900);
           const cx = itemXml(fid(it.key + "-" + c), ct, cd, prodLink(it.key, true, "farbe=" + c + fm), pk.row.gross, n, { grp: g0, imgs: im, color: cn, extra: tag("gender", "unisex") + tag("age_group", "adult") + tag("size", szT) });
@@ -6362,7 +6363,7 @@ module.exports = function (D) {
     // .jpg = Foto aus Blender (fehlt es, die Zeichnung als PNG), .glb = 3D-Modell für die 3D-Ansicht (Simon 04.12.2026)
     { const em = p.match(/^\/print\/eigen\/([a-z0-9-]{1,60})\.(png|svg|jpg|glb)$/); if (em && (req.method === "GET" || req.method === "HEAD")) {
       const k = em[1], f0 = String(u.searchParams.get("f") || "multi"), M = OWN.MODELS[k]; if (!M) return D.send(res, 404, "Not found");
-      const f = f0 === "multi" || f0 === "mass" || M.colors.indexOf(f0) > -1 ? f0 : M.def, wq = parseInt(u.searchParams.get("w"), 10), w = [400, 800, 1200].find(x => x >= (wq > 0 ? wq : 1200)) || 1200;
+      const vw = String(f0 || "").match(/^(.+)-(hinten|links|rechts|flach)$/), f = f0 === "multi" || f0 === "mass" || M.colors.indexOf(f0) > -1 || (vw && M.colors.indexOf(vw[1]) > -1) ? f0 : M.def, wq = parseInt(u.searchParams.get("w"), 10), w = [400, 800, 1200].find(x => x >= (wq > 0 ? wq : 1200)) || 1200;
       const CT = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", glb: "model/gltf-binary" };
       const body = em[2] === "svg" ? OWN.svg(k, f) : em[2] === "glb" ? OWN.glb(k) : em[2] === "jpg" ? (OWN.photo(k, f, wq > 0 ? wq : 1200) || OWN.png(k, f, w)) : OWN.png(k, f, w); if (!body) return D.send(res, 404, "Not found");
       const ct = em[2] === "jpg" && body[0] === 0x89 ? "image/png" : CT[em[2]];
