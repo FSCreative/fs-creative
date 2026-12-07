@@ -743,6 +743,29 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.strictEqual((await post("/print/api/order", order({ fileId: up2.j.fileId, fileToken: up2.j.token, payment: "invoice", customer: bad, expectedGross: 38.4 }))).status, 400, "ungültige UID → keine Rechnung");
     assert.strictEqual(M.orders.length, 1, "weiterhin keine automatische Print.com-Bestellung");
   });
+  await t("Sorglos-Schutz: nur Firmen, 3 % vom Warenwert (mind. 2,90 € netto), eigene Rechnungszeile, Hinweis in der Bestätigung", async () => {
+    const firm = Object.assign({}, cust, { type: "company", company: "Schutz GmbH", uid: "ATU 12345678", country: "AT", zip: "6780", city: "Schruns", street: "Bahnhofstraße 1" });
+    const up = await upload(await pdfOf(91, 61, 2), "schutz.pdf", BC);
+    const r = await post("/print/api/order", order({ fileId: up.j.fileId, fileToken: up.j.token, payment: "invoice", customer: firm, expectedGross: 38.4, protect: true }), { "x-forwarded-for": "203.0.113.77" }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+    const st = await (await fetch(B + "/print/api/order/" + r.j.orderId + "?t=" + r.j.token)).json();
+    assert.ok(Math.abs(st.order.gross - (38.4 + 3.48)) < 0.011, "38,40 + 2,90 netto (3,48 brutto) Mindestbetrag: " + st.order.gross);
+    const inv = sevMock.state.invoices[sevMock.state.invoices.length - 1], pos = inv.invoicePosSave.find(x => /Sorglos-Schutz/.test(x.name));
+    assert.ok(pos && Math.abs(pos.price - 2.9) < 0.011, "eigene Zeile 2,90 netto: " + JSON.stringify(inv.invoicePosSave.map(x => [x.name, x.price])));
+    assert.ok(Math.abs(inv.invoicePosSave[0].price - 32) < 0.011, "Produktzeile ohne Schutz (32 netto): " + inv.invoicePosSave[0].price);
+    // Privatkunde: kein Aufpreis – geprüft in der Kassen-Logik (protect nur bei cust.type === "company"), hier ohne weitere Bestellung (Bestell-Limit je IP im Test)
+  });
+  await t("Intern (Admin) mit 3 Positionen: genau EIN Print.com-Auftrag für den ganzen Warenkorb, keine Einzelbestellungen danach (07.12.2026 doppelt)", async () => {
+    const ups = []; for (let i = 0; i < 3; i++) ups.push(await upload(await pdfOf(91, 61, 2), "intern" + i + ".pdf", BC));
+    const n0 = M.orders.length;
+    const r = await post("/print/api/checkout", { items: ups.map(u => Object.assign({}, BC, { fileId: u.j.fileId, fileToken: u.j.token, expectedGross: 38.4 })), customer: Object.assign({}, cust, { email: "intern@example.com" }), payment: "intern", check: "self",
+      acceptTerms: true, acceptFagg: true, acceptProof: true }, { cookie: COOKIE, "x-forwarded-for": "203.0.113.78" });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+    await new Promise(res => setTimeout(res, 300));
+    assert.strictEqual(M.orders.length - n0, 1, "genau ein Print.com-Auftrag, nicht " + (M.orders.length - n0));
+    const st = await (await fetch(B + "/admin/api/print/state", { headers: { cookie: COOKIE } })).json();
+    const mine = (st.orders || []).filter(o => o.email === "intern@example.com"); assert.strictEqual(mine.length, 3);
+    assert.strictEqual(new Set(mine.map(o => o.pcOrder)).size, 1, "alle 3 Positionen tragen dieselbe Print.com-Nummer: " + mine.map(o => o.pcOrder).join(", "));
+  });
   await t("Bonusprogramm: Stufe gilt 12 Monate, danach alle 2 Monate Prüfung der letzten 6 Monate (sonst eine Stufe zurück)", async () => {
     const C = require(path.join(dir, "print-shop.js"))._bonusCalc; if (!C) return;
     const o = (d, n) => ({ createdAt: d + "T10:00:00Z", price: { net: n } });

@@ -266,7 +266,10 @@
     S.file = null; S.cover = null; S.previews = null; S.design = null; S.mode = ""; S.logos = {}; S.accept = {}; motReset();
     toast(rep ? "Gestaltung von „" + it.title + "“ im Warenkorb aktualisiert ✓" : "„" + it.title + "“ liegt im Warenkorb");
   }
-  var PRO_CHECK = 5, GRAPHIC_CHECK = 20;   // Datencheck: Profi (5 €) bzw. mit Grafikaufbereitung (20 €, Wunsch Simon 05.11.2026)
+  var PRO_CHECK = 5, GRAPHIC_CHECK = 20;
+  // Sorglos-Schutz (Simon 07.12.2026): nur Firmen, 3 % vom Warenwert netto, mind. 2,90 €, höchstens 29 € je Bestellung – gleiche Rechnung wie am Server (print-shop.js PROTECT)
+  var protOn = function () { return S.ctype === "company" && !!S.protect && S.cart.length > 0; };
+  var protNet = function (base) { return Math.round(Math.min(29, Math.max(2.9, (+base || 0) * 0.03)) * 100) / 100; };   // Datencheck: Profi (5 €) bzw. mit Grafikaufbereitung (20 €, Wunsch Simon 05.11.2026)
   // Datencheck je Position (Wunsch Simon 09.11.2026): x.check überschreibt die Auswahl für alle (S.check)
   var ckNorm = function (v) { return v === "pro" || v === "graphic" ? v : "self"; };
   var itemCheck = function (x) { if (x && (x.noFile || x.needFile)) return "self"; var v = ckNorm(x && x.check ? x.check : S.check); return x && x.fixByUs && v === "self" ? "pro" : v; };   // Datei mit Fehlern („für mich richten“) nie ohne Datencheck   // unbedruckt: kein Datencheck
@@ -276,6 +279,7 @@
   function cartTotals(noFee) { var t = { net: 0, vat: 0, gross: 0, rate: null, missing: false }; S.cart.forEach(function (x) { if (!x.price) { t.missing = true; return; } t.net += +x.price.net || 0; t.vat += +x.price.vat || 0; t.gross += +x.price.gross || 0; if (x.designFee) { t.net += +x.designFee.net || 0; t.vat += +x.designFee.vat || 0; t.gross += +x.designFee.gross || 0; } if (t.rate == null) t.rate = x.price.rate; });
     var cf = checkFee(); if (!noFee && cf && S.cart.length) { var fn = cf / (1 + (t.rate || 0) / 100); t.gross += cf; t.net += fn; t.vat += cf - fn; t.fee = cf;
       t.nPro = S.cart.filter(function (x) { return itemCheck(x) === "pro"; }).length; t.nGra = S.cart.filter(function (x) { return itemCheck(x) === "graphic"; }).length; }
+    if (!noFee && protOn() && !t.missing) { var pn = protNet(S.cart.reduce(function (a, x) { return a + (x.price ? +x.price.net || 0 : 0) + (x.designFee ? +x.designFee.net || 0 : 0); }, 0)), pv = pn * (t.rate || 0) / 100; t.net += pn; t.vat += pv; t.gross += pn + pv; t.prot = pn + pv; t.protNet = pn; }
     ["net", "vat", "gross"].forEach(function (k) { t[k] = Math.round(t[k] * 100) / 100; }); return t; }
   var rqSeq = 0;
   /* Warenkorb-Erinnerung (Wunsch Simon 06.11.2026, nur mit Häkchen): Warenkorb ohne Vorschaubilder auf dem Server merken – kommt keine Bestellung,
@@ -3511,6 +3515,7 @@
       (S.voucherErr ? '<span class="hint bad">' + esc(S.voucherErr) + "</span>" : S.voucherOk ? '<span class="hint ok">✓ ' + esc(S.voucherOk) + "</span>" : "") + "</details>";
     if (t.fee && !S.quoting) { var fx = function (g) { return eur(co ? g / (1 + (t.rate || 0) / 100) : g); };
       money = (t.nPro ? '<div><span>Profi-Datencheck' + (t.nPro > 1 ? " × " + t.nPro : "") + '</span><b>' + fx(t.nPro * PRO_CHECK) + "</b></div>" : "") + (t.nGra ? '<div><span>Grafikaufbereitung' + (t.nGra > 1 ? " × " + t.nGra : "") + '</span><b>' + fx(t.nGra * GRAPHIC_CHECK) + "</b></div>" : "") + money; }
+    if (t.prot && !S.quoting) money = '<div><span>Sorglos-Schutz</span><b>' + eur(co ? t.protNet : t.prot) + "</b></div>" + money;
     var capN = S.cart.filter(function (x) { return x.price && x.price.bonus && x.price.bonus.capped; }).length,
       capMin = S.cart.filter(function (x) { return x.price && x.price.bonus && x.price.bonus.capped && x.price.bonus.best === false; }).map(function (x) { return x.title || "Position"; });
     if (saved > 0 && !S.quoting) money = '<div class="ps-save"><span>' + esc(dlab ? dlab.tier : "Rabatt") + '</span><b>− ' + eur(co ? saved : saved * (1 + (t.rate || 0) / 100)) + "</b></div>" + money;
@@ -3530,7 +3535,7 @@
     return '<div class="ps-layout ps-co"><div class="ps-co-main"><div class="ps-panel ps-co-head"><h2>Bestellübersicht</h2><p class="sub">Noch einmal alles prüfen – gedruckt wird genau so, wie du es freigibst.</p></div>' +
       sec(1, "Deine Drucksachen", items, '<button type="button" class="ps-link" data-go="4">Warenkorb ändern</button>') +
       sec(2, "Lieferung", addrCard, '<button type="button" class="ps-link" data-go="5">ändern</button>') +
-      sec(3, "Datencheck", chk) +
+      sec(3, "Datencheck", chk + (co ? '<label class="ps-cb ps-protect"><input type="checkbox" data-protect' + (S.protect ? " checked" : "") + '><span><b>Sorglos-Schutz bei Transportschäden · ' + eur(protNet(S.cart.reduce(function (a, x) { return a + (x.price ? +x.price.net || 0 : 0) + (x.designFee ? +x.designFee.net || 0 : 0); }, 0))) + ' netto</b><small>Kommt etwas beim Transport beschädigt an, leisten wir Ersatz: leicht beschädigt 20 % Gutschrift · Teilschaden 80 % der unbrauchbaren Menge als Nachdruck oder Gutschrift · mehr als die Hälfte unbrauchbar: kompletter Nachdruck. Meldung binnen 48 Stunden mit Fotos. Für Firmen, 3 % vom Warenwert (mind. € 2,90, max. € 29). <a href="/print/agb" target="_blank" rel="noopener">Details in den AGB</a></small></span></label>' : "")) +
       sec(4, "Zahlung", internPay + (!co && S.cat.payments.mollie && !S.isAdmin ?'<div class="ps-pay1"><span class="ps-lbl">Zahlung</span><p><b>Online bezahlen</b> – Kreditkarte, Apple Pay, EPS u. a., sicher über Mollie</p></div>' : ('<fieldset class="ps-pay" style="border:0;padding:0"><legend class="ps-lbl">Zahlung</legend>' +
       '<label class="ps-radio' + (S.cat.payments.mollie ? "" : " dis") + '"><input type="radio" name="pay" value="mollie"' + (S.payment === "mollie" ? " checked" : "") + (S.cat.payments.mollie ? "" : " disabled") + '><span><b>Online bezahlen</b><small>Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie' + (S.cat.payments.mollie ? "" : " (gerade nicht verfügbar)") + "</small></span></label>" +
       (co ? '' : '<!--') + '<label class="ps-radio' + (invOk ? "" : " dis") + '"><input type="radio" name="pay" value="invoice"' + (S.payment === "invoice" ? " checked" : "") + (invOk ? "" : " disabled") + '><span><b>Rechnung (14 Tage)</b><small>' + (invOk ? "Für Firmen mit geprüfter UID – wir geben die Bestellung nach kurzer Prüfung frei." : "Nur für Firmen mit gültiger UID-Nummer (bei der Lieferadresse eintragen und prüfen).") + "</small></span></label>" + (co ? "" : "-->") + "</fieldset>"))) +
@@ -3773,6 +3778,7 @@
     if (t.name === "icheck") { var cx = S.cart.filter(function (x) { return x.id === t.getAttribute("data-id"); })[0]; if (cx) { cx.check = ckNorm(t.value); if (S.cart.every(function (x) { return itemCheck(x) === cx.check; })) { S.check = cx.check; S.cart.forEach(function (x) { delete x.check; }); } cartSave(true); render(); } return; }
     if (t.hasAttribute("data-acc")) { S.accept[t.getAttribute("data-acc")] = t.checked; return; }
     if (t.hasAttribute("data-nl")) { S.nlOpt = t.checked; return; }
+    if (t.hasAttribute("data-protect")) { S.protect = t.checked; render(); return; }
   });
   root.addEventListener("input", function (e) {
     if (e.target && e.target.id === "psNewPw") { S.newPw = e.target.value; e.target.removeAttribute("aria-invalid"); var ae = document.getElementById("psAddrErr"); if (ae && /^Passwort/.test(ae.textContent)) ae.textContent = ""; pwMeter(); return; }
@@ -4135,7 +4141,7 @@
     if (S.nlOpt && !S.nlSent) { S.nlSent = true; api("/print/api/newsletter", { email: S.customer.email, consent: true, source: "Kasse" }).catch(function () {}); }
     S.busy = true; S.err = ""; render();
     var body = { items: S.cart.map(function (x) { return { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, wish: x.wish, pm: x.pm, custom: x.custom, textile: x.textile, fileId: x.fileId, fileToken: x.fileToken, coverId: x.coverId || undefined, coverToken: x.coverToken || undefined, expectedGross: x.price.gross, linkFee: x.linkFee || undefined, check: itemCheck(x), clientWarn: x.clientWarn || undefined, bleedOk: x.bleedOk || undefined, motifs: x.motifs ? x.motifs.map(function (m) { return { copies: m.copies, fileId: m.fileId, fileToken: m.fileToken }; }) : undefined }; }),
-      customer: Object.assign({ type: S.ctype, uid: S.ctype === "company" ? S.uid : "" }, S.customer, FRS ? { lang: "fr" } : {}), shipTo: shipOf() || undefined, neutral: S.ctype === "company" && !!S.neutral, payment: S.payment, acceptTerms: true, acceptFagg: true, acceptProof: true,
+      customer: Object.assign({ type: S.ctype, uid: S.ctype === "company" ? S.uid : "" }, S.customer, FRS ? { lang: "fr" } : {}), shipTo: shipOf() || undefined, neutral: S.ctype === "company" && !!S.neutral, payment: S.payment, protect: protOn(), acceptTerms: true, acceptFagg: true, acceptProof: true,
       check: S.check === "pro" || S.check === "graphic" ? S.check : "self", voucher: S.voucher && !S.voucherErr ? S.voucher : "", feedbackOk: !!S.fbOpt, origin: ORIGIN, createAccount: !S.me && !!S.newAcct, accountPassword: !S.me && S.newAcct ? S.newPw : undefined };
     api("/print/api/checkout", body).then(function (j) {
       S.busy = false;

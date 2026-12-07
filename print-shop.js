@@ -236,6 +236,11 @@ function scrubPub(v, key) {
 // Bonusprogramm für Geschäftskunden: Nettoumsatz (bezahlt bzw. freigegeben) der letzten 12 Monate im Firmenkonto → Rabatt auf alles
 const BONUS_TIERS = [{ key: "bronze", name: "Bronze", from: 2000, pct: 3 }, { key: "silber", name: "Silber", from: 10000, pct: 5 }, { key: "gold", name: "Gold", from: 20000, pct: 8 }, { key: "platin", name: "Platin", from: 25000, pct: 10 }];
 // Datencheck: „self“ = Kunde gibt frei (automatische Hinweise), bezahlte Aufträge gehen sofort an Print.com; „pro“ = Profi-Check gegen Aufpreis (je Warenkorb), landet in der Warteschlange
+// Sorglos-Schutz (Simon 07.12.2026): zubuchbar nur für Firmen – 3 % vom Warenwert netto, mind. 2,90 €, höchstens 29 € je Bestellung (Warenkorb).
+// Ersatz gestaffelt: leicht beschädigt 20 % Gutschrift, Teilschaden 80 % des beschädigten Anteils (Nachdruck oder Gutschrift), > 50 % unbrauchbar kompletter Nachdruck. Keine Versicherung, sondern Service-Garantie.
+const PROTECT = { pct: 3, minNet: 2.9, maxNet: 29 };
+const protectNet = base => Math.round(Math.min(PROTECT.maxNet, Math.max(PROTECT.minNet, (+base || 0) * PROTECT.pct / 100)) * 100) / 100;
+const PROTECT_TERMS = "Sorglos-Schutz bei Transportschäden: leicht beschädigt (Ware verwendbar) 20 % Gutschrift; Teilschaden 80 % des beschädigten Anteils als Nachdruck oder Gutschrift; mehr als die Hälfte unbrauchbar: kompletter Nachdruck. Meldung innerhalb von 48 Stunden nach Zustellung mit Fotos von Paket und Ware.";
 const PRO_CHECK_GROSS = 5, GRAPHIC_CHECK_GROSS = 20, MAX_MOTIFS = 50;   // Datencheck mit Grafikaufbereitung (Wunsch Simon 05.11.2026): 20 €, Simon macht die Grafik druckfertig, Kunde gibt vor dem Druck frei   // Sortenmix: bis 50 Motive (Print.com „designs“, ohne Aufpreis)
 // Zahlungsgebühr (Mollie) für die Kalkulation: Standard Kreditkarte EU 1,8 % + 0,25 € (anpassbar per Railway)
 const payFee = () => ({ pct: isFinite(parseFloat(process.env.PRINT_PAY_FEE_PCT)) ? parseFloat(process.env.PRINT_PAY_FEE_PCT) : 1.8, fix: isFinite(parseFloat(process.env.PRINT_PAY_FEE_FIX)) ? parseFloat(process.env.PRINT_PAY_FEE_FIX) : 0.25 });
@@ -261,7 +266,8 @@ function bonusCalc(orders, at) {
 }
 
 // Shop-AGB: Version wird bei jeder Bestellung gespeichert (bei Änderung der AGB hochzählen, Datum = Stand)
-const AGB_VERSION = "2026-11-24";   // 24.11.2026: Schnitttoleranzen – ungleiche Ränder/außermittig kein Mangel (Pkt. 6); 12.11.: keine Haftung für Lieferverzögerungen (Pkt. 5)
+const AGB_VERSION = "2026-12-07";   // 07.12.2026: Sorglos-Schutz für Firmen (Pkt. 5)
+//   // 24.11.2026: Schnitttoleranzen – ungleiche Ränder/außermittig kein Mangel (Pkt. 6); 12.11.: keine Haftung für Lieferverzögerungen (Pkt. 5)
 // Mitgelieferte Schriften (SIL Open Font License, latin-Teilmenge, aus @fontsource) – Browser und PDF nutzen dieselben Dateien (print/fonts/*.woff)
 const FONTS = [
   ["Inter", "inter", 1], ["Open Sans", "open-sans", 1], ["Montserrat", "montserrat", 1], ["Lato", "lato", 1], ["Poppins", "poppins", 1], ["Raleway", "raleway", 1], ["Nunito", "nunito", 1],
@@ -3259,6 +3265,13 @@ module.exports = function (D) {
       if (ck !== "pro" && ck !== "graphic") return;
       const fee = ck === "graphic" ? GRAPHIC_CHECK_GROSS : PRO_CHECK_GROSS, rate = o0.price.rate || 0, net = r2(fee / (1 + rate / 100)), vat = r2(fee - net);
       o0.price.checkFee = { gross: fee, net, vat, kind: ck }; o0.price.gross = r2(o0.price.gross + fee); o0.price.net = r2(o0.price.net + net); o0.price.vat = r2(o0.price.vat + vat); o0.price.margin = r2(o0.price.margin + net); });
+    // Sorglos-Schutz: nur Firmen, einmal je Bestellung (Warenkorb) auf der ersten Position, eigene Rechnungszeile; alle Positionen gelten als geschützt
+    if (input.protect === true && cust.type === "company" && prepared.length) {
+      const base = prepared.reduce((a, x) => a + (+x.o.price.net || 0) - (x.o.price.checkFee ? +x.o.price.checkFee.net || 0 : 0), 0), o0 = prepared[0].o, rate = o0.price.rate || 0;
+      const net = protectNet(base), vat = r2(net * rate / 100), gross = r2(net + vat);
+      o0.price.protectFee = { net, vat, gross, pct: PROTECT.pct }; o0.price.gross = r2(o0.price.gross + gross); o0.price.net = r2(o0.price.net + net); o0.price.vat = r2(o0.price.vat + vat); o0.price.margin = r2(o0.price.margin + net);
+      prepared.forEach(x => { x.o.protect = { at: nowIso(), feeOn: o0.nr }; hist(x.o, "Sorglos-Schutz gebucht (" + eur(gross) + (prepared.length > 1 ? " für den ganzen Warenkorb, verrechnet bei " + o0.nr : "") + ")"); });
+    }
     for (const x of prepared) {
       const o = x.o, check = o.check; if (account) o.customerId = account.id; if (groupId) { o.groupId = groupId; o.groupSize = prepared.length; }
       if (input.__origin) o.origin = Object.assign({}, input.__origin);
@@ -3276,7 +3289,7 @@ module.exports = function (D) {
       try { const url = await createPayment(orders); for (const o of orders) { hist(o, "Mollie-Zahlung " + o.payment.mollieId + " erstellt"); await store.putOrder(o); } return { orders, checkoutUrl: url, groupId, account }; }
       catch (e) { for (const x of prepared) { if (x.fm) { x.fm.orderId = null; await store.putFile(x.fm); } x.o.status = "payment_failed"; hist(x.o, "Zahlung konnte nicht gestartet werden: " + e.message); await store.putOrder(x.o); } throw Object.assign(new Error("Zahlung konnte nicht gestartet werden – bitte später erneut versuchen"), { status: 502 }); }
     }
-    for (const o of orders) await submitted(o);
+    for (const o of orders) await submitted((await store.getOrder(o.id)) || o);   // frisch laden: die erste Position kann den ganzen Warenkorb schon bestellt haben (Simon 07.12.2026: intern 5 Positionen doppelt an Print.com)
     return { orders, groupId, account };
   }
   // Auswahl unabhängig von der Schlüssel-Reihenfolge vergleichen – Postgres (jsonb) sortiert die Schlüssel der gespeicherten Datei-Metadaten um
@@ -3371,6 +3384,8 @@ module.exports = function (D) {
   }
   // Bestellung ist verbindlich (bezahlt bzw. Rechnung gewählt): Rechnungsentwurf, Vorschlag, Push, Mails – dann ggf. automatisch senden
   async function submitted(o) {
+    // nie einen veralteten Stand speichern: hat eine andere Position den Warenkorb schon bei Print.com bestellt, gilt der gespeicherte Stand (sonst doppelte Print.com-Aufträge)
+    { const cur = await store.getOrder(o.id).catch(() => null); if (cur && cur.printcom && cur.printcom.orderNumber && !(o.printcom && o.printcom.orderNumber)) o = cur; }
     if (!isGroup(o) && !isIntern(o)) await makeInvoice(o);
     await store.putOrder(o);
     return submittedRest(o);
@@ -3396,7 +3411,7 @@ module.exports = function (D) {
     const c = o.customer, mot = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs : null;
     const posName = (withNr ? o.nr + " · " : "") + o.product.title + " – " + o.copies + " Stück" + (mot ? " (" + mot.length + " Motive)" : "");
     const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).join("\n");
-    return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []);
+    return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []);
   }
   const paidOnline = o => o.payment.method === "mollie" && o.payment.status === "paid" && !!o.payment.mollieId;   // „Zahlung nachgewiesen“ (transfer_ok) = Überweisung, noch nicht bezahlt
   function invHead(o, nrs) {
@@ -3480,8 +3495,8 @@ module.exports = function (D) {
             "Jede Position wird einzeln produziert und hat eine eigene Bestellnummer – deshalb können die Lieferungen auch an verschiedenen Tagen ankommen."],
           rows.concat(await acctRows(o)), ["Den Versand bestätigen wir dir je Position mit Sendungsverfolgung per E-Mail."].concat(o.customerId ? [] : [ACCT_HINT], [
             "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
-            "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG).",
-            "Bei Fragen antworte einfach auf diese Mail."]), D.notifyTo, 0) ? nowIso() : null;
+            "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG)."].concat(o.protect ? ["Du hast den Sorglos-Schutz gebucht: Kommt etwas beim Transport beschädigt an, antworte einfach innerhalb von 48 Stunden auf diese Mail – mit Fotos vom Paket und der Ware. " + PROTECT_TERMS.replace(/^Sorglos-Schutz bei Transportschäden: /, "Ersatz: ")] : [], [
+            "Bei Fragen antworte einfach auf diese Mail."])), D.notifyTo, 0) ? nowIso() : null;
         o.mails.confirm = ok;
         if (ok) for (const x of sib) if (x.id !== o.id) { x.mails = x.mails || {}; x.mails.confirm = ok; hist(x, "Bestellbestätigung gemeinsam mit " + o.nr + " verschickt"); await store.putOrder(x); }
       }
@@ -3490,8 +3505,8 @@ module.exports = function (D) {
         ["Hallo " + o.customer.firstName + ",", "wir haben deine Bestellung erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : ". Die Rechnung bekommst du, sobald der Auftrag in Produktion geht.") + (o.check === "review" ? " Bevor gedruckt wird, schauen wir uns deine Druckdaten noch persönlich an – bei Fragen melden wir uns." : o.check === "graphic" ? " Wir machen deine Grafik jetzt druckfertig und schicken sie dir vor dem Druck zur Freigabe – gedruckt wird erst, wenn du sie freigegeben hast." : o.check === "self" ? " Du hast deine Druckdaten direkt freigegeben – wir geben den Auftrag " + (o.payment.method === "mollie" ? "sofort" : "nach der Freigabe") + " in Produktion." : " Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.")],
         orderRows(o).concat(await acctRows(o)), ["Den Versand bestätigen wir dir mit Sendungsverfolgung per E-Mail."].concat(o.customerId ? [] : [ACCT_HINT], [
           "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
-          "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG).",
-          "Bei Fragen antworte einfach auf diese Mail."]), D.notifyTo, 0) ? nowIso() : null;
+          "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG)."].concat(o.protect ? ["Du hast den Sorglos-Schutz gebucht: Kommt etwas beim Transport beschädigt an, antworte einfach innerhalb von 48 Stunden auf diese Mail – mit Fotos vom Paket und der Ware. " + PROTECT_TERMS.replace(/^Sorglos-Schutz bei Transportschäden: /, "Ersatz: ")] : [], [
+          "Bei Fragen antworte einfach auf diese Mail."])), D.notifyTo, 0) ? nowIso() : null;
       if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " : "") + (o.own ? "Eigenes Produkt: bitte im Cockpit unter „Druckaufträge“ prüfen, beim Lieferanten bestellen (Bestelltext im Auftrag) und „Beim Lieferanten bestellt“ klicken. Einkauf ca. " : "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf ") + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
       await store.putOrder(o);
     }
@@ -5672,7 +5687,7 @@ module.exports = function (D) {
   // Zwischengespeichert: neu nur bei neuem Preis-/Katalog-/Einstellungsstand, höchstens stündlich (viele Abrufe möglich).
   const SUPPLIER_RX = /(?<![a-z])print[\s._-]{0,2}com(?![a-z])|drukwerkdeal|printdeal/i;
   const BRANDS = [[/stanley.?stella/i, "Stanley/Stella"], [/fruit of the loom|\bfotl\b/i, "Fruit of the Loom"], [/russell/i, "Russell"], [/\bb&c\b|b-and-c/i, "B&C"], [/gildan/i, "Gildan"],
-    [/tic.?tac/i, "Tic Tac"], [/mentos/i, "Mentos"], [/oreo/i, "Oreo"], [/m.?(&|and).?m/i, "M&M's"], [/\bprince\b/i, "Prince"], [/dextro/i, "Dextro Energy"], [/trodat/i, "Trodat"], [/colop/i, "Colop"], [/tyvek/i, "Tyvek"]];
+    [/tic.?tac/i, "Tic Tac"], [/mentos/i, "Mentos"], [/oreo/i, "Oreo"], [/m.?(&|and).?m/i, "M&M's"], [/dextro/i, "Dextro Energy"], [/trodat/i, "Trodat"], [/colop/i, "Colop"], [/tyvek/i, "Tyvek"]];
   // Werbeartikel (Simon 07.12.2026: „mach das auch für die anderen Werbeartikel“) – vor den allgemeinen Regeln, sonst landet z. B. „playing-cards“ bei Grußkarten, der Adventskalender bei Kalendern
   const GPC_RULES = [[/feuerzeug|lighter/i, 503774], [/advent/i, 5359], [/spielkarten|playing.?cards/i, 1247], [/luftballon|balloon/i, 2587], [/beer.?mats|bierdeckel|untersetzer|coaster/i, 2363],
     [/puzzle/i, 2618], [/sonnenbrille|sunglasses/i, 178], [/\bbuttons?\b|anstecker|ansteckbutton/i, 4179], [/stempel|\bstamps?(_|\b)|trodat|colop/i, 4341],
@@ -5721,7 +5736,7 @@ module.exports = function (D) {
       const kind = it.kind || x.kind || "flat", a = it.attrs || {}, n = pk.row.copies, title = scrubText(x.title);
       const seg = String(it.label || "").split(" · ").map(v => v.trim()).filter(Boolean);
       const fmt = kind === "textile" || kind === "promo" ? "" : fmtNice(a.fmt || seg.find(v => /^((DIN\s)?[A-C]\d{1,2}|DL)\b|\d+(,\d+)?\s*[x×]\s*\d+/i.test(v)) || "");
-      const verb = kind === "textile" || kind === "promo" ? (/\bmit Logo\b/i.test(title) ? "bedrucken" : "mit Logo bedrucken") : "drucken";
+      const promoG = (x.group || (x.cat && x.cat.main)) === PROMO, verb = kind === "textile" || kind === "promo" || promoG ? (/\bmit Logo\b/i.test(title) ? "bedrucken" : "mit Logo bedrucken") : "drucken";
       const psz = !fmt && kind === "promo" && x.sizeLabel && !/\d\s*[x×]\s*\d/.test(title) ? String(x.sizeLabel).replace(/\s+x\s+/g, " × ").replace(/^Ø\s*/, "Ø ").trim() : "";   // Größe bei Werbeartikeln („Kugelschreiber Ø 10 × 133 mm“)
       const t = clip(title + (fmt && title.indexOf(fmt) < 0 ? " " + fmt : psz && psz.length < 30 ? " " + psz : "") + " " + verb + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
       // Beschreibung: Produkttext (Aufzählungen als Sätze, keine offene Überschrift am Ende), Standard-Ausführung, Ablauf – ohne Preis-/Versandwerbung (Google-Richtlinie)
@@ -5744,7 +5759,7 @@ module.exports = function (D) {
       const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
       // Produktdetails (Google/Bing „product_detail“, auch für KI-Shopping): Maße, Material, Druckfläche … aus den Produktdaten, ohne Lieferanten-Namen
-      const det = (x.specs || []).filter(sp => sp && sp[0] && sp[1] && !SUPPLIER_RX.test(sp[1]) && !/^(VPE|Druck)$/i.test(sp[0])).slice(0, 8).map(sp => "<g:product_detail>" + tag("section_name", "Technische Daten") + tag("attribute_name", clip(scrubText(sp[0]), 140)) + tag("attribute_value", clip(scrubText(String(sp[1])), 1000)) + "</g:product_detail>").join("");
+      const det = (x.specs || ((PD_CACHE.get(it.key) || {}).p || {}).specs || []).filter(sp => sp && sp[0] && sp[1] && !SUPPLIER_RX.test(sp[1]) && !/^(VPE|Druck)$/i.test(sp[0])).slice(0, 8).map(sp => "<g:product_detail>" + tag("section_name", "Technische Daten") + tag("attribute_name", clip(scrubText(sp[0]), 140)) + tag("attribute_value", clip(scrubText(String(sp[1])), 1000)) + "</g:product_detail>").join("");
       const itemXml = (id, title, dsc, link, gross, cnt, ex) => "<item>" + tag("id", id) + ((ex && ex.grp) || grp) + tag("title", title) + tag("description", dsc) + tag("link", link) +
         tag("image_link", ((ex && ex.imgs) || imgs)[0]) + ((ex && ex.imgs) || imgs).slice(1, 6).map(u => tag("additional_image_link", u)).join("") + tag("availability", "in_stock") + tag("condition", "new") + tag("price", gross.toFixed(2) + " EUR") +
         (cnt > 1 ? tag("unit_pricing_measure", cnt + " ct") + tag("unit_pricing_base_measure", "1 ct") : "") + hl.map(h => tag("product_highlight", h)).join("") + tag("custom_label_0", lbl) +
@@ -7087,7 +7102,7 @@ module.exports = function (D) {
     return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : STATUS_DE[o.status] || o.status, review: needsReview(o), product: o.product.title, copies: o.copies,
       // Intern (ohne Bezahlung): kein Umsatz, keine Marge in Kennzahlen/Listen (Simon 17.11.2026) – Einkauf bleibt sichtbar
       customer: o.customer.company || (o.customer.firstName + " " + o.customer.lastName), country: o.customer.country, gross: isIntern(o) ? internRev(o).gross : o.price.gross, net: isIntern(o) ? internRev(o).net : o.price.net, margin: isIntern(o) ? internRev(o).margin : o.price.margin, intern: isIntern(o), internRevenue: isIntern(o) && o.internRevenue ? o.internRevenue : undefined, purchase: o.price.purchase && o.price.purchase.total,
-      payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), own: !!o.own, pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
+      protect: !!o.protect, payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), own: !!o.own, pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
       email: (o.customer && o.customer.email) || "", zip: shipOf(o).zip || "", city: shipOf(o).city || "", region: regionOf(shipOf(o).country, shipOf(o).zip), groupId: o.groupId || "", groupSize: o.groupSize || 1, check: o.check || "review", origin: o.origin || null, found: foundOf(o),
       invoice: o.invoice && o.invoice.id && !o.invoice.deleted ? { id: String(o.invoice.id), nr: o.invoice.nr || "", sentAt: o.invoice.sentAt || "", draft: !!o.invoice.draft, needsStorno: !!o.invoice.needsStorno } : null };
   }
@@ -8076,7 +8091,7 @@ module.exports = function (D) {
           // prices: { "<Bestellnr>": { gross, urgency? } } – tatsächlich bestellter Preis (z. B. Standard statt Express); Marge um den Netto-Unterschied angepasst
           const pr = b.prices && typeof b.prices === "object" ? b.prices : {};
           for (const x of grp) { const q = pr[x.nr]; if (!q || !(+q.gross > 0)) continue;
-            const fee = (x.price.checkFee ? x.price.checkFee.gross : 0) + (x.price.designFee ? x.price.designFee.gross : 0), rate = x.price.rate || 0, oldNet = x.price.net;
+            const fee = (x.price.checkFee ? x.price.checkFee.gross : 0) + (x.price.designFee ? x.price.designFee.gross : 0) + (x.price.protectFee ? x.price.protectFee.gross : 0), rate = x.price.rate || 0, oldNet = x.price.net;
             const gross = r2(+q.gross + fee), net = r2(gross / (1 + rate / 100)); x.price.gross = gross; x.price.net = net; x.price.vat = r2(gross - net); x.price.margin = r2((x.price.margin || 0) + net - oldNet);
             if (q.urgency) x.urgency = String(q.urgency); hist(x, "Preis im Cockpit auf den tatsächlich bestellten Stand gesetzt: " + eur(+q.gross) + (q.urgency ? " (" + (URGENCY_DE[q.urgency] || q.urgency) + ")" : "")); }
           // purchaseTotal: tatsächlicher Einkauf laut Print.com für den ganzen Auftrag (netto) – anteilig nach bisherigem Einkauf verteilt, Marge angepasst
@@ -8253,7 +8268,7 @@ module.exports = function (D) {
           if (n.excluded || (slug && String(n.sel.size) !== slug)) throw new Error("Diese Kombination bietet Print.com nicht an");
           const q = await quote(prod, n, sh.country, sh.zip, cust);
           const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0;
-          const fees = ["checkFee", "designFee", "linkAdd"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0), paidProd = r2((o.price.gross || 0) - fees);   // bezahlter Produktpreis ohne Datencheck/Grafik
+          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0), paidProd = r2((o.price.gross || 0) - fees);   // bezahlter Produktpreis ohne Datencheck/Grafik
           const curName = ((pr && pr.options.find(x => x.slug === cur)) || {}).name || cur, newName = ((pr && pr.options.find(x => x.slug === slug)) || {}).name || slug;
           const summary = { pages, per, motifs: N, copies, size: slug, sizeName: newName, curSize: cur, curSizeName: curName, suggested: sugg ? sugg.slug : null, sizes: sizeOpts.map(x => ({ slug: x.slug, name: x.name })),
             media: info.media || null, buy: total, oldBuy: oldTotal, shopNet: q.net, shopGross: q.gross, paidGross: o.price.gross, paidProduct: paidProd, fees: r2(fees), diff: r2(q.gross - paidProd), src: srcId !== o.fileId };
