@@ -502,8 +502,8 @@
       if (cp && cp.im.complete && cp.im.naturalWidth) { cx0.imageSmoothingEnabled = true; cx0.imageSmoothingQuality = "high"; cx0.drawImage(cp.im, cp.x, cp.y, cp.Pw, cp.Pw); }
       if (!D.exporting) { var pg0 = D.tex.pages[D.cur] || {}, yb0 = cp ? cp.y + cp.Pw * 0.93 : D.mm.h + 20, fs0 = 13 / z0;
         cx0.textAlign = "center"; cx0.textBaseline = "bottom"; cx0.fillStyle = "rgba(60,60,67,.75)"; cx0.font = "600 " + fs0 + "px -apple-system,Segoe UI,sans-serif";
-        cx0.fillText((pg0.title || "Stickfläche") + " · Stickfläche max. " + (Math.round(D.mm.w) / 10).toString().replace(".", ",") + " × " + (Math.round(D.mm.h) / 10).toString().replace(".", ",") + " cm", D.mm.w / 2, yb0);
-        cx0.fillStyle = "rgba(60,60,67,.6)"; cx0.font = (11.5 / z0) + "px -apple-system,Segoe UI,sans-serif"; cx0.fillText("Gestickt in bis zu 6 Garnfarben – Schrift ab 6,35 mm, Linien ab 1,3 mm", D.mm.w / 2, yb0 + fs0 * 1.5); }
+        cx0.fillText((pg0.title || "Stickfläche") + (D.tex.threads ? " · Stickfläche max. " : " · Druckfläche max. ") + (Math.round(D.mm.w) / 10).toString().replace(".", ",") + " × " + (Math.round(D.mm.h) / 10).toString().replace(".", ",") + " cm", D.mm.w / 2, yb0);
+        cx0.fillStyle = "rgba(60,60,67,.6)"; cx0.font = (11.5 / z0) + "px -apple-system,Segoe UI,sans-serif"; cx0.fillText(D.tex.threads ? "Gestickt in bis zu 6 Garnfarben – Schrift ab 6,35 mm, Linien ab 1,3 mm" : "Vollfarbiger Druck – Fotos und Farbverläufe möglich", D.mm.w / 2, yb0 + fs0 * 1.5); }
       cx0.restore(); return; }
     var c = D.c, ctx = (e && e.ctx) || c.contextContainer, v = c.viewportTransform, P = texPlace(D.cur), z = v[0] * U, G = garmOf(P.view), V = garmVis(P, G ? G.m : [632, 100, 1, 1]);
     ctx.save(); ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5]); ctx.translate(-V.ox * U, -V.oy * U); ctx.scale(U, U);
