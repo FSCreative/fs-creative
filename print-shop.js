@@ -7409,6 +7409,31 @@ module.exports = function (D) {
         const url = cfg().publicUrl + "/print?wk=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(sig("cartrem", id));
         return J(res, 200, { ok: true, id, url, short: await shortMake(url).catch(() => url), replaced: repl.map(r => r.id) });
       }
+      // QR-Leser für den QR-Check im Cockpit (jsQR 1.4.0 aus npm, fest im Projekt unter vendor/jsqr) – nur angemeldet, nie im Shop
+      if (p === "/admin/api/print/jsqr.js" && req.method === "GET") {
+        let src; try { src = require("fs").readFileSync(require("path").join(__dirname, "vendor", "jsqr", "jsQR.js")); } catch (e) { return J(res, 404, { ok: false, error: "jsQR fehlt" }); }
+        return D.sendGz(req, res, 200, src, "text/javascript; charset=utf-8", { "Cache-Control": "private, max-age=86400" });
+      }
+      // QR-Check im Profi-Datencheck (Simon 07.12.2026): Link aus einem QR-Code der Druckdatei aufrufen – Status, Weiterleitungen, Ziel. Nur öffentliche Adressen (keine internen Netze), max. 6 Weiterleitungen, 8 s.
+      if (p === "/admin/api/print/urlcheck" && req.method === "POST") {
+        const ub = await readJson(req, 5000), t0 = Date.now(), hops = []; let url = String(ub.url || "").trim().slice(0, 2000), status = 0, err = "";
+        if (!/^https?:\/\//i.test(url)) return J(res, 400, { ok: false, error: "Keine Web-Adresse" });
+        const isPriv = ip => /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(ip) || /^(::1?|f[cd]|fe80)/i.test(ip) || /^::ffff:(10|127|192\.168)\./i.test(ip);
+        try {
+          for (let i = 0; i < 7; i++) {
+            const U = new URL(url); if (!/^https?:$/.test(U.protocol)) throw new Error("Weiterleitung auf " + U.protocol);
+            const ad = await require("dns").promises.lookup(U.hostname, { all: true }).catch(() => []); if (!ad.length) throw new Error("Adresse " + U.hostname + " nicht gefunden (DNS)");
+            if (ad.some(a => isPriv(a.address))) throw new Error("Interne Adresse – nicht geprüft");
+            const r = await fetch(url, { method: "GET", redirect: "manual", headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36", Accept: "text/html,*/*" }, signal: AbortSignal.timeout(Math.max(1000, 8000 - (Date.now() - t0))) });
+            status = r.status; try { r.body && r.body.cancel(); } catch (e) {}
+            const loc = r.headers.get("location"); hops.push({ url, status });
+            if (status >= 300 && status < 400 && loc) { url = new URL(loc, url).href; continue; }
+            break;
+          }
+          if (status >= 300 && status < 400) err = "Zu viele Weiterleitungen";
+        } catch (e) { err = e.name === "TimeoutError" || e.name === "AbortError" ? "Keine Antwort innerhalb von 8 s" : String(e.message || e).slice(0, 160); }
+        return J(res, 200, { ok: true, status, final: url, hops, error: err, ms: Date.now() - t0 });
+      }
       if (p === "/admin/api/print/mailsuggest" && req.method === "POST") {   // Antwortvorschlag mit Konfig-Link(s) zu einer Kunden-Mail (nur Vorschlag, nie senden)
         try { const mb = await readJson(req, 300000); return J(res, 200, await mailSuggest(mb.mail || {})); } catch (e) { return J(res, e.status || 400, { ok: false, error: e.message }); }
       }
