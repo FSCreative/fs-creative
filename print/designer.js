@@ -359,7 +359,7 @@
     var root = document.createElement("div"); root.className = "pd"; root.setAttribute("role", "dialog"); root.setAttribute("aria-modal", "true"); root.setAttribute("aria-label", "Designer " + o.product.title);
     var tools = function (cls) { return TOOLS.filter(function (t) { return (!D.tex || (t[0] !== "tpl" && t[0] !== "bg" && t[0] !== "spot")) && (t[0] !== "tpl" || hasTpl()) && (t[0] !== "prod" || !!(D.tex && D.o.texSide)); }).map(function (t) { return '<button type="button" class="pd-tool ' + cls + '" data-tool="' + t[0] + '" aria-pressed="false">' + svgI(t[0]) + "<span>" + t[1] + "</span></button>"; }).join(""); };
     root.innerHTML = '<div class="pd-top"><button type="button" class="pd-ib" data-a="close" aria-label="Designer schließen" title="Schließen">' + svgI("close") + '</button>' +
-      '<div class="ttl">' + esc(o.product.title) + "<small>" + (D.tex ? "Textil-Designer · " + esc(D.tex.colorName || "") + " · " + esc(D.tex.methodName || "") : mmT(D.mm.w) + " × " + mmT(D.mm.h) + " mm · Beschnitt " + mmT(D.b) + " mm") + "</small></div>" +
+      '<div class="ttl">' + esc(o.product.title) + "<small>" + (D.tex ? (D.tex.kind === "cap" ? "Cap-Designer · " : "Textil-Designer · ") + esc(D.tex.colorName || "") + " · " + esc(D.tex.methodName || "") : mmT(D.mm.w) + " × " + mmT(D.mm.h) + " mm · Beschnitt " + mmT(D.b) + " mm") + "</small></div>" +
       (o.motif ? '<span class="pd-mot" title="Du gestaltest Motiv ' + o.motif + (o.motifs ? " von " + o.motifs : "") + (o.motifCopies ? " (" + o.motifCopies + " Stk.)" : "") + '">Motiv ' + o.motif + (o.motifs ? "<small>/" + o.motifs + "</small>" : "") + (o.motifCopies ? "<i>" + o.motifCopies + " Stk.</i>" : "") + "</span>" : "") +
       (D.sides > 1 && !D.tex ? '<div class="pd-pages" role="tablist">' + sideNames.slice(0, D.sides).map(function (n, i) { return '<button type="button" role="tab" data-page="' + i + '" aria-current="' + (i === 0) + '"><span class="lf">' + esc(n) + '</span><span class="ls">' + (D.tex ? esc(n.split(" ")[0]) : ((D.fold || D.o.product.key === "folder") ? ["Außen", "Innen"] : ["Vorne", "Hinten"])[i]) + "</span></button>"; }).join("") + "</div>" : "") +
       '<span class="sp"></span><button type="button" class="pd-ib" data-a="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">' + svgI("undo") + '</button><button type="button" class="pd-ib" data-a="redo" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen">' + svgI("redo") + "</button>" +
@@ -1108,7 +1108,7 @@
   }
   // Live-Zähler am „Prüfen“-Knopf
   // Positions-Leiste (Textil): gewählte Positionen zum Umschalten (× = entfernen), weitere mögliche Positionen mit „+“ hinzufügen – der Shop rechnet den Preis neu
-  var texIc = function (sl) { return /back/.test(sl) ? "↩" : /sleeve/.test(sl) ? "💪" : /chest/.test(sl) ? "♥" : "👕"; };
+  var texIc = function (sl) { return /^cap_/.test(sl) || (D && D.tex && D.tex.kind === "cap") ? (/back/.test(sl) ? "↩" : /left|right/.test(sl) ? "◐" : "🧢") : /back/.test(sl) ? "↩" : /sleeve/.test(sl) ? "💪" : /chest/.test(sl) ? "♥" : "👕"; };
   function texNavPaint() {
     var el = D && D.tex && D.root.querySelector(".pd-texnav"); if (!el) return;
     var sel = D.tex.pages.map(function (x) { return x.slug; }), all = D.tex.all && D.tex.all.length ? D.tex.all : D.tex.pages;
@@ -1134,7 +1134,7 @@
   function texTell() { D.texPrice = "Preis wird berechnet …"; var el = D.root.querySelector("#pdTexPrice"); if (el) el.textContent = D.texPrice; if (D.o.onTexPositions) D.o.onTexPositions(D.tex.pages.map(function (x) { return x.slug; })); }
   function texApi() { return { has: function () { return D.tex.pages.map(function (x) { return x.slug; }); }, add: texAdd, del: function (slug) { texDel(slug); } }; }
   function texColorSet(hex, name) { if (!D || !D.tex) return; D.tex.color = hex;
-    if (name) { D.tex.colorName = name; var sm = document.querySelector(".pd-top .ttl small"); if (sm) sm.textContent = "Textil-Designer · " + name + " · " + (D.tex.methodName || ""); }   // Farbname in der Kopfzeile mitführen (blieb beim Farbwechsel stehen)
+    if (name) { D.tex.colorName = name; var sm = document.querySelector(".pd-top .ttl small"); if (sm) sm.textContent = (D.tex.kind === "cap" ? "Cap-Designer · " : "Textil-Designer · ") + name + " · " + (D.tex.methodName || ""); }   // Farbname in der Kopfzeile mitführen (blieb beim Farbwechsel stehen)
     D.c.requestRenderAll(); }   // Kleidungsstück neu einfärben (Foto wird je Farbe zwischengespeichert)
   function texSideRefresh() { if (D && D.tex && D.panel === "prod") renderPanel(); }
   function snapshotDesign() { if (!D) return null; saveCur(); return { pages: D.pages.slice(), slugs: D.tex ? D.tex.pages.map(function (x) { return x.slug; }) : undefined }; }
@@ -1224,7 +1224,7 @@
       var errs = all.filter(function (x) { return x.level === "error"; }), warns = all.filter(function (x) { return x.level !== "error"; });
       modal('<h3>Druckdaten-Check</h3>' + mock(res.map(function (r) { return r.pv; })) +
         '<ul class="ps-checks">' + (all.length ? all.map(function (x) { return '<li class="' + (x.level === "info" ? "warn" : x.level) + '">' + esc(x.text) + "</li>"; }).join("") : '<li>Alles im grünen Bereich: Texte im Sicherheitsabstand, Bilder ausreichend aufgelöst.</li>') + "</ul>" +
-        '<p class="pd-muted" style="margin-top:10px">' + (D.tex ? "Die Ansicht auf dem Kleidungsstück ist nur eine Vorschau zur Visualisierung – Schnitt, Farbe und Lage können am gelieferten Stück abweichen. Im nächsten Schritt erzeugen wir die Logo-PDF für die Druckerei – eine Seite je Druckposition in Größe der Druckfläche, Hintergrund transparent (nur dein Design wird gedruckt)." : "Im nächsten Schritt erzeugen wir das Druck-PDF (" + (D.mm.w + 2 * D.b) + " × " + (D.mm.h + 2 * D.b) + " mm inkl. Beschnitt, Schriften eingebettet, CMYK) und prüfen es nochmals.") + "</p>" +
+        '<p class="pd-muted" style="margin-top:10px">' + (D.tex ? (D.tex.kind === "cap" ? "Die Ansicht auf der Cap ist nur eine Vorschau zur Visualisierung – vor der Produktion wird dein Design fürs Sticken digitalisiert. " : "") + "Die Ansicht auf dem Kleidungsstück ist nur eine Vorschau zur Visualisierung – Schnitt, Farbe und Lage können am gelieferten Stück abweichen. Im nächsten Schritt erzeugen wir die Logo-PDF für die Druckerei – eine Seite je Druckposition in Größe der Druckfläche, Hintergrund transparent (nur dein Design wird gedruckt)." : "Im nächsten Schritt erzeugen wir das Druck-PDF (" + (D.mm.w + 2 * D.b) + " × " + (D.mm.h + 2 * D.b) + " mm inkl. Beschnitt, Schriften eingebettet, CMYK) und prüfen es nochmals.") + "</p>" +
         '<div class="foot"><button class="ps-btn" data-a="m:back">Weiter bearbeiten</button><button class="ps-btn primary" data-a="m:pdf">' + (errs.length ? "Trotzdem Druck-PDF erstellen" : "Druck-PDF erstellen") + "</button></div>", function (a) {
           if (a !== "pdf") return;
           busy("Druck-PDF wird erstellt …");
