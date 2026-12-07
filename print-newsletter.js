@@ -16,7 +16,7 @@ module.exports = function (D) {
   const KEY = "print_newsletter";
   const DEF = { autoSend: false, sendHour: 8, pct: 5, codeDays: 14, testTo: "simon@fs-creative.at" };
   const CODE_DAYS = 14;   // Monatscode: 2 Wochen gültig
-  const NL_V = 3;          // Entwurfs-Version: unbearbeitete automatische Entwürfe älterer Versionen werden beim nächsten Abruf neu aufgebaut (3 = Weihnachtsinhalt)
+  const NL_V = 4;          // Entwurfs-Version: unbearbeitete automatische Entwürfe älterer Versionen werden beim nächsten Abruf neu aufgebaut (3 = Weihnachtsinhalt)
   const MON3 = ["JAN", "FEB", "MAR", "APR", "MAI", "JUN", "JUL", "AUG", "SEP", "OKT", "NOV", "DEZ"], MONDE = ["Jänner", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
   const codeIssue = mon => +String(mon).slice(8, 10) <= 7;   // erster Montag im Monat
   const monthCode = mon => "NL" + MON3[+String(mon).slice(5, 7) - 1] + String(mon).slice(2, 4);   // z. B. NLNOV26
@@ -54,6 +54,7 @@ module.exports = function (D) {
   const scrubT = t => { const s = String(t == null ? "" : t); return typeof scrub === "function" ? scrub(s) : s.replace(/\b(?:www\.)?print\.com\b/gi, "FS Creative"); };
   // Bild für die Mail: Contentful-Bild (Katalog) oder Proxy-Pfad (Weihnachtsabteilung) → absolute URL über unseren Bild-Proxy, JPG; sonst kein Bild
   function mailImg(u, w, h) {
+    if (/^\/print\/eigen\/[a-z0-9-]+\.jpg\?/.test(String(u || ""))) return publicUrl() + String(u) + "&w=" + Math.min(600, w || 400);   // eigene Produktfotos (Feuerzeuge, Flexfit-Caps)
     const s = String(u || ""), m = s.match(/^https:\/\/images\.ctfassets\.net\/([^?#]+)/) || s.match(/^\/print\/bild\/([^?#]+)/);
     if (!m || /\.svg$/i.test(m[1]) || SUPPLIER_RX.test(m[1])) return "";
     const q = "?fm=jpg&w=" + w + (h ? "&h=" + h + "&fit=fill" : "") + "&q=80";
@@ -149,6 +150,10 @@ module.exports = function (D) {
     const nextMon = MONDE[(+String(iss.monday).slice(5, 7)) % 12];
     const items = [];
     for (const k of iss.products || []) { const p = all.find(x => x.key === k); if (!p) continue; let pr = null; try { pr = await priceFrom(k); } catch (e) {} items.push({ p, pr, url: base + "/print?produkt=" + encodeURIComponent(k) + "&utm_source=newsletter&utm_campaign=kw" + iss.kw }); }
+    // Neu im Sortiment (Simon 07.12.2026, Flexfit-Caps): Produkte, die in den 4 Wochen vor der Ausgabe neu dazugekommen sind (eigene Produkte zuerst), höchstens 4
+    const neu = [], d28 = addDays(iss.monday, -28);
+    for (const p of all.filter(x => x.added && x.added >= d28 && x.added <= iss.monday && x.img && !items.some(i => i.p.key === x.key)).sort((a, b) => (b.own ? 1 : 0) - (a.own ? 1 : 0) || b.added.localeCompare(a.added)).slice(0, 4)) {
+      let pr = null; try { pr = await priceFrom(p.key); } catch (e) {} neu.push({ p, pr, url: base + "/print?produkt=" + encodeURIComponent(p.key) + "&utm_source=newsletter&utm_campaign=kw" + iss.kw + "-neu" }); }
     // Weihnachtsblock: Montag in der Saison und Stichtag (heute bzw. Montag, je nachdem was später ist) noch vor dem 24.12.
     const sea = xmSea(iss.monday), today = vienna().date, ref = today > iss.monday ? today : iss.monday;
     let xm = null;
@@ -198,14 +203,14 @@ module.exports = function (D) {
       '<tr><td style="padding:22px 26px 6px;font-size:16px;line-height:1.5">' + esc(iss.intro).replace(/\n/g, "<br>") + "</td></tr>" +
       (hasCode ? '<tr><td style="padding:12px 26px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:2px dashed #0a84ff;border-radius:14px;background:#f0f7ff"><tr><td align="center" style="padding:16px"><div style="font-size:14px;color:#3a3a3c">🎉 Dein Monatscode für ' + String(d.settings.pct).replace(".", ",") + ' % Rabatt</div><div style="font-size:26px;font-weight:800;letter-spacing:.08em;margin:6px 0;font-family:ui-monospace,Menlo,monospace">' + esc(iss.code) + '</div><div style="font-size:13px;color:#6e6e73">gültig bis ' + deDate(until) + " (2 Wochen) · einfach an der Kasse eingeben</div></td></tr></table></td></tr>" : "") +
       xmBlock +
+      (neu.length ? '<tr><td style="padding:16px 20px 6px"><div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0a84ff;padding:0 6px 2px">Neu im Sortiment</div><div style="font-size:18px;font-weight:700;padding:0 6px 8px">' + esc(neu.some(x => /flexfit|cap/i.test(x.p.key)) ? "Bestickte Flexfit-Caps mit deinem Logo – schon ab 1 Stück" : "Frisch im Druckshop") + '</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + neu.slice(0, 3).map(card).join("") + "</tr></table></td></tr>" : "") +
       (items.length ? '<tr><td style="padding:16px 20px 6px"><div style="font-size:18px;font-weight:700;padding:0 6px 8px">Unsere Empfehlungen der Woche</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' + items.map(card).join("") + "</tr></table></td></tr>" : "") +
       '<tr><td style="padding:14px 26px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f7;border-radius:14px"><tr><td style="padding:16px 18px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#6e6e73">Designer-Tipp der Woche</div><div style="font-size:16px;font-weight:700;margin:4px 0 6px">' + esc(iss.tipTitle) + '</div><div style="font-size:14px;line-height:1.5;color:#3a3a3c">' + esc(iss.tipText) + '</div><div style="margin-top:8px"><a href="' + esc(base + "/print/hilfe#designer") + '" style="color:#0a84ff;font-weight:600;text-decoration:none;font-size:14px">Mehr zum Online-Designer →</a></div></td></tr></table></td></tr>' +
       '<tr><td align="center" style="padding:10px 26px 26px">' + btn(shop, "Zum Druckshop") + '<div style="font-size:13px;color:#6e6e73;margin-top:10px">Automatischer Datencheck · Versand in Österreich inklusive' + (hasCode ? "" : "<br>Den nächsten Rabattcode bekommst du mit dem ersten Newsletter im " + nextMon + ".") + "</div></td></tr>" +
       '<tr><td style="padding:18px 26px;background:#fafafa;border-top:1px solid #e5e5ea;font-size:11.5px;line-height:1.5;color:#86868b">' + legal.map(t => "<p style=\"margin:0 0 8px\">" + esc(t).replace(esc(unsub), '<a href="' + esc(unsub) + '" style="color:#6e6e73">Newsletter abbestellen</a>') + "</p>").join("") + "</td></tr>" +
       "</table></td></tr></table></body></html>";
     const text = ["FS Creative Druckshop – Druck-Tipps der Woche (KW " + iss.kw + ")", "", iss.intro, ""].concat(hasCode ? ["DEIN MONATSCODE: " + iss.code + " – " + d.settings.pct + " % Rabatt, gültig bis " + deDate(until), ""] : [],
-      xm ? ["WEIHNACHTEN MIT DEINEM DESIGN", XM_TEXT].concat(xm.items.map(x => "• " + x.name + (x.gross > 0 && x.copies > 0 ? " – " + xPrice(x) : "") + (x.date ? ", Lieferung voraussichtlich ab " + dayShort(x.date) : "") + "\n  " + x.url), ["Weihnachtsideen ansehen: " + xm.url, ""]) : [], [
-      "EMPFEHLUNGEN DER WOCHE"]).concat(items.map(x => "• " + scrubT(x.p.title) + (x.pr ? " – " + x.pr.copies + " Stk. ab " + eur(x.pr.gross) : "") + "\n  " + x.url),
+      xm ? ["WEIHNACHTEN MIT DEINEM DESIGN", XM_TEXT].concat(xm.items.map(x => "• " + x.name + (x.gross > 0 && x.copies > 0 ? " – " + xPrice(x) : "") + (x.date ? ", Lieferung voraussichtlich ab " + dayShort(x.date) : "") + "\n  " + x.url), ["Weihnachtsideen ansehen: " + xm.url, ""]) : [], []).concat(neu.length ? ["NEU IM SORTIMENT"].concat(neu.slice(0, 3).map(x => "• " + scrubT(x.p.title) + (x.pr ? " – " + x.pr.copies + " Stk. ab " + eur(x.pr.gross) : "") + "\n  " + x.url), [""]) : [], ["EMPFEHLUNGEN DER WOCHE"], items.map(x => "• " + scrubT(x.p.title) + (x.pr ? " – " + x.pr.copies + " Stk. ab " + eur(x.pr.gross) : "") + "\n  " + x.url),
       ["", "DESIGNER-TIPP: " + iss.tipTitle, iss.tipText, "", "Zum Druckshop: " + shop, "", "—"], legal).join("\n");
     return { html, text, unsub, until };
   }
