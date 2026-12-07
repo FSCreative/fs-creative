@@ -61,6 +61,8 @@ const THREADS = [["#FFFFFF", "Weiß", "1801"], ["#000000", "Schwarz", "1800"], [
 const STICK_RULES = { maxColors: 6, minText: 6.35, minLine: 1.27, minGap: 6.35, puffLine: [5, 12.7], puffGap: 1.27, dropBelow: 2.54 };
 // Zusatz-Stickpositionen (nicht beim Trucker): Fläche je Position laut Printful-Druckvorlage (600 × 300 px @ 300 dpi = 5 × 2,5 cm)
 const CAP_EXTRA_POS = [["hinten", "cap_back", "Hinten", "hinten"], ["links", "cap_left", "Seite links", "links"], ["rechts", "cap_right", "Seite rechts", "rechts"]];
+// Stickflächen auf den Printful-Mockup-Vorlagen (v2 mockup-templates, 3000 × 3000 px → Anteil): [links, oben, Breite, Höhe] je Ansicht – pixelgenau wie bei Printful
+const CAP_TPL = {"flexfit-6277": {"vorne": [0.21167, 0.34233, 0.57633, 0.19533], "hinten": [0.39333, 0.66033, 0.219, 0.10967], "links": [0.555, 0.59933, 0.20233, 0.10167], "rechts": [0.30667, 0.59767, 0.20167, 0.10133]}, "flexfit-trucker-6606": {"vorne": [0.22367, 0.39033, 0.55233, 0.18667]}, "flexfit-snapback-6089m": {"vorne": [0.215, 0.39, 0.572, 0.231], "hinten": [0.419, 0.39667, 0.16133, 0.08067], "links": [0.50633, 0.581, 0.16433, 0.082], "rechts": [0.35333, 0.58367, 0.159, 0.07933]}, "flexfit-dadcap-6245cm": {"vorne": [0.19933, 0.28333, 0.60133, 0.21867], "hinten": [0.386, 0.44367, 0.22767, 0.11367], "links": [0.53733, 0.576, 0.177, 0.08833], "rechts": [0.28533, 0.553, 0.177, 0.08833]}};
 const CAP_EXTRA_AREA = [50.8, 25.4], CAP_EXTRA_PX = [600, 300];   // Printful-Stickflächen exakt (px bei 300 dpi → mm), damit die Logo-PDF-Seite 1:1 der Printful-Druckvorlage entspricht
 const CAP_MARKUP = [[1, 30], [10, 30], [25, 25], [50, 20], [100, 18]];
 // Farben je Modell: slug → [Name, Farbe, Zweitfarbe, {Größe: Printful-Varianten-ID}, Printful-Farbname]
@@ -150,6 +152,7 @@ function capProduct(key, group) {
     start: { copies: 10, sel: Object.assign({ color: M.def, stick: "flach" }, M.sizes ? { groesse: M.sizes[1][0].toLowerCase().replace("/", "-") } : {}) },   // Konfigurator startet mit 10 Stück
     img: imgUrl(key, M.def), images: [imgUrl(key, M.def)].concat(capViews(key)[M.def].map(v => imgUrl(key, M.def + "-" + v)), [imgUrl(key, "multi")]), about, summary: M.desc,
     mock: { cx: 0.5, cy: M.cy, w: M.mw, aw: M.area[0], ah: M.area[1] }, glb: null,
+    capTpl: { r: CAP_TPL[key] || {}, c: M.colors.filter(c => hasPhoto(key, c + "-tpl-vorne")) },
     capViews: capViews(key), capPos: Object.fromEntries(CAP_EXTRA_POS.filter(() => M.extra).map(x => [x[1], { view: x[3], title: x[2], cx: M.views[x[3]][0], cy: M.views[x[3]][1], w: M.views[x[3]][2], aw: CAP_EXTRA_AREA[0], ah: CAP_EXTRA_AREA[1] }])),
     threads: THREADS, stickRules: STICK_RULES };
 }
@@ -304,4 +307,4 @@ function orderText(o, logoUrl) {
     (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr]).join("\n");
 }
 
-module.exports = { THREADS, STICK_RULES, CAP_EXTRA_POS, CAP_EXTRA_AREA, capExtras, capViews, SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };
+module.exports = { CAP_TPL, THREADS, STICK_RULES, CAP_EXTRA_POS, CAP_EXTRA_AREA, capExtras, capViews, SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };

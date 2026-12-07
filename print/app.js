@@ -2733,7 +2733,7 @@
     var pos = logoPositions(), p = S.prod; if (!pos.length) return; toast("Cap-Designer wird geladen …");
     var cc = S.sel.color || (p.defaults && p.defaults.color), cpr = (p.props || []).filter(function (x) { return x.slug === "color"; })[0], co = cpr && cpr.options.filter(function (o) { return o.slug === cc; })[0];
     var all = [{ slug: "area", title: "Vorne", area: pos[0].area }].concat(Object.keys(p.capPos || {}).map(function (k) { var x = p.capPos[k]; return { slug: k, title: x.title, area: [x.aw, x.ah] }; }));
-    var photoOf = function (slug) { var c2 = S.sel.color || cc, ims = galImgs(p), views = (p.capViews || {})[c2] || [], ps = (p.capPos || {})[slug];
+    var photoOf = function (slug) { var c2 = S.sel.color || cc, ims = galImgs(p), views = (p.capViews || {})[c2] || [], ps = (p.capPos || {})[slug], tv = capTplView(p, c2, slug); if (tv) return tv;
       if (!ps) return { src: ims[0], cx: p.mock.cx, cy: p.mock.cy, w: p.mock.w }; if (views.indexOf(ps.view) < 0) return null; return { src: ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(c2 + "-" + ps.view)), cx: ps.cx, cy: ps.cy, w: ps.w }; };
     loadDesigner().then(function (D) {
       var tt = document.getElementById("psToast"); if (tt && /wird geladen/.test(tt.textContent)) tt.className = "ps-toast";
@@ -3444,13 +3444,16 @@
       res({ w: W, h: H, src: cv.toDataURL("image/png"), colors: cols.map(function (t) { return { hex: t.hex, name: t.name, nr: t.nr }; }), bg: opaqueBg && bg.some ? Array.prototype.some.call(bg, function (v) { return v; }) : false, grad: opq > 50 && smooth / opq > 0.12, puff: !!puff });
     } catch (e) { res(null); } };
     im.onerror = function () { res(null); }; im.src = src; }); }
+  // Printful-Mockup-Vorlage der Ansicht (Stickfläche pixelgenau wie bei Printful): Bild + Lage der Fläche (Mitte, Breite als Anteil)
+  function capTplView(p, color, slug) { var v = slug === "area" ? "vorne" : ((p.capPos || {})[slug] || {}).view, T = p.capTpl; if (!v || !T || !T.r[v] || T.c.indexOf(color) < 0) return null;
+    var r = T.r[v], ims = galImgs(p); return { src: ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(color + "-tpl-" + v)), cx: r[0] + r[2] / 2, cy: r[1] + r[3] / 2, w: r[2] }; }
   function capMock(L) {
     var p = S.prod, ims = galImgs(p), cc = (S.sel && S.sel.color) || (p.defaults && p.defaults.color), views = (p.capViews || {})[cc] || [], R = p.stickRules || {};
     S.capPl = S.capPl || {};
-    var stage = function (l) { var pos = l.slug === "area" ? null : (p.capPos || {})[l.slug], v = pos && pos.view, u = !pos ? ims[0] : views.indexOf(v) > -1 ? ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(cc + "-" + v)) : "", src = l.stick ? l.stick.src : l.src;
+    var stage = function (l) { var pos = l.slug === "area" ? null : (p.capPos || {})[l.slug], v = pos && pos.view, tv = capTplView(p, cc, l.slug), u = tv ? tv.src : !pos ? ims[0] : views.indexOf(v) > -1 ? ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(cc + "-" + v)) : "", src = l.stick ? l.stick.src : l.src;
       var pl = S.capPl[l.slug] || (S.capPl[l.slug] = { x: 0.5, y: 0.5, s: 1 }), lg = capLg(l, pl), cm = function (v2) { return String(Math.round(v2) / 10).replace(".", ","); };
       var lgH = '<img class="ps-cap-lg" data-capslug="' + esc(l.slug) + '" data-r="' + lg.r + '" src="' + src + '" alt="' + esc(l.title) + '" draggable="false" style="' + lg.css + '">';
-      return '<figure class="ps-cap-st">' + (u ? '<div class="ps-pmk-ph"><div class="st" data-capslug="' + esc(l.slug) + '"><img class="bg" src="' + esc(u) + '" crossorigin="anonymous" alt="' + esc(p.title + " – " + l.title) + '"><div class="ov capbox" data-pmkey="' + esc(p.key + ":" + l.slug) + '" data-aw="' + l.area[0] + '" data-ah="' + l.area[1] + '" style="aspect-ratio:' + l.area[0] + " / " + l.area[1] + '" title="Stickfläche ' + esc(l.title) + '">' + lgH + "</div></div></div>" : '<div class="ps-pmk-ph ps-cap-na"><div class="ov capbox" style="position:relative;visibility:visible;transform:none;width:80%;aspect-ratio:' + l.area[0] + " / " + l.area[1] + '">' + lgH + "</div></div>") +
+      return '<figure class="ps-cap-st">' + (u ? '<div class="ps-pmk-ph"><div class="st" data-capslug="' + esc(l.slug) + '"' + (tv ? ' data-mk="' + [tv.cx, tv.cy, tv.w].join(",") + '"' : "") + '><img class="bg" src="' + esc(u) + '" crossorigin="anonymous" alt="' + esc(p.title + " – " + l.title) + '"><div class="ov capbox" data-pmkey="' + esc(p.key + ":" + l.slug) + '" data-aw="' + l.area[0] + '" data-ah="' + l.area[1] + '" style="aspect-ratio:' + l.area[0] + " / " + l.area[1] + '" title="Stickfläche ' + esc(l.title) + '">' + lgH + "</div></div></div>" : '<div class="ps-pmk-ph ps-cap-na"><div class="ov capbox" style="position:relative;visibility:visible;transform:none;width:80%;aspect-ratio:' + l.area[0] + " / " + l.area[1] + '">' + lgH + "</div></div>") +
         '<figcaption>' + esc(l.title) + " · Stickfläche " + cm(l.area[0]) + " × " + cm(l.area[1]) + ' cm</figcaption><label class="ps-cap-sz">Größe <input type="range" min="20" max="100" step="1" value="' + Math.round(pl.s * 100) + '" data-capsz="' + esc(l.slug) + '" aria-label="Logogröße ' + esc(l.title) + '"><span>' + Math.round(pl.s * 100) + ' %</span></label>' +
         '<button type="button" class="ps-btn small ps-cap-c" data-capctr="' + esc(l.slug) + '">Zentrieren</button></figure>'; };
     var all = {}, warn = []; L.forEach(function (l) { var k = l.stick; if (!k) return; k.colors.forEach(function (c) { all[c.hex] = c; }); if (k.colors.length > (R.maxColors || 6)) warn.push(l.title + ": " + k.colors.length + " Garnfarben erkannt – beim Standardstick sind höchstens " + (R.maxColors || 6) + " möglich. Bitte das Logo vereinfachen; ähnliche Farben fassen wir sonst zusammen.");
@@ -3520,7 +3523,7 @@
         var rel = tex ? (TEX_REL[sl] || [.5, .42]) : [.5, .5], wf = tex ? bx.w * aw / 500 : pm && pm.w ? bx.w * .9 * aw / pm.w : bx.w * .55;
         if (ov.classList.contains("full") && !(pm && pm.w)) wf = bx.w * .6;
         wf = Math.max(.06, Math.min(bx.w * .95, wf));
-        var at = [bx.l + rel[0] * bx.w, bx.t + rel[1] * bx.h], mk = (S.prod.capPos && S.prod.capPos[sl]) || S.prod.mock; if (mk) { wf = mk.w; at = [mk.cx, mk.cy]; } ov.setAttribute("data-at", at.join(","));   // eigenes Produkt (mock): genau auf der eingezeichneten Druckfläche
+        var at = [bx.l + rel[0] * bx.w, bx.t + rel[1] * bx.h], mk = st.getAttribute("data-mk") ? (function (a) { return { cx: a[0], cy: a[1], w: a[2] }; })(st.getAttribute("data-mk").split(",").map(Number)) : (S.prod.capPos && S.prod.capPos[sl]) || S.prod.mock; if (mk) { wf = mk.w; at = [mk.cx, mk.cy]; } ov.setAttribute("data-at", at.join(","));   // eigenes Produkt (mock): genau auf der eingezeichneten Druckfläche
         ov.style.width = (wf * 100).toFixed(2) + "%"; ov.style.left = ((at[0] + mv[0]) * 100).toFixed(2) + "%"; ov.style.top = ((at[1] + mv[1]) * 100).toFixed(2) + "%"; ov.style.visibility = "visible"; }); };
     if (bg.complete && bg.naturalWidth) go(); else { bg.onload = go; bg.onerror = function () { bg.removeAttribute("crossorigin"); bg.onerror = null; bg.onload = go; bg.src = bg.src + (bg.src.indexOf("?") > -1 ? "&" : "?") + "nc=1"; }; }
   }

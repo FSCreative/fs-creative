@@ -383,6 +383,7 @@
     c.setDimensions({ width: D.cv.clientWidth || 300, height: D.cv.clientHeight || 300 });
     fit();
     c.on("after:render", overlay);
+    if (D.tex && D.tex.threads) c.on("object:added", function (e) { threadSnap(e.target); });   // Caps: nur Stickgarne
     if (D.tex) { var rbg = c._renderBackground; c._renderBackground = function (ctx) { rbg.call(this, ctx); garment({ ctx: ctx }); }; }   // Textil: Kleidungsstück nach der Hintergrundfarbe, vor den Objekten (nur Ansicht, nie im SVG-Export)
     c.on("object:moving", snapMove);
     c.on("mouse:up", function () { if (D.guides.length) { D.guides = []; c.requestRenderAll(); } });
@@ -851,7 +852,7 @@
         (q.mode === "url" ? '<label class="pd-lbl">Adresse<input class="pd-in" data-qr="url" value="' + esc(q.url || "https://") + '" inputmode="url"></label>' :
           q.mode === "vcard" ? ["fn:Name", "org:Firma", "tel:Telefon", "email:E-Mail", "web:Website", "adr:Adresse"].map(function (f) { var k = f.split(":"); return '<label class="pd-lbl">' + k[1] + '<input class="pd-in" data-qr="' + k[0] + '" value="' + esc(q[k[0]] || "") + '"></label>'; }).join("") :
           '<label class="pd-lbl">Text<textarea class="pd-in" data-qr="text">' + esc(q.text || "") + "</textarea></label>") +
-        '<label class="pd-lbl">Farbe<input type="color" data-qr="color" value="' + hexOf(q.color) + '"></label><button type="button" class="ps-btn primary" data-a="qr:make">' + (act() && act().role === "qr" ? "QR-Code aktualisieren" : "QR-Code einfügen") + '</button><p class="pd-muted">Für sicheres Scannen mindestens 15 × 15 mm groß drucken und dunkel auf hell.</p></div>'; D.qrDraft = q; }
+        (D.tex && D.tex.threads ? '<label class="pd-lbl">Garnfarbe<select class="pd-in" data-qr="color">' + D.tex.threads.map(function (t) { var c = t[0].toLowerCase(); return '<option value="' + c + '"' + (c === threadOf(q.color) ? " selected" : "") + ">" + esc(t[1]) + "</option>"; }).join("") + "</select></label>" : '<label class="pd-lbl">Farbe<input type="color" data-qr="color" value="' + hexOf(q.color) + '"></label>') + '<button type="button" class="ps-btn primary" data-a="qr:make">' + (act() && act().role === "qr" ? "QR-Code aktualisieren" : "QR-Code einfügen") + '</button><p class="pd-muted">Für sicheres Scannen mindestens 15 × 15 mm groß drucken und dunkel auf hell.</p></div>'; D.qrDraft = q; }
     else if (p === "bg") { var bg = bgRect(); h = gradUI("bg", bg.grad) + (bg.grad ? "" : colorRow("bg", bg.fill, "Hintergrundfarbe (randlos inkl. Beschnitt)")) + '<div class="pd-sec"><h4>Hintergrundbild</h4><button type="button" class="ps-btn small" data-a="img:bg">Bild als Hintergrund</button>' + (D.c.getObjects().some(function (o) { return o.role === "bgimg"; }) ? '<button type="button" class="ps-btn small" data-a="bgimg:del">Hintergrundbild entfernen</button>' : "") + "</div>"; }
     else if (p === "layers") {
       var objs = D.c.getObjects().filter(function (o) { return !o.__bg; }).reverse(), a = act();
@@ -870,7 +871,14 @@
   }
   function sideName(i) { return ((D.fold || D.o.product.key === "folder") ? ["Außenseite", "Innenseite"] : ["Vorderseite", "Rückseite"])[i]; }
   function pagesHtml() { if (D.sides < 2) return ""; var t = D.cur ? 0 : 1; return '<div class="pd-sec"><h4>Seiten</h4><div class="pd-row"><button type="button" class="ps-btn small" data-a="pg:dup">Seite duplizieren → ' + sideName(t) + '</button><button type="button" class="ps-btn small" data-a="pg:swap">Seiten tauschen</button></div></div>'; }
+  // Caps: jede Farbe auf das nächste Printful-Stickgarn
+  function threadOf(c) { if (!D || !D.tex || !D.tex.threads || typeof c !== "string" || !c || c === "transparent" || /rgba\([^)]*,\s*0\)/.test(c)) return c; var h = hexOf(c), r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16), best = h, bd = 1e9;
+    D.tex.threads.forEach(function (t) { var x = t[0].replace("#", ""), dr = r - parseInt(x.slice(0, 2), 16), dg = g - parseInt(x.slice(2, 4), 16), db = b - parseInt(x.slice(4, 6), 16), dd = 2 * dr * dr + 4 * dg * dg + 3 * db * db; if (dd < bd) { bd = dd; best = t[0].toLowerCase(); } }); return best; }
+  function threadSnap(o) { if (!o || !D || !D.tex || !D.tex.threads || o.__bg || o.type === "image") return; if (o.type === "group" && o.getObjects) { o.getObjects().forEach(threadSnap); return; }
+    var ch = {}; if (typeof o.fill === "string" && o.fill && threadOf(o.fill) !== o.fill) ch.fill = threadOf(o.fill); if (typeof o.stroke === "string" && o.stroke && threadOf(o.stroke) !== o.stroke) ch.stroke = threadOf(o.stroke); if (o.fill && typeof o.fill === "object") ch.fill = threadOf("#000000");
+    if (Object.keys(ch).length) o.set(ch); }
   function gradUI(pre, g) {
+    if (D.tex && D.tex.threads) return "";   // Stick: keine Farbverläufe
     var t = g ? g.t : "solid";
     return '<div class="pd-sec"><h4>' + (pre === "bg" ? "Hintergrund" : "Füllung") + '</h4><div class="ps-seg pd-seg" role="group" aria-label="Füllart">' + [["solid", "Einfarbig"], ["linear", "Verlauf"], ["radial", "Radial"]].map(function (x) { return '<button type="button" data-a="gm:' + pre + "|" + x[0] + '" aria-pressed="' + (t === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" +
       (g ? '<div class="pd-col">' + g.c.map(function (c, i) { return '<label class="pd-lbl" style="flex:0 0 auto">Farbe ' + (i + 1) + '<input type="color" data-gc="' + pre + "|" + i + '" value="' + hexOf(c) + '"></label>'; }).join("") +
