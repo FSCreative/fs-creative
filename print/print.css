@@ -2675,3 +2675,7 @@ html.light .ps-kft{color:#c2410c}
 .ps-visnote{position:absolute;left:8px;top:8px;z-index:2;font-size:11px;font-weight:600;line-height:1;padding:6px 9px;border-radius:999px;background:rgba(255,255,255,.82);color:#444;pointer-events:none}
 .ps-cfg-ims.own .ps-cfg-im{background:#f3f3f5}.ps-cfg-ims.own .ps-cfg-im img{object-fit:contain}.ps-cfg-ims.own .ps-cfg-th img{object-fit:contain;background:#f3f3f5}
 .ps-3dmini{border:0;border-radius:999px;background:#111;color:#fff;font-weight:700;font-size:12px;line-height:1;padding:8px 0;cursor:pointer;width:100%}.ps-3dmini:hover{background:#333}
+/* Caps: Vorgaben für die Datenaufbereitung (Simon 07.12.2026) */
+.ps-capbrief{display:flex;flex-direction:column;gap:4px;margin:12px 0 6px}
+.ps-capbrief textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--ps-line,#d6d9e0);border-radius:10px;resize:vertical;min-height:96px;background:#fff}
+.ps-capbrief textarea:focus{outline:2px solid var(--ps-acc,#1d4ed8);outline-offset:1px}

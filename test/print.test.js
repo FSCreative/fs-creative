@@ -1298,6 +1298,13 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.strictEqual(hr.status, 200);
       const dd = await admin("/admin/api/print/order?id=" + co.j.orderId); assert.strictEqual(dd.order.status, "shipped", JSON.stringify(dd.order.history && dd.order.history.slice(-3)));
       const sm = M.mails.slice(mails0).find(x => /unterwegs/.test(JSON.stringify(x))); assert.ok(sm && /JJD000123|piececode/.test(JSON.stringify(sm)), "Versandmail mit Sendungsverfolgung"); assert.ok(!/printful/i.test(JSON.stringify(sm)), "Mail ohne Lieferant");
+      // Datenaufbereitung durch uns (Simon 07.12.2026): 25 € je Cap-Position, Vorgaben des Kunden am Auftrag, „An Printful senden“ erst nach Freigabe
+      const g1 = await upload(png(1200, 600, [255, 255, 255]), "skizze.png", Object.assign({}, C, { logo: "area" })), g2 = await upload(png(800, 400, [255, 255, 255]), "skizze2.png", Object.assign({}, C, { logo: "cap_back" }));
+      const gm = await post("/print/api/logos", Object.assign({}, C, { logos: { area: { fileId: g1.j.fileId, token: g1.j.token }, cap_back: { fileId: g2.j.fileId, token: g2.j.token } } })); assert.strictEqual(gm.status, 200, JSON.stringify(gm.j));
+      const gco = await post("/print/api/checkout", Object.assign({ items: [Object.assign({}, C, { fileId: gm.j.fileId, fileToken: gm.j.token, expectedGross: cpz.j.price.gross, check: "graphic", brief: "Logo vorne mittig, 10 cm breit, Schrift weiß" })] }, base, { customer: Object.assign({}, cust, { email: "cap2@example.com" }) }), { "x-forwarded-for": "203.0.113.62" });
+      assert.strictEqual(gco.status, 200, JSON.stringify(gco.j)); const gpid = gco.j.checkoutUrl.split("/").pop(); M.payments[gpid].status = "paid"; await fetch(B + "/print/mollie-webhook", { method: "POST", body: "id=" + gpid });
+      const gd = await admin("/admin/api/print/order?id=" + gco.j.orderId); assert.strictEqual(gd.order.price.checkFee.gross, 25, "Caps: Datenaufbereitung 25 €"); assert.strictEqual(gd.order.brief, "Logo vorne mittig, 10 cm breit, Schrift weiß");
+      const gps = await admin("/admin/api/print/op", { op: "pfsend", id: gco.j.orderId, confirm: true, files: [{ png: pngB64, threads: ["#FFFFFF"] }, { png: pngB, threads: ["#FFFFFF"] }] }); assert.strictEqual(gps.ok, false, "erst nach Freigabe"); assert.ok(/Freigabe|freigeben/.test(gps.error), gps.error);
     }
     const sx2 = (await admin("/admin/api/print/state")).orders.find(o => o.id === r.j.orderId); assert.ok(!sx2.review && !sx2.externOpen, "jetzt in Arbeit");
     const inv = sevMock.state.invoices.find(x => x.invoice && x.invoice.reference === ob.order.nr); assert.ok(inv && !SECRET_RX.test(JSON.stringify(inv)), "Rechnung ohne Lieferant");

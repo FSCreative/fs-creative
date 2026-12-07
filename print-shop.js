@@ -241,7 +241,8 @@ const BONUS_TIERS = [{ key: "bronze", name: "Bronze", from: 2000, pct: 3 }, { ke
 const PROTECT = { pct: 3, minNet: 2.9, maxNet: 29 };
 const protectNet = base => Math.round(Math.min(PROTECT.maxNet, Math.max(PROTECT.minNet, (+base || 0) * PROTECT.pct / 100)) * 100) / 100;
 const PROTECT_TERMS = "Sorglos-Schutz bei Transportschäden: leicht beschädigt (Ware verwendbar) 20 % Gutschrift; Teilschaden 80 % des beschädigten Anteils als Nachdruck oder Gutschrift; mehr als die Hälfte unbrauchbar: kompletter Nachdruck. Meldung innerhalb von 48 Stunden nach Zustellung mit Fotos von Paket und Ware.";
-const PRO_CHECK_GROSS = 5, GRAPHIC_CHECK_GROSS = 20, MAX_MOTIFS = 50;   // Datencheck mit Grafikaufbereitung (Wunsch Simon 05.11.2026): 20 €, Simon macht die Grafik druckfertig, Kunde gibt vor dem Druck frei   // Sortenmix: bis 50 Motive (Print.com „designs“, ohne Aufpreis)
+const PRO_CHECK_GROSS = 5, GRAPHIC_CHECK_GROSS = 20, CAP_GRAPHIC_GROSS = 25, MAX_MOTIFS = 50;   // Caps: Datenaufbereitung durch uns 25 € (Simon 07.12.2026)
+const graphicFee = o => o && o.own && o.own.family === "cap" ? CAP_GRAPHIC_GROSS : GRAPHIC_CHECK_GROSS;   // Datencheck mit Grafikaufbereitung (Wunsch Simon 05.11.2026): 20 €, Simon macht die Grafik druckfertig, Kunde gibt vor dem Druck frei   // Sortenmix: bis 50 Motive (Print.com „designs“, ohne Aufpreis)
 // Zahlungsgebühr (Mollie) für die Kalkulation: Standard Kreditkarte EU 1,8 % + 0,25 € (anpassbar per Railway)
 const payFee = () => ({ pct: isFinite(parseFloat(process.env.PRINT_PAY_FEE_PCT)) ? parseFloat(process.env.PRINT_PAY_FEE_PCT) : 1.8, fix: isFinite(parseFloat(process.env.PRINT_PAY_FEE_FIX)) ? parseFloat(process.env.PRINT_PAY_FEE_FIX) : 0.25 });
 const BONUS_COUNTS = { paid: 1, ordered: 1, in_production: 1, shipped: 1, delivered: 1, problem: 1 };
@@ -3276,7 +3277,8 @@ module.exports = function (D) {
     const chkOf = v => v === "pro" ? "pro" : v === "graphic" ? "graphic" : v === "self" ? "self" : null;
     prepared.forEach((x, i) => { const ck = chkOf(items[i] && items[i].check) || check, o0 = x.o; o0.check = ck;
       if (ck !== "pro" && ck !== "graphic") return;
-      const fee = ck === "graphic" ? GRAPHIC_CHECK_GROSS : PRO_CHECK_GROSS, rate = o0.price.rate || 0, net = r2(fee / (1 + rate / 100)), vat = r2(fee - net);
+      if (ck === "graphic" && items[i] && typeof items[i].brief === "string" && items[i].brief.trim()) o0.brief = clip(items[i].brief.trim(), 2000);   // Vorgaben des Kunden (Caps: Datenaufbereitung)
+      const fee = ck === "graphic" ? graphicFee(o0) : PRO_CHECK_GROSS, rate = o0.price.rate || 0, net = r2(fee / (1 + rate / 100)), vat = r2(fee - net);
       o0.price.checkFee = { gross: fee, net, vat, kind: ck }; o0.price.gross = r2(o0.price.gross + fee); o0.price.net = r2(o0.price.net + net); o0.price.vat = r2(o0.price.vat + vat); o0.price.margin = r2(o0.price.margin + net); });
     // Sorglos-Schutz: nur Firmen, einmal je Bestellung (Warenkorb) auf der ersten Position, eigene Rechnungszeile; alle Positionen gelten als geschützt
     if (input.protect === true && cust.type === "company" && prepared.length) {
@@ -3292,6 +3294,7 @@ module.exports = function (D) {
       if (x.bleedOk === true) { o.bleedOk = true; o.fileChecks = bleedOkChecks(o.fileChecks); }   // Vorschau: Motiv endet vor dem Rand → Beschnitt-Hinweis entfällt
       hist(o, "Bestellung eingegangen (" + (method === "invoice" ? "Rechnung" : method === "intern" ? "intern ohne Bezahlung, im Shop als Admin bestellt" : "Mollie") + ", " + (check === "pro" ? "Profi-Datencheck gewünscht" : check === "graphic" ? "Datencheck mit Grafikaufbereitung gewünscht – Grafik druckfertig machen und dem Kunden zur Freigabe senden" : check === "self" ? "Daten vom Kunden direkt freigegeben" : "Prüfung durch FS Creative") + ")" + (groupId ? " · Warenkorb " + groupId + " mit " + prepared.length + " Positionen" : ""));
       if (o.clientChecks) hist(o, "Hinweise der automatischen Prüfung im Browser: " + o.clientChecks.join(" | "));
+      if (o.brief) hist(o, "Vorgaben des Kunden für die Datenaufbereitung: " + o.brief);
       if (x.fm) { x.fm.orderId = o.id; await store.putFile(x.fm); }
       await briefDone(o); await store.putOrder(o);
       if (o.cover) hist(o, "Umschlag-Datei " + o.cover.fileName + " dabei – nicht automatisch an Print.com: Umschlag nach dem Senden mit Print.com klären");
@@ -3520,7 +3523,7 @@ module.exports = function (D) {
           "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
           "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG)."].concat(o.protect ? ["Du hast den Sorglos-Schutz gebucht: Kommt etwas beim Transport beschädigt an, antworte einfach innerhalb von 48 Stunden auf diese Mail – mit Fotos vom Paket und der Ware. " + PROTECT_TERMS.replace(/^Sorglos-Schutz bei Transportschäden: /, "Ersatz: ")] : [], [
           "Bei Fragen antworte einfach auf diese Mail."])), D.notifyTo, 0) ? nowIso() : null;
-      if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " : "") + (o.own ? "Eigenes Produkt: bitte im Cockpit unter „Druckaufträge“ prüfen, beim Lieferanten bestellen (Bestelltext im Auftrag) und „Beim Lieferanten bestellt“ klicken. Einkauf ca. " : "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf ") + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
+      if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " + (o.brief ? "Vorgaben des Kunden: „" + o.brief + "“ " : "") : "") + (o.own ? "Eigenes Produkt: bitte im Cockpit unter „Druckaufträge“ prüfen, beim Lieferanten bestellen (Bestelltext im Auftrag) und „Beim Lieferanten bestellt“ klicken. Einkauf ca. " : "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf ") + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
       await store.putOrder(o);
     }
     const s = await settings();
@@ -8164,6 +8167,7 @@ module.exports = function (D) {
           if (o.extern && o.extern.ordered) return J(res, 400, { ok: false, error: "Schon beim Lieferanten bestellt" });
           if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
           if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
+          if (o.check === "graphic" && !(o.proof && o.proof.status === "approved" && !o.proof.stale)) return J(res, 400, { ok: false, error: "Datenaufbereitung gebucht – zuerst die aufbereitete Datei hochladen („Druckdaten austauschen“) und vom Kunden freigeben lassen" });
           const PF = require("./print-printful.js"); if (!PF.on()) return J(res, 400, { ok: false, error: "Printful ist nicht verbunden (PRINTFUL_TOKEN fehlt)" });
           const pfl = Array.isArray(w.pf) && w.pf.length ? w.pf : [{ title: "Vorne", placement: "embroidery_front_large", px: [1770, 600] }], files = Array.isArray(b.files) ? b.files : [];
           if (files.length !== pfl.length) return J(res, 400, { ok: false, error: "Es werden " + pfl.length + " Dateien gebraucht (eine je Stickposition)" });
@@ -8363,7 +8367,7 @@ module.exports = function (D) {
             grp.forEach((x, i) => { const v = i === grp.length - 1 ? rest : r2(+b.purchaseTotal * (sum === grp.length ? 1 : old[i]) / sum); rest = r2(rest - v);
               x.price.purchase = Object.assign({}, x.price.purchase, { total: v, actual: true }); x.price.margin = r2((x.price.margin || 0) + old[i] - v); hist(x, "Einkauf laut Print.com übernommen: " + eur(v) + (grp.length > 1 ? " (Anteil am Auftrag " + eur(+b.purchaseTotal) + ")" : "")); }); }
           if (b.graphicFee === true && !grp.some(x => x.price.checkFee && x.price.checkFee.kind === "graphic")) {
-            const x = grp.find(y => !y.noFile) || grp[0], rate = x.price.rate || 0, gross = GRAPHIC_CHECK_GROSS, net = r2(gross / (1 + rate / 100)), vat = r2(gross - net);
+            const x = grp.find(y => !y.noFile) || grp[0], rate = x.price.rate || 0, gross = graphicFee(x), net = r2(gross / (1 + rate / 100)), vat = r2(gross - net);
             x.price.checkFee = { gross, net, vat, kind: "graphic" }; x.price.gross = r2(x.price.gross + gross); x.price.net = r2(x.price.net + net); x.price.vat = r2(x.price.vat + vat); x.price.margin = r2((x.price.margin || 0) + net);
             hist(x, "Grafikaufbereitung " + eur(gross) + " nachverrechnet");
           }
