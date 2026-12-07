@@ -425,11 +425,11 @@
   //    Halsansatz (Ärmel: oben an der Armkugel), Maßstab über die Brustbreite (Größe L). Nur Ansicht zur Visualisierung – exportiert wird
   //    ausschließlich die Druckfläche (transparent). Brust links = Träger links = vom Betrachter rechts; die Seitenansicht zeigt den linken Ärmel.
   /* "other" = Textil ohne passendes Foto (Schürze, Cap, Weste, Decke …): neutrale Ansicht nur mit der Druckfläche – kein T-Shirt vortäuschen (Komplett-Check 23.11.2026) */
-  function texKind() { var k = (D.tex && D.tex.kind) || "tee"; if (k === "other") return "other"; return /zip|jacke/.test(k) ? "zip" : /hood/.test(k) ? "hoodie" : /sweat|pullover/.test(k) ? "sweat" : /polo/.test(k) ? "polo" : "tee"; }
+  function texKind() { var k = (D.tex && D.tex.kind) || "tee"; if (k === "other" || k === "cap") return k; return /zip|jacke/.test(k) ? "zip" : /hood/.test(k) ? "hoodie" : /sweat|pullover/.test(k) ? "sweat" : /polo/.test(k) ? "polo" : "tee"; }
   var isHeavy = function (k) { return k === "hoodie" || k === "zip" || k === "sweat"; };
   function texPlace(i) {   // Lage der Druckfläche in mm (ax/ay = linke obere Ecke) und Ansicht
     var pg = D.tex.pages[i] || D.tex.pages[0], s = pg.slug, w = pg.area[0], h = pg.area[1], k = texKind(), heavy = isHeavy(k);
-    if (k === "other") return { view: "front", ax: -w / 2, ay: 0 };   // ohne Foto: Druckfläche mittig
+    if (k === "other" || k === "cap") return { view: k === "cap" ? s : "front", ax: -w / 2, ay: 0 };   // ohne Kleidungsfoto (Caps: eigenes Produktfoto je Position)
     // Lage nach üblichen Druckmaßen ab Halsansatz (Größe L): Brustlogo Mitte ca. 19–21 cm tief und 10 cm neben der Mitte, Frontdruck ca. 7 cm unter
     // dem Ausschnitt, Rückendruck ca. 7 cm unter dem Kragen (Hoodie/Zip unter der Kapuze), Ärmel Mitte ca. 10 cm (kurz) bzw. 17 cm (lang) unter der Schulter
     if (/sleeve/.test(s)) { var right = /right/.test(s); return { view: right ? "sleeveR" : "sleeveL", ax: -w / 2, ay: (heavy ? 170 : 100) - h / 2, side: right ? "rechts" : "links" }; }
@@ -481,7 +481,14 @@
     }
     GTINT[tk] = cv; return { m: m, img: cv };
   }
+  /* Caps (Simon 07.12.2026): echtes Produktfoto der Ansicht (vorne/hinten/Seite) in der gewählten Farbe; Lage der Stickfläche im Foto aus photo.cx/cy/w
+     (w = Anteil der Fotobreite für die Flächenbreite) → Foto in mm, Stickfläche liegt bei (0,0) */
+  var CIMG = {};
+  function capPhoto() { var pg = D.tex.pages[D.cur] || D.tex.pages[0], ph = D.tex.photoOf ? D.tex.photoOf(pg.slug) : null; if (!ph) return null;
+    var im = CIMG[ph.src]; if (!im) { im = CIMG[ph.src] = new Image(); im.onload = function () { if (D && D.c) D.c.requestRenderAll(); }; im.src = ph.src; }
+    var Pw = D.mm.w / ph.w; return { im: im, Pw: Pw, x: -(ph.cx * Pw - D.mm.w / 2), y: -(ph.cy * Pw - D.mm.h / 2) }; }
   function garmentBox() {   // Ausschnitt in Arbeitsflächen-Einheiten (für Einpassen und Vorschau): Foto ohne Randbereich
+    if (texKind() === "cap") { var cp = capPhoto(); if (cp) { var m0 = cp.Pw * 0.08; return { x: (cp.x + m0) * U, y: (cp.y + m0) * U, w: (cp.Pw - 2 * m0) * U, h: (cp.Pw - 2 * m0 + 26) * U }; } var pd2 = Math.max(D.mm.w, D.mm.h) * 0.2; return { x: -pd2 * U, y: -pd2 * U, w: (D.mm.w + 2 * pd2) * U, h: (D.mm.h + 2 * pd2 + 26) * U }; }
     if (texKind() === "other") { var pd = Math.max(D.mm.w, D.mm.h) * 0.2; return { x: -pd * U, y: -pd * U, w: (D.mm.w + 2 * pd) * U, h: (D.mm.h + 2 * pd + 26) * U }; }   // nur Druckfläche mit Rand (unten Platz für die Beschriftung)
     var P = texPlace(D.cur), m = GARM[garmKey(P.view)] || [632, 100, 1, 1], V = garmVis(P, m), su = V.su, cx = P.view === "sleeveR" ? 1264 - m[0] : m[0];
     var b = [(60 - cx) / su, (30 - m[1]) / su, (1204 - cx) / su, (1234 - m[1]) / su];
@@ -489,6 +496,14 @@
   }
   function garment(e) {
     if (!D || !D.tex || (D.exporting && !D.pvGarment)) return;
+    if (texKind() === "cap") { var c0 = D.c, cx0 = (e && e.ctx) || c0.contextContainer, v0 = c0.viewportTransform, cp = capPhoto(), z0 = v0[0] * U;
+      cx0.save(); cx0.transform(v0[0], v0[1], v0[2], v0[3], v0[4], v0[5]); cx0.scale(U, U); cx0.fillStyle = "#ffffff"; cx0.fillRect(-8000, -8000, 16000, 16000);
+      if (cp && cp.im.complete && cp.im.naturalWidth) { cx0.imageSmoothingEnabled = true; cx0.imageSmoothingQuality = "high"; cx0.drawImage(cp.im, cp.x, cp.y, cp.Pw, cp.Pw); }
+      if (!D.exporting) { var pg0 = D.tex.pages[D.cur] || {}, yb0 = cp ? cp.y + cp.Pw * 0.93 : D.mm.h + 20, fs0 = 13 / z0;
+        cx0.textAlign = "center"; cx0.textBaseline = "bottom"; cx0.fillStyle = "rgba(60,60,67,.75)"; cx0.font = "600 " + fs0 + "px -apple-system,Segoe UI,sans-serif";
+        cx0.fillText((pg0.title || "Stickfläche") + " · Stickfläche max. " + (Math.round(D.mm.w) / 10).toString().replace(".", ",") + " × " + (Math.round(D.mm.h) / 10).toString().replace(".", ",") + " cm", D.mm.w / 2, yb0);
+        cx0.fillStyle = "rgba(60,60,67,.6)"; cx0.font = (11.5 / z0) + "px -apple-system,Segoe UI,sans-serif"; cx0.fillText("Gestickt in bis zu 6 Garnfarben – Schrift ab 6,35 mm, Linien ab 1,3 mm", D.mm.w / 2, yb0 + fs0 * 1.5); }
+      cx0.restore(); return; }
     var c = D.c, ctx = (e && e.ctx) || c.contextContainer, v = c.viewportTransform, P = texPlace(D.cur), z = v[0] * U, G = garmOf(P.view), V = garmVis(P, G ? G.m : [632, 100, 1, 1]);
     ctx.save(); ctx.transform(v[0], v[1], v[2], v[3], v[4], v[5]); ctx.translate(-V.ox * U, -V.oy * U); ctx.scale(U, U);
     ctx.fillStyle = G ? G.m[5] : "#eef0f3"; ctx.fillRect(-8000, -8000, 16000, 16000);   // Studio-Hintergrund des Fotos über die ganze Fläche
@@ -620,7 +635,7 @@
   var X = function (mm) { return (mm + D.b) * U; };
   function addBg(fill) { var r = new fabric.Rect({ left: 0, top: 0, width: D.W, height: D.H, fill: fill, strokeWidth: 0, selectable: false, evented: false, hoverCursor: "default", __bg: true, name: "Hintergrund" }); r.__bg = true; D.c.add(r); D.c.moveTo(r, 0); return r; }
   // Standard-Textfarbe: hell auf dunklem Hintergrund bzw. dunklem Kleidungsstück (Textil-Designer)
-  function inkFor() { if (D.tex) { var h = hexOf(D.tex.color || "#ffffff"); return (0.299 * parseInt(h.slice(1, 3), 16) + 0.587 * parseInt(h.slice(3, 5), 16) + 0.114 * parseInt(h.slice(5, 7), 16)) / 255 < 0.5 ? "#ffffff" : "#1d1d1f"; } return hexOf(bgRect().fill) === "#0a0a0f" ? "#ffffff" : "#1d1d1f"; }
+  function inkFor() { if (D.tex) { var h = hexOf(D.tex.color || "#ffffff"); return (0.299 * parseInt(h.slice(1, 3), 16) + 0.587 * parseInt(h.slice(3, 5), 16) + 0.114 * parseInt(h.slice(5, 7), 16)) / 255 < 0.5 ? "#ffffff" : (D.tex.threads ? "#000000" : "#1d1d1f"); } return hexOf(bgRect().fill) === "#0a0a0f" ? "#ffffff" : "#1d1d1f"; }
   function bgRect() { return D.c.getObjects().filter(function (o) { return o.__bg; })[0] || addBg("#ffffff"); }
   function ptToU(pt) { return pt * PT * U; }
   function textObj(o) {
@@ -801,6 +816,8 @@
   }
   function colorRow(key, cur, label) {
     var b = brand(), h = hexOf(cur);
+    if (D.tex && D.tex.threads) return '<div class="pd-sec"><h4>' + esc(label) + ' · Garnfarbe</h4><div class="pd-col">' + D.tex.threads.map(function (t) { var c = t[0].toLowerCase(); return '<button type="button" class="pd-sw" style="background:' + c + '" data-sw="' + key + "|" + c + '" title="' + esc(t[1] + " (" + t[2] + ")") + '" aria-label="Garnfarbe ' + esc(t[1]) + '" aria-pressed="' + (c === h) + '"></button>'; }).join("") +
+      '</div><p class="pd-muted" style="margin:6px 0 0">Gestickt wird mit 15 Stickgarnen – höchstens 6 Farben je Position.</p></div>';
     var sw = function (list, nm) { return list.map(function (c) { return '<button type="button" class="pd-sw" style="background:' + c + '" data-sw="' + key + "|" + c + '" aria-label="' + nm + " " + c + '" aria-pressed="' + (c === h) + '"></button>'; }).join(""); }, rc = recent();
     return '<div class="pd-sec"><h4>' + esc(label) + '</h4><div class="pd-col"><input type="color" data-color="' + key + '" value="' + h + '" aria-label="' + esc(label) + '"><input class="pd-in" style="width:96px" data-hex="' + key + '" value="' + h + '" maxlength="7" aria-label="Hex-Farbcode">' +
       (window.EyeDropper ? '<button type="button" class="pd-ib" data-a="eye:' + key + '" title="Farbe vom Bildschirm aufnehmen (Pipette)" aria-label="Pipette">' + svgI("pip") + "</button>" : "") + sw(SW, "Farbe") +
@@ -1019,6 +1036,15 @@
       if (D.tex) { if (/Beschnitt|Blitzer|Sicherheitsabstand|Falz|weiß gedruckt/.test(text)) return; text = text.replace(/Schnittkante/g, "Druckfläche").replace(/Endformat/g, "Druckfläche"); fix = fix === "safe" ? "safe" : ""; }   // Textil: kein Beschnitt
       out.push({ level: level, text: pg + text, idx: o ? all.indexOf(o) : -1, fix: fix || "" }); };
     if (D.tex && !objs.filter(function (o) { return o.role !== "ph"; }).length) add("error", "Diese Druckposition ist noch leer – gestalte sie oder wähle die Position im Shop ab.");
+    if (D.tex && D.tex.threads) {   // Caps: Printful-Stickregeln (Garnfarben, Schrifthöhe, Linienstärke)
+      var cols = {}, R = D.tex.rules || {}, mt = R.minText || 6.35, ml = R.minLine || 1.27;
+      objs.forEach(function (o) { if (o.role === "ph" || o.type === "image") return; [o.fill, o.stroke].forEach(function (f) { if (typeof f === "string" && f && f !== "transparent" && !/rgba\([^)]*,\s*0\)/.test(f) && f !== "none") cols[hexOf(f)] = 1; });
+        if (/text/.test(o.type || "")) { var hh = (o.fontSize || 0) * (o.scaleY || 1) * 0.7 / U; if (hh && hh < mt) add("warn", "Schrift „" + String(o.text || "").slice(0, 20) + "“ ist nur ca. " + hh.toFixed(1).replace(".", ",") + " mm hoch – für den Stick mindestens " + String(mt).replace(".", ",") + " mm, sonst wird sie vereinfacht oder weggelassen.", o); }
+        var sw = (o.strokeWidth || 0) * Math.max(o.scaleX || 1, o.scaleY || 1) / U; if (o.stroke && sw > 0 && sw < ml) add("warn", "Linie/Kontur nur " + sw.toFixed(1).replace(".", ",") + " mm – für den Stick mindestens " + String(ml).replace(".", ",") + " mm.", o); });
+      var nc = Object.keys(cols).length; if (nc > (R.maxColors || 6)) add("warn", nc + " Garnfarben verwendet – beim Stick sind höchstens " + (R.maxColors || 6) + " je Position möglich.");
+      if (objs.some(function (o) { return o.type === "image"; })) add("info", "Bilder/Logos werden beim Digitalisieren auf die Garnfarben reduziert – Farbverläufe und feine Details werden vereinfacht.");
+      if (D.tex.puff && pageIdx === 0) add("warn", "3D-Stick: nur kräftige Formen und dicke Schrift (Linien 5–12,7 mm breit) – feine Details sind nicht möglich.");
+    }
     var SIDE = { left: "links", top: "oben", right: "rechts", bottom: "unten" };
     if (!objs.length && (bgRect().fill === "#ffffff")) add("warn", "Die Seite ist leer – sie wird weiß gedruckt.");
     var folds = foldXs();

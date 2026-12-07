@@ -2916,7 +2916,7 @@ module.exports = function (D) {
     return newFile("logos", "gestaltung.pdf", pdf, target, checks, { pageMap, design: true });
   }
   async function handleDesign(input) {
-    { const p0 = await findProduct(input.product); if (p0 && p0.kind === "textile") return designTextile(input, p0); }
+    { const p0 = await findProduct(input.product); if (p0 && (p0.kind === "textile" || p0.cap)) return designTextile(input, p0); }   // Caps: gleicher Weg – Seite je Stickposition
     const { prod, target } = await targetOf(input);
     if (!prod.designer) throw bad("Für dieses Produkt bitte eine Datei hochladen");
     const pages = Array.isArray(input.pages) ? input.pages : [];

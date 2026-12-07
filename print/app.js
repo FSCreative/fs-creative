@@ -2612,6 +2612,7 @@
         (l ? '<div class="ps-file" style="margin-top:8px"><div><b>' + esc(l.name) + '</b><div class="pd-muted">' + (l.blocked ? '<span style="color:var(--ps-bad)">bitte anderes Logo</span>' : "Logo geprüft") + '</div></div><button type="button" class="ps-btn small" data-act="clearlogo:' + esc(x.slug) + '">Anderes Logo</button></div>' + checksHtml(l.checks.filter(function (c) { return c.level !== "ok"; }))
           : (S.prod.own && x.slug !== "area" && S.logos.area && !S.logos.area.blocked ? '<button type="button" class="ps-btn small" data-act="samelogo:' + esc(x.slug) + '" style="margin:8px 0">Gleiches Logo wie ' + (x.slug === "area2" ? "Vorderseite" : "vorne") + "</button>" : "") + '<label class="ps-drop small" data-logo="' + esc(x.slug) + '"><input type="file" data-logo="' + esc(x.slug) + '" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"><b>Logo auswählen oder hierher ziehen</b><small>PNG mit transparentem Hintergrund (mind. 1000 px) oder Vektor-PDF · max. 500 MB' + (S.prod.cap ? "<br>Für den Stick: bis 6 Garnfarben, keine Verläufe, Schrift ab 6,35 mm, Linien ab 1,3 mm" : "") + '</small><div class="ps-prog" hidden><i></i></div></label>') +
         '<div class="ps-uperr" data-err="' + esc(x.slug) + '"></div></div>'; }).join("");
+    if (S.prod.cap) slots = capDesignBox(pos) + (S.mode === "design" && S.file ? "" : slots);   // Caps: Designer oder Logo-Upload
     var merged = S.file ? '<div class="ps-file"><div><b>Logo-PDF für den Druck</b><div class="pd-muted">' + (S.file.pages || pos.length) + " Seite(n) – eine je Position · " + (S.file.blocked ? '<span style="color:var(--ps-bad)">bitte korrigieren</span>' : "bereit") + '</div></div><a class="ps-btn small" target="_blank" rel="noopener" href="/print/api/file/' + esc(S.file.fileId) + "?t=" + esc(S.file.token) + '&pdf=1">PDF ansehen</a></div>' + checksHtml(S.file.checks.filter(function (c) { return c.level === "error"; })) : "";
     var tx = kind() === "textile", tdz = tx ? texDesignHtml(pos) : "";
     if (tx && S.file && S.mode !== "design") { if (S.previews && S.previews.length) merged += '<div class="ps-thumbs">' + S.previews.map(function (src, i) { return '<figure><img src="' + esc(src) + '" alt=""><figcaption>' + esc((pos[i] || {}).title || "") + "</figcaption></figure>"; }).join("") + '</div><p class="pd-muted ps-texpv">Nur Vorschau zur Visualisierung – Schnitt, Farbe und Lage des Drucks können am gelieferten Kleidungsstück abweichen. Gedruckt wird dein Logo in der gezeigten Größe.</p>'; else setTimeout(texPvMake, 0); }
@@ -2721,6 +2722,30 @@
       cartStudio(x); var wait = 0, go = function () { if (!S.prod || S.prod.key !== x.product || !S.textile) { if (wait++ < 60) return setTimeout(go, 100); return; }
         S.textile = JSON.parse(JSON.stringify(x.textile)); S.logos = {}; render(); var im = {}; t.pos.forEach(function (q, i) { if (imgs[i]) im[q.slug] = imgs[i]; }); openTexDesigner(im); };
       setTimeout(go, 150); }); }).catch(function () { toast("Shirt-Designer konnte nicht geöffnet werden", true); });
+  }
+  /* Cap-Designer (Simon 07.12.2026): gleicher Designer wie für Shirts – Text, Logo, Formen, QR – auf dem echten Cap-Foto je Position, nur Printful-Garnfarben, Stickregeln im Check */
+  function capDesignBox(pos) {
+    var pv = S.mode === "design" && S.file && S.previews && S.previews.length ? '<div class="ps-thumbs">' + S.previews.map(function (src, i) { return '<figure><img src="' + esc(src) + '" alt=""><figcaption>' + esc((pos[i] || {}).title || "") + "</figcaption></figure>"; }).join("") + '</div><p class="pd-muted ps-texpv">Stickvorschau zur Visualisierung – vor der Produktion wird dein Design fürs Sticken digitalisiert, feine Details werden vereinfacht.</p>' : "";
+    return '<div class="ps-texd"><button type="button" class="ps-btn primary" data-act="capdesign">🧢 ' + (S.capDesign ? "Cap-Design bearbeiten" : "Im Cap-Designer gestalten") + '</button><span class="pd-muted">Kein fertiges Logo? Text, Logo, Formen und Symbole direkt auf der Cap in Garnfarben gestalten – gratis' + (pos.length > 1 ? ", für alle gewählten Positionen" : "") + ".</span></div>" + pv +
+      (S.mode === "design" && S.file ? '<p class="ps-help"><button type="button" class="ps-link" data-act="capupload">Stattdessen ein fertiges Logo hochladen</button></p>' : '<p class="pd-muted" style="margin:10px 0 4px">… oder dein fertiges Logo hochladen:</p>');
+  }
+  function openCapDesigner() {
+    var pos = logoPositions(), p = S.prod; if (!pos.length) return; toast("Cap-Designer wird geladen …");
+    var cc = S.sel.color || (p.defaults && p.defaults.color), cpr = (p.props || []).filter(function (x) { return x.slug === "color"; })[0], co = cpr && cpr.options.filter(function (o) { return o.slug === cc; })[0];
+    var all = [{ slug: "area", title: "Vorne", area: pos[0].area }].concat(Object.keys(p.capPos || {}).map(function (k) { var x = p.capPos[k]; return { slug: k, title: x.title, area: [x.aw, x.ah] }; }));
+    var photoOf = function (slug) { var c2 = S.sel.color || cc, ims = galImgs(p), views = (p.capViews || {})[c2] || [], ps = (p.capPos || {})[slug];
+      if (!ps) return { src: ims[0], cx: p.mock.cx, cy: p.mock.cy, w: p.mock.w }; if (views.indexOf(ps.view) < 0) return null; return { src: ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(c2 + "-" + ps.view)), cx: ps.cx, cy: ps.cy, w: ps.w }; };
+    loadDesigner().then(function (D) {
+      var tt = document.getElementById("psToast"); if (tt && /wird geladen/.test(tt.textContent)) tt.className = "ps-toast";
+      var dz = S.capDesign && S.capDesign.pages && S.capDesign.pages.length === pos.length && S.capDesign.key === pos.map(function (x) { return x.slug; }).join(",") ? S.capDesign : null;
+      return D.open({ product: p, sel: S.sel, labels: [], copies: S.copies, urgency: S.urgency, size: { w: pos[0].area[0], h: pos[0].area[1] }, bleed: 0, safe: 0, sides: pos.length, fonts: S.cat.fonts, design: dz,
+        textile: { pages: pos.map(function (x) { return { slug: x.slug, title: x.title, area: x.area }; }), all: all, color: (co && co.color) || "#222222", colorName: co ? co.name : "", methodName: S.sel.stick === "3d" ? "3D-Stick" : "Stick", kind: "cap",
+          photoOf: photoOf, threads: p.threads || [], rules: p.stickRules || {}, puff: S.sel.stick === "3d" },
+        texPrice: "",
+        onTexPositions: function (slugs) { (p.props || []).forEach(function (pr) { var m = { hinten: "cap_back", links: "cap_left", rechts: "cap_right" }[pr.slug]; if (m) S.sel[pr.slug] = slugs.indexOf(m) > -1 ? "ja" : "nein"; }); S.logos = {}; S.file = null; S.capDesign = null; loadPrice(); },
+        onDone: function (file, previews, design) { S.file = file; S.logos = {}; S.previews = previews; design.key = (design.slugs || pos.map(function (x) { return x.slug; })).join(","); S.capDesign = design; S.mode = "design"; render(); toast(file.blocked ? "Bitte die markierten Punkte prüfen." : "Stickdatei aus deinem Design erstellt ✓"); },
+        onClose: function (design) { if (design) { design.key = (design.slugs || pos.map(function (x) { return x.slug; })).join(","); S.capDesign = design; } render(); } });
+    }).catch(function (e) { toast(e.message || "Designer konnte nicht geladen werden", true); });
   }
   function openTexDesigner(images) {
     var pos = logoPositions(); if (!pos.length) { toast("Bitte zuerst eine Druckposition wählen", true); return; }
@@ -3734,6 +3759,8 @@
     if (k === "clearlogo") { delete S.logos[v]; S.file = null; render(); return; }
     if (k === "samelogo") { if (S.logos.area) { S.logos[v] = S.logos.area; S.file = null; render(); mergeLogos(); toast(v === "area2" ? "Gleiches Logo für die Rückseite ✓" : "Gleiches Logo übernommen ✓"); } return; }   // eigene Feuerzeuge: Rückseite = Logo der Vorderseite
     if (k === "texdesign") return openTexDesigner();
+    if (k === "capdesign") return openCapDesigner();
+    if (k === "capupload") { S.mode = ""; S.file = null; S.previews = null; render(); return; }
     if (k === "texscreen" || k === "textransfer") { var mm = S.prod.methods.filter(function (x) { return x.key === (k === "texscreen" ? "screen1" : "transfer"); })[0]; if (!mm) return; delete S.textile.pm; S.textile.method = mm.key; S.textile.positions = S.textile.positions.filter(function (x) { return mm.positions.indexOf(x) > -1; }); if (!S.textile.positions.length) S.textile.positions = [mm.positions[0]]; render(); loadPrice(); toast("Druckart: " + mm.label.replace(/ \(.*$/, "") + " – Preis wird neu berechnet"); return; }
     if (k === "mode") { if (v === "design") return openDesigner(); S.mode = v; if (v) stepPush(3, v); render(); var hb = document.getElementById("psHibox"); if (hb && hb.scrollIntoView) hb.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
     if (k === "clearfile") { S.file = null; S.fileFront = null; S.backEdit = false; S.previews = null; S.mode = ""; render(); return; }
