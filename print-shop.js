@@ -5013,6 +5013,10 @@ module.exports = function (D) {
       ld.additionalProperty = [["Maße (B × H × T)", OM.dims.join(" × ") + " mm"], ["Druckfläche", OM.area.join(" × ") + " mm je Seite"], ["Mindestmenge", OM.qty[0] + " Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]].map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
       const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 3), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
       (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
+    else {   // Markenartikel (Textil, Süßwaren, Stempel …) mit echter Marke, technische Daten als Eigenschaften – wie im Google-/Bing-Feed (07.12.2026)
+      const mb = BRANDS.find(r => r[0].test((x.title || "") + " " + key)); if (mb) ld.brand = { "@type": "Brand", name: mb[1] };
+      const ap = (x.specs || (full && full.specs) || []).filter(sp => sp && sp[0] && sp[1] && !SUPPLIER_RX.test(String(sp[1])) && !/^(VPE|Druck)$/i.test(sp[0])).slice(0, 8).map(sp => ({ "@type": "PropertyValue", name: scrubText(sp[0]), value: scrubText(String(sp[1])) }));
+      if (ap.length && !ld.additionalProperty) ld.additionalProperty = ap; }
     if (typeof ld.image === "string") ld.image = absImg(ld.image);
     if (desc && it) ld.description = cutWords(desc, 300) + (it.label && desc.indexOf("Standard-Ausführung:") < 0 ? " Standard-Ausführung: " + scrubText(it.label) + "." : "");   // KI und Suchmaschinen: Text + Ausführung statt nur Optionsliste
     if (typeof ld.image === "string" && /[?&]w=\d+/.test(ld.image)) ld.image = [ld.image.replace(/([?&])w=\d+/, "$1w=1200"), ld.image];   // Google/KI: großes Bild bevorzugt
@@ -5667,7 +5671,14 @@ module.exports = function (D) {
   // mit aktuellem Preis und Bild (über unseren Bild-Proxy). Texte immer durch scrubText; Einträge mit Lieferanten-Namen (auch in Bild-Dateinamen) fallen weg.
   // Zwischengespeichert: neu nur bei neuem Preis-/Katalog-/Einstellungsstand, höchstens stündlich (viele Abrufe möglich).
   const SUPPLIER_RX = /(?<![a-z])print[\s._-]{0,2}com(?![a-z])|drukwerkdeal|printdeal/i;
-  const GPC_RULES = [[/feuerzeug|lighter/i, 503774], [/visitenkarte|business.?card/i, 957], [/einladung|invitation/i, 1371], [/postkarte|postcard/i, 3871], [/kuvert|briefumschl|envelope/i, 958], [/briefpapier|letterhead/i, 3457],
+  const BRANDS = [[/stanley.?stella/i, "Stanley/Stella"], [/fruit of the loom|\bfotl\b/i, "Fruit of the Loom"], [/russell/i, "Russell"], [/\bb&c\b|b-and-c/i, "B&C"], [/gildan/i, "Gildan"],
+    [/tic.?tac/i, "Tic Tac"], [/mentos/i, "Mentos"], [/oreo/i, "Oreo"], [/m.?(&|and).?m/i, "M&M's"], [/\bprince\b/i, "Prince"], [/dextro/i, "Dextro Energy"], [/trodat/i, "Trodat"], [/colop/i, "Colop"], [/tyvek/i, "Tyvek"]];
+  // Werbeartikel (Simon 07.12.2026: „mach das auch für die anderen Werbeartikel“) – vor den allgemeinen Regeln, sonst landet z. B. „playing-cards“ bei Grußkarten, der Adventskalender bei Kalendern
+  const GPC_RULES = [[/feuerzeug|lighter/i, 503774], [/advent/i, 5359], [/spielkarten|playing.?cards/i, 1247], [/luftballon|balloon/i, 2587], [/beer.?mats|bierdeckel|untersetzer|coaster/i, 2363],
+    [/puzzle/i, 2618], [/sonnenbrille|sunglasses/i, 178], [/\bbuttons?\b|anstecker|ansteckbutton/i, 4179], [/stempel|\bstamps?(_|\b)|trodat|colop/i, 4341],
+    [/strandt|beach.?towel/i, 4126], [/handt|towel|waschlappen|washcloth/i, 576], [/mütze|beanie|\bhats?\b/i, 173], [/aufnäher|\bpatch/i, 6955],
+    [/fruchtgummi|gummy|gummib|mentos|tic.?tac|oreo|keks|cookie|schoko|chocolate|m.?and.?m|lebkuchen|gingerbread|zimtstern|cinnamon|dextro|prince|brezel|pretzel|süß|bonbon|candy/i, 4748],
+    [/schlüsselanhänger|key.?(ring|chain)/i, 175], [/regenschirm|umbrella/i, 4358], [/thermo|isolierfl|vacuum/i, 3800], [/armband|wristband/i, 191], [/tumbler/i, 2169], [/visitenkarte|business.?card/i, 957], [/einladung|invitation/i, 1371], [/postkarte|postcard/i, 3871], [/kuvert|briefumschl|envelope/i, 958], [/briefpapier|letterhead/i, 3457],
     [/haftnotiz|sticky/i, 2689], [/kalender|calendar|diar(y|ies)|planer/i, 927], [/notizbl|notizbuch|notepad|notebook|schreibbl|blocknote/i, 961], [/präsentationsmappe|presentation.?folder/i, 5863],
     [/grußkarte|klappkarte|weihnachtskarte|greeting|\bkarten?\b|\bcards?\b/i, 95], [/plakat|poster/i, 500044], [/flyer|folder|faltbl|leaflet|broschüre|brochure|prospekt|magazin|katalog/i, 5884],
     [/roll.?up|roller.?banner|display|messe|theke|aufsteller|kundenstopper/i, 5865], [/fahne|flagge|\bflags?\b/i, 701], [/banner|bauzaun|schild|\bsigns?\b|plane|mesh|hohlkammer|forex|dibond/i, 976],
@@ -5711,7 +5722,8 @@ module.exports = function (D) {
       const seg = String(it.label || "").split(" · ").map(v => v.trim()).filter(Boolean);
       const fmt = kind === "textile" || kind === "promo" ? "" : fmtNice(a.fmt || seg.find(v => /^((DIN\s)?[A-C]\d{1,2}|DL)\b|\d+(,\d+)?\s*[x×]\s*\d+/i.test(v)) || "");
       const verb = kind === "textile" || kind === "promo" ? (/\bmit Logo\b/i.test(title) ? "bedrucken" : "mit Logo bedrucken") : "drucken";
-      const t = clip(title + (fmt && title.indexOf(fmt) < 0 ? " " + fmt : "") + " " + verb + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
+      const psz = !fmt && kind === "promo" && x.sizeLabel && !/\d\s*[x×]\s*\d/.test(title) ? String(x.sizeLabel).replace(/\s+x\s+/g, " × ").replace(/^Ø\s*/, "Ø ").trim() : "";   // Größe bei Werbeartikeln („Kugelschreiber Ø 10 × 133 mm“)
+      const t = clip(title + (fmt && title.indexOf(fmt) < 0 ? " " + fmt : psz && psz.length < 30 ? " " + psz : "") + " " + verb + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
       // Beschreibung: Produkttext (Aufzählungen als Sätze, keine offene Überschrift am Ende), Standard-Ausführung, Ablauf – ohne Preis-/Versandwerbung (Google-Richtlinie)
       const lines = scrubText(noHtml(x.about || x.desc || it.desc || "")).split(/\n+/).map(l => l.replace(/^[-*•–\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
       const about = lines.map(l => /[.!?:]$/.test(l) ? l : l + ".").join(" ").replace(/(^|[.!?]\s+)[^.!?]*:$/, "$1").trim(), logo = kind === "textile" || kind === "promo";
@@ -5726,14 +5738,17 @@ module.exports = function (D) {
       const hl = (kind === "textile" ? [mT ? "Logo per Transferdruck schon ab " + (mT.min || 1) + " Stück" + (mS ? ", ab " + mS.min + " Stück auch Siebdruck" : "") : mS ? "Siebdruck ab " + mS.min + " Stück" : "Mit eigenem Logo bedruckt", "Größen in einer Bestellung frei kombinierbar"] : kind === "promo" ? ["Mit eigenem Logo bedruckt, schon ab kleinen Stückzahlen"] : [])
         .concat(["Versand innerhalb Österreichs inklusive", "Automatischer Datencheck vor dem Druck"]);
       // eigene Werbefeuerzeuge (Simon 04.12.2026): echte Marke (BIC/Cricket), sachliche Highlights, Bearbeitungszeit laut Lieferzeit (Konto-Versand 6–11 WT passt hier nicht)
-      const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, brand = OM ? (OM.brand === "bic" ? "BIC" : "Cricket") : "FS Creative";
+      // echte Marke, wenn das Produkt ein Markenartikel ist (Textil, Süßwaren, Stempel …) – sonst wir als Hersteller der bedruckten Ware
+      const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, mb = BRANDS.find(r => r[0].test(title + " " + it.key)), brand = OM ? (OM.brand === "bic" ? "BIC" : "Cricket") : mb ? mb[1] : "FS Creative";
       if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
       const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
-      const lbl = kind === "textile" ? "textil" : kind === "promo" ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
+      const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
+      // Produktdetails (Google/Bing „product_detail“, auch für KI-Shopping): Maße, Material, Druckfläche … aus den Produktdaten, ohne Lieferanten-Namen
+      const det = (x.specs || []).filter(sp => sp && sp[0] && sp[1] && !SUPPLIER_RX.test(sp[1]) && !/^(VPE|Druck)$/i.test(sp[0])).slice(0, 8).map(sp => "<g:product_detail>" + tag("section_name", "Technische Daten") + tag("attribute_name", clip(scrubText(sp[0]), 140)) + tag("attribute_value", clip(scrubText(String(sp[1])), 1000)) + "</g:product_detail>").join("");
       const itemXml = (id, title, dsc, link, gross, cnt, ex) => "<item>" + tag("id", id) + ((ex && ex.grp) || grp) + tag("title", title) + tag("description", dsc) + tag("link", link) +
         tag("image_link", ((ex && ex.imgs) || imgs)[0]) + ((ex && ex.imgs) || imgs).slice(1, 6).map(u => tag("additional_image_link", u)).join("") + tag("availability", "in_stock") + tag("condition", "new") + tag("price", gross.toFixed(2) + " EUR") +
         (cnt > 1 ? tag("unit_pricing_measure", cnt + " ct") + tag("unit_pricing_base_measure", "1 ct") : "") + hl.map(h => tag("product_highlight", h)).join("") + tag("custom_label_0", lbl) +
-        tag("brand", brand) + tag("identifier_exists", "no") + tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel + ((ex && ex.color) ? tag("color", ex.color) : "") + handling +
+        tag("brand", brand) + tag("identifier_exists", "no") + det + tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel + ((ex && ex.color) ? tag("color", ex.color) : "") + handling +
         "<g:shipping><g:country>AT</g:country><g:service>Standard</g:service><g:price>0.00 EUR</g:price></g:shipping></item>\n";
       if (OM) {   // je Gehäusefarbe ein Eintrag (Farbfilter und passendes Foto bei Google), Link wählt Farbe und Menge vor (?farbe=…&menge=…); Preis ist für alle Farben gleich
         const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key));
