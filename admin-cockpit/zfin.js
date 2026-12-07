@@ -120,31 +120,40 @@ function vouLoad(){ var y=String(F.D.year); if(C.vou[y]||C.busy["v"+y]) return; 
 var MNL=["Jänner","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"], MNS=["Jän","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
 var CH=null;
 function niceMax(v){ if(v<=0) return 1000; var p=Math.pow(10,Math.floor(Math.log10(v))), n=v/p; return (n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*p; }
-function chTip(i){ if(!CH) return ""; var r=CH.rev[i], e=CH.exp[i], a=CH.afa[i], g=r-e-a, f=CH.y+"-"+String(i+1).padStart(2,"0")>F.D.today.slice(0,7);
-  return '<b>'+MNL[i]+' '+CH.y+'</b>'+(f?' <span class="muted">(kommt noch)</span>':'')+'<span><i style="background:var(--ok)"></i>Ertrag '+eur(r)+'</span><span><i style="background:var(--bad)"></i>Aufwand '+eur(e)+'</span><span><i style="background:var(--warn)"></i>Abschreibung '+eur(a)+'</span><span><i style="background:var(--glow)"></i>Ergebnis <b class="'+(g<0?"bad-t":"ok-t")+'">'+eur(g)+'</b></span>'; }
-function finChart(rev,exp,afa,y){
-  CH={rev:rev,exp:exp,afa:afa,y:y};
+function chTip(i){ if(!CH) return ""; var r=CH.rev[i], e=CH.exp[i], a=CH.afa[i], g=r-e-a, f=CH.y+"-"+String(i+1).padStart(2,"0")>F.D.today.slice(0,7), md=CH.mode||"all", bs=CH.gross?" brutto":" netto";
+  var sr='<span><i style="background:var(--ok)"></i>'+(md==="rev"?"Umsatz":"Ertrag")+bs+' '+eur(r)+'</span>', se='<span><i style="background:var(--bad)"></i>'+(md==="exp"?"Ausgaben":"Aufwand")+bs+' '+eur(e)+'</span>', sa='<span><i style="background:var(--warn)"></i>Abschreibung '+eur(a)+'</span>', sg='<span><i style="background:var(--glow)"></i>'+(md==="res"?"Gewinn":"Ergebnis")+bs+' <b class="'+(g<0?"bad-t":"ok-t")+'">'+eur(g)+'</b></span>';
+  return '<b>'+MNL[i]+' '+CH.y+'</b>'+(f?' <span class="muted">(kommt noch)</span>':'')+(md==="rev"?sr:md==="exp"?se+sa:md==="res"?sr+se+sa+sg:sr+se+sa+sg); }
+/* mode (Simon 07.12.2026: Umschalter): "all" = Ertrag + Aufwand + Ergebnis-Linie, "rev" = nur Umsatz, "exp" = nur Ausgaben (+ Abschreibung), "res" = nur Gewinn je Monat (grün/rot) */
+function finChart(rev,exp,afa,y,mode,gross){
+  mode=mode||"all"; CH={rev:rev,exp:exp,afa:afa,y:y,mode:mode,gross:!!gross};
   var W=720,H=230,L=52,T=10,B=26,ih=H-T-B,iw=W-L-8,bw=iw/12;
-  var res=rev.map(function(r,i){ return r-exp[i]-afa[i]; }), top=niceMax(Math.max.apply(null,rev.concat(exp.map(function(e,i){ return e+afa[i]; }))));
-  var bot=0, span=top-bot, yv=function(v){ return T+(top-v)/span*ih; };
+  var res=rev.map(function(r,i){ return r-exp[i]-afa[i]; }), mx=mode==="rev"?Math.max.apply(null,rev):mode==="exp"?Math.max.apply(null,exp.map(function(e,i){ return e+afa[i]; })):mode==="res"?Math.max.apply(null,res.concat([0])):Math.max.apply(null,rev.concat(exp.map(function(e,i){ return e+afa[i]; })));
+  var top=niceMax(mx), mn=mode==="res"?Math.min.apply(null,res.concat([0])):0, bot=mn<0?-niceMax(-mn):0;
+  if(mode==="res"&&bot<0&&top<=1000&&mx<=0) top=0;
+  var span=(top-bot)||1, yv=function(v){ return T+(top-v)/span*ih; };
   var cm=+F.D.today.slice(5,7)-1, cy=+F.D.today.slice(0,4), curI=cy===y?cm:(y<cy?11:-1);
   var g='', steps=4; for(var k=0;k<=steps;k++){ var v=bot+span*k/steps, yy=yv(v); g+='<line x1="'+L+'" x2="'+(W-8)+'" y1="'+yy+'" y2="'+yy+'" stroke="var(--sd-line)" '+(Math.abs(v)<0.5?'stroke-width="1.2" stroke="var(--sd-line2)"':'stroke-dasharray="3 4"')+'/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end" font-size="11" fill="var(--sd-mut2)">'+(Math.abs(v)>=1000?(Math.round(v/100)/10).toLocaleString("de-AT")+"k":Math.round(v))+'</text>'; }
   var rb=function(x,y0,w,h){ if(h<=0.5) return ''; var r=Math.min(4,w/2,h); return 'M'+x+','+(y0+h)+'V'+(y0+r)+'Q'+x+','+y0+' '+(x+r)+','+y0+'H'+(x+w-r)+'Q'+(x+w)+','+y0+' '+(x+w)+','+(y0+r)+'V'+(y0+h)+'Z'; };
   var b='', pts=[];
   for(var i=0;i<12;i++){
-    var x0=L+i*bw, w=Math.min(18,bw*0.32), gx=x0+bw/2-w-1.5, ex=x0+bw/2+1.5, fut=y>cy||(y===cy&&i>cm), op=fut?' opacity=".35"':'';
-    var y0=yv(0), hr=y0-yv(Math.max(0,rev[i])), he=y0-yv(exp[i]), ha=y0-yv(exp[i]+afa[i])-he;
-    b+='<g class="fch-m" data-chm="'+i+'" data-act="chm:'+i+'"><rect class="fch-hit" x="'+x0+'" y="'+T+'" width="'+bw+'" height="'+ih+'" rx="6"/>'+
-      '<path d="'+rb(gx,y0-hr,w,hr)+'" fill="var(--ok)"'+op+'/>'+(ha>0.5?'<path d="'+rb(ex,y0-he-ha,w,ha)+'" fill="var(--warn)"'+op+'/>':'')+'<rect x="'+ex+'" y="'+(y0-he)+'" width="'+w+'" height="'+he+'" fill="var(--bad)"'+op+(ha>0.5?'':' rx="3"')+'/>'+
+    var x0=L+i*bw, w=Math.min(18,bw*0.32), gx=x0+bw/2-w-1.5, ex=x0+bw/2+1.5, fut=y>cy||(y===cy&&i>cm), op=fut?' opacity=".35"':'', w1=Math.min(30,bw*0.55), cx1=x0+bw/2-w1/2;
+    var y0=yv(0), hr=y0-yv(Math.max(0,rev[i])), he=y0-yv(exp[i]), ha=y0-yv(exp[i]+afa[i])-he, bars;
+    if(mode==="rev") bars='<path d="'+rb(cx1,y0-hr,w1,hr)+'" fill="var(--ok)"'+op+'/>';
+    else if(mode==="exp") bars=(ha>0.5?'<path d="'+rb(cx1,y0-he-ha,w1,ha)+'" fill="var(--warn)"'+op+'/>':'')+'<rect x="'+cx1+'" y="'+(y0-he)+'" width="'+w1+'" height="'+he+'" fill="var(--bad)"'+op+(ha>0.5?'':' rx="3"')+'/>';
+    else if(mode==="res"){ var hv=Math.abs(yv(res[i])-y0); bars=res[i]>=0?'<path d="'+rb(cx1,y0-hv,w1,hv)+'" fill="var(--ok)"'+op+'/>':'<rect x="'+cx1+'" y="'+y0+'" width="'+w1+'" height="'+hv+'" rx="3" fill="var(--bad)"'+op+'/>'; }
+    else bars='<path d="'+rb(gx,y0-hr,w,hr)+'" fill="var(--ok)"'+op+'/>'+(ha>0.5?'<path d="'+rb(ex,y0-he-ha,w,ha)+'" fill="var(--warn)"'+op+'/>':'')+'<rect x="'+ex+'" y="'+(y0-he)+'" width="'+w+'" height="'+he+'" fill="var(--bad)"'+op+(ha>0.5?'':' rx="3"')+'/>';
+    b+='<g class="fch-m" data-chm="'+i+'" data-act="chm:'+i+'"><rect class="fch-hit" x="'+x0+'" y="'+T+'" width="'+bw+'" height="'+ih+'" rx="6"/>'+bars+
       '<text x="'+(x0+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="11" '+(i===curI?'font-weight="700" fill="var(--sd-ink)"':'fill="var(--sd-mut2)"')+'>'+MNS[i]+'</text>'+(i===curI?'<circle cx="'+(x0+bw/2)+'" cy="'+(H-2)+'" r="2.5" fill="var(--glow)"/>':'')+'</g>';
-    if(!fut) pts.push((x0+bw/2)+','+yv(res[i]));
+    if(!fut&&mode==="all") pts.push((x0+bw/2)+','+yv(res[i]));
   }
   var line=pts.length>1?'<polyline points="'+pts.join(" ")+'" fill="none" stroke="var(--glow)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>'+pts.map(function(p){ var q=p.split(","); return '<circle cx="'+q[0]+'" cy="'+q[1]+'" r="3" fill="var(--panel-solid,var(--panel))" stroke="var(--glow)" stroke-width="2" pointer-events="none"/>'; }).join(""):'';
-  return {svg:'<svg viewBox="0 0 '+W+' '+H+'" class="fsd-chart fch-svg" role="img" aria-label="Ertrag und Aufwand je Monat">'+g+b+'</svg>',tip:chTip(curI>=0?curI:11)};
+  return {svg:'<svg viewBox="0 0 '+W+' '+H+'" class="fsd-chart fch-svg" role="img" aria-label="'+({rev:"Umsatz",exp:"Ausgaben",res:"Gewinn"}[mode]||"Ertrag und Aufwand")+' je Monat">'+g+b+'</svg>',tip:chTip(curI>=0?curI:11)};
 }
 function chShow(i,el){ var t=document.getElementById("fchTip"); if(t) t.innerHTML=chTip(i); document.querySelectorAll(".fch-m.on").forEach(function(x){ x.classList.remove("on"); }); if(el) el.classList.add("on"); }
 document.addEventListener("mouseover",function(e){ var g=e.target&&e.target.closest&&e.target.closest(".fch-m"); if(g) chShow(+g.getAttribute("data-chm"),g); });
 F.action("chm",function(v,el){ chShow(+v,el); });
+F.action("chv",function(v){ C.chView=String(v); F.ls("fsc_fin_chv",C.chView); F.render(); });   // Diagramm-Ansicht (Simon 07.12.2026)
+F.action("chg",function(v){ C.chG=String(v)==="1"; F.ls("fsc_fin_chg",C.chG); F.render(); });
 
 /* Plattform-Kacheln (Blitzdings, kochdu, Kantineur, Skikaiser, Druckshop): Umsatz groß, Kennzahlen darunter, Mollie-Stand */
 function platTiles(){
@@ -184,19 +193,26 @@ function pageDash(){
   if(!sevOk()) return noSev();
   var sev=F.D.sev, y=String(F.D.year); vouLoad();
   var inv=sev.invoices.filter(function(i){ return i.type!=="MA"&&i.type!=="SR"&&!i.cancelled&&(i.status>=200)&&String(i.date||"").slice(0,4)===y; });
-  var rev=new Array(12).fill(0), exp=new Array(12).fill(0);
-  inv.forEach(function(i){ var m=+String(i.date).slice(5,7)-1; rev[m]+=(i.type==="SR"?-1:1)*Math.abs(i.net||i.gross/1.2); });
+  var rev=new Array(12).fill(0), exp=new Array(12).fill(0), revG=new Array(12).fill(0), expG=new Array(12).fill(0);   // …G: brutto (Umschalter netto/brutto)
+  inv.forEach(function(i){ var m=+String(i.date).slice(5,7)-1, sg=i.type==="SR"?-1:1; rev[m]+=sg*Math.abs(i.net||i.gross/1.2); revG[m]+=sg*Math.abs(+i.gross||0); });
   var vd=C.vou[y], cats={};
   // „Gewinn und Verlust“: Umsatz = Rechnungen netto (ohne Stornierte) + Einnahme-Belege (Erlösminderung abziehen, durchlaufende Posten nicht)
-  if(vd&&vd.ok) vd.vouchers.forEach(function(v){ if(v.cd!=="D"||v.status<100||v.type==="RV") return; if(/durchlaufend/i.test(v.category||"")) return; var m=+String(v.date||"").slice(5,7)-1; if(m>=0) rev[m]+=(/erl(ö|oe)sminderung/i.test(v.category||"")?-1:1)*(v.net||0); });
+  if(vd&&vd.ok) vd.vouchers.forEach(function(v){ if(v.cd!=="D"||v.status<100||v.type==="RV") return; if(/durchlaufend/i.test(v.category||"")) return; var m=+String(v.date||"").slice(5,7)-1, sg=/erl(ö|oe)sminderung/i.test(v.category||"")?-1:1; if(m>=0){ rev[m]+=sg*(v.net||0); revG[m]+=sg*(v.gross||v.net||0); } });
   // Aufwand: Anlagen-Käufe nicht als Ausgabe (sie kommen über die Abschreibung), Geldtransit/Privat nie
   if(F.steuerLoad) F.steuerLoad();
   var AID=F.assetDocIds?F.assetDocIds():{}, AF=F.afaByMonth?F.afaByMonth(+y):null, afa=new Array(12).fill(0);
   if(AF) Object.keys(AF.months).forEach(function(k){ afa[+k.slice(5,7)-1]+=AF.months[k]; });
-  if(vd&&vd.ok) vd.vouchers.forEach(function(v){ if(v.cd!=="C"||v.status<100||v.type==="RV") return; if(/geldtransit|privat/i.test(v.category||"")) return; var m=+String(v.date||"").slice(5,7)-1, n=v.net||0, ak=window.FSC_STEUER?FSC_STEUER.docKey(v):v.id, an=AID[ak]?(AID[ak]===true?n:Math.min(n,AID[ak])):0; n-=an; if(m>=0) exp[m]+=n;
+  if(vd&&vd.ok) vd.vouchers.forEach(function(v){ if(v.cd!=="C"||v.status<100||v.type==="RV") return; if(/geldtransit|privat/i.test(v.category||"")) return; var m=+String(v.date||"").slice(5,7)-1, n=v.net||0, ak=window.FSC_STEUER?FSC_STEUER.docKey(v):v.id, an=AID[ak]?(AID[ak]===true?n:Math.min(n,AID[ak])):0, gr=+v.gross||n; if(m>=0) expG[m]+=n?gr*(n-an)/n:gr; n-=an; if(m>=0) exp[m]+=n;
     if(n){ var c=v.category||"Sonstiges"; cats[c]=(cats[c]||0)+n; } });
   if(AF&&AF.total) cats["Abschreibungen"]=(cats["Abschreibungen"]||0)+AF.total;
-  var chart=finChart(rev,exp,afa,+y);
+  var CV=C.chView||F.ls("fsc_fin_chv")||"all", CG=C.chG!=null?C.chG:!!F.ls("fsc_fin_chg"), RV=CG?revG:rev, EX=CG?expG:exp;
+  var chart=finChart(RV,EX,afa,+y,CV,CG), sm=function(a){ return a.reduce(function(x,v){ return x+v; },0); }, cR=sm(RV), cE=sm(EX), cA=sm(afa);
+  var tg=function(act,cur,opts){ return '<span class="fch-tg" role="group">'+opts.map(function(o){ return '<button type="button" data-act="'+act+':'+o[0]+'" aria-pressed="'+(String(cur)===o[0])+'">'+o[1]+'</button>'; }).join("")+'</span>'; };
+  var chHead='<div class="fch-tgs">'+tg("chv",CV,[["all","Alles"],["rev","Umsatz"],["exp","Ausgaben"],["res","Gewinn"]])+tg("chg",CG?"1":"0",[["0","netto"],["1","brutto"]])+'</div>';
+  var chSum=CV==="rev"?'<div><span><i style="background:var(--ok)"></i>Umsatz</span><b>'+eur0(cR)+'</b></div><div><span>Ø je Monat (bisher)</span><b>'+eur0(cR/Math.max(1,(+y<+F.D.today.slice(0,4)?12:+F.D.today.slice(5,7))))+'</b></div>'
+    :CV==="exp"?'<div><span><i style="background:var(--bad)"></i>Ausgaben</span><b>'+eur0(cE)+'</b></div><div><span><i style="background:var(--warn)"></i>Abschreibung</span><b>'+eur0(cA)+'</b></div><div><span>Gesamt</span><b>'+eur0(cE+cA)+'</b></div>'
+    :CV==="res"?'<div><span><i style="background:var(--glow)"></i>Gewinn</span><b class="'+(cR-cE-cA<0?"bad-t":"ok-t")+'">'+eur0(cR-cE-cA)+'</b></div><div><span>Ertrag</span><b>'+eur0(cR)+'</b></div><div><span>Aufwand + AfA</span><b>'+eur0(cE+cA)+'</b></div>'
+    :'<div><span><i style="background:var(--ok)"></i>Erträge</span><b>'+eur0(cR)+'</b></div><div><span><i style="background:var(--bad)"></i>Aufwand</span><b>'+eur0(cE)+'</b></div><div><span><i style="background:var(--warn)"></i>Abschreibung</span><b>'+eur0(cA)+'</b></div><div><span><i style="background:var(--glow)"></i>Ergebnis</span><b class="'+(cR-cE-cA<0?"bad-t":"ok-t")+'">'+eur0(cR-cE-cA)+'</b></div>';
   var tr=rev.reduce(function(a,b){return a+b;},0), te=exp.reduce(function(a,b){return a+b;},0)+afa.reduce(function(a,b){return a+b;},0);
   var trG=inv.reduce(function(a,i){ return a+(+i.gross||0); },0);
   if(vd&&vd.ok) vd.vouchers.forEach(function(v){ if(v.cd!=="D"||v.status<100||v.type==="RV"||/durchlaufend/i.test(v.category||"")) return; trG+=(/erl(ö|oe)sminderung/i.test(v.category||"")?-1:1)*(v.gross||0); });
@@ -228,8 +244,8 @@ function pageDash(){
     kpi("fin:bank","Konto",eur(bal),"Gesamtsaldo · "+accs.length+(accs.length===1?" Konto":" Konten"),bal<0?"bad":"")+'</div>';
   return head("Übersicht","Jahr "+esc(y),'<button class="btn" data-act="voucher">'+ic("vou")+'Ausgabe erfassen</button><button class="btn primary" data-act="newinvoice">'+ic("plus")+'Rechnung schreiben</button>')+
     needsHtml(tasks)+kpis+'<div class="fsd-grid">'+
-      '<section class="fsd-card span2 fch"><div class="fsd-ch"><b>Ertrag / Aufwand</b><span class="muted">netto · '+esc(y)+(vd?'':' · lädt …')+'</span></div>'+
-        '<div class="fch-sum"><div><span><i style="background:var(--ok)"></i>Erträge</span><b>'+eur0(tr)+'</b></div><div><span><i style="background:var(--bad)"></i>Aufwand</span><b>'+eur0(te-afa.reduce(function(a,b){return a+b;},0))+'</b></div><div><span><i style="background:var(--warn)"></i>Abschreibung</span><b>'+eur0(afa.reduce(function(a,b){return a+b;},0))+'</b></div><div><span><i style="background:var(--glow)"></i>Ergebnis</span><b class="'+(tr-te<0?"bad-t":"ok-t")+'">'+eur0(tr-te)+'</b></div></div>'+
+      '<section class="fsd-card span2 fch"><div class="fsd-ch"><b>'+({rev:"Umsatz",exp:"Ausgaben",res:"Gewinn"}[CV]||"Ertrag / Aufwand")+'</b><span class="muted">'+(CG?"brutto":"netto")+' · '+esc(y)+(vd?'':' · lädt …')+'</span></div>'+chHead+
+        '<div class="fch-sum">'+chSum+'</div>'+(CG&&(CV==="res"||CV==="all")?'<p class="muted fch-note">Brutto inkl. USt – der steuerliche Gewinn ist immer netto.</p>':'')+
         '<div class="fch-tip" id="fchTip">'+chart.tip+'</div>'+chart.svg+'</section>'+
       '<section class="fsd-card"><div class="fsd-ch"><b>Aufwand</b><span class="muted">nach Kategorie</span></div><div class="fsd-dn">'+donut(catArr.slice(0,6),cols,eur0(te))+'<div class="fsd-dl">'+catArr.slice(0,6).map(function(c,k){ return '<span title="'+esc(c[0])+'"><i style="background:'+cols[k%cols.length]+'"></i><em>'+esc(c[0])+'</em><b>'+eur0(c[1])+'</b></span>'; }).join("")+'</div></div></section>'+
       '<section class="fsd-card"><div class="fsd-ch"><b>Rechnungen</b><span class="muted">'+esc(y)+'</span></div><div class="fsd-dn">'+donut([["Bezahlt",paid],["Offen",open],["Überfällig",over]],["var(--ok)","var(--warn)","var(--bad)"],eur0(paid+open+over))+'<div class="fsd-dl"><span><i style="background:var(--ok)"></i><em>Bezahlt</em><b>'+eur0(paid)+'</b></span><span><i style="background:var(--warn)"></i><em>Offen</em><b>'+eur0(open)+'</b></span><span><i style="background:var(--bad)"></i><em>Überfällig</em><b>'+eur0(over)+'</b></span></div></div></section>'+
@@ -1310,6 +1326,7 @@ F.css(
 '.fsd-ch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:12px}.fsd-ch b{font-size:14px;font-weight:600}.fsd-ch .muted{font-size:12px;color:var(--sd-mut2)}'+
 '.fsd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;grid-auto-flow:dense}.fsd-grid .span2{grid-column:span 2}.fsd-grid>.fsd-card{min-height:250px}'+
 '@container fsdw (min-width:1620px){.fsd-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}'+
+'.fch-tgs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}.fch-tg{display:inline-flex;background:var(--sunk);border-radius:999px;padding:3px;gap:2px}.fch-tg button{border:0;background:none;font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;color:var(--ink-2,inherit);cursor:pointer}.fch-tg button[aria-pressed=true]{background:var(--panel-solid,var(--panel));color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}.fch-note{font-size:12px;margin:2px 0 0}'+
 '.fsd-chart{width:100%;height:auto}.fch-svg{display:block;margin-top:4px}.fch-hit{fill:transparent;cursor:pointer}.fch-m:hover .fch-hit,.fch-m.on .fch-hit{fill:var(--line)}'+
 '.fch-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 10px}.fch-sum>div{display:grid;gap:2px}.fch-sum span{font-size:12px;color:var(--sd-mut2);display:flex;align-items:center;gap:6px}.fch-sum i,.fch-tip i{width:8px;height:8px;border-radius:50%;display:inline-block}.fch-sum b{font-size:16px;font-weight:600}'+
 '.fch-tip{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:12.5px;background:var(--sd-tip);border:1px solid var(--sd-line);border-radius:8px;padding:7px 12px;min-height:34px}.fch-tip span{display:inline-flex;align-items:center;gap:6px;color:var(--sd-ink2)}.fch-tip>b{font-size:13px}'+
