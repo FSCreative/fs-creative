@@ -1225,7 +1225,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.deepStrictEqual(cp.props.map(x => x.slug), ["color", "groesse", "stick", "hinten", "links", "rechts"]);
     const OWNX = require(require("path").join(__dirname, "..", "print-own.js"));
     // Printful-Vorgaben (07.12.2026): Front groß 150 × 50 mm, Zusatzstick +2,60 €/Stk., 3D +1,30 €/Stk. – gleich wie die Printful-Kostenschätzung
-    assert.deepStrictEqual(cp.printArea, [150, 50]); assert.strictEqual(OWNX.cost("flexfit-6277", 10, 1, 1, { stick: "flach" }).total, 173.99); assert.strictEqual(OWNX.cost("flexfit-6277", 10, 1, 1, { stick: "3d", hinten: "ja", links: "ja" }).total, 238.99);
+    assert.deepStrictEqual(cp.printArea, [149.9, 50.8]); assert.strictEqual(OWNX.cost("flexfit-6277", 10, 1, 1, { stick: "flach" }).total, 173.99); assert.strictEqual(OWNX.cost("flexfit-6277", 10, 1, 1, { stick: "3d", hinten: "ja", links: "ja" }).total, 238.99);
     assert.strictEqual(OWNX.product("flexfit-trucker-6606", "clothing-textile").props.some(x => x.slug === "hinten"), false); assert.strictEqual(cp.threads.length, 15); assert.strictEqual(cp.props[0].options.length, 11); assert.strictEqual(cp.group, "clothing-textile"); assert.deepStrictEqual(cp.qty[0].ranges, [{ min: 1, max: 500, step: 1 }]);
     assert.ok(!/printful/i.test(JSON.stringify(cp)), "Produkt ohne Lieferant"); assert.strictEqual((await fetch(B + "/print/eigen/flexfit-6277.jpg?f=rot")).headers.get("content-type"), "image/jpeg");
     const cq1 = await post("/print/api/price", { product: "flexfit-6277", copies: 1, sel: { color: "schwarz", groesse: "l-xl", stick: "flach" } }), cq25 = await post("/print/api/price", { product: "flexfit-6277", copies: 25, sel: { color: "schwarz", groesse: "l-xl", stick: "flach" } });

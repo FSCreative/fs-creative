@@ -2876,14 +2876,21 @@ module.exports = function (D) {
           nw = x[1].mm ? x[1].mm.w * MM_PT : 0; nh = x[1].mm ? x[1].mm.h * MM_PT : 0;
           if (!nw) { const f = Math.min(W / emb.width, H / emb.height); nw = emb.width * f; nh = emb.height * f; }   // ohne Größenangabe: einpassen
         }
-        const k = Math.min(1, W / nw, H / nh), w = nw * k, h = nh * k, xx = (W - w) / 2, yy = top ? H - h : (H - h) / 2;
+        let k = Math.min(1, W / nw, H / nh), w = nw * k, h = nh * k, xx = (W - w) / 2, yy = top ? H - h : (H - h) / 2;
+        if (prod.cap) {   // Caps (Simon 07.12.2026): Seite = Printful-Stickfläche; Logo eingepasst, Größe s (0,2–1) und Mitte x/y (Anteil der Fläche) wie vom Kunden im Shop gewählt
+          const pl = objOf(objOf(input.place)[x[0].slug]), sc = Math.max(0.2, Math.min(1, +pl.s || 1)), f0 = Math.min(W / nw, H / nh);
+          w = nw * f0 * sc; h = nh * f0 * sc;
+          const cx = isFinite(+pl.x) ? +pl.x * W : W / 2, cy = isFinite(+pl.y) ? (1 - +pl.y) * H : H / 2;
+          xx = Math.max(0, Math.min(W - w, cx - w / 2)); yy = Math.max(0, Math.min(H - h, cy - h / 2));
+        }
         if (x[1].original === "pdf") pg.drawPage(emb, { x: xx, y: yy, width: w, height: h }); else pg.drawImage(emb, { x: xx, y: yy, width: w, height: h });
       }
       pdf = Buffer.from(await doc.save({ useObjectStreams: false }));
     } catch (e) { log("Logo-PDF:", e.message); throw bad("Logo konnte nicht verarbeitet werden – bitte als PNG oder als unverschlüsselte PDF hochladen"); }
     checks.unshift({ level: "ok", text: "Logo-PDF erstellt: " + pageMap.map(p => "Seite " + p.page + " = " + p.title + " (" + p.area[0] + " × " + p.area[1] + " mm)").join(", ") + "." });
     const target = { product: prod.key, sel: n.fileSel, size: null, bleed: 0, sides: n.positions.length, pages: n.positions.length };
-    return newFile("logos", "logos.pdf", pdf, target, checks, { pageMap, logos: metas.map(x => x[1].id) });
+    if (prod.cap) checks.push({ level: "ok", text: "Lage und Größe des Logos wie in der Vorschau gewählt – genau so wird gestickt." });
+    return newFile("logos", "logos.pdf", pdf, target, checks, { pageMap, logos: metas.map(x => x[1].id), place: prod.cap ? objOf(input.place) : undefined });
   }
   // Textil-Designer: je Druckposition eine SVG-Seite (Größe = max. Druckfläche, ohne Beschnitt, transparent) → eine Logo-PDF wie bei mergeLogos (Seite je Position)
   async function designTextile(input, prod) {
@@ -5028,7 +5035,7 @@ module.exports = function (D) {
     // eigene Werbefeuerzeuge: echte Marke (BIC/Cricket) und alle Fotos (Gruppenbild + je Gehäusefarbe) für Google-Bilder und KI-Suchen
     if (OWN.isCap(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brandName }; ld.model = OM.model;   // Flexfit-Caps (Printful): Marke, alle Farbfotos, Eigenschaften, Lieferzeit
       ld.image = ["multi"].concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)); ld.color = OM.colors.map(c => OWN.colorName(key, c)).join(", ");
-      ld.additionalProperty = OM.feats.concat([["Stick", "vorne bis " + OM.area.join(" × ") + " mm, Flach- oder 3D-Stick" + (OM.extra ? ", optional hinten/seitlich je bis 50 × 25 mm" : "")], ["Garnfarben", "bis zu 6 aus 15"], ["Mindestmenge", "1 Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
+      ld.additionalProperty = OM.feats.concat([["Stick", "vorne bis " + OM.area.map(Math.round).join(" × ") + " mm, Flach- oder 3D-Stick" + (OM.extra ? ", optional hinten/seitlich je bis 51 × 25 mm" : "")], ["Garnfarben", "bis zu 6 aus 15"], ["Mindestmenge", "1 Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
       const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 4), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
       (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
     else if (OWN.isOwn(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brand === "bic" ? "BIC" : "Cricket" };
@@ -5163,7 +5170,7 @@ module.exports = function (D) {
     const ow = full && full.own && OWN.MODELS[full.key], oq = ow && full.qty && full.qty[0] && full.qty[0].ranges[0];
     const owCap = ow && ow.family === "cap";
     if (oq && owCap) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Schon ab 1 Stück – ohne Mindestmenge und ohne Einrichtungskosten je Farbe. Ab 25 und 50 Stück wird jede Cap günstiger. Farbe" + (ow.sizes ? ", Größe (S/M oder L/XL)" : "") + " und Stickart (Flach- oder 3D-Stick) wählst du im Konfigurator – der Preis steht sofort da."],
-      ["Wie groß kann mein Logo auf der Cap sein?", "Gestickt wird vorne mittig, das Logo darf bis " + ow.area[0] / 10 + " × " + String(ow.area[1] / 10).replace(".", ",") + " cm groß sein und bis zu 6 der 15 Garnfarben haben." + (ow.extra ? " Auf Wunsch sticken wir zusätzlich hinten und/oder seitlich (je bis 5 × 2,5 cm)." : "") + " Schrift sollte mindestens 6,35 mm hoch sein, Linien mindestens 1,3 mm breit; Farbverläufe und Schatten lassen sich nicht sticken. Am besten ein klares Logo als PNG mit transparentem Hintergrund oder als PDF hochladen – im Shop siehst du sofort eine Stickvorschau in Garnfarben. Vor der Produktion prüfen wir die Datei."],
+      ["Wie groß kann mein Logo auf der Cap sein?", "Gestickt wird vorne, das Logo darf bis " + Math.round(ow.area[0]) / 10 + " × " + String(Math.round(ow.area[1]) / 10).replace(".", ",") + " cm groß sein und bis zu 6 der 15 Garnfarben haben." + (ow.extra ? " Auf Wunsch sticken wir zusätzlich hinten und/oder seitlich (je bis 5,1 × 2,5 cm)." : "") + " Die Lage des Logos in der Stickfläche kannst du im Shop selbst verschieben und die Größe anpassen – genau so wird gestickt." + " Schrift sollte mindestens 6,35 mm hoch sein, Linien mindestens 1,3 mm breit; Farbverläufe und Schatten lassen sich nicht sticken. Am besten ein klares Logo als PNG mit transparentem Hintergrund oder als PDF hochladen – im Shop siehst du sofort eine Stickvorschau in Garnfarben. Vor der Produktion prüfen wir die Datei."],
       ["Ist das ein echtes Flexfit?", "Ja – " + ow.model + ". Flexfit® ist eine eingetragene Marke von Yupoong, Inc.; YP Classics ist die Flexfit-Linie für Snapback-, Trucker- und Dad-Caps."]);
     else if (oq) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück, danach in " + oq.step + "er-Schritten bis " + oq.max.toLocaleString("de-AT") + " Stück. Gehäusefarbe, Druck auf einer oder beiden Seiten und 1 bis 4 Druckfarben wählst du im Konfigurator – der Preis steht sofort da."]);
     q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – " + (owCap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
@@ -5768,7 +5775,7 @@ module.exports = function (D) {
       // eigene Werbefeuerzeuge (Simon 04.12.2026): echte Marke (BIC/Cricket), sachliche Highlights, Bearbeitungszeit laut Lieferzeit (Konto-Versand 6–11 WT passt hier nicht)
       // echte Marke, wenn das Produkt ein Markenartikel ist (Textil, Süßwaren, Stempel …) – sonst wir als Hersteller der bedruckten Ware
       const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, mb = BRANDS.find(r => r[0].test(title + " " + it.key)), brand = OM ? OWN.brandName(it.key) : mb ? mb[1] : "FS Creative", capM = OM && OWN.isCap(it.key);
-      if (capM) hl.splice(0, hl.length, "Original " + OM.brandName + " " + OM.short.replace(/^(Trucker Cap|Snapback|Dad Cap)\s*/, "") + " mit deinem Logo bestickt", "Schon ab 1 Stück, " + OM.colors.length + " Farben", "Stick vorne bis " + OM.area[0] / 10 + " × " + String(OM.area[1] / 10).replace(".", ",") + " cm" + (OM.extra ? ", auch hinten/seitlich" : "") + ", Flach- oder 3D-Stick", "Versand innerhalb Österreichs inklusive");
+      if (capM) hl.splice(0, hl.length, "Original " + OM.brandName + " " + OM.short.replace(/^(Trucker Cap|Snapback|Dad Cap)\s*/, "") + " mit deinem Logo bestickt", "Schon ab 1 Stück, " + OM.colors.length + " Farben", "Stick vorne bis " + Math.round(OM.area[0]) / 10 + " × " + String(Math.round(OM.area[1]) / 10).replace(".", ",") + " cm" + (OM.extra ? ", auch hinten/seitlich" : "") + ", Flach- oder 3D-Stick", "Versand innerhalb Österreichs inklusive");
       else if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
       const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";

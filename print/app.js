@@ -3416,21 +3416,42 @@
         d[o3] = Math.min(255, t3.r * sh); d[o3 + 1] = Math.min(255, t3.g * sh); d[o3 + 2] = Math.min(255, t3.b * sh); d[o3 + 3] = 255; }
       x.putImageData(D, 0, 0);
       var cols = T.filter(function (t) { return used && t.n / used > 0.015; }).sort(function (a, b) { return b.n - a.n; });
-      res({ src: cv.toDataURL("image/png"), colors: cols.map(function (t) { return { hex: t.hex, name: t.name, nr: t.nr }; }), bg: opaqueBg && bg.some ? Array.prototype.some.call(bg, function (v) { return v; }) : false, grad: opq > 50 && smooth / opq > 0.12, puff: !!puff });
+      res({ w: W, h: H, src: cv.toDataURL("image/png"), colors: cols.map(function (t) { return { hex: t.hex, name: t.name, nr: t.nr }; }), bg: opaqueBg && bg.some ? Array.prototype.some.call(bg, function (v) { return v; }) : false, grad: opq > 50 && smooth / opq > 0.12, puff: !!puff });
     } catch (e) { res(null); } };
     im.onerror = function () { res(null); }; im.src = src; }); }
   function capMock(L) {
     var p = S.prod, ims = galImgs(p), cc = (S.sel && S.sel.color) || (p.defaults && p.defaults.color), views = (p.capViews || {})[cc] || [], R = p.stickRules || {};
+    S.capPl = S.capPl || {};
     var stage = function (l) { var pos = l.slug === "area" ? null : (p.capPos || {})[l.slug], v = pos && pos.view, u = !pos ? ims[0] : views.indexOf(v) > -1 ? ims[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(cc + "-" + v)) : "", src = l.stick ? l.stick.src : l.src;
-      return '<figure class="ps-cap-st">' + (u ? '<div class="ps-pmk-ph"><div class="st" data-capslug="' + esc(l.slug) + '"><img class="bg" src="' + esc(u) + '" crossorigin="anonymous" alt="' + esc(p.title + " – " + l.title) + '"><div class="ov" data-pmkey="' + esc(p.key + ":" + l.slug) + '" data-aw="' + l.area[0] + '" data-ah="' + l.area[1] + '" style="aspect-ratio:' + l.area[0] + " / " + l.area[1] + '" title="' + esc(l.title) + ' – zum Verschieben ziehen"><img src="' + src + '" alt="' + esc(l.title) + '" draggable="false"></div></div></div>' : '<div class="ps-pmk-ph ps-cap-na"><img src="' + src + '" alt=""></div>') +
-        "<figcaption>" + esc(l.title) + " · bis " + l.area[0] / 10 + " × " + String(l.area[1] / 10).replace(".", ",") + " cm</figcaption></figure>"; };
+      var pl = S.capPl[l.slug] || (S.capPl[l.slug] = { x: 0.5, y: 0.5, s: 1 }), lg = capLg(l, pl), cm = function (v2) { return String(Math.round(v2) / 10).replace(".", ","); };
+      var lgH = '<img class="ps-cap-lg" data-capslug="' + esc(l.slug) + '" data-r="' + lg.r + '" src="' + src + '" alt="' + esc(l.title) + '" draggable="false" style="' + lg.css + '">';
+      return '<figure class="ps-cap-st">' + (u ? '<div class="ps-pmk-ph"><div class="st" data-capslug="' + esc(l.slug) + '"><img class="bg" src="' + esc(u) + '" crossorigin="anonymous" alt="' + esc(p.title + " – " + l.title) + '"><div class="ov capbox" data-pmkey="' + esc(p.key + ":" + l.slug) + '" data-aw="' + l.area[0] + '" data-ah="' + l.area[1] + '" style="aspect-ratio:' + l.area[0] + " / " + l.area[1] + '" title="Stickfläche ' + esc(l.title) + '">' + lgH + "</div></div></div>" : '<div class="ps-pmk-ph ps-cap-na"><div class="ov capbox" style="position:relative;visibility:visible;transform:none;width:80%;aspect-ratio:' + l.area[0] + " / " + l.area[1] + '">' + lgH + "</div></div>") +
+        '<figcaption>' + esc(l.title) + " · Stickfläche " + cm(l.area[0]) + " × " + cm(l.area[1]) + ' cm</figcaption><label class="ps-cap-sz">Größe <input type="range" min="20" max="100" step="1" value="' + Math.round(pl.s * 100) + '" data-capsz="' + esc(l.slug) + '" aria-label="Logogröße ' + esc(l.title) + '"><span>' + Math.round(pl.s * 100) + ' %</span></label>' +
+        '<button type="button" class="ps-btn small ps-cap-c" data-capctr="' + esc(l.slug) + '">Zentrieren</button></figure>'; };
     var all = {}, warn = []; L.forEach(function (l) { var k = l.stick; if (!k) return; k.colors.forEach(function (c) { all[c.hex] = c; }); if (k.colors.length > (R.maxColors || 6)) warn.push(l.title + ": " + k.colors.length + " Garnfarben erkannt – beim Standardstick sind höchstens " + (R.maxColors || 6) + " möglich. Bitte das Logo vereinfachen; ähnliche Farben fassen wir sonst zusammen.");
       if (k.grad) warn.push(l.title + ": Das Logo enthält Farbverläufe oder Schatten – die lassen sich nicht sticken und werden zu Flächen in Garnfarben (siehe Vorschau)."); if (k.bg) warn.push(l.title + ": Der weiße Hintergrund wird nicht mitgestickt – für die Vorschau haben wir ihn entfernt. Am besten ein PNG mit transparentem Hintergrund hochladen."); });
     var chips = Object.keys(all).map(function (h) { var c = all[h]; return '<span class="ps-thr"><i style="background:' + esc(h) + '"></i>' + esc(c.name) + " <small>" + esc(c.nr) + "</small></span>"; }).join("");
     return '<div class="ps-cap-grid">' + L.map(stage).join("") + "</div>" +
       (chips ? '<div class="ps-thr-l"><b>Garnfarben laut Vorschau:</b> ' + chips + "</div>" : "") + (warn.length ? '<ul class="ps-checks">' + warn.map(function (w) { return '<li class="warn">' + esc(w) + "</li>"; }).join("") + "</ul>" : "") +
-      '<p class="pd-muted ps-pmk-n">Stickvorschau in den echten Garnfarben – zur Visualisierung. Vor der Produktion wird dein Logo von Hand fürs Sticken digitalisiert: Schrift ab ' + String(R.minText || 6.35).replace(".", ",") + " mm Höhe, Linien ab " + String(R.minLine || 1.27).replace(".", ",") + " mm" + (S.sel && S.sel.stick === "3d" ? ", beim 3D-Stick Linien " + (R.puffLine || [5, 12.7]).join("–").replace(".", ",") + " mm breit" : "") + "; kleinere Details werden vereinfacht. Motiv ziehen, um die Wirkung zu sehen – gestickt wird mittig in der Stickfläche.</p>";
+      '<p class="pd-muted ps-pmk-n">Stickvorschau in den echten Garnfarben – zur Visualisierung. Vor der Produktion wird dein Logo von Hand fürs Sticken digitalisiert: Schrift ab ' + String(R.minText || 6.35).replace(".", ",") + " mm Höhe, Linien ab " + String(R.minLine || 1.27).replace(".", ",") + " mm" + (S.sel && S.sel.stick === "3d" ? ", beim 3D-Stick Linien " + (R.puffLine || [5, 12.7]).join("–").replace(".", ",") + " mm breit" : "") + "; kleinere Details werden vereinfacht. Logo in der gestrichelten Stickfläche ziehen und mit „Größe“ anpassen – <b>genau so wird gestickt</b>.</p>";
   }
+  // Lage des Logos in der Stickfläche: Breite/Höhe aus Seitenverhältnis (eingepasst × Größe), Mitte x/y – gleich wie mergeLogos am Server
+  function capLg(l, pl) { var A = l.area[0] / l.area[1], r = l.stick && l.stick.w ? l.stick.w / l.stick.h : A, fw = r >= A ? 1 : r / A, fh = r >= A ? A / r : 1, w = fw * pl.s, h = fh * pl.s;
+    var x = Math.max(w / 2, Math.min(1 - w / 2, pl.x)), y = Math.max(h / 2, Math.min(1 - h / 2, pl.y)); pl.x = x; pl.y = y;
+    return { r: r.toFixed(4), w: w, h: h, css: "left:" + (x * 100).toFixed(2) + "%;top:" + (y * 100).toFixed(2) + "%;width:" + (w * 100).toFixed(2) + "%;height:" + (h * 100).toFixed(2) + "%" }; }
+  function capLgApply(slug) { var pl = S.capPl[slug]; if (!pl) return; [].forEach.call(document.querySelectorAll('.ps-cap-lg[data-capslug="' + slug + '"]'), function (im) {
+      var l = { area: [+im.parentNode.getAttribute("data-aw") || 3, +im.parentNode.getAttribute("data-ah") || 1], stick: { w: +im.getAttribute("data-r") || 1, h: 1 } }, g = capLg(l, pl); im.setAttribute("style", g.css); }); }
+  root.addEventListener("input", function (e) { var t = e.target; if (!t || !t.getAttribute || !t.getAttribute("data-capsz")) return; var sl = t.getAttribute("data-capsz"); S.capPl = S.capPl || {}; var pl = S.capPl[sl] || (S.capPl[sl] = { x: .5, y: .5, s: 1 });
+    pl.s = Math.max(.2, Math.min(1, +t.value / 100)); var sp = t.parentNode.querySelector("span"); if (sp) sp.textContent = Math.round(pl.s * 100) + " %"; capLgApply(sl); capRemerge(); });
+  root.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-capctr]"); if (!b) return; var sl = b.getAttribute("data-capctr"), pl = (S.capPl || {})[sl]; if (!pl) return; pl.x = .5; pl.y = .5; capLgApply(sl); capRemerge(); });
+  root.addEventListener("pointerdown", function (e) {
+    var im = e.target.closest && e.target.closest(".ps-cap-lg"); if (!im) return; e.preventDefault(); e.stopPropagation();
+    var box = im.parentNode.getBoundingClientRect(), sl = im.getAttribute("data-capslug"), pl = S.capPl[sl], x0 = e.clientX, y0 = e.clientY, px = pl.x, py = pl.y;
+    try { im.setPointerCapture(e.pointerId); } catch (er) {} im.classList.add("drag");
+    var mv = function (ev) { pl.x = px + (ev.clientX - x0) / box.width; pl.y = py + (ev.clientY - y0) / box.height; capLgApply(sl); };
+    var up = function () { im.removeEventListener("pointermove", mv); im.removeEventListener("pointerup", up); im.removeEventListener("pointercancel", up); im.classList.remove("drag"); capRemerge(); };
+    im.addEventListener("pointermove", mv); im.addEventListener("pointerup", up); im.addEventListener("pointercancel", up);
+  }, true);
   function photoMock(L) {
     var p = S.prod, ims = galImgs(p), i = Math.min(S.pmkImg || 0, ims.length - 1), hasFront = L.some(function (x) { return x.slug === "positions_front"; }), back = null;
     if (p.mock) { ims = ims.slice(0, 1); i = 0; }   // eigenes Produkt: nur das Bild mit eingezeichneter Druckfläche
@@ -3480,7 +3501,7 @@
   }
   // Motiv auf dem Foto verschieben (nur Ansicht)
   root.addEventListener("pointerdown", function (e) {
-    var ov = e.target.closest && e.target.closest(".ps-pmk-ph .ov"); if (!ov) return; e.preventDefault();
+    var ov = e.target.closest && e.target.closest(".ps-pmk-ph .ov"); if (!ov || ov.classList.contains("capbox")) return; e.preventDefault();
     var st = ov.parentNode.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, l0 = parseFloat(ov.style.left), t0 = parseFloat(ov.style.top), key = ov.getAttribute("data-pmkey");
     try { ov.setPointerCapture(e.pointerId); } catch (er) {} ov.classList.add("drag");
     var mv = function (ev) { ov.style.left = Math.max(5, Math.min(95, l0 + (ev.clientX - x0) / st.width * 100)) + "%"; ov.style.top = Math.max(5, Math.min(95, t0 + (ev.clientY - y0) / st.height * 100)) + "%"; };
@@ -3723,6 +3744,7 @@
     if (k === "adjopen") { S.adjOpen = true; render(); return; }
     if (k === "upwho") { S.upWho = v; render(); if (v === "pro") toast("Profi-Datencheck gewählt – wir prüfen deine Datei persönlich vor dem Druck ✓"); return; }   /* gilt nur für diese Position (cartAdd setzt it.check), nicht für den ganzen Warenkorb */
     if (k === "fixbyus") { S.fixByUs = v === "1"; if (S.fixByUs && S.check !== "graphic") S.check = "pro"; render(); toast(S.fixByUs ? "Profi-Datencheck gewählt – wir richten deine Datei vor dem Druck ✓" : "Ok – bitte die rot markierten Punkte selbst korrigieren"); return; }
+    if (k === "next3" && S.capMerge) { toast("Einen Moment – die Logo-Position wird gespeichert …"); S.capMerge.then(function () { t.click(); }); return; }
     if (k === "next3") { if (S.file && S.file.rebinding) { toast("Einen Moment – deine Datei wird für die neue Ausführung geprüft …"); return; } if (!S.file || blk(S.file)) return; if (coverNeed() && !(S.cover && !S.cover.blocked)) { toast("Bitte noch die Umschlag-Datei hochladen", true); return; } if (!S.price || S.priceBusy) { toast(S.priceBusy ? "Einen Moment – der Preis wird noch berechnet" : "Diese Ausführung ist so nicht bestellbar", true); return; }
       if (S.mot.n > 1 && motOk()) { motSave(); var miss = -1; for (var mi = 0; mi < S.mot.n; mi++) { var mf = S.mot.files[mi]; if (!mf || !mf.file || mf.file.blocked) { miss = mi; break; } }
         if (miss > -1) { motLoad(miss); toast("Jetzt Motiv " + (miss + 1) + " gestalten oder hochladen"); render(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -4098,8 +4120,15 @@
   // alle Logos da → eine gemeinsame PDF (Seite je Position) auf dem Server
   function mergeLogos() {
     var pos = logoPositions(), logos = {}; if (!pos.every(function (x) { var l = S.logos[x.slug]; if (l) logos[x.slug] = { fileId: l.fileId, token: l.token }; return l && !l.blocked; })) return;
-    api("/print/api/logos", Object.assign(cfgOf(), { logos: logos })).then(function (j) { if (j.ok) { S.file = j; S.previews = null; if (S.step === 3) render(); } else toast(j.error || "Logos konnten nicht zusammengeführt werden", true); });
+    api("/print/api/logos", Object.assign(cfgOf(), { logos: logos }, S.prod.cap ? { place: S.capPl || {} } : {})).then(function (j) { if (j.ok) { S.file = j; S.previews = null; if (S.step === 3) render(); } else toast(j.error || "Logos konnten nicht zusammengeführt werden", true); });
   }
+  // Caps: Lage/Größe geändert → Logo-PDF still neu erstellen (ohne neu zu zeichnen); „In den Warenkorb“ wartet darauf
+  var capT = null;
+  function capRemerge() { clearTimeout(capT); if (!S.capMerge) S.capMerge = new Promise(function (r) { S.capDone = r; });
+    var fin = function () { if (capT) return; var d = S.capDone; S.capMerge = null; S.capDone = null; if (d) d(); };   // erst fertig, wenn keine weitere Änderung mehr wartet
+    capT = setTimeout(function () { capT = null; var pos = logoPositions(), logos = {}; if (!pos.every(function (x) { var l = S.logos[x.slug]; if (l) logos[x.slug] = { fileId: l.fileId, token: l.token }; return l && !l.blocked; })) { fin(); return; }
+      api("/print/api/logos", Object.assign(cfgOf(), { logos: logos, place: S.capPl || {} })).then(function (j) { if (j.ok) { S.file = j; S.previews = null; } else toast(j.error || "Logo-Position konnte nicht gespeichert werden", true); })
+        .catch(function () {}).then(fin); }, 500); }
   function pollPreflight(n) {
     n = n || 0; if (!S.file || !S.file.preflight || S.file.preflight.status !== "PROCESSING" || n > 20) return;
     setTimeout(function () { api("/print/api/file/" + S.file.fileId + "?t=" + S.file.token).then(function (j) { if (j.ok && S.file && j.fileId === S.file.fileId) { S.file = j; if (S.step === 3) render(); pollPreflight(n + 1); } }); }, 4000);

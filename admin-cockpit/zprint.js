@@ -306,12 +306,21 @@ F.prOwn=function(id){ var o=ord(id), t=OWNTXT[id];
   var show=function(txt){ OWNTXT[id]=txt||OWNTXT[id]||""; var oo=ord(id);
     F.modal('<h2 style="font-size:19px;margin:0 0 6px">Beim Lieferanten bestellen'+(oo.nr?' · '+esc(oo.nr):'')+'</h2><p class="muted small" style="margin:0 0 10px">1. Bestelltext kopieren und beim Lieferanten bestellen, Logo-PDF mitschicken. 2. Hier bestätigen – der Auftrag geht in Produktion, die Rechnung wird fertiggestellt und an den Kunden gesendet (Warenkorb: Sammelrechnung, sobald alle Positionen bestellt sind).</p>'+
       '<textarea class="f" rows="14" readonly id="prOwnT" style="font-family:ui-monospace,monospace;font-size:12.5px">'+esc(OWNTXT[id])+'</textarea>'+
-      '<p class="row wrap" style="gap:6px;margin:8px 0"><button type="button" class="btn" data-act="prowncopy:'+esc(id)+'">Text kopieren</button><button type="button" class="btn" data-act="prdl:'+esc(id)+'|dl">'+ico("download")+' Logo-PDF herunterladen</button></p>'+
+      '<p class="row wrap" style="gap:6px;margin:8px 0"><button type="button" class="btn" data-act="prowncopy:'+esc(id)+'">Text kopieren</button><button type="button" class="btn" data-act="prdl:'+esc(id)+'|dl">'+ico("download")+' Logo-PDF herunterladen</button>'+(oo.own&&oo.own.family==="cap"?'<button type="button" class="btn primary" data-act="prpfpng:'+esc(id)+'">'+ico("download")+' Printful-Dateien (PNG)</button>':'')+'</p>'+
       '<label class="fl">Auftragsnummer beim Lieferanten (optional)<input class="f" id="prOwnR" autocomplete="off"></label><label class="fl">Einkauf netto laut Lieferant (optional, sonst Kalkulation'+(oo.purchase!=null?' '+eur(oo.purchase):'')+')<input class="f" id="prOwnP" inputmode="decimal" autocomplete="off"></label>'+
       '<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn primary" id="prOwnOk">Bestellt – Rechnung senden</button></span></div>');
     document.getElementById("prOwnOk").onclick=function(){ var r=document.getElementById("prOwnR").value.trim(), pz=document.getElementById("prOwnP").value.trim(); F.closeModal(); op({op:"ownordered",id:id,ref:r,purchase:pz},"Als beim Lieferanten bestellt markiert – Rechnung wird gesendet"); }; };
   if(t) show(t); else F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } show(j.ownText); }); };
 F.action("prown",function(id){ F.prOwn(id); });
+/* Caps (Printful, Simon 07.12.2026): jede Seite der Logo-PDF = komplette Stickfläche mit der Logo-Lage des Kunden → PNG in exakter Printful-Pixelgröße (transparent, 300 dpi) */
+F.action("prpfpng",function(id){ var o=ord(id), w=(o&&o.own)||{}, pf=w.pf&&w.pf.length?w.pf:[{title:"Vorne",placement:"embroidery_front_large",px:[1770,600]}]; F.toast("Printful-Dateien werden erstellt …");
+  fetch("/admin/api/print/file?id="+encodeURIComponent(id)+"&dl=1",{credentials:"same-origin"}).then(function(r){ if(!r.ok) throw new Error("Logo-PDF nicht gefunden"); return r.arrayBuffer(); })
+  .then(function(buf){ return prdPdf().then(function(L){ return L.getDocument({data:new Uint8Array(buf)}).promise; }); })
+  .then(function(doc){ var jobs=pf.slice(0,doc.numPages).map(function(f,i){ return doc.getPage(i+1).then(function(pg){ var v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:f.px[0]/v0.width}), cv=document.createElement("canvas"); cv.width=f.px[0]; cv.height=f.px[1];
+      return pg.render({canvasContext:cv.getContext("2d"),viewport:vp,background:"rgba(0,0,0,0)"}).promise.then(function(){ return new Promise(function(res){ cv.toBlob(function(b){ res({b:b,n:(o.nr||"cap")+"_"+(i+1)+"_"+f.placement+"_"+f.px.join("x")+".png"}); },"image/png"); }); }); }); });
+    return Promise.all(jobs); })
+  .then(function(L){ L.forEach(function(x,i){ setTimeout(function(){ var u=URL.createObjectURL(x.b), a=document.createElement("a"); a.href=u; a.download=x.n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); },60000); },i*400); }); F.toast(L.length+" Printful-Datei"+(L.length>1?"en":"")+" heruntergeladen"); })
+  .catch(function(e){ F.toast((e&&e.message)||"Fehler",true); }); });
 F.action("prowncopy",function(id){ ownCopy(id); });
 function detail(j){
   var o=j.order, f=j.file||{}, c=o.customer, p=o.price||{}, live=p.liveCheck, iv=o.invoice||{}, ld=leadOf(c.email), pc=o.printcom||{}, id=esc(o.id);

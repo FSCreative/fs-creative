@@ -1488,6 +1488,12 @@ html.promo-x .ps-promo,html:not(.has-promo) .ps-promo{display:none}
 .ps-cap-na{padding:20px;align-items:center}.ps-cap-na img{max-width:70%;max-height:160px}
 .ps-thr-l{margin-top:10px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .ps-thr{display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border:1px solid var(--ps-line2);border-radius:999px;background:var(--ps-card)}
+.ps-pmk-ph .ov.capbox{cursor:default;outline:1.5px dashed rgba(255,255,255,.85);box-shadow:0 0 0 1.5px rgba(0,0,0,.28);outline-offset:0}
+.ps-pmk-ph .ov.capbox:hover{outline:1.5px dashed rgba(255,255,255,.85)}
+.ps-pmk-ph .ov.capbox img.ps-cap-lg,.ps-cap-na img.ps-cap-lg{position:absolute;transform:translate(-50%,-50%);max-width:none;max-height:none;object-fit:contain;pointer-events:auto;cursor:grab;touch-action:none}
+.ps-cap-lg.drag{cursor:grabbing;filter:drop-shadow(0 0 2px rgba(10,132,255,.8))}
+.ps-cap-sz{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:6px 4px 0}.ps-cap-sz input{flex:1}.ps-cap-sz span{min-width:38px;text-align:right}
+.ps-cap-c{margin:4px 4px 0}
 .ps-thr i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}.ps-thr small{opacity:.6}
 /* ── Ausführung als ruhige Liste (Entwurf B, Okt. 2026) ── */
 .ps-cfgv{grid-template-columns:minmax(0,1fr) 360px;gap:36px}
