@@ -152,7 +152,7 @@ function capProduct(key, group) {
   return { key, title: M.title, icon: M.icon, desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days, cap: true, added: "2026-12-07",
     bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: M.dtf && M.extra ? CAP_EXTRA_POS.map(x => [{ property: "stick", options: ["druck"] }, { property: x[0], options: ["ja"] }]) : [],
     dims: null, dimsArea: false, sizeLabel: "Stick bis " + mmTxt(M.area), custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
-    defaults: Object.assign({ color: M.def, stick: "flach" }, M.sizes ? { groesse: M.sizes[1][0].toLowerCase().replace("/", "-") } : {}), white: null, cat: { main: group, sub: "clothing" },
+    defaults: Object.assign({ color: M.def, stick: "flach" }, M.sizes ? { groesse: M.sizes[1][0].toLowerCase().replace("/", "-") } : {}), white: null, cat: { main: group, sub: "headwear" },
     start: { copies: 10, sel: Object.assign({ color: M.def, stick: "flach" }, M.sizes ? { groesse: M.sizes[1][0].toLowerCase().replace("/", "-") } : {}) },   // Konfigurator startet mit 10 Stück
     img: imgUrl(key, M.def), images: [imgUrl(key, M.def)].concat(capViews(key)[M.def].map(v => imgUrl(key, M.def + "-" + v)), [imgUrl(key, "multi")]), about, summary: M.desc,
     mock: { cx: 0.5, cy: M.cy, w: M.mw, aw: M.area[0], ah: M.area[1] }, glb: null,

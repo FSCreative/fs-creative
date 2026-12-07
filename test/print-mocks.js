@@ -152,6 +152,14 @@ module.exports = function createMocks(opts) {
         if (m === "POST" && (mm = q.match(/^\/payments\/(tr_\w+)\/refunds$/))) { state.refunds.push({ payment: mm[1], body }); return send(res, 201, { id: "re_" + state.refunds.length, status: "pending", amount: body.amount }); }
         return send(res, 404, { title: "unknown" });
       }
+      if (p.indexOf("/printful/") === 0) {   // Printful-Attrappe (Caps): Auftrag anlegen, bestätigen, abrufen
+        if (req.headers.authorization !== "Bearer pf-test") return send(res, 401, { code: 401, result: "unauthorized", error: { message: "unauthorized" } });
+        const q = p.slice(9); state.pf = state.pf || { orders: {} };
+        if (m === "POST" && q === "/orders") { const id = 9000 + Object.keys(state.pf.orders).length + 1; state.pf.orders[id] = { id, external_id: body.external_id, status: "draft", body, costs: { subtotal: "152.50", digitization: "5.75", shipping: "15.74", vat: "34.80", tax: "0.00", total: "208.79" }, shipments: [] }; return send(res, 200, { code: 200, result: state.pf.orders[id] }); }
+        if (m === "POST" && (mm = q.match(/^\/orders\/(\d+)\/confirm$/))) { const o = state.pf.orders[mm[1]]; if (!o) return send(res, 404, { code: 404, result: "nf", error: { message: "Not found" } }); o.status = "pending"; return send(res, 200, { code: 200, result: o }); }
+        if (m === "GET" && (mm = q.match(/^\/orders\/(\d+)$/))) { const o = state.pf.orders[mm[1]]; return o ? send(res, 200, { code: 200, result: o }) : send(res, 404, { code: 404, result: "nf" }); }
+        return send(res, 404, { code: 404, result: "unknown" });
+      }
       if ((mm = p.match(/^\/vies\/(\w\w)\/vat\/(\w+)$/))) { const uid = (mm[1] === "EL" ? "GR" : mm[1]) + mm[2]; return send(res, 200, { isValid: !!state.vies[uid], name: state.vies[uid] ? "Testfirma GmbH" : "", userError: state.vies[uid] ? "VALID" : "INVALID" }); }
       if (p === "/mail/api/send" && m === "POST") { state.mails.push(body); return send(res, 200, { ok: true }); }
       if (p === "/mail/api/attachment" && m === "GET") {   // Anhang: Token nur im Header

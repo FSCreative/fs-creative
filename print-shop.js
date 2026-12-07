@@ -49,7 +49,7 @@ const slugN = v => String(v || "").trim().replace(/^\/+|\/+$/g, "").toLowerCase(
 // Textil-Namen korrigiert (Prüfung 03.11.2026): Titel und Datenblatt nannten verschiedene Modelle – maßgeblich ist das gelieferte Modell laut Datenblatt bzw. Material
 const SPEC_BRAND_FIX = { "polo-basic-6": "Russell Classic Polycotton Polo 539M", "sweater-budget-8": "Fruit of the Loom Lightweight Raglan Sweat",
   "zipped-hoodie-budget-1": "B&C ID.205 Zipped Hoodie" };   // Print.com: Marke „russell_authentic_zipped“, Artikel aber bc.5wui25 (B&C), Farben ID.205/ID.224 – geprüft 04.11.2026
-const NAME_FIX = { "canvas-print": "Leinwandbilder – Foto auf Canvas", "canvas-print-floating-frame": "Leinwandbild im Schattenfugenrahmen (Canvas)", "set-lookbooks": "Papiermuster-Set: alle 5 Lookbooks", "print-lookbook": "Papiermuster Lookbook Print", "mail-lookbook": "Papiermuster Lookbook Mail (Karten & Kuverts)", "sign-lookbook": "Materialmuster Lookbook Sign", "rigid-lookbook": "Materialmuster Lookbook Rigids (Platten)", "inspire-lookbook": "Lookbook Inspire (Produktideen)", "hoodie-budget-3": "Hoodies B&C ID.333", "sweater-budget-4": "Pullover B&C ID.222", "polo-basic-6": "Poloshirts Russell Classic Polycotton (539M)", "textile-stickers": "Textilaufkleber", "bar-apron-pocket": "Barschürzen mit Tasche", "bar-apron-green-generation": "Barschürzen „Green Generation“", "bar-apron-canvas": "Barschürzen aus Canvas", "apron-canvas": "Schürzen aus Canvas", "houston-cap": "Caps „Houston“", "whiteboards-premium": "Whiteboards Premium (bedruckt)", "tubes-giftset": "Reagenzglas-Geschenksets", "energy-drink-250ml": "Energy Drink mit Logo (250-ml-Dose)", "site-fence-banners": "Zaunbanner" };   // Print.com-CMS nennt es „Bauzaunbanner“ – das ist aber construction-fence-banners (eigenes Produkt „Bauzaun-Banner“)
+const NAME_FIX = { "basic-cap": "Beechfield Original 5-Panel Cap", "snapback-cap": "Beechfield Snapback Cap", "canvas-print": "Leinwandbilder – Foto auf Canvas", "canvas-print-floating-frame": "Leinwandbild im Schattenfugenrahmen (Canvas)", "set-lookbooks": "Papiermuster-Set: alle 5 Lookbooks", "print-lookbook": "Papiermuster Lookbook Print", "mail-lookbook": "Papiermuster Lookbook Mail (Karten & Kuverts)", "sign-lookbook": "Materialmuster Lookbook Sign", "rigid-lookbook": "Materialmuster Lookbook Rigids (Platten)", "inspire-lookbook": "Lookbook Inspire (Produktideen)", "hoodie-budget-3": "Hoodies B&C ID.333", "sweater-budget-4": "Pullover B&C ID.222", "polo-basic-6": "Poloshirts Russell Classic Polycotton (539M)", "textile-stickers": "Textilaufkleber", "bar-apron-pocket": "Barschürzen mit Tasche", "bar-apron-green-generation": "Barschürzen „Green Generation“", "bar-apron-canvas": "Barschürzen aus Canvas", "apron-canvas": "Schürzen aus Canvas", "houston-cap": "Caps „Houston“", "whiteboards-premium": "Whiteboards Premium (bedruckt)", "tubes-giftset": "Reagenzglas-Geschenksets", "energy-drink-250ml": "Energy Drink mit Logo (250-ml-Dose)", "site-fence-banners": "Zaunbanner" };   // Print.com-CMS nennt es „Bauzaunbanner“ – das ist aber construction-fence-banners (eigenes Produkt „Bauzaun-Banner“)
 function cmsTrim(j, keepSkus) {
   j = j || {};
   const A = ref => { const id = ref && (ref.id || ref); const a = id && j.asset && j.asset[id]; const f = a && String(a.file || ""); return f && /^\/\/images\.ctfassets\.net\/[\w\-./%]+$/i.test(f) ? f.slice(23) : ""; };   // Pfad ohne „//images.ctfassets.net/“ (spart Platz)
@@ -846,7 +846,8 @@ module.exports = function (D) {
   const fileHints = t => { const out = []; String(t || "").replace(/\*\*|__|^#+\s*/gm, "").split(/\n+|(?<=[.!?])\s+(?=[A-ZÄÖÜ])/).map(x => x.replace(/^[-*•]\s*/, "").trim()).forEach(x => {
       if (x.length < 15 || x.length > 400 || !FILE_RX.test(x) || FILE_NO.test(x) || out.indexOf(x) > -1) return; out.push(x); }); return out.slice(0, 4).join(" "); };
   const optShort = t => { const p = String(t || "").split(/\n+/).map(x => x.replace(/\*\*|__|^#+\s*/g, "").trim()).filter(x => x && !/^[-*•]/.test(x))[0] || ""; return p.length > 280 ? p.slice(0, 260).replace(/\s+\S*$/, "") + " …" : p; };
-  const groupName = slug => { const n = String((CMS && CMS.names && CMS.names[slug]) || MAIN_DE[slug] || slug); return n.charAt(0).toUpperCase() + n.slice(1); };   // „stickers“ → „Stickers“
+  const SUB_DE = { headwear: "Caps, Mützen & Hüte" };   // eigene Unterkategorien (nicht von Print.com)
+  const groupName = slug => { const n = String(SUB_DE[slug] || (CMS && CMS.names && CMS.names[slug]) || MAIN_DE[slug] || slug); return n.charAt(0).toUpperCase() + n.slice(1); };   // „stickers“ → „Stickers“
   function mainsList() {
     const m = CMS && CMS.mains && CMS.mains.length ? CMS.mains : Object.keys(MAIN_DE).filter(k => k !== OTHER).map(k => ({ slug: k, name: MAIN_DE[k], img: "", subs: [] }));
     return m.concat(m.some(x => x.slug === OTHER) ? [] : [{ slug: OTHER, name: MAIN_DE[OTHER], img: "", subs: [] }]);
@@ -884,11 +885,13 @@ module.exports = function (D) {
     return JOB;
   }
   // Kategorie einer SKU: Hand-Zuordnung (Cockpit) → Print.com-Kategorie → Stichwort-Ersatz
+  // Kopfbedeckungen (Caps, Mützen, Hüte, Stirnbänder, Visiere) als eigene Unterkategorie „Caps, Mützen & Hüte“ statt Accessoires (Simon 07.12.2026)
+  const HEAD_RX = /(^|-)(caps?|hats?|visors?|headbands?|beanies?)(-|$)/;
   function catOf(sku, s, auto, own) {
     const o = s && s.catOverride[sku]; if (o) { const x = o.split("/"); return { main: x[0], sub: x[1] || "" }; }
-    if (/^fs-/.test(String(sku)) && OWN.isCap(String(sku).slice(3))) return { main: TEX, sub: "clothing" };   // Flexfit-Caps unter Textilien → Bekleidung (Simon 07.12.2026)
+    if (/^fs-/.test(String(sku)) && OWN.isCap(String(sku).slice(3))) return { main: TEX, sub: "headwear" };   // Flexfit-Caps → Caps, Mützen & Hüte (Simon 07.12.2026)
     if (own && own.main) return own;
-    const x = SKUS && SKUS.items[sku]; if (x && x.c && x.c[0]) return { main: x.c[0], sub: x.c[1] || "" };
+    const x = SKUS && SKUS.items[sku]; if (x && x.c && x.c[0]) return x.c[0] === TEX && HEAD_RX.test(String(sku)) ? { main: TEX, sub: "headwear" } : { main: x.c[0], sub: x.c[1] || "" };
     return { main: auto || OTHER, sub: "" };
   }
   async function catalogRefresh() {
@@ -1040,7 +1043,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: p.own && p.added ? p.added : addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",
-      own: p.own || undefined, cap: p.cap || undefined, subs: p.cap ? ["clothing-accessories"] : undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -4086,6 +4089,32 @@ module.exports = function (D) {
       try { await pollOrder(o); } catch (e) { log("Datei-Kontrolle", o.nr, e.message); }
     }
   }
+  // eigenes Produkt beim Lieferanten bestellt: In Produktion, Einkauf übernehmen, Rechnung(en) fertigstellen (auch nach „An Printful senden“)
+  async function ownMarkOrdered(o, ref, buy, extra) {
+          o.extern = Object.assign({}, o.extern, extra || {}, { supplier: (o.extern && o.extern.supplier) || OWN.supplierOf(o.product.key), ordered: true, orderedAt: nowIso(), by: "Cockpit" }, ref ? { ref } : {});
+          if (buy > 0 && o.price) { const old = +(o.price.purchase && o.price.purchase.total) || 0; o.price.purchase = Object.assign({}, o.price.purchase, { total: buy, actual: true }); o.price.margin = r2((o.price.margin || 0) + old - buy);
+            hist(o, "Einkauf beim Lieferanten: " + eur(buy) + (old ? " (geplant " + eur(old) + ")" : "")); }
+          o.statusAt = o.statusAt || {}; if (!o.statusAt.ordered) o.statusAt.ordered = nowIso();
+          o.status = "in_production"; stamp(o); hist(o, "Beim Lieferanten " + ((o.extern && o.extern.supplier) || OWN.supplierOf(o.product.key)) + " bestellt" + (ref ? " (Auftrag " + ref + ")" : "") + " – In Produktion");
+          await store.putOrder(o);
+          await finishInvoices(isGroup(o) ? await siblingsOf(o) : [o]);
+  }
+  // Versand-/Trackingmail (Print.com-Abruf und Printful): einmal Versandmail, Tracking ggf. nachschicken; intern nie
+  async function shipMails(o, tracks, info) {
+    // Intern (im Shop als Admin bestellt): keine Versand-/Tracking-Mails an die eingegebene Adresse (Simon 17.11.2026)
+    if (isIntern(o)) { if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) { o.mails.shipped = "intern"; hist(o, "Versandmail übersprungen (intern)"); } }
+    else if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) {
+      o.mails.shipped = await mail(o.customer.email, "Deine Drucksachen sind unterwegs · " + o.nr, "Deine Bestellung ist versendet",
+        ["Hallo " + o.customer.firstName + ",", "deine Bestellung " + o.nr + " (" + o.product.title + ", " + o.copies + " Stk.) ist gedruckt und auf dem Weg zu dir."],
+        [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(tracks.map((t, i) => ["Sendungsverfolgung" + (tracks.length > 1 ? " " + (i + 1) : ""), t]), await acctRows(o)), tracks.length ? ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."] : ["Die Sendungsverfolgung schicken wir dir nach, sobald sie verfügbar ist."], D.notifyTo, 2) ? nowIso() : null;
+      if (o.mails.shipped) { hist(o, "Versandmail gesendet"); if (tracks.length) o.mails.tracking = o.mails.shipped; }
+    } else if (o.mails.shipped && !o.mails.tracking && tracks.length) {   // Versandmail ging ohne Tracking raus → Tracking nachschicken
+      o.mails.tracking = await mail(o.customer.email, "Sendungsverfolgung zu deiner Bestellung · " + o.nr, "Hier kannst du dein Paket verfolgen",
+        ["Hallo " + o.customer.firstName + ",", "für deine Bestellung " + o.nr + " (" + o.product.title + ") ist jetzt die Sendungsverfolgung verfügbar."],
+        info.map((t, i) => [(t.carrier || "Sendungsverfolgung") + (t.code ? " · " + t.code : "") + (info.length > 1 ? " (" + (i + 1) + ")" : ""), t.url]), ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."], D.notifyTo, 2) ? nowIso() : null;
+      if (o.mails.tracking) hist(o, "Sendungsverfolgung per Mail nachgeschickt");
+    }
+  }
   async function pollOrder(o) {
     if (!o.printcom || !o.printcom.orderNumber) return o;
     const raw = await pcApi("GET", "/orders/" + encodeURIComponent(o.printcom.orderNumber));
@@ -4106,19 +4135,7 @@ module.exports = function (D) {
     else if (PC_PROBLEM.test(st)) o.status = "problem";
     else if (st && ["ordered", "problem"].indexOf(o.status) > -1) o.status = "in_production";
     if (o.status !== before) { stamp(o); hist(o, ({ in_production: "In Produktion", shipped: "Versendet", delivered: "Zugestellt", problem: "Problem" }[o.status] || STATUS_DE[o.status] || o.status) + " – Print.com-Status: " + st); }
-    // Intern (im Shop als Admin bestellt): keine Versand-/Tracking-Mails an die eingegebene Adresse (Simon 17.11.2026)
-    if (isIntern(o)) { if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) { o.mails.shipped = "intern"; hist(o, "Versandmail übersprungen (intern)"); } }
-    else if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) {
-      o.mails.shipped = await mail(o.customer.email, "Deine Drucksachen sind unterwegs · " + o.nr, "Deine Bestellung ist versendet",
-        ["Hallo " + o.customer.firstName + ",", "deine Bestellung " + o.nr + " (" + o.product.title + ", " + o.copies + " Stk.) ist gedruckt und auf dem Weg zu dir."],
-        [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(tracks.map((t, i) => ["Sendungsverfolgung" + (tracks.length > 1 ? " " + (i + 1) : ""), t]), await acctRows(o)), tracks.length ? ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."] : ["Die Sendungsverfolgung schicken wir dir nach, sobald sie verfügbar ist."], D.notifyTo, 2) ? nowIso() : null;
-      if (o.mails.shipped) { hist(o, "Versandmail gesendet"); if (tracks.length) o.mails.tracking = o.mails.shipped; }
-    } else if (o.mails.shipped && !o.mails.tracking && tracks.length) {   // Versandmail ging ohne Tracking raus → Tracking nachschicken
-      o.mails.tracking = await mail(o.customer.email, "Sendungsverfolgung zu deiner Bestellung · " + o.nr, "Hier kannst du dein Paket verfolgen",
-        ["Hallo " + o.customer.firstName + ",", "für deine Bestellung " + o.nr + " (" + o.product.title + ") ist jetzt die Sendungsverfolgung verfügbar."],
-        info.map((t, i) => [(t.carrier || "Sendungsverfolgung") + (t.code ? " · " + t.code : "") + (info.length > 1 ? " (" + (i + 1) + ")" : ""), t.url]), ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."], D.notifyTo, 2) ? nowIso() : null;
-      if (o.mails.tracking) hist(o, "Sendungsverfolgung per Mail nachgeschickt");
-    }
+    await shipMails(o, tracks, info);
     await store.putOrder(o);
     return o;
   }
@@ -4167,9 +4184,24 @@ module.exports = function (D) {
     }
     return n;
   }
+  // Printful-Auftrag (Caps): Status und Sendungen übernehmen – per Webhook sofort, sonst beim regelmäßigen Abruf
+  async function pfApply(o, pfo) {
+    if (!pfo) return o; const before = o.status, st = String(pfo.status || "").toLowerCase();
+    o.extern = Object.assign({}, o.extern); o.extern.pf = Object.assign({}, o.extern.pf, { status: st, checkedAt: nowIso() });
+    const tracks = [], info = [];
+    (Array.isArray(pfo.shipments) ? pfo.shipments : []).forEach(sp => { const url = String(sp.tracking_url || ""); if (/^https?:\/\//.test(url) && tracks.indexOf(url) < 0) { tracks.push(url); info.push({ url, code: clip(sp.tracking_number || "", 60), carrier: clip(sp.carrier || sp.service || carrierOf(url), 40) }); } });
+    if (tracks.length) { o.extern.pf.tracks = tracks.slice(0, 5); o.extern.pf.trackInfo = info.slice(0, 5); }
+    if (st === "fulfilled" || tracks.length || (Array.isArray(pfo.shipments) && pfo.shipments.length)) { if (["delivered"].indexOf(o.status) < 0) o.status = "shipped"; }
+    else if (/failed|canceled|onhold/.test(st)) o.status = "problem";
+    if (o.status !== before) { stamp(o); hist(o, ({ shipped: "Versendet", problem: "Problem" }[o.status] || o.status) + " – Printful-Status: " + st);
+      if (o.status === "problem" && D.push) D.push("lead", { title: "Printful-Problem: " + o.nr, body: "Printful-Status " + st + " – bitte im Printful-Dashboard prüfen.", url: "/admin#print", tag: "pfproblem-" + o.id }).catch(() => {}); }
+    await shipMails(o, tracks, info); await store.putOrder(o); return o;
+  }
+  async function pfPoll(o) { const PF = require("./print-printful.js"); if (!PF.on() || !o.extern || !o.extern.pf || !o.extern.pf.id) return o; return pfApply(o, await PF.getOrder(o.extern.pf.id)); }
   async function pollAll() {
     const all = await store.listOrders(); let n = 0;
     for (const o of all) {
+      if (o.own && o.extern && o.extern.pf && o.extern.pf.id && o.extern.ordered && ["in_production", "problem"].indexOf(o.status) > -1) { try { await pfPoll(o); n++; } catch (e) { log("Printful-Status", o.nr, e.message); } continue; }
       if (!o.printcom || !o.printcom.orderNumber) continue;
       if (o.status === "delivered" || o.status === "rejected") continue;
       if (o.status === "shipped" && o.mails.shipped && Date.now() - Date.parse(o.printcom.at) > 30 * 864e5) continue;
@@ -4746,7 +4778,7 @@ module.exports = function (D) {
       faq: [["Wo kann ich in Österreich T-Shirts oder Hoodies mit Logo bedrucken lassen?", "Im Online-Druckshop von FS Creative (Montafon, Vorarlberg): T-Shirts, Hoodies, Pullover und Poloshirts mit Logo – Preis sofort online, Versand in ganz Österreich inklusive."],
         ["Kann ich einzelne T-Shirts bedrucken lassen?", "Ja – mit Transferdruck schon ab 1 Stück, fotorealistisch und waschbeständig; ab 25 Stück ist Siebdruck oft günstiger."],
         ["Kann ich verschiedene Größen in einer Bestellung mischen?", "Ja, die Stückzahl je Größe wird im Konfigurator eingegeben, der Preis gilt für die Gesamtmenge."]] },
-    { id: "hats", slug: "caps-muetzen-mit-logo", main: "clothing-textile", sub: "clothing-accessories", rx: /cap|hat|mütze|hut|visier|visor|stirnband|headband|beanie|bommel/i,
+    { id: "hats", slug: "caps-muetzen-mit-logo", main: "clothing-textile", sub: "headwear", rx: /cap|hat|mütze|hut|visier|visor|stirnband|headband|beanie|bommel/i,
       h: "Caps, Mützen & Hüte mit Logo", h1: "Caps, Mützen & Hüte mit Logo bedrucken oder besticken",
       title: "Caps, Mützen & Hüte mit Logo | FS Creative", desc: "Caps, Trucker Caps, Strickmützen und Bucket Hats mit Logo – bedruckt oder bestickt, ab kleinen Stückzahlen, Versand in ganz Österreich inklusive.",
       txt: "Kopfbedeckungen mit Logo: Original Flexfit-Caps bestickt (Flexfit Cap, Trucker, Snapback – ab 1 Stück, Vergleich: " + SITE + "/print/flexfit-caps-mit-logo), Basic Caps, Base Caps, Trucker Caps, Bucket Hats (Fischerhüte), Strickmützen und Bommelmützen (auch recycelt oder mit Aufnäher), Thinsulate-Mützen, Stirnbänder und Sonnenvisiere – für Vereine, Skischulen, Firmen und Events, ab kleinen Stückzahlen, Lieferung in ganz Österreich.",
@@ -5576,7 +5608,7 @@ module.exports = function (D) {
   // Eigene Landingpage je Bekleidungsart bzw. Anlass unter /print/<slug>: echter Stückpreis (günstigstes passendes Modell, inkl. Logo-Druck, 20 % USt und Versand)
   // in Titel, H1 und Beschreibung, Preisliste aller passenden Modelle mit Stückpreis, Druckarten, Druckflächen, Größenmix, Marken und FAQ mit echten Zahlen.
   // Nur Angaben, die der Shop einhält (TEX_METHODS, TEX_POS, voraussichtlicher Liefertermin). subs = Print.com-Untergruppen von „Bekleidung & Textil“ (null = alle).
-  const TEX_WEAR = ["clothing", "clothing-accessories"];
+  const TEX_WEAR = ["clothing", "clothing-accessories", "headwear"];
   const TEX_PAGES = [
     { slug: "bekleidung-bedrucken", name: "Bekleidung", one: "Kleidungsstück", h: "Bekleidung mit Logo bedrucken", rx: /./, subs: ["clothing"],
       lead: "T-Shirts, Hoodies, Polos, Pullover, Jacken und Arbeitskleidung mit eigenem Logo – Transferdruck schon ab 1 Stück, Siebdruck ab 25 Stück, Stick auf der Brust. Größen frei mischbar, Endpreis inkl. Versand in ganz Österreich.",
@@ -5722,7 +5754,7 @@ module.exports = function (D) {
   const slugOf = t => String(t || "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/&/g, " und ").replace(/[®™©]/g, "")
     .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/, "");
   let SLUGS = { byKey: {}, bySlug: {} };
-  const SLUG_KEEP = { "canvas-print": "fotos-auf-canvas", "canvas-print-floating-frame": "canvas-im-schwebenden-rahmen", "energy-drink-250ml": "energy-drink-250ml", "set-lookbooks": "papiermuster-lookbooks", "print-lookbook": "lookbook-print", "mail-lookbook": "lookbook-mail", "sign-lookbook": "lookbook-sign", "rigid-lookbook": "lookbook-rigids", "inspire-lookbook": "lookbook-inspire" };
+  const SLUG_KEEP = { "basic-cap": "basic-caps", "snapback-cap": "base-caps", "canvas-print": "fotos-auf-canvas", "canvas-print-floating-frame": "canvas-im-schwebenden-rahmen", "energy-drink-250ml": "energy-drink-250ml", "set-lookbooks": "papiermuster-lookbooks", "print-lookbook": "lookbook-print", "mail-lookbook": "lookbook-mail", "sign-lookbook": "lookbook-sign", "rigid-lookbook": "lookbook-rigids", "inspire-lookbook": "lookbook-inspire" };
   function slugsFor(pub) {
     const byKey = {}, bySlug = {}, cur = new Set(CURATED.map(c => c.key));
     pub.slice().sort((a, b) => (cur.has(b.key) - cur.has(a.key)) || ((+b.pop || 0) - (+a.pop || 0)) || String(a.key).localeCompare(String(b.key))).forEach(x => {
@@ -6641,6 +6673,13 @@ module.exports = function (D) {
       if (p.indexOf("/print/api/") !== 0) return D.send(res, 404, "Not found");
       const ip = ipOf(req);
       // „Wir gestalten für dich“: Briefing mit Konfiguration, Text und Dateien → Anfrage im Cockpit (Lead + Mail an Simon)
+      if (p === "/print/api/printful-hook" && req.method === "POST") {   // Printful-Webhook (Versand, Probleme) – geheimer Schlüssel in der Adresse
+        if (!sigOk("pfhook", "printful", u.searchParams.get("k"))) { req.resume(); return J(res, 404, { ok: false }); }
+        const ev = await readJson(req, 200000).catch(() => ({})), d0 = (ev && ev.data) || {}, po = d0.order || {}, ext = String(po.external_id || "");
+        const o = ext ? await store.getOrder(ext).catch(() => null) : null;
+        if (o && o.own && o.extern && o.extern.pf) { try { await pfApply(o, Object.assign({}, po, { shipments: d0.shipment ? [d0.shipment].concat((po.shipments || []).filter(x => x.id !== d0.shipment.id)) : po.shipments })); hist(o, "Printful-Meldung: " + clip(ev.type, 40)); await store.putOrder(o); } catch (e) { log("Printful-Webhook", e.message); } }
+        return J(res, 200, { ok: true });
+      }
       if (p === "/print/api/brief/file" && req.method === "POST") {
         if (!sameOrigin(req)) { req.resume(); return J(res, 403, { ok: false, error: "forbidden" }); }
         if (limited("brief-file", ip, 25, 3600e3)) { req.resume(); return J(res, 429, { ok: false, error: "Zu viele Dateien – bitte später erneut" }); }
@@ -8036,7 +8075,7 @@ module.exports = function (D) {
         hist(o, "Druckdaten ausgetauscht (Cockpit)" + (motif > -1 ? " · Motiv " + (motif + 1) : "") + ": " + fm.name); stamp(o); await store.putOrder(o);
         return J(res, 200, { ok: true, order: o, file: { id: fm.id, name: fm.name, checks, kind: fm.kind, pages: fm.pages, src: !!fm.src } });
       }
-      const b = await readJson(req, 100000);
+      const b = await readJson(req, p === "/admin/api/print/op" ? 40e6 : 100000);   // op: auch Printful-PNGs (An Printful senden)
       if (p === "/admin/api/print/brief") {   // Status („neu“ / „in Arbeit“ / „erledigt“) und Notiz einer Gestaltungsanfrage
         const all = await briefsGet(), x = all.find(z => z.id === String(b.id || "")); if (!x) return J(res, 404, { ok: false, error: "Anfrage nicht gefunden" });
         if (b.op === "offer") {   // Angebot erstellen: Datei (vorher hochgeladen) + Konfigurations-Link + Grafik-Aufschlag netto
@@ -8116,6 +8155,51 @@ module.exports = function (D) {
           const ox = await store.getOrder(id).catch(() => null); if (ox && ox.own) return J(res, 400, { ok: false, error: "Eigenes Produkt – läuft nicht über Print.com, sondern über „Beim Lieferanten bestellt“" }); }
         // Eigenes Produkt beim Lieferanten bestellt (Simon klickt nach seiner Bestellung): In Produktion, Rechnung fertigstellen und senden (Warenkorb: Sammelrechnung,
         // sobald alle Positionen bestellt sind). Optional ref = Auftragsnummer des Lieferanten, purchase = tatsächlicher Einkauf netto.
+        /* Caps an Printful senden (Simon 07.12.2026): Cockpit rendert je Stickposition die PNG in Printful-Größe (aus der Logo-PDF = Lage des Kunden),
+           ermittelt die Garnfarben und schickt alles hierher. Der Shop legt den Printful-Auftrag an (Lieferadresse = Kunde), bestätigt ihn und schaltet die Bestellung
+           wie „Beim Lieferanten bestellt“ (In Produktion, Rechnung). Einkauf = Printful-Kosten netto. */
+        if (op === "pfsend") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          const w = o.own || {}; if (!o.own || w.family !== "cap") return J(res, 400, { ok: false, error: "Nur für Flexfit-Caps" });
+          if (o.extern && o.extern.ordered) return J(res, 400, { ok: false, error: "Schon beim Lieferanten bestellt" });
+          if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
+          if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
+          const PF = require("./print-printful.js"); if (!PF.on()) return J(res, 400, { ok: false, error: "Printful ist nicht verbunden (PRINTFUL_TOKEN fehlt)" });
+          const pfl = Array.isArray(w.pf) && w.pf.length ? w.pf : [{ title: "Vorne", placement: "embroidery_front_large", px: [1770, 600] }], files = Array.isArray(b.files) ? b.files : [];
+          if (files.length !== pfl.length) return J(res, 400, { ok: false, error: "Es werden " + pfl.length + " Dateien gebraucht (eine je Stickposition)" });
+          const HEXOK = /^#[0-9A-F]{6}$/, THR = ["#FFFFFF", "#000000", "#96A1A8", "#A67843", "#FFCC00", "#E25C27", "#CC3366", "#CC3333", "#660000", "#333366", "#005397", "#3399FF", "#6B5294", "#01784E", "#7BA35A"];
+          const puff = /3D/.test(String(w.stick || "")), outFiles = [], options = [];
+          for (let i = 0; i < pfl.length; i++) {
+            const f = files[i] || {}, buf = Buffer.from(String(f.png || "").replace(/^data:image\/png;base64,/, ""), "base64");
+            if (buf.length < 100 || buf.length > 25e6 || buf.slice(1, 4).toString() !== "PNG") return J(res, 400, { ok: false, error: "Datei " + (i + 1) + " ist kein PNG" });
+            const thr = (Array.isArray(f.threads) ? f.threads : []).map(x => String(x).toUpperCase()).filter(x => HEXOK.test(x) && THR.indexOf(x) > -1).filter((x, j, a) => a.indexOf(x) === j);
+            if (!thr.length || thr.length > 6) return J(res, 400, { ok: false, error: pfl[i].title + ": " + (thr.length ? "mehr als 6 Garnfarben" : "keine Garnfarbe erkannt") });
+            const fid = "f" + crypto.randomBytes(12).toString("hex");
+            await store.putFile({ id: fid, kind: "logo", original: "png", name: o.nr + "_" + pfl[i].placement + ".png", bytes: buf.length, createdAt: nowIso(), product: o.product.key, keepUntil: new Date(Date.now() + 90 * 864e5).toISOString(), pfFor: o.id }, buf);
+            const url = cfg().publicUrl + "/print/api/file/" + fid + "?t=" + encodeURIComponent(sig("file", fid)) + "&pdf=1";
+            outFiles.push({ type: pfl[i].placement, url });
+            const pl = pfl[i].placement.replace(/^embroidery_/, "");
+            if (pl === "front_large") { if (puff && i === 0) options.push({ id: "embroidery_type", value: "3d" }, { id: "thread_colors_3d_front_large", value: thr }); else options.push({ id: "thread_colors_front_large", value: thr }); }
+            else options.push({ id: "thread_colors_" + pl, value: thr });
+          }
+          const a = o.shipTo || o.customer || {}, cu = o.customer || {}, name = ((a.firstName || cu.firstName || "") + " " + (a.lastName || cu.lastName || "")).trim() || a.company || cu.company || "Kunde";
+          const recipient = { name: clip(name, 60), company: clip(a.company || (o.shipTo ? "" : cu.company) || "", 60) || undefined, address1: clip(a.street || "", 100), city: clip(a.city || "", 60), zip: clip(a.zip || "", 12), country_code: String(a.country || "AT").toUpperCase().slice(0, 2) };
+          if (!recipient.address1 || !recipient.city || !recipient.zip) return J(res, 400, { ok: false, error: "Lieferadresse unvollständig" });
+          const body = { external_id: String(o.id).slice(0, 32), shipping: "STANDARD", recipient, items: [{ variant_id: +w.variantId, quantity: +o.copies, name: clip(o.product.title, 80), files: outFiles, options }] };
+          let r;
+          try { r = await PF.createOrder(body, b.draft !== true); }
+          catch (e) { const msg = clip(e.message, 300); hist(o, "Printful-Auftrag fehlgeschlagen: " + msg + (e.draft ? " (Entwurf " + e.draft.id + " liegt bei Printful)" : "")); await store.putOrder(o); return J(res, 200, { ok: false, error: msg, draft: e.draft ? e.draft.id : null }); }
+          const c = r.costs || {}, buy = Math.round(((+c.total || 0) - (+c.vat || 0) - (+c.tax || 0)) * 100) / 100;
+          const pfInfo = { id: r.id, status: r.status, at: nowIso(), costs: c, dashboard: r.dashboard_url || "" };
+          if (b.draft === true) { o.extern = Object.assign({}, o.extern, { pf: pfInfo }); hist(o, "Printful-Entwurf " + r.id + " angelegt (noch nicht bestätigt)"); await store.putOrder(o); return J(res, 200, { ok: true, draft: true, pf: pfInfo, order: o }); }
+          await ownMarkOrdered(o, String(r.id), buy > 0 ? buy : 0, { supplier: "Printful", pf: pfInfo });
+          return J(res, 200, { ok: true, pf: pfInfo, order: await store.getOrder(id) });
+        }
+        if (op === "pfhook") {   // Printful-Webhook einrichten (Versand, Probleme)
+          const PF = require("./print-printful.js"); const url = cfg().publicUrl + "/print/api/printful-hook?k=" + encodeURIComponent(sig("pfhook", "printful"));
+          try { const r = await PF.setWebhook(url, ["package_shipped", "package_returned", "order_failed", "order_canceled", "order_put_hold", "order_remove_hold"]); return J(res, 200, { ok: true, webhook: r }); }
+          catch (e) { return J(res, 200, { ok: false, error: e.message, status: e.status || 0 }); }
+        }
         if (op === "ownordered") {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           if (!o.own) return J(res, 400, { ok: false, error: "Nur für eigene Produkte" });
@@ -8123,13 +8207,7 @@ module.exports = function (D) {
           if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
           if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
           const ref = clip(b.ref, 60), buy = Math.round((parseFloat(String(b.purchase == null ? "" : b.purchase).replace(",", ".")) || 0) * 100) / 100;
-          o.extern = Object.assign({}, o.extern, { supplier: (o.extern && o.extern.supplier) || OWN.supplierOf(o.product.key), ordered: true, orderedAt: nowIso(), by: "Cockpit" }, ref ? { ref } : {});
-          if (buy > 0 && o.price) { const old = +(o.price.purchase && o.price.purchase.total) || 0; o.price.purchase = Object.assign({}, o.price.purchase, { total: buy, actual: true }); o.price.margin = r2((o.price.margin || 0) + old - buy);
-            hist(o, "Einkauf beim Lieferanten: " + eur(buy) + (old ? " (geplant " + eur(old) + ")" : "")); }
-          o.statusAt = o.statusAt || {}; if (!o.statusAt.ordered) o.statusAt.ordered = nowIso();
-          o.status = "in_production"; stamp(o); hist(o, "Beim Lieferanten " + ((o.extern && o.extern.supplier) || OWN.supplierOf(o.product.key)) + " bestellt" + (ref ? " (Auftrag " + ref + ")" : "") + " – In Produktion");
-          await store.putOrder(o);
-          await finishInvoices(isGroup(o) ? await siblingsOf(o) : [o]);
+          await ownMarkOrdered(o, ref, buy);
           return J(res, 200, { ok: true, order: await store.getOrder(id) });
         }
         /* Fremdauftrag übernehmen (Simon 30.11.2026, Kessl-Hütte: Shirts direkt bei Print.com bestellt, Feuerzeuge anderswo): Auftrag nur zur Übersicht in „In Arbeit“,

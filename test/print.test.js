@@ -18,7 +18,7 @@ async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; fai
 
 function copyApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-"));
-  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
+  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "print-printful.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
     .forEach((f) => fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)));
   const cpDir = (d) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach((e) => { if (e.isDirectory()) cpDir(path.join(d, e.name)); else fs.copyFileSync(path.join(ROOT, d, e.name), path.join(dir, d, e.name)); }); };
   ["admin-cockpit", "print"].forEach(cpDir);
@@ -100,7 +100,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
   srv.kill();
 
   // ── 2) eingerichtet (alles gegen Attrappen) ──
-  srv = await startServer(dir, { PRINT_SHOP_LIVE: "1", PRINTCOM_API_KEY: "pc-test-key", PRINTCOM_BASE: mbase + "/pc", MOLLIE_PRINT_API_KEY: "test_mollie_print", PRINT_MOLLIE_BASE: mbase + "/mollie",
+  srv = await startServer(dir, { PRINT_SHOP_LIVE: "1", PRINTCOM_API_KEY: "pc-test-key", PRINTCOM_BASE: mbase + "/pc", MOLLIE_PRINT_API_KEY: "test_mollie_print", PRINT_MOLLIE_BASE: mbase + "/mollie", PRINTFUL_TOKEN: "pf-test", PRINTFUL_BASE: mbase + "/printful",
     VIES_URL: mbase + "/vies", MAIL_API_URL: mbase + "/mail/api/mails", MAIL_API_TOKEN: "mt", SEVDESK_API_KEY: "sev-test-key", SEVDESK_API_BASE: "http://127.0.0.1:" + sport + "/api/v1",
     PRINT_MARKUP_PCT: "35", PRINT_MIN_MARGIN_EUR: "8", PRINT_PUBLIC_URL: "https://www.fs-creative.at", PRINT_CMS_BASE: mbase + "/cms", PRINT_IMPORT_DELAY_MS: "0", PRINT_GOOGLE_REVIEW_URL: "https://g.page/r/TEST-fs/review" });
   const B = srv.base;
@@ -1270,6 +1270,35 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const ob = await admin("/admin/api/print/op", { op: "ownordered", id: r.j.orderId, ref: "GA-4711", purchase: "1500,50", confirm: true }); assert.strictEqual(ob.ok, true, JSON.stringify(ob));
     assert.strictEqual(ob.order.status, "in_production"); assert.strictEqual(ob.order.extern.ordered, true); assert.ok(ob.order.invoice.sentAt, "Rechnung gesendet"); assert.strictEqual(ob.order.price.purchase.total, 1500.5);
     assert.strictEqual((await admin("/admin/api/print/op", { op: "ownordered", id: r.j.orderId, confirm: true })).ok, false, "nicht doppelt");
+    // (g) Flexfit-Cap „An Printful senden“ (07.12.2026): Logo vorne + hinten, PNG je Stickposition → Printful-Auftrag (Variante, Dateien, Garnfarben, Kundenadresse),
+    //     bestätigt, In Produktion + Rechnung, Einkauf = Printful netto; Webhook „package_shipped“ → Versandmail mit Sendungsverfolgung
+    {
+      const C = { product: "flexfit-6277", sel: { color: "rot", groesse: "l-xl", stick: "flach", hinten: "ja" }, copies: 10, urgency: "standard" };
+      const c1 = await upload(png(1200, 600, [255, 255, 255]), "logo.png", Object.assign({}, C, { logo: "area" })); assert.strictEqual(c1.status, 200, JSON.stringify(c1.j));
+      const c2 = await upload(png(800, 400, [255, 255, 255]), "logo2.png", Object.assign({}, C, { logo: "cap_back" })); assert.strictEqual(c2.status, 200, JSON.stringify(c2.j));
+      const cm = await post("/print/api/logos", Object.assign({}, C, { logos: { area: { fileId: c1.j.fileId, token: c1.j.token }, cap_back: { fileId: c2.j.fileId, token: c2.j.token } }, place: { area: { x: 0.3, y: 0.5, s: 0.5 } } }));
+      assert.strictEqual(cm.status, 200, JSON.stringify(cm.j)); assert.strictEqual(cm.j.pages, 2, "vorne + hinten");
+      const cpz = await post("/print/api/price", C);
+      const co = await post("/print/api/checkout", Object.assign({ items: [Object.assign({}, C, { fileId: cm.j.fileId, fileToken: cm.j.token, expectedGross: cpz.j.price.gross })] }, base, { customer: Object.assign({}, cust, { email: "cap@example.com" }) }), { "x-forwarded-for": "203.0.113.61" });
+      assert.strictEqual(co.status, 200, JSON.stringify(co.j)); const cpid = co.j.checkoutUrl.split("/").pop(); M.payments[cpid].status = "paid"; await fetch(B + "/print/mollie-webhook", { method: "POST", body: "id=" + cpid });
+      const pngB64 = "data:image/png;base64," + png(1770, 600, [255, 255, 255]).toString("base64"), pngB = "data:image/png;base64," + png(600, 300, [255, 255, 255]).toString("base64");
+      const bad = await admin("/admin/api/print/op", { op: "pfsend", id: co.j.orderId, confirm: true, files: [{ png: pngB64, threads: ["#FFFFFF"] }] }); assert.strictEqual(bad.ok, false, "2 Dateien nötig");
+      const ps = await admin("/admin/api/print/op", { op: "pfsend", id: co.j.orderId, confirm: true, files: [{ png: pngB64, threads: ["#FFFFFF", "#CC3333"] }, { png: pngB, threads: ["#ffffff"] }] }); assert.strictEqual(ps.ok, true, JSON.stringify(ps));
+      const po = Object.values(M.pf.orders).pop(); assert.strictEqual(po.status, "pending", "bestätigt"); assert.strictEqual(po.body.external_id, co.j.orderId);
+      const it = po.body.items[0]; assert.strictEqual(it.variant_id, 5289); assert.strictEqual(it.quantity, 10); assert.deepStrictEqual(it.files.map(f => f.type), ["embroidery_front_large", "embroidery_back"]);
+      assert.deepStrictEqual(it.options, [{ id: "thread_colors_front_large", value: ["#FFFFFF", "#CC3333"] }, { id: "thread_colors_back", value: ["#FFFFFF"] }]);
+      assert.ok(po.body.recipient.address1 && po.body.recipient.zip && po.body.recipient.country_code === "AT", JSON.stringify(po.body.recipient));
+      const fr = await fetch(it.files[1].url.replace(/^https?:\/\/[^/]+/, B)); assert.strictEqual(fr.status, 200); assert.strictEqual(fr.headers.get("content-type"), "image/png", "Datei für Printful abrufbar");
+      assert.strictEqual(ps.order.status, "in_production"); assert.ok(ps.order.invoice && ps.order.invoice.sentAt, "Rechnung gesendet"); assert.strictEqual(ps.order.price.purchase.total, 173.99, "Einkauf = Printful netto"); assert.strictEqual(String(ps.order.extern.pf.id), String(po.id));
+      assert.strictEqual((await admin("/admin/api/print/op", { op: "pfsend", id: co.j.orderId, confirm: true, files: [{ png: pngB64, threads: ["#FFFFFF"] }, { png: pngB, threads: ["#FFFFFF"] }] })).ok, false, "nicht doppelt");
+      const SEC = crypto.createHmac("sha256", SECRET).update("print-shop-v1").digest("hex"), hk = crypto.createHmac("sha256", SEC).update("pfhook:printful").digest("hex").slice(0, 40);
+      assert.strictEqual((await fetch(B + "/print/api/printful-hook?k=falsch", { method: "POST", body: "{}" })).status, 404, "Webhook nur mit Schlüssel");
+      const mails0 = M.mails.length;
+      const hr = await fetch(B + "/print/api/printful-hook?k=" + hk, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ type: "package_shipped", data: { order: { id: po.id, external_id: co.j.orderId, status: "fulfilled" }, shipment: { id: 1, carrier: "DHL", tracking_number: "JJD000123", tracking_url: "https://www.dhl.de/de/privatkunden/pakete-empfangen/verfolgen.html?piececode=JJD000123" } } }) });
+      assert.strictEqual(hr.status, 200);
+      const dd = await admin("/admin/api/print/order?id=" + co.j.orderId); assert.strictEqual(dd.order.status, "shipped", JSON.stringify(dd.order.history && dd.order.history.slice(-3)));
+      const sm = M.mails.slice(mails0).find(x => /unterwegs/.test(JSON.stringify(x))); assert.ok(sm && /JJD000123|piececode/.test(JSON.stringify(sm)), "Versandmail mit Sendungsverfolgung"); assert.ok(!/printful/i.test(JSON.stringify(sm)), "Mail ohne Lieferant");
+    }
     const sx2 = (await admin("/admin/api/print/state")).orders.find(o => o.id === r.j.orderId); assert.ok(!sx2.review && !sx2.externOpen, "jetzt in Arbeit");
     const inv = sevMock.state.invoices.find(x => x.invoice && x.invoice.reference === ob.order.nr); assert.ok(inv && !SECRET_RX.test(JSON.stringify(inv)), "Rechnung ohne Lieferant");
     assert.ok(M.mails.filter(m => m.to === em).length && M.mails.filter(m => m.to === em).every(m => !/Gaschnitz|001928/.test(JSON.stringify(m))), "Kundenmails ohne Lieferant");

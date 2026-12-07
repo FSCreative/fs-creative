@@ -1,7 +1,7 @@
 "use strict";
 /* Printful-Anbindung (Simon 07.12.2026: bestickte Flexfit-Caps) – Schlüssel nur aus der Umgebung (PRINTFUL_TOKEN, in Railway gesetzt), nie im Code.
    Store-Token (ein Shop „FS Creative Druckshop“, Typ API). Preise in EUR über die v2-Katalog-API, Versand über /shipping/rates. */
-const BASE = "https://api.printful.com";
+const BASE = process.env.PRINTFUL_BASE || "https://api.printful.com";   // PRINTFUL_BASE nur für Tests (Attrappe)
 const on = () => !!process.env.PRINTFUL_TOKEN;
 async function pf(method, path, body, opt) {
   const t = process.env.PRINTFUL_TOKEN; if (!t) throw Object.assign(new Error("Printful ist noch nicht verbunden (PRINTFUL_TOKEN fehlt)"), { status: 503 });
@@ -16,4 +16,15 @@ const PROBE_OK = [/^GET \/(stores|store)(\/|$|\?)/, /^GET \/v2\/catalog-products
   /^GET \/v2\/catalog-products\/\d+\/(images|mockup-templates|mockup-styles)(\?|$)/, /^GET \/mockup-generator\/printfiles\/\d+(\?|$)/,
   /^GET \/v2\/catalog-products(\?|$)/, /^GET \/v2\/catalog-categories(\/\d+)?(\?|$)/];
 const probeAllowed = (method, path) => PROBE_OK.some(rx => rx.test(String(method).toUpperCase() + " " + String(path)));
-module.exports = { on, pf, probeAllowed };
+// Auftrag anlegen (Simon 07.12.2026: „An Printful senden“ im Cockpit = Freigabe). Erst als Entwurf (Printful prüft Varianten, Dateien, Optionen), dann bestätigen
+// (Printful bucht den Einkauf über die hinterlegte Zahlungsart ab und produziert). external_id = Bestell-ID im Shop.
+async function createOrder(body, confirm) {
+  const r = await pf("POST", "/orders", body);
+  if (!confirm) return r;
+  try { return await pf("POST", "/orders/" + encodeURIComponent(r.id) + "/confirm", {}); }
+  catch (e) { e.draft = r; throw e; }
+}
+const getOrder = id => pf("GET", "/orders/" + encodeURIComponent(id));
+// Webhook für Versand/Probleme einrichten (überschreibt die bisherige Webhook-Konfiguration des Stores)
+const setWebhook = (url, types) => pf("POST", "/webhooks", { url, types });
+module.exports = { on, pf, probeAllowed, createOrder, getOrder, setWebhook };
