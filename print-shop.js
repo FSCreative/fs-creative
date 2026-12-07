@@ -887,6 +887,7 @@ module.exports = function (D) {
   function catOf(sku, s, auto, own) {
     const o = s && s.catOverride[sku]; if (o) { const x = o.split("/"); return { main: x[0], sub: x[1] || "" }; }
     if (own && own.main) return own;
+    if (/^fs-/.test(String(sku)) && OWN.isCap(String(sku).slice(3))) return { main: TEX, sub: "clothing" };   // Flexfit-Caps unter Textilien → Bekleidung (Simon 07.12.2026)
     const x = SKUS && SKUS.items[sku]; if (x && x.c && x.c[0]) return { main: x.c[0], sub: x.c[1] || "" };
     return { main: auto || OTHER, sub: "" };
   }
@@ -1149,6 +1150,7 @@ module.exports = function (D) {
   // Startausführung je Produkt merken (Katalog-Objekt + Freigaben/Kategorie aus dem Cockpit) – der Katalog wird bei jedem Shop-Aufruf neu zusammengestellt
   const START_MEMO = new WeakMap();
   function withStart(base, p, s) {
+    if (p.own && p.start && p.start.copies) return p;   // eigene Produkte (Caps: 10 Stk.) bringen ihre Startausführung selbst mit
     const sig = JSON.stringify([((s && s.products && s.products[p.key]) || {}).allow || null, p.cat && p.cat.main, p.title]); let m = START_MEMO.get(base); if (!m) START_MEMO.set(base, m = new Map());
     if (!m.has(sig)) { let st = null; try { st = startOf(p); } catch (e) { log("Startausführung " + p.key + ":", e.message); } if (m.size > 20) m.clear(); m.set(sig, st); }
     p.start = startFixed(p.key, m.get(sig)); return p;
