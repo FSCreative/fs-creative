@@ -3281,6 +3281,7 @@
     Promise.all(jobs).then(function (L) { L = L.filter(Boolean); var b2 = document.getElementById("psPmk"); if (!b2 || (S.file ? S.file.fileId : "") !== fid) return; S.pmkL = L;   // auch für die 3D-Ansicht (own3dPop)
       if (!L.length) { b2.hidden = true; return; }
       if (!isLogo() && S.file && S.file.kind === "upload" && !S.previews && L[0].pages) S.previews = (L[0].all || L[0].pages).map(function (u) { return thumbOf(u); }).filter(Boolean);   // Warenkorb-Vorschau für hochgeladene Dateien
+      if (kind() === "textile" && isLogo() && !S.prod.mock) { texPmk(b2.querySelector(".ps-pmk-c"), L); return; }
       b2.querySelector(".ps-pmk-c").innerHTML = onPhoto() ? photoMock(L) : sheetMock(L[0].pages || [L[0].src]); if (onPhoto()) pmkLayout(); else mount3d(b2.querySelector(".ps-pmk-c"), L[0].all || L[0].pages || [L[0].src]); });
   }
   function thumbOf(u) { try { var im = new Image(); im.src = u; if (!im.complete || !im.naturalWidth) return u.length < 90000 ? u : ""; var f = Math.min(1, 320 / im.naturalWidth), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * f); cv.height = Math.round(im.naturalHeight * f); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.8); } catch (e) { return ""; } }
@@ -3360,6 +3361,21 @@
     var sheet = function (src, cls) { return '<div class="sheet ' + (cls || "") + (round ? " round" : hexm ? " hex" : "") + '" style="width:' + (sz.w >= sz.h ? wpct * 1.25 : wpct) + '%"><img src="' + src + '" alt=""></div>'; };
     var flat = '<div class="ps-mock' + (wall ? " wall" : "") + '" role="img" aria-label="Vorschau deiner Drucksache">' + (pv[1] && !wall ? sheet(pv[1], "back") : "") + sheet(pv[0]) + (k === "rollups" ? '<div class="stand" style="width:' + (wpct + 6) + '%"></div>' : "") + '<span class="cap">Vorschau – Farben am Bildschirm können vom Druck abweichen</span></div>';
     return !wall && kind() === "flat" && !(pagesNeeded() > 2) ? '<div class="ps-3dhost">' + flat + "</div>" : flat;   /* flache Drucksachen (Visitenkarten, Flyer, Karten, Aufkleber …) in 3D drehbar */
+  }
+  /* Textil (Simon 07.12.2026: „Bitte nochmal alles durchchecken wo alles positioniert ist“): Logo auf dem eingefärbten Kleidungsstück – genau wie Warenkorb-Vorschau
+     und Shirt-Designer. Die Print.com-Fotos zeigen Models in wechselnden Posen (seitlich gedreht, Arme vor dem Körper), die Lage der Druckfläche war dort nie verlässlich. */
+  function texPmk(c, L) {
+    var fit = function (l) { return new Promise(function (res) { var im = new Image(); im.onload = function () { var W = 1000, H = Math.max(1, Math.round(W * l.area[1] / l.area[0])), cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+      var k = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; cv.getContext("2d").drawImage(im, (W - w) / 2, (H - h) / 2, w, h); res(cv.toDataURL("image/png")); };
+      im.onerror = function () { res(null); }; im.src = l.src; }); };   // gedruckt wird das Logo mittig in der Druckfläche – Seitenverhältnis bleibt
+    var seq = (S.pmkTx = (S.pmkTx || 0) + 1);
+    c.innerHTML = '<p class="pd-muted">Vorschau wird erstellt …</p>';
+    Promise.all([loadDesigner(), Promise.all(L.map(fit))]).then(function (r) {
+      return r[0].texMock({ pages: L.map(function (l) { return { slug: l.slug, title: l.title, area: l.area }; }), color: texColor().hex, kind: texGarm() }, r[1], 900); })
+      .then(function (imgs) { if (seq !== S.pmkTx || !c.isConnected) return;
+        c.innerHTML = '<div class="ps-pmk-tx">' + imgs.map(function (u, i) { return '<figure><img src="' + u + '" alt="' + esc(L[i].title) + '"><figcaption>' + esc(L[i].title) + "</figcaption></figure>"; }).join("") + "</div>" +
+          '<p class="pd-muted ps-pmk-n">Nur Vorschau zur Visualisierung – gedruckt wird dein Logo mittig in der Druckfläche. Schnitt, Farbe und Lage können am gelieferten Kleidungsstück leicht abweichen.</p>'; })
+      .catch(function () { if (seq !== S.pmkTx || !c.isConnected) return; c.innerHTML = photoMock(L); pmkLayout(); });
   }
   function photoMock(L) {
     var p = S.prod, ims = galImgs(p), i = Math.min(S.pmkImg || 0, ims.length - 1), hasFront = L.some(function (x) { return x.slug === "positions_front"; }), back = null;

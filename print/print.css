@@ -1466,6 +1466,7 @@ html.promo-x .ps-promo,html:not(.has-promo) .ps-promo{display:none}
 .ps-pmk{margin-top:16px;padding:14px;border-radius:16px;border:1px solid var(--ps-line2);background:var(--ps-card)}
 .ps-pmk-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:10px}
 .ps-pmk-c{min-height:80px;display:block}
+.ps-pmk-tx{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.ps-pmk-tx figure{margin:0;background:#eef0f3;border-radius:12px;overflow:hidden;text-align:center}.ps-pmk-tx img{display:block;width:100%;height:auto;max-height:440px;object-fit:contain}.ps-pmk-tx figcaption{font-size:13px;padding:6px 8px;color:#555}
 .ps-pmk-ph{display:flex;justify-content:center;background:#f4f4f2;border-radius:12px;overflow:hidden}
 .ps-pmk-ph .st{position:relative;display:inline-block;max-width:100%;touch-action:none}
 .ps-pmk-ph .bg{display:block;max-width:100%;max-height:440px;width:auto;height:auto;user-select:none}
