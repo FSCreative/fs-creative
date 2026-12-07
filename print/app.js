@@ -1682,7 +1682,7 @@
   function catA(main, sub, cls, inner, attrs) { return '<a' + (cls ? ' class="' + cls + '"' : "") + ' href="/print?produkte' + (main ? "&amp;kategorie=" + encodeURIComponent(main) : "") + (sub ? "&amp;unter=" + encodeURIComponent(sub) : "") + '" data-cat="' + esc(main || "") + "|" + esc(sub || "") + '"' + (attrs || "") + ">" + inner + "</a>"; }
   function isNew(p) { if (!p.added) return false; var t = Date.parse(p.added + "T12:00:00"); return isFinite(t) && Date.now() - t < 120 * 864e5; }
   function grpOf(slug) { return (S.cat.groups || []).filter(function (g) { return g.slug === slug; })[0] || null; }
-  function inGrp(slug, sub) { return S.cat.products.filter(function (p) { var c = p.cat || {}; return c.main === slug && (!sub || (sub === "_" ? !c.sub : c.sub === sub)); }); }
+  function inGrp(slug, sub) { return S.cat.products.filter(function (p) { var c = p.cat || {}; return c.main === slug && (!sub || (sub === "_" ? !c.sub : c.sub === sub || (p.subs || []).indexOf(sub) > -1)); }); }   // subs: zusätzliche Unterkategorien (Caps auch unter Accessoires)
   function subsOf(g) { var l = g.subs.map(function (x) { return { slug: x.slug, name: x.name, n: inGrp(g.slug, x.slug).length }; }).filter(function (x) { return x.n; }), rest = inGrp(g.slug, "_").length;
     if (rest) l.push({ slug: "_", name: "Weitere", n: rest }); return l; }
   function visGroups() { return (S.cat.groups || []).filter(function (g) { return inGrp(g.slug).length; }); }

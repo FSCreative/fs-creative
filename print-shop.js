@@ -1040,7 +1040,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: p.own && p.added ? p.added : addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",
-      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, cap: p.cap || undefined, subs: p.cap ? ["clothing-accessories"] : undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -4896,7 +4896,7 @@ module.exports = function (D) {
   function topicLines(rows, groups) {
     // Übersicht aller Kategorien mit Link, Einstiegspreis und typischen Produkten (Kategorieseiten haben Text + FAQ)
     const cats = ["", "## Alle Kategorien (jeweils mit Produktliste, Preisen und häufigen Fragen)"];
-    (groups || []).forEach(g => g.subs.forEach(su => { const l = rows.filter(r => r.x.cat && r.x.cat.main === g.slug && r.x.cat.sub === su.slug).sort((a, b) => (b.x.pop || 0) - (a.x.pop || 0)); if (!l.length) return;
+    (groups || []).forEach(g => g.subs.forEach(su => { const l = rows.filter(r => r.x.cat && r.x.cat.main === g.slug && (r.x.cat.sub === su.slug || (r.x.subs || []).indexOf(su.slug) > -1)).sort((a, b) => (b.x.pop || 0) - (a.x.pop || 0)); if (!l.length) return;
       const lo = l.filter(r => r.lo && !ACC_RX.test(r.x.title)).sort((a, b) => a.lo.gross - b.lo.gross)[0];
       cats.push("- " + g.name + " › " + su.name + " (" + l.length + " Produkte" + (lo ? ", ab " + eurDe(lo.lo.gross) + " für " + lo.lo.copies.toLocaleString("de-AT") + " Stk." : "") + "): " + l.slice(0, 5).map(r => r.x.title).join(", ") + " – " + topicUrl(g.slug, su.slug, true)); }));
     return [].concat.apply([], LLM_TOPICS.map(t => {
@@ -5631,7 +5631,7 @@ module.exports = function (D) {
     const g = groups.find(x => x.slug === main) || null, sg = g && sub ? g.subs.find(x => x.slug === sub) || null : null;
     const PB = await pubState(), lowOf = {}; ((PB && PB.items) || []).forEach(it => { const r = it.rows.slice().sort((a, b) => a.gross - b.gross)[0]; if (r) lowOf[it.key] = r; });   // „ab“-Preise aus der Preisübersicht
     { const E = await entryState(); Object.keys(E.by).forEach(k => { if (!lowOf[k]) { const e = E.by[k]; lowOf[k] = e.min || { copies: e.copies, gross: e.gross }; } }); }   // sonst Einstiegspreis
-    const inG = (m, su) => pub.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su));
+    const inG = (m, su) => pub.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su || (p.subs || []).indexOf(su) > -1));
     let h1, intro, body, items, url, c, faqLd = null, tp = null;
     if (!g) {
       url = catUrl("", "", true); h1 = "Alle Produkte"; c = {};
@@ -5666,7 +5666,7 @@ module.exports = function (D) {
   async function sitemapExtra() {
     const bpost = await blogMod().published().catch(() => []);   // Ratgeber-Beiträge (print-blog.js)
     await slugMap().catch(() => null); const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), d = today();
-    const groups = publicGroups(pub), has = (m, su) => pub.some(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su)), loc = u => "  <url><loc>" + u.replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>";
+    const groups = publicGroups(pub), has = (m, su) => pub.some(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su || (p.subs || []).indexOf(su) > -1)), loc = u => "  <url><loc>" + u.replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>";
     const cats = [loc(catUrl("", "", true)) + "0.7</priority></url>"].concat(groups.filter(g => has(g.slug)).map(g => loc(catUrl(g.slug, "", true)) + "0.7</priority></url>"),
       [].concat.apply([], groups.map(g => g.subs.filter(su => has(g.slug, su.slug)).map(su => loc(topicUrl(g.slug, su.slug, true)) + (topicOf(g.slug, su.slug) ? "0.8" : "0.6") + "</priority></url>")))).join("\n") + "\n";
     return '  <url><loc>' + SITE + '/print/preise</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' +
@@ -5693,7 +5693,7 @@ module.exports = function (D) {
     const bps = await blogMod().published().catch(() => []); out[SITE + "/print/ratgeber"] = h(bps.map(x => x.slug));   // Ratgeber-Beiträge: neue/geänderte melden
     bps.forEach(x => { out[SITE + "/print/ratgeber/" + x.slug] = h([x.title, x.desc, x.intro, x.sections, x.faq]); });
     if (XMAS.season().on) { await xmasState(); const xd = xmasData(); out[SITE + "/print/weihnachten"] = h(Object.keys(xd).sort().map(k => [k, xd[k].ok, xd[k].gross, xd[k].copies])); }
-    const inG = (m, su) => pub.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su)).map(p => [p.key, p.title]).sort();
+    const inG = (m, su) => pub.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su || (p.subs || []).indexOf(su) > -1)).map(p => [p.key, p.title]).sort();
     out[catUrl("", "", true)] = h(groups.map(g => [g.slug, g.name, g.subs.map(x => x.slug)]));
     groups.forEach(g => { out[catUrl(g.slug, "", true)] = h(inG(g.slug)); g.subs.forEach(su => { out[topicUrl(g.slug, su.slug, true)] = h(inG(g.slug, su.slug)); }); });
     const EN = await entryState().catch(() => ({ by: {} }));
@@ -6334,7 +6334,7 @@ module.exports = function (D) {
       const sub = clip(String(x.desc || "").replace(/\s+/g, " ").trim(), 70);
       return ogMod().get({ id: "p-" + id, kicker: x.cat && x.cat.mainName ? x.cat.mainName : "", title: x.title, sub: (sub ? sub + " · " : "") + "Preis sofort online", imgs: x.img ? [absImg(x.img)] : best }); }
     if (kind === "c") { const [m, su] = String(id).split("~"), g = groups.find(x => x.slug === m), sg = g && su ? g.subs.find(x => x.slug === su) : null; if (!g) return ogMod().get(all);
-      const list = byPop(pub.filter(x => x.cat && x.cat.main === g.slug && (!sg || x.cat.sub === sg.slug))), top = list.find(x => x.img);
+      const list = byPop(pub.filter(x => x.cat && x.cat.main === g.slug && (!sg || x.cat.sub === sg.slug || (x.subs || []).indexOf(sg.slug) > -1))), top = list.find(x => x.img);
       return ogMod().get({ id: "c-" + id, kicker: sg ? g.name : "Kategorie", title: sg ? sg.name : g.name, sub: list.length + " Produkte online drucken – Preis sofort, Versand inklusive", imgs: top ? [top.img] : best }); }
     return ogMod().get(all);
   }
