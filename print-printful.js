@@ -13,6 +13,7 @@ async function pf(method, path, body, opt) {
 // Nur lesende Abfragen bzw. Kostenschätzung für die Admin-Prüfung – keine Bestellung möglich
 const PROBE_OK = [/^GET \/(stores|store)(\/|$|\?)/, /^GET \/v2\/catalog-products\/\d+(\/prices|\/availability|\/catalog-variants)?(\?|$)/, /^GET \/v2\/catalog-variants\/\d+\/prices(\?|$)/, /^GET \/products\/\d+(\?|$)/,
   /^POST \/shipping\/rates$/, /^POST \/orders\/estimate-costs$/, /^GET \/orders(\?|$|\/@?[\w-]+$)/, /^GET \/v2\/stores(\?|$)/,
-  /^GET \/v2\/catalog-products\/\d+\/(images|mockup-templates|mockup-styles)(\?|$)/, /^GET \/mockup-generator\/printfiles\/\d+(\?|$)/];
+  /^GET \/v2\/catalog-products\/\d+\/(images|mockup-templates|mockup-styles)(\?|$)/, /^GET \/mockup-generator\/printfiles\/\d+(\?|$)/,
+  /^GET \/v2\/catalog-products(\?|$)/, /^GET \/v2\/catalog-categories(\/\d+)?(\?|$)/];
 const probeAllowed = (method, path) => PROBE_OK.some(rx => rx.test(String(method).toUpperCase() + " " + String(path)));
 module.exports = { on, pf, probeAllowed };

@@ -6366,8 +6366,8 @@ module.exports = function (D) {
     const J = (res, code, o) => J0(res, code, o && typeof o.error === "string" ? Object.assign({}, o, { error: pubErr(o.error) }) : o);
     await settings().catch(() => null);
     const open = live(), view = viewOnly(), admin = !!(D.adminAuthed && D.adminAuthed(req));
-    // Flexfit 6277 aus dem Sortiment (Simon 07.12.2026): alte Adresse → Caps unter Accessoires
-    if (p === "/print/flexfit-6277" || p === "/print/flexfit-6277/") { res.writeHead(301, { Location: "/print?produkte&kategorie=clothing-textile&unter=clothing-accessories", "Cache-Control": "public, max-age=3600" }); return res.end(); }
+    // Dad Cap 6245CM aus dem Sortiment (Simon 07.12.2026): alte Adresse → Caps unter Accessoires
+    if (p === "/print/flexfit-dadcap-6245cm" || p === "/print/flexfit-dadcap-6245cm/") { res.writeHead(301, { Location: "/print?produkte&kategorie=clothing-textile&unter=clothing-accessories", "Cache-Control": "public, max-age=3600" }); return res.end(); }
     // Produktbilder der eigenen Produkte (print-own.js, gezeichnet – keine Lieferantenfotos): /print/eigen/<key>.png|svg?f=<farbe>|multi
     // .jpg = Foto aus Blender (fehlt es, die Zeichnung als PNG), .glb = 3D-Modell für die 3D-Ansicht (Simon 04.12.2026)
     { const em = p.match(/^\/print\/eigen\/([a-z0-9-]{1,60})\.(png|svg|jpg|glb)$/); if (em && (req.method === "GET" || req.method === "HEAD")) {

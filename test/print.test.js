@@ -127,7 +127,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.deepStrictEqual(pp.map(p => p.key), ["flyer", "folder", "plakate", "visitenkarten"]);
     assert.ok(pp.every((p, i) => !i || (pp[i - 1].pop || 0) >= (p.pop || 0)), "absteigend nach Beliebtheit");
     assert.ok(cat.products.some(p => p.best) && cat.products.find(p => p.key === "flyer").best, "Bestseller markiert");
-    assert.deepStrictEqual(cat.products.map(p => p.key).sort(), ["aufkleber", "feuerzeug-bic-j23", "feuerzeug-bic-j26", "feuerzeug-cricket", "feuerzeug-cricket-mini", "flexfit-dadcap-6245cm", "flexfit-snapback-6089m", "flexfit-trucker-6606", "flyer", "folder", "kugelschreiber", "plakate", "pvc-banner", "rollups", "tshirt-basic", "visitenkarten"], "nur kuratierte (einmalig freigeschaltet) + eigene Werbefeuerzeuge");
+    assert.deepStrictEqual(cat.products.map(p => p.key).sort(), ["aufkleber", "feuerzeug-bic-j23", "feuerzeug-bic-j26", "feuerzeug-cricket", "feuerzeug-cricket-mini", "flexfit-6277", "flexfit-snapback-6089m", "flexfit-trucker-6606", "flyer", "folder", "kugelschreiber", "plakate", "pvc-banner", "rollups", "tshirt-basic", "visitenkarten"], "nur kuratierte (einmalig freigeschaltet) + eigene Werbefeuerzeuge");
     // Print.com-CMS: echte Bilder, Namen der Gruppen
     const fl = cat.products.find(p => p.key === "flyer"); assert.ok(/^https:\/\/images\.ctfassets\.net\/.+\?fm=webp&w=600$/.test(fl.img), fl.img); assert.deepStrictEqual([fl.cat.mainName, fl.cat.subName], ["Papier & Druck", "Flyer, Faltblätter & Plakate"]);
     assert.strictEqual(cat.groups[0].name, "Papier & Druck"); assert.ok(cat.groups[0].subs.some(x => x.slug === "cards-envelopes"));
@@ -1221,23 +1221,22 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.ok(/<g:max_handling_time>17<\/g:max_handling_time>/.test(fi) && /<g:link>[^<]*\?farbe=rot/.test(fi), "Bearbeitungszeit + Link mit Farbe"); assert.ok(!/kleinen Stückzahlen/.test(fi));
     assert.strictEqual((feed.match(/<g:item_group_id>feuerzeug-bic-j26</g) || []).length, 8, "je Gehäusefarbe ein Eintrag"); assert.ok(/<g:brand>Cricket<\/g:brand>/.test(feed)); assert.ok(!/Gaschnitz|001928/i.test(feed), "Feed ohne Lieferant");
     // Flexfit-Caps über Printful (07.12.2026): Textil-Gruppe, Farbe/Größe/Stickart, ab 1 Stück, Farbfotos, Feed je Farbe mit Marke Flexfit und Bekleidungs-Angaben – nie „Printful“ öffentlich
-    const K = "flexfit-dadcap-6245cm", cp = (await (await fetch(B + "/print/api/product?key=" + K)).json()).product;
-    assert.strictEqual(cp.title, "Flexfit Cap"); assert.deepStrictEqual(cp.props.map(x => x.slug), ["color", "stick", "hinten", "links", "rechts"]);
-    assert.deepStrictEqual(cp.props[1].options.map(o => o.slug), ["flach", "3d", "druck"], "Dad Cap: Stick oder Druck");
+    const K = "flexfit-6277", cp = (await (await fetch(B + "/print/api/product?key=" + K)).json()).product;
+    assert.strictEqual(cp.title, "Flexfit Cap"); assert.deepStrictEqual(cp.props.map(x => x.slug), ["color", "groesse", "stick", "hinten", "links", "rechts"]);
+    assert.deepStrictEqual(cp.props[2].options.map(o => o.slug), ["flach", "3d"]);
     const OWNX = require(require("path").join(__dirname, "..", "print-own.js"));
     // Printful-Vorgaben (07.12.2026): Front groß 139,7 × 50,8 mm, Zusatzstick +2,60 €/Stk., 3D +1,30 €/Stk., DTF-Druck 14,27 €/Stk. ohne Digitalisierung – gleich wie die Printful-Kostenschätzung
-    assert.deepStrictEqual(cp.printArea, [139.7, 50.8]); assert.strictEqual(OWNX.cost(K, 10, 1, 1, { stick: "flach" }).total, 159.09); assert.strictEqual(OWNX.cost(K, 10, 1, 1, { stick: "3d", hinten: "ja", links: "ja" }).total, 224.09);
-    assert.strictEqual(OWNX.cost(K, 10, 1, 1, { stick: "druck", hinten: "ja" }).total, 158.44, "Druck: kein Zusatzstick, keine Digitalisierung");
-    assert.strictEqual(OWNX.MODELS["flexfit-6277"], undefined, "6277 aus dem Sortiment"); assert.strictEqual((await fetch(B + "/print/flexfit-6277", { redirect: "manual" })).status, 301);
-    assert.strictEqual(OWNX.product("flexfit-trucker-6606", "clothing-textile").props.some(x => x.slug === "hinten"), false); assert.strictEqual(cp.threads.length, 15); assert.strictEqual(cp.props[0].options.length, 8); assert.strictEqual(cp.group, "clothing-textile"); assert.deepStrictEqual(cp.qty[0].ranges, [{ min: 1, max: 500, step: 1 }]);
-    assert.ok(!/printful/i.test(JSON.stringify(cp)), "Produkt ohne Lieferant"); assert.strictEqual((await fetch(B + "/print/eigen/" + K + ".jpg?f=navy")).headers.get("content-type"), "image/jpeg");
-    const cq1 = await post("/print/api/price", { product: K, copies: 1, sel: { color: "schwarz", stick: "flach" } }), cq25 = await post("/print/api/price", { product: K, copies: 25, sel: { color: "schwarz", stick: "flach" } });
-    assert.strictEqual(cq1.status, 200, JSON.stringify(cq1.j)); assert.ok(cq1.j.price.net > 28 && cq1.j.price.net < 34, "1 Stück: Einkauf 24,00 + 30 % ≈ 31 netto: " + cq1.j.price.net);
-    assert.ok(cq25.j.price.net / 25 > 17 && cq25.j.price.net / 25 < 21.5, "25 Stück je Cap ≈ 19 netto: " + cq25.j.price.net / 25);
-    const p3d = await post("/print/api/price", { product: K, copies: 25, sel: { color: "schwarz", stick: "3d" } }); assert.ok(p3d.j.price.net > cq25.j.price.net, "3D-Stick kostet mehr");
-    const ci = (feed.match(/<item>(?:(?!<\/item>).)*<g:id>flexfit-dadcap-6245cm-navy<\/g:id>(?:(?!<\/item>).)*<\/item>/s) || [""])[0];
-    assert.ok(/<g:brand>Flexfit<\/g:brand>/.test(ci) && /<g:color>Navy<\/g:color>/.test(ci) && /<g:google_product_category>173</.test(ci) && /<g:gender>unisex</.test(ci) && /<g:age_group>adult</.test(ci) && /<g:size>/.test(ci), "Cap im Feed: " + ci.slice(0, 400));
-    assert.ok(/<g:title>Flexfit Cap mit Logo besticken oder bedrucken – Navy – /.test(ci) && /\?farbe=navy/.test(ci), "Titel + Link mit Farbe"); assert.ok(!/printful/i.test(feed), "Feed ohne Printful");
+    assert.deepStrictEqual(cp.printArea, [149.9, 50.8]); assert.strictEqual(OWNX.cost(K, 10, 1, 1, { stick: "flach" }).total, 173.99); assert.strictEqual(OWNX.cost(K, 10, 1, 1, { stick: "3d", hinten: "ja", links: "ja" }).total, 238.99);
+    assert.strictEqual(OWNX.MODELS["flexfit-dadcap-6245cm"], undefined, "Dad Cap aus dem Sortiment"); assert.strictEqual((await fetch(B + "/print/flexfit-dadcap-6245cm", { redirect: "manual" })).status, 301);
+    assert.strictEqual(OWNX.product("flexfit-trucker-6606", "clothing-textile").props.some(x => x.slug === "hinten"), false); assert.strictEqual(cp.threads.length, 15); assert.strictEqual(cp.props[0].options.length, 11); assert.strictEqual(cp.group, "clothing-textile"); assert.deepStrictEqual(cp.qty[0].ranges, [{ min: 1, max: 500, step: 1 }]);
+    assert.ok(!/printful/i.test(JSON.stringify(cp)), "Produkt ohne Lieferant"); assert.strictEqual((await fetch(B + "/print/eigen/" + K + ".jpg?f=rot")).headers.get("content-type"), "image/jpeg");
+    const cq1 = await post("/print/api/price", { product: K, copies: 1, sel: { color: "schwarz", groesse: "l-xl", stick: "flach" } }), cq25 = await post("/print/api/price", { product: K, copies: 25, sel: { color: "schwarz", groesse: "l-xl", stick: "flach" } });
+    assert.strictEqual(cq1.status, 200, JSON.stringify(cq1.j)); assert.ok(cq1.j.price.net > 30 && cq1.j.price.net < 36, "1 Stück: Einkauf 25,49 + 30 % ≈ 33 netto: " + cq1.j.price.net);
+    assert.ok(cq25.j.price.net / 25 > 19 && cq25.j.price.net / 25 < 23, "25 Stück je Cap ≈ 21 netto: " + cq25.j.price.net / 25);
+    const p3d = await post("/print/api/price", { product: K, copies: 25, sel: { color: "schwarz", groesse: "l-xl", stick: "3d" } }); assert.ok(p3d.j.price.net > cq25.j.price.net, "3D-Stick kostet mehr");
+    const ci = (feed.match(/<item>(?:(?!<\/item>).)*<g:id>flexfit-6277-rot<\/g:id>(?:(?!<\/item>).)*<\/item>/s) || [""])[0];
+    assert.ok(/<g:brand>Flexfit<\/g:brand>/.test(ci) && /<g:color>Rot<\/g:color>/.test(ci) && /<g:google_product_category>173</.test(ci) && /<g:gender>unisex</.test(ci) && /<g:age_group>adult</.test(ci) && /<g:size>/.test(ci), "Cap im Feed: " + ci.slice(0, 400));
+    assert.ok(/<g:title>Flexfit Cap mit Logo besticken – Rot – /.test(ci) && /\?farbe=rot/.test(ci), "Titel + Link mit Farbe"); assert.ok(!/printful/i.test(feed), "Feed ohne Printful");
     const cph = await (await fetch(B + "/print/" + K)).text(); assert.ok(/Flexfit/.test(cph) && /ab 1 Stück|Schon ab 1 Stück/i.test(cph) && !/printful/i.test(cph), "Produktseite Cap");
     // (b) Preise: Kontrollwerte netto je Stück (1-farbig, eine Seite)
     const P = (k, copies, sel) => post("/print/api/price", { product: k, copies, sel: Object.assign({ druck: "vorne", farben: "1" }, sel || {}) });
