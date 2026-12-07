@@ -1669,7 +1669,7 @@
   document.addEventListener("toggle", function (e) { var d = e.target; if (d && d.classList && d.classList.contains("ps-more")) S.moreOpen = d.open; }, true);
   function filtered() {
     var qq = S.q.trim().toLowerCase();
-    return S.cat.products.filter(function (p) { var c = p.cat || {}; if (S.group && c.main !== S.group) return false; if (S.sub && c.sub !== S.sub) return false;
+    return S.cat.products.filter(function (p) { var c = p.cat || {}; if (S.group && c.main !== S.group) return false; if (S.sub && c.sub !== S.sub && (p.subs || []).indexOf(S.sub) < 0) return false;
       return !qq || prodMatch(p, qq); });
   }
   // Sortiment (Wunsch Simon 19.10.2026): Übersicht mit Kategorien + Unterkategorien statt aller Produkte untereinander;
