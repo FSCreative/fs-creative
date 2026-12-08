@@ -7818,10 +7818,10 @@ module.exports = function (D) {
         const fid = String(u.searchParams.get("fid") || ""), allowed = [o.fileId].concat((o.motifs || []).map(m => m.fileId), (o.fileHistory || []).map(h => h.old), (o.fileHistory || []).map(h => h.new), (o.pool || []).map(x => x.fid), o.cover ? [o.cover.fileId] : []).filter(Boolean);
         if (!fid || allowed.indexOf(fid) < 0) return J(res, 404, { ok: false, error: "Datei nicht gefunden" });
         if (req.method === "GET") { const buf = await store.fileData(fid + "th").catch(() => null); if (!buf) return J(res, 404, { ok: false, error: "keine Vorschau" }); return D.send(res, 200, buf, "application/json; charset=utf-8", { "Cache-Control": "private, no-store" }); }
-        const b = await readJson(req, 3e6), pages = (Array.isArray(b.pages) ? b.pages : []).slice(0, 2).map(x => ({ u: String(x && x.u || ""), wmm: Math.round((+(x && x.wmm) || 0) * 100) / 100 }));
+        const b = await readJson(req, 3e6), pages = (Array.isArray(b.pages) ? b.pages : []).slice(0, 2).map(x => ({ u: String(x && x.u || ""), wmm: Math.round((+(x && x.wmm) || 0) * 100) / 100, dark: x && x.dark === true ? true : undefined }));
         const okPage = x => { const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(x.u); if (!m || !(x.wmm > 0 && x.wmm < 1e5)) return false; const buf = Buffer.from(m[1], "base64"); return buf.length > 100 && buf.length < 1.4e6 && sniff(buf) === "jpg"; };
         if (!pages.length || !pages.every(okPage)) return J(res, 400, { ok: false, error: "Vorschau ungültig" });
-        const out = Buffer.from(JSON.stringify({ ok: true, np: Math.max(1, Math.min(5000, Math.round(+b.np) || pages.length)), k: String(b.k || "").slice(0, 40), pages }), "utf8");
+        const out = Buffer.from(JSON.stringify({ ok: true, np: Math.max(1, Math.min(5000, Math.round(+b.np) || pages.length)), k: String(b.k || "").slice(0, 40), v: Math.max(1, Math.min(9, Math.round(+b.v) || 1)), pages }), "utf8");
         await store.putFile({ id: fid + "th", kind: "proxy", of: fid, createdAt: nowIso(), orderId: o.id, bytes: out.length }, out);
         return J(res, 200, { ok: true });
       }

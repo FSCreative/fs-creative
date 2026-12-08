@@ -532,7 +532,7 @@ function prdPdf(){ if(window.pdfjsLib&&window.pdfjsLib.getDocument) return Promi
 var PRD_MEM={}, PRD_JOB={}, PRD_WARM={};
 function prdThUrl(oid,fid){ return "/admin/api/print/thumb?id="+encodeURIComponent(oid)+"&fid="+encodeURIComponent(fid); }
 function prdPvGet(oid,fid,k){ var key=fid+"-"+k; if(PRD_MEM[key]) return Promise.resolve(PRD_MEM[key]);
-  var ok=function(j){ return j&&j.pages&&j.pages.length&&String(j.k||k)===String(k)?j:null; };
+  var ok=function(j){ return j&&j.pages&&j.pages.length&&String(j.k||k)===String(k)&&j.v>=2?j:null; };   /* v2 (08.12.2026): weiße Motive auf Dunkel – ältere, weiß gerenderte Vorschauen neu erstellen */
   var loc=!window.caches?Promise.resolve(null):Promise.race([new Promise(function(r){ setTimeout(function(){ r(null); },1200); }),caches.open("pr-pv-1").then(function(c){ return c.match("/__prpv/"+key); }).then(function(r){ return r?r.json():null; }).catch(function(){ return null; })]);
   return loc.then(function(j){ if(ok(j)) return j; return fetch(prdThUrl(oid,fid),{credentials:"same-origin",cache:"no-store"}).then(function(r){ return r.ok?r.json():null; }).then(function(s){ s=ok(s); if(s) prdPvKeep(key,s); return s; }).catch(function(){ return null; }); }).then(function(j){ if(j) PRD_MEM[key]=j; return j; }); }
 function prdPvKeep(key,val){ PRD_MEM[key]=val; if(!window.caches) return;
@@ -541,8 +541,14 @@ function prdPvKeep(key,val){ PRD_MEM[key]=val; if(!window.caches) return;
 function prdMake(url,cssW,k){ return prdPdf().then(function(L){ return L.getDocument({url:url,withCredentials:true,disableAutoFetch:true,disableStream:true,rangeChunkSize:524288}).promise; }).then(function(doc){ var n=Math.min(doc.numPages,2), np=doc.numPages, out=[];
   var one=function(i){ if(i>n){ try{ doc.destroy(); }catch(e){} return {np:np,k:k,pages:out}; }
     return doc.getPage(i).then(function(pg){ var v0=pg.getViewport({scale:1}), sc=Math.min(2,Math.max(0.2,cssW/v0.width*Math.min(2,window.devicePixelRatio||1))), vp=pg.getViewport({scale:sc}), cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
-      return pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise.then(function(){ out.push({u:cv.toDataURL("image/jpeg",0.85),wmm:Math.round(v0.width/72*25.4*100)/100}); cv.width=cv.height=0; return one(i+1); }); }); };
-  return one(1); }); }
+      return pg.render({canvasContext:cv.getContext("2d"),viewport:vp,background:"rgba(0,0,0,0)"}).promise.then(function(){ var dk=prdLight(cv), jc=document.createElement("canvas"); jc.width=cv.width; jc.height=cv.height; var jx=jc.getContext("2d");
+        if(dk){ jx.fillStyle="#3a3d46"; jx.fillRect(0,0,jc.width,jc.height); jx.fillStyle="#454955"; var q=Math.max(8,Math.round(jc.width/40)); for(var yy=0;yy<jc.height;yy+=q) for(var xx=((yy/q)%2)*q;xx<jc.width;xx+=2*q) jx.fillRect(xx,yy,q,q); } else { jx.fillStyle="#fff"; jx.fillRect(0,0,jc.width,jc.height); }
+        jx.drawImage(cv,0,0); out.push({u:jc.toDataURL("image/jpeg",0.85),wmm:Math.round(v0.width/72*25.4*100)/100,dark:dk||undefined}); cv.width=cv.height=0; jc.width=jc.height=0; return one(i+1); }); }); };
+  return one(1).then(function(r){ r.v=2; return r; }); }); }
+/* Weißer/heller Druck (Shirt-Transfer, Weißdruck): Motiv hat Farbe, aber fast nur helle Pixel → Vorschau auf dunklem Karo statt weiß auf weiß (Simon 08.12.2026, Stefanie Fiedler) */
+function prdLight(cv){ try{ var W=cv.width,H=cv.height,d=cv.getContext("2d").getImageData(0,0,W,H).data,st=Math.max(4,Math.floor(Math.sqrt(W*H/40000))*4),n=0,t=0,lt=0,full=0;
+  for(var i=0;i<d.length;i+=st){ t++; if(d[i+3]<40) continue; n++; if(d[i+3]>250) full++; if(d[i]>225&&d[i+1]>225&&d[i+2]>225) lt++; }
+  return n>t*0.003&&lt/n>0.85&&full/t<0.97; }catch(e){ return false; } }
 /* gemerkte Vorschau holen oder einmal erstellen und merken (läuft je Datei nur einmal gleichzeitig) */
 function prdThumb(oid,fid,k,cssW){ var key=fid+"-"+k; if(PRD_JOB[key]) return PRD_JOB[key];
   var p=PRD_JOB[key]=prdPvGet(oid,fid,k).then(function(c){ if(c) return c;
@@ -555,7 +561,7 @@ function prdWarm(){ var cn=navigator.connection||{}; if(window.innerWidth<900||c
       var nx=function(){ var d=ds.shift(); if(!d) return; return prdThumb(o.id,d.fileId,(d.bytes||0)+"-"+(d.pages||0)).then(nx,nx); }; return nx(); }).then(run,run); };
   setTimeout(run,1500); }
 /* eine fertig gerenderte Seite einsetzen: Bild, Unterschrift, „Seite ersetzen“, Rand-Ebene */
-function prdPage(el,i,n,np,cv,wmm,g){ var wrap=document.createElement("div"); wrap.className="prd-p"; wrap.appendChild(cv); var cap=document.createElement("small"); cap.textContent=(np||n)>2?"Seite "+i+" / "+(np||n):n>1?(i===1?(g.fo?"Außenseite":"Vorderseite"):(g.fo?"Innenseite":"Rückseite")):"Seite 1";   /* mehrseitig: Seite 1 … N statt Vorder-/Rückseite (Simon 26.11.2026) */ wrap.appendChild(cap); el.appendChild(wrap);
+function prdPage(el,i,n,np,cv,wmm,g){ var wrap=document.createElement("div"); wrap.className="prd-p"; wrap.appendChild(cv); var cap=document.createElement("small"); cap.textContent=(np||n)>2?"Seite "+i+" / "+(np||n):n>1?(i===1?(g.fo?"Außenseite":"Vorderseite"):(g.fo?"Innenseite":"Rückseite")):"Seite 1";   /* mehrseitig: Seite 1 … N statt Vorder-/Rückseite (Simon 26.11.2026) */ if(cv.getAttribute("data-dark")) cap.textContent+=" · heller Druck, auf dunklem Grund gezeigt"; wrap.appendChild(cap); el.appendChild(wrap);
   var ed=el.getAttribute("data-edit"); if(ed){ var lb=document.createElement("label"); lb.className="prd-pact"; lb.innerHTML='⇄ Seite '+i+' ersetzen<input type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" hidden data-prpage="'+ed+'|'+i+'">'; wrap.appendChild(lb);
     if(i===n&&np===1&&+el.getAttribute("data-need")===2){ var add=document.createElement("label"); add.className="prd-p prd-addb"; add.innerHTML='<span>+ Rückseite hinzufügen</span><small>PDF, JPG oder PNG – fehlt sonst, bleibt weiß</small><input type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" hidden data-prpage="'+ed+'|2">'; el.appendChild(add); } }
   var b=g.tw&&(Math.abs(wmm-(g.tw+2*g.bl))<2||Math.abs(wmm-(g.th+2*g.bl))<2)?g.bl:0, pxmm=cv.width/wmm, bp=b*pxmm, sp=(b+g.sf)*pxmm, W=cv.width, H=cv.height;
@@ -635,7 +641,7 @@ function prdPaint(){ var els=[].slice.call(document.querySelectorAll(".prd-pg:no
     var g={tw:+el.getAttribute("data-w"),th:+el.getAttribute("data-h"),bl:+el.getAttribute("data-b")||0,sf:el.getAttribute("data-s")!=null?+el.getAttribute("data-s"):PRD_SAFE,shp:el.getAttribute("data-shape")||"",fo:PRD_FOLD[fid]||null};
     var fail=function(){ if(el.isConnected) el.innerHTML='<span class="muted small">Vorschau nicht möglich – „PDF öffnen“ nutzen.</span>'; };
     var show=function(c){ if(!el.isConnected) return; var n=c.pages.length;
-      var one=function(i){ if(i>n) return; var p=c.pages[i-1], im=new Image(); im.onload=function(){ var cv=document.createElement("canvas"); cv.width=im.naturalWidth; cv.height=im.naturalHeight; cv.getContext("2d").drawImage(im,0,0); if(i===1) el.innerHTML=""; prdPage(el,i,n,c.np||n,cv,p.wmm,g); one(i+1); }; im.onerror=fail; im.src=p.u; };
+      var one=function(i){ if(i>n) return; var p=c.pages[i-1], im=new Image(); im.onload=function(){ var cv=document.createElement("canvas"); cv.width=im.naturalWidth; cv.height=im.naturalHeight; cv.getContext("2d").drawImage(im,0,0); if(p.dark) cv.setAttribute("data-dark","1"); if(i===1) el.innerHTML=""; prdPage(el,i,n,c.np||n,cv,p.wmm,g); one(i+1); }; im.onerror=fail; im.src=p.u; };
       one(1); };
     el.innerHTML='<span class="prd-wait"><i></i>Vorschau wird erstellt …<small>bei großen Dateien dauert das beim ersten Mal, danach ist sie sofort da</small></span>';
     (pv?prdMake(fileUrlOf(oid,fid,true),cssW,k):prdThumb(oid,fid,k,cssW)).then(show,fail); }); }

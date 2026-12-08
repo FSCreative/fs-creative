@@ -44,20 +44,23 @@ module.exports = function (D) {
   /* Aktueller Stand als Buch (Simon 18.11.2026, Gemeinde Gaschurn): neueste PDF, die FS Creative in den Ordner „Aktueller Stand“ lädt –
      Kunde sieht oben einen großen Knopf mit Uhrzeit, blättert wie in einem Buch und kann die Original-PDF (Druckqualität) drucken/laden */
   const STAND_DIR = "Aktueller Stand";
-  function standOf(l) {
-    if (!l.book) return null;
-    const f = liveFiles(l).filter(x => x.by === "fs" && /\.pdf$/i.test(x.name) && (x.dir || "") === STAND_DIR).sort((a, b) => String(b.doneAt || b.at).localeCompare(String(a.doneAt || a.at)))[0];
-    return f ? { id: f.id, name: f.name, at: f.doneAt || f.at, size: f.size } : null;
+  /* Mehrere Hefte (Simon 08.12.2026, Lens & Legacy): jede PDF im Ordner „Aktueller Stand“ ist ein eigenes Buch – neueste zuerst, Auswahl über ?s=<Datei> */
+  function standsOf(l) {
+    if (!l.book) return [];
+    return liveFiles(l).filter(x => x.by === "fs" && /\.pdf$/i.test(x.name) && (x.dir || "") === STAND_DIR).sort((a, b) => String(b.doneAt || b.at).localeCompare(String(a.doneAt || a.at)))
+      .map(f => ({ id: f.id, name: f.name, at: f.doneAt || f.at, size: f.size }));
   }
+  function standOf(l, sel) { const a = standsOf(l); return (sel && a.find(x => x.id === String(sel))) || a[0] || null; }
+  const standName = st => String(st.name || "").replace(/\.pdf$/i, "").replace(/_+/g, " ").trim();
   const viennaTime = iso => { try { return new Date(iso).toLocaleString("de-AT", { timeZone: "Europe/Vienna", weekday: "short", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " Uhr"; } catch (e) { return String(iso || "").slice(0, 16).replace("T", " "); } };
   function summary(l) {
     const files = (l.files || []).filter(f => !f.deleted);
     return { id: l.id, token: l.token, url: D.ORIGIN + "/upload/" + l.token, title: l.title, customer: l.customer, email: l.email, note: l.note, createdAt: l.createdAt, expires: l.expires || "", active: l.active !== false, open: open(l), book: !!l.book, stand: standOf(l), standDir: STAND_DIR,
       dirs: (l.dirs || []).slice().sort((a, b) => a.localeCompare(b, "de")), lastAt: l.lastAt || "", msgs: (l.msgs || []).slice(-50).map(m => ({ at: m.at, text: m.text, by: m.by === "fs" ? "fs" : "kunde", mailed: !!m.mailed })), seenAt: l.seenAt || "", count: files.filter(f => f.done).length, bytes: files.filter(f => f.done).reduce((a, f) => a + f.size, 0),
       files: files.map(f => ({ id: f.id, name: f.name, dir: f.dir || "", fs: f.by === "fs", size: f.size, got: f.got, done: !!f.done, at: f.at, doneAt: f.doneAt || "" })).reverse(),
-      marks: (() => { const st = standOf(l), all = (l.marks || []).filter(m => !m.deleted), cur = st ? all.filter(m => m.f === st.id) : [];
+      stands: standsOf(l), marks: (() => { const st = standOf(l), ids = new Set(standsOf(l).map(x => x.id)), all = (l.marks || []).filter(m => !m.deleted), cur = all.filter(m => ids.has(m.f));
         return { file: st ? st.id : "", open: cur.filter(m => !m.done).length, total: cur.length, older: all.length - cur.length, draw: cur.filter(m => m.kind !== "pin").length,
-          pins: cur.filter(m => m.kind === "pin").sort((a, b) => a.page - b.page || String(a.at).localeCompare(String(b.at))).map(m => ({ id: m.id, page: m.page, text: m.text, name: m.name || "", at: m.at, done: !!m.done, reply: m.reply || "" })) }; })() };
+          pins: cur.filter(m => m.kind === "pin").sort((a, b) => a.page - b.page || String(a.at).localeCompare(String(b.at))).map(m => ({ id: m.id, f: m.f, page: m.page, text: m.text, name: m.name || "", at: m.at, done: !!m.done, reply: m.reply || "" })) }; })() };
   }
   // Chat zum Upload (Wunsch Simon 05.11.2026): Nachrichten vom Kunden und Antworten aus dem Cockpit (by: "fs") – auf der Upload-Seite als Verlauf
   const pubMsgs = l => (l.msgs || []).slice(-50).map(m => ({ at: m.at, text: m.text, by: m.by === "fs" ? "fs" : "kunde" }));
@@ -279,7 +282,7 @@ module.exports = function (D) {
     if (!m[2]) {
       if (req.method !== "GET" && req.method !== "HEAD") return J(res, 405, { ok: false, error: "method_not_allowed" });
       if (!open(l)) return html(req, res, 410, page("Upload geschlossen", '<div class="up-card"><h1>Upload geschlossen</h1><p class="sub">Für „' + escH(l.title) + '“ können keine Dateien mehr hochgeladen werden. Bitte melde dich bei FS Creative, falls noch etwas fehlt.</p></div>'));
-      return html(req, res, 200, uploadPage(l));
+      return html(req, res, 200, uploadPage(l, u.searchParams.get("s")));
     }
     if (!open(l)) { req.resume(); return J(res, 410, { ok: false, error: "Dieser Upload-Link ist geschlossen." }); }
     try {
@@ -369,7 +372,7 @@ module.exports = function (D) {
         if (b.op === "markDone" || b.op === "markReply") { const mk = (l.marks || []).find(x => x.id === String(b.mark || "") && !x.deleted); if (!mk) return J(res, 404, { ok: false, error: "Anmerkung nicht gefunden" });
           if (b.op === "markDone") { mk.done = b.done !== false; mk.doneAt = mk.done ? nowIso() : ""; } else mk.reply = clip(b.text, 1500).trim();
           save(); return J(res, 200, { ok: true, link: summary(l) }); }
-        if (b.op === "marksDoneAll") { const st = standOf(l); (l.marks || []).forEach(m => { if (!m.deleted && st && m.f === st.id && !m.done) { m.done = true; m.doneAt = nowIso(); } }); save(); return J(res, 200, { ok: true, link: summary(l) }); }
+        if (b.op === "marksDoneAll") { const ids = new Set(standsOf(l).map(x => x.id)); (l.marks || []).forEach(m => { if (!m.deleted && ids.has(m.f) && !m.done) { m.done = true; m.doneAt = nowIso(); } }); save(); return J(res, 200, { ok: true, link: summary(l) }); }
         if (b.op === "reply") {   // Antwort im Chat; auf Wunsch kurze Mail an den Kunden mit dem Link (nur wenn eine Adresse hinterlegt ist)
           const t = clip(b.text, 4000).trim(); if (!t) return J(res, 400, { ok: false, error: "Bitte eine Nachricht schreiben" });
           const msg = { at: nowIso(), text: t, by: "fs" }; l.msgs = (l.msgs || []).concat([msg]).slice(-50); l.seenAt = nowIso(); save();
@@ -795,17 +798,20 @@ module.exports = function (D) {
     [].forEach.call(document.querySelectorAll("[data-ann]"), function (b) { b.addEventListener("click", function (e) { e.preventDefault(); open(1); }); });
     var hm = location.hash.match(/^#korrektur(?:-(\d+))?$/); if (hm) open(+hm[1] || 1);
   }
-  function standHtml(l) {
-    const st = standOf(l); if (!st) return "";
-    const B = "/upload/" + l.token + "/file?f=" + encodeURIComponent(st.id);
-    return '<section class="up-card stand"><div><p class="kick">Aktueller Stand</p><h2>' + escH(l.title) + '</h2><p class="sub">Stand: <b>' + escH(viennaTime(st.at)) + "</b></p></div>" +
-      '<div class="stand-a"><a class="btn big" href="' + B + '&inline=1" data-book>📖 Aktuellen Stand ansehen</a><a class="btn big an-open" href="#korrektur" data-ann>✏️ Korrekturen eintragen</a><a class="btn ghost sm" href="' + B + '&inline=1" target="_blank" rel="noopener">🖨 PDF in Druckqualität drucken</a></div></section>';
+  function standHtml(l, sel) {
+    const all = standsOf(l), cur = standOf(l, sel); if (!cur) return "";
+    const multi = all.length > 1;
+    return all.map(st => {
+      const B = "/upload/" + l.token + "/file?f=" + encodeURIComponent(st.id), me = st.id === cur.id, S = "/upload/" + l.token + "?s=" + encodeURIComponent(st.id);
+      return '<section class="up-card stand"><div><p class="kick">Aktueller Stand</p><h2>' + escH(multi ? standName(st) : l.title) + '</h2><p class="sub">Stand: <b>' + escH(viennaTime(st.at)) + "</b></p></div>" +
+        '<div class="stand-a"><a class="btn big" href="' + (me ? B + '&inline=1" data-book' : S + '#stand"') + '>📖 ' + (multi ? "Ansehen" : "Aktuellen Stand ansehen") + '</a><a class="btn big an-open" href="' + (me ? '#korrektur" data-ann' : S + '#korrektur"') + '>✏️ Korrekturen eintragen</a><a class="btn ghost sm" href="' + B + '&inline=1" target="_blank" rel="noopener">🖨 PDF in Druckqualität drucken</a></div></section>';
+    }).join("");
   }
-  function uploadPage(l) {
+  function uploadPage(l, sel) {
     const UP ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 19.5h15"/></svg>';
     const body = '<div class="od">' +
       '<section class="up-card od-head"><div><p class="kick">FS Cloud · Geteilter Ordner</p><h1>' + escH(l.title) + '</h1><p class="sub">Hier tauschen wir Dateien aus – ohne Anmeldung, beliebig viele und beliebig große Dateien. Du kannst alles hochladen, herunterladen und auch wieder löschen.</p>' +
-      (l.note ? '<p class="note">' + escH(l.note) + "</p>" : "") + '</div><ul class="facts"><li>🔒 Nur mit diesem Link erreichbar – bitte nicht öffentlich teilen</li><li>📁 Ordner anlegen und ganze Ordner hochladen</li><li>⤓ Einzeln oder alles als ZIP herunterladen</li></ul></section>' + standHtml(l) +
+      (l.note ? '<p class="note">' + escH(l.note) + "</p>" : "") + '</div><ul class="facts"><li>🔒 Nur mit diesem Link erreichbar – bitte nicht öffentlich teilen</li><li>📁 Ordner anlegen und ganze Ordner hochladen</li><li>⤓ Einzeln oder alles als ZIP herunterladen</li></ul></section>' + standHtml(l, sel) +
       '<div class="od-grid">' +
       '<aside class="up-card od-tree"><div class="od-th"><b>Ordner</b><button class="btn ghost sm" type="button" id="nd">+ Neuer Ordner</button></div><nav id="tree" aria-label="Ordner"></nav></aside>' +
       '<section class="up-card od-main od-drop"><div class="od-bar"><nav class="crumb" id="crumb" aria-label="Pfad"></nav><a class="btn ghost sm" id="zip" download hidden>⤓ <span id="zipt">Alles herunterladen</span></a></div>' +
@@ -816,9 +822,9 @@ module.exports = function (D) {
       '<ul class="list" id="list"></ul><p class="sum" id="sum"></p><p class="tip">Lass das Fenster offen, bis alles „Fertig“ zeigt. Bricht die Verbindung ab, wähle die Datei erneut – es geht dort weiter, wo es aufgehört hat.</p>' +
       '<div class="msg"><label for="mt"><b>Nachrichten mit FS Creative</b></label><div class="chat" id="chat" aria-live="polite"></div><textarea id="mt" maxlength="2000" placeholder="z. B. was die Dateien sind oder was damit passieren soll"></textarea><div><button class="btn ghost sm" type="button" id="ms">Nachricht senden</button> <span id="mo" style="color:var(--dim);font-size:14px"></span></div></div></aside>' +
       '</div></div>';
-    const st = standOf(l), stB = st ? "/upload/" + l.token + "/file?f=" + encodeURIComponent(st.id) : "";
-    const js = (st ? "(" + bookClient.toString() + ")(" + JSON.stringify({ u: stB + "&inline=1", dl: stB, title: escH(l.title), at: escH(viennaTime(st.at)) }).replace(/</g, "\\u003c") + ");" +
-      "(" + annClient.toString() + ")(" + JSON.stringify({ t: l.token, f: st.id, u: stB + "&inline=1", title: escH(l.title), at: escH(viennaTime(st.at)) }).replace(/</g, "\\u003c") + ");" : "") +
+    const st = standOf(l, sel), stTitle = st && standsOf(l).length > 1 ? standName(st) : l.title, stB = st ? "/upload/" + l.token + "/file?f=" + encodeURIComponent(st.id) : "";
+    const js = (st ? "(" + bookClient.toString() + ")(" + JSON.stringify({ u: stB + "&inline=1", dl: stB, title: escH(stTitle), at: escH(viennaTime(st.at)) }).replace(/</g, "\\u003c") + ");" +
+      "(" + annClient.toString() + ")(" + JSON.stringify({ t: l.token, f: st.id, u: stB + "&inline=1", title: escH(stTitle), at: escH(viennaTime(st.at)) }).replace(/</g, "\\u003c") + ");" : "") +
       "(" + upClient.toString() + ")(" + JSON.stringify({ t: l.token, dirs: pubDirs(l) }).replace(/</g, "\\u003c") + ");document.getElementById('fi2').addEventListener('change',function(){var a=document.getElementById('fi'),b=this;try{a.files=b.files;a.dispatchEvent(new Event('change'));}catch(e){}b.value='';});";
     return page("Dateien – " + l.title, body, js);
   }
