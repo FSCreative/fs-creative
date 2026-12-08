@@ -241,7 +241,7 @@ const BONUS_TIERS = [{ key: "bronze", name: "Bronze", from: 2000, pct: 3 }, { ke
 const PROTECT = { pct: 3, minNet: 2.9, maxNet: 29 };
 const protectNet = base => Math.round(Math.min(PROTECT.maxNet, Math.max(PROTECT.minNet, (+base || 0) * PROTECT.pct / 100)) * 100) / 100;
 const PROTECT_TERMS = "Sorglos-Schutz bei Transportschäden: leicht beschädigt (Ware verwendbar) 20 % Gutschrift; Teilschaden 80 % des beschädigten Anteils als Nachdruck oder Gutschrift; mehr als die Hälfte unbrauchbar: kompletter Nachdruck. Meldung innerhalb von 48 Stunden nach Zustellung mit Fotos von Paket und Ware.";
-const PRO_CHECK_GROSS = 5, GRAPHIC_CHECK_GROSS = 20, CAP_GRAPHIC_GROSS = 25, MAX_MOTIFS = 50;   // Caps: Datenaufbereitung durch uns 25 € (Simon 07.12.2026)
+const PRO_CHECK_GROSS = 5, GRAPHIC_CHECK_GROSS = 20, CAP_GRAPHIC_GROSS = 25, REDO_GRAPHIC_GROSS = 25, MAX_MOTIFS = 50;   // REDO_GRAPHIC: nach abgelehnten Druckdaten Grafikaufbereitung nachbuchen, 25 € brutto (Simon 08.12.2026)   // Caps: Datenaufbereitung durch uns 25 € (Simon 07.12.2026)
 const graphicFee = o => o && o.own && o.own.family === "cap" ? CAP_GRAPHIC_GROSS : GRAPHIC_CHECK_GROSS;   // Datencheck mit Grafikaufbereitung (Wunsch Simon 05.11.2026): 20 €, Simon macht die Grafik druckfertig, Kunde gibt vor dem Druck frei   // Sortenmix: bis 50 Motive (Print.com „designs“, ohne Aufpreis)
 // Zahlungsgebühr (Mollie) für die Kalkulation: Standard Kreditkarte EU 1,8 % + 0,25 € (anpassbar per Railway)
 const payFee = () => ({ pct: isFinite(parseFloat(process.env.PRINT_PAY_FEE_PCT)) ? parseFloat(process.env.PRINT_PAY_FEE_PCT) : 1.8, fix: isFinite(parseFloat(process.env.PRINT_PAY_FEE_FIX)) ? parseFloat(process.env.PRINT_PAY_FEE_FIX) : 0.25 });
@@ -3968,23 +3968,34 @@ module.exports = function (D) {
   // eigene Rechnung für einen Aufpreis anlegen und sofort an den Kunden senden
   async function extraInvoice(o, ex, paid) {
     if (!D.createInvoice) throw new Error("Buchhaltung nicht verbunden");
-    const what = ex.label.split(" – ")[0];
+    const what = ex.label.split(" – ")[0], gr = ex.kind === "grafik";
     const r = await D.createInvoice(Object.assign(invHead(o, [o.nr]), { header: "Rechnung " + what + " · Druckauftrag " + o.nr, reference: o.nr,
-      headText: "Aufpreis für die geänderte Lieferzeit Ihres Druckauftrags " + o.nr + "." + (paid && ex.mollieId ? " Bezahlt online – Mollie " + ex.mollieId + "." : ""),
+      headText: (gr ? "Grafikaufbereitung der Druckdaten für Ihren Druckauftrag " + o.nr + "." : "Aufpreis für die geänderte Lieferzeit Ihres Druckauftrags " + o.nr + ".") + (paid && ex.mollieId ? " Bezahlt online – Mollie " + ex.mollieId + "." : ""),
       footText: (o.price.taxNote ? o.price.taxNote + "\n" : "") + (paid ? "Der Betrag wurde bereits online bezahlt." : "Zahlbar innerhalb von 14 Tagen ohne Abzug."), timeToPay: paid ? 0 : 14,
-      items: [{ name: ex.label, text: o.product.title + " – " + o.copies + " Stück · Lieferzeit " + (URGENCY_DE[ex.u] || ex.u), qty: 1, priceGross: ex.gross, taxRate: ex.rate }] }));
+      items: [{ name: ex.label, text: o.product.title + " – " + o.copies + " Stück" + (gr ? " · Druckdaten druckfertig aufbereitet" : " · Lieferzeit " + (URGENCY_DE[ex.u] || ex.u)), qty: 1, priceGross: ex.gross, taxRate: ex.rate }] }));
     ex.invoice = { id: r.id, nr: r.nr || "", at: nowIso() }; hist(o, "Rechnung für " + what + " angelegt" + (r.nr ? " (" + r.nr + ")" : "") + ": " + eur(ex.gross));
     if (D.sendInvoice) {
       await D.sendInvoice(r.id, o.customer.email, "Rechnung " + what + " zu deinem Druckauftrag " + o.nr + " · FS Creative",
-        "Hallo " + o.customer.firstName + ",\n\nanbei die Rechnung für die geänderte Lieferzeit deines Druckauftrags " + o.nr + " (Lieferung voraussichtlich " + deDate(ex.d) + ")" + (paid ? " – bereits bezahlt." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
+        "Hallo " + o.customer.firstName + ",\n\nanbei die Rechnung " + (gr ? "für die Grafikaufbereitung deines Druckauftrags " + o.nr : "für die geänderte Lieferzeit deines Druckauftrags " + o.nr + " (Lieferung voraussichtlich " + deDate(ex.d) + ")") + (paid ? " – bereits bezahlt." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
       ex.invoice.sentAt = nowIso(); if (!ex.invoice.nr && D.invoiceNr) { try { ex.invoice.nr = (await D.invoiceNr(r.id)) || ""; } catch (e) {} }
       hist(o, "Rechnung " + (ex.invoice.nr || "") + " für " + what + " an den Kunden gesendet");
     }
   }
+  // Grafikaufbereitung nachbuchen (Simon 08.12.2026): Kunde hat abgelehnte Druckdaten – statt selbst neu hochzuladen, bereitet Simon sie auf (25 € brutto)
+  function graphicExtra(o) { const rate = o.price.rate || 0, gross = REDO_GRAPHIC_GROSS, net = r2(gross / (1 + rate / 100));
+    return { id: "X" + rnd(8), kind: "grafik", label: "Grafikaufbereitung", gross, net, vat: r2(gross - net), rate, by: "Kunde", at: nowIso(), status: "open" }; }
+  async function applyGraphic(o, how) {
+    o.check = "graphic"; if (o.redo) { o.redo.status = "graphic"; o.redo.graphicAt = nowIso(); }
+    if (o.proof && o.proof.status !== "approved") o.proof.stale = true;
+    hist(o, "Kunde hat Grafikaufbereitung beauftragt (" + eur(REDO_GRAPHIC_GROSS) + (how ? ", " + how : "") + ") – Daten aufbereiten, „Druckdaten austauschen“ und „Zur Freigabe senden“"); stamp(o); await store.putOrder(o);
+    const who = o.customer.company || [o.customer.firstName, o.customer.lastName].filter(Boolean).join(" ");
+    if (D.push) D.push("lead", { title: "Grafikaufbereitung beauftragt: " + (who || o.nr), body: o.nr + " · " + o.product.title + "\nBitte Druckdaten aufbereiten und zur Freigabe senden", url: "/admin#print", tag: "redo-" + o.id }).catch(() => {});
+    if (D.notifyTo) await mail(D.notifyTo, "Druckshop: Grafikaufbereitung beauftragt " + o.nr, "Kunde möchte, dass wir die Druckdaten aufbereiten", ["Der Kunde hat nach der Ablehnung die Grafikaufbereitung (" + eur(REDO_GRAPHIC_GROSS) + ") gebucht.", "Bitte Daten aufbereiten, im Cockpit „Druckdaten austauschen“ und dann „Zur Freigabe senden“."], orderRows(o).concat(o.redo && o.redo.reason ? [["Grund der Ablehnung", o.redo.reason]] : []), [], o.customer.email).catch(() => {});
+  }
   async function extraPayment(o, ex) {
     const c = cfg();
-    const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + " Lieferzeit",
-      redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + "#lieferzeit", webhookUrl: c.publicUrl + "/print/mollie-webhook",
+    const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + (ex.kind === "grafik" ? " Grafikaufbereitung" : " Lieferzeit"),
+      redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + (ex.kind === "grafik" ? "#neu" : "#lieferzeit"), webhookUrl: c.publicUrl + "/print/mollie-webhook",
       metadata: { orderId: o.id, extraId: ex.id }, locale: "de_AT" });
     ex.mollieId = String(pay.id || ""); ex.status = String(pay.status || "open");
     return (pay._links && pay._links.checkout && pay._links.checkout.href) || "";
@@ -3997,6 +4008,11 @@ module.exports = function (D) {
     if (!(Math.abs(amt - ex.gross) < 0.005)) { ex.status = "mismatch"; hist(o, "Zahlung " + pay.id + " (Lieferzeit) mit falschem Betrag " + (pay.amount && pay.amount.value)); await store.putOrder(o); return; }
     const ch = ex.choice; delete ex.choice; ex.status = "paid"; ex.paidAt = String(pay.paidAt || nowIso());
     o.extrasPending = (o.extrasPending || []).filter(x => x.id !== ex.id); if (!o.extrasPending.length) delete o.extrasPending;
+    if (ex.kind === "grafik") {   // Grafikaufbereitung nach abgelehnten Druckdaten – bezahlt: Auftrag geht zurück an Simon
+      bookExtra(o, ex); await applyGraphic(o, "nach Zahlung " + pay.id);
+      try { await extraInvoice(o, ex, true); } catch (e) { hist(o, "Rechnung für die Grafikaufbereitung fehlgeschlagen: " + clip(e.message, 160)); }
+      await store.putOrder(o); return;
+    }
     const ok = canRedate(o) && ch;
     if (ok) applyChoice(o, ch, "Kunde, nach Zahlung"); else hist(o, "Lieferzeit-Aufpreis " + eur(ex.gross) + " bezahlt, aber der Auftrag ist schon bestellt – bitte Termin klären bzw. erstatten");
     bookExtra(o, ex); await store.putOrder(o);
@@ -6444,10 +6460,11 @@ module.exports = function (D) {
   const redoLink = o => cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#neu";
   const redoMail = (o, reason) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
     intro: [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
-      "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist."],
+      "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist.",
+      ...(isLogoKind(o) ? [] : ["Du möchtest, dass wir deine Druckdaten bearbeiten? Das kostet dich nur " + eur(REDO_GRAPHIC_GROSS) + " – du kannst die Grafikaufbereitung über denselben Button anfordern."])],
     rows: [["Neue Druckdatei hochladen", redoLink(o), "button"], ["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]],
     outro: ["Fragen oder lieber gemeinsam anschauen? Antworte einfach auf diese Mail."] });
-  const redoPublic = o => o.redo ? { status: o.redo.status, reason: o.redo.reason || "", sentAt: o.redo.sentAt || "", uploadedAt: o.redo.uploadedAt || "", motifs: Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs.length : 0, canUpload: (!!REVIEW[o.status] || o.status === "problem") && !(o.printcom && o.printcom.orderNumber) && !isLogoKind(o) } : null;
+  const redoPublic = o => o.redo ? { status: o.redo.status, reason: o.redo.reason || "", sentAt: o.redo.sentAt || "", uploadedAt: o.redo.uploadedAt || "", motifs: Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs.length : 0, canUpload: (!!REVIEW[o.status] || o.status === "problem") && !(o.printcom && o.printcom.orderNumber) && !isLogoKind(o), graphicFee: REDO_GRAPHIC_GROSS, graphicAt: o.redo.graphicAt || "", graphicOpen: (o.extrasPending || []).some(x => x.kind === "grafik" && x.status === "open") } : null;
   const isLogoKind = o => o.product && (o.product.kind === "textile" || o.product.kind === "promo");
   const proofPublic = o => o.proof && o.proof.fileId ? { status: o.proof.status, sentAt: o.proof.sentAt, note: o.proof.note || "", answeredAt: o.proof.answeredAt || "", reply: o.proof.reply || "",
     files: (o.proof.files || [o.proof.fileId]).map((id, i, a) => ({ url: fileLink(id), label: a.length > 1 ? "Motiv " + (i + 1) : "Druck-PDF" })) } : null;
@@ -7025,6 +7042,29 @@ module.exports = function (D) {
         return J(res, 200, { ok: true, accountCreated: !c.verified, email: c.email });
       }
       // Lieferzeit nach Druckdaten-Korrektur selbst wählen (Simon 15.11.2026): GET = mögliche Tage mit Aufpreis, POST {d} = übernehmen bzw. Aufpreis zahlen
+      const grm = p.match(/^\/print\/api\/order\/([A-Za-z0-9_-]{6,60})\/grafik$/);
+      if (grm) {   // Grafikaufbereitung nach abgelehnten Druckdaten anfordern (Simon 08.12.2026)
+        if (!sigOk("order", grm[1], u.searchParams.get("t"))) return J(res, 404, { ok: false, error: "not_found" });
+        if (req.method !== "POST") return J(res, 405, { ok: false, error: "method" });
+        if (!sameOrigin(req)) return J(res, 403, { ok: false, error: "forbidden" });
+        if (limited("grafik", ip, 20, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte später erneut" });
+        const o = await store.getOrder(grm[1]), rp = o && redoPublic(o);
+        if (!o) return J(res, 404, { ok: false, error: "not_found" });
+        if (o.redo && o.redo.status === "graphic") return J(res, 200, { ok: true, order: orderPublic(o) });
+        if (!rp || !rp.canUpload || o.redo.status !== "open") return J(res, 409, { ok: false, error: o.printcom && o.printcom.orderNumber ? "Der Auftrag ist schon in Produktion" : "Für diese Bestellung ist gerade keine Grafikaufbereitung möglich – bitte melde dich bei uns" });
+        const ex = graphicExtra(o);
+        if (o.payment.method !== "mollie") {   // Rechnung (oder intern): Aufpreis kommt auf die Rechnung
+          bookExtra(o, ex); ex.status = "invoice"; if (o.payment.method === "invoice") { ex.inMain = true;
+            let inMain = false; try { inMain = await redraft(o); } catch (e) { hist(o, "Rechnungsentwurf mit Grafikaufbereitung fehlgeschlagen: " + clip(e.message, 160)); }
+            if (!inMain) { ex.inMain = false; try { await extraInvoice(o, ex, false); } catch (e) { hist(o, "Rechnung für die Grafikaufbereitung fehlgeschlagen: " + clip(e.message, 160)); } } }
+          await applyGraphic(o, o.payment.method === "invoice" ? "auf Rechnung" : "");
+          return J(res, 200, { ok: true, order: orderPublic(o) });
+        }
+        const url = await extraPayment(o, ex).catch(e => { log("Grafik-Zahlung", o.nr, e.message); return ""; });
+        if (!url) return J(res, 502, { ok: false, error: "Zahlung konnte nicht gestartet werden – bitte später erneut" });
+        o.extrasPending = (o.extrasPending || []).filter(x => x.kind !== "grafik").concat([ex]); hist(o, "Kunde möchte Grafikaufbereitung (" + eur(ex.gross) + ") – Zahlung über Mollie " + ex.mollieId + " offen"); await store.putOrder(o);
+        return J(res, 200, { ok: true, checkoutUrl: url });
+      }
       const ldm = p.match(/^\/print\/api\/order\/([A-Za-z0-9_-]{6,60})\/lieferzeit$/);
       if (ldm) {
         if (!sigOk("order", ldm[1], u.searchParams.get("t"))) return J(res, 404, { ok: false, error: "not_found" });

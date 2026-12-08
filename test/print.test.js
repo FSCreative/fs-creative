@@ -1380,6 +1380,28 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const pl2 = await admin("/admin/api/print/op", { op: "place", id, confirm: true }); assert.strictEqual(pl2.ok, true, JSON.stringify(pl2));
     assert.strictEqual((await ru(await pdfOf(91, 61, 2), "spaet.pdf")).status, 409, "nach dem Bestellen kein Upload mehr");
   });
+  await t("Druckdaten abgelehnt → Kunde bucht Grafikaufbereitung (25 €): Mollie-Zahlung, dann zurück an Simon, Bestellen erst nach Freigabe", async () => {
+    const base = { customer: Object.assign({}, cust, { email: "grafik@example.com" }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true };
+    const u1 = await upload(await pdfOf(91, 61, 2), "g1.pdf", BC);
+    const r = await post("/print/api/checkout", Object.assign({ items: [Object.assign({}, BC, { fileId: u1.j.fileId, fileToken: u1.j.token, expectedGross: 38.4 })], check: "pro" }, base), { "x-forwarded-for": "203.0.113.95" }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+    const pid = r.j.checkoutUrl.split("/").pop(); M.payments[pid].status = "paid"; await fetch(B + "/print/mollie-webhook", { method: "POST", body: "id=" + pid });
+    const id = r.j.orderId, tok = r.j.token, G = "/print/api/order/" + id + "/grafik?t=" + tok;
+    assert.strictEqual((await post(G, {})).status, 409, "ohne Ablehnung nicht möglich");
+    assert.strictEqual((await admin("/admin/api/print/op", { op: "redo", id, reason: "Beschnitt fehlt – bitte ergänzen.", send: true, confirm: true })).ok, true);
+    assert.ok(M.mails.some(m => m.to === "grafik@example.com" && /Grafikaufbereitung/.test(JSON.stringify(m))), "Hinweis in der Ablehnungs-Mail");
+    let st = (await (await fetch(B + "/print/api/order/" + id + "?t=" + tok)).json()).order; assert.strictEqual(st.redo.graphicFee, 25);
+    assert.strictEqual((await post("/print/api/order/" + id + "/grafik?t=falsch", {})).status, 404);
+    const g = await post(G, {}); assert.strictEqual(g.status, 200, JSON.stringify(g.j)); assert.ok(g.j.checkoutUrl, "Mollie-Zahlung");
+    const gp = g.j.checkoutUrl.split("/").pop(); assert.strictEqual(M.payments[gp].amount.value, "25.00");
+    st = (await (await fetch(B + "/print/api/order/" + id + "?t=" + tok)).json()).order; assert.strictEqual(st.redo.status, "open", "vor der Zahlung unverändert"); assert.strictEqual(st.redo.graphicOpen, true);
+    M.payments[gp].status = "paid"; await fetch(B + "/print/mollie-webhook", { method: "POST", body: "id=" + gp });
+    st = (await (await fetch(B + "/print/api/order/" + id + "?t=" + tok)).json()).order; assert.strictEqual(st.redo.status, "graphic"); assert.strictEqual(st.check, "graphic");
+    assert.ok(st.extras.some(x => x.label === "Grafikaufbereitung" && x.gross === 25 && x.paid));
+    const od = await admin("/admin/api/print/order?id=" + id); assert.strictEqual(od.order.price.gross, 68.4, "38,40 + 5 € Profi-Check + 25 €"); assert.ok(od.order.history.some(h => /Grafikaufbereitung beauftragt/.test(h.what)));
+    const row = (await admin("/admin/api/print/state")).orders.find(x => x.id === id); assert.strictEqual(row.redo, "graphic");
+    const pl = await admin("/admin/api/print/op", { op: "place", id, confirm: true }); assert.ok(!pl.ok && /freigeg|Freigabe/.test(pl.error || ""), "Bestellen erst nach Kundenfreigabe: " + JSON.stringify(pl));
+    assert.strictEqual((await post(G, {})).status, 200, "doppelt anfordern schadet nicht");
+  });
   await t("Lieferzeit nach Druckdaten-Korrektur: Kunde wählt Tag – Mollie-Aufpreis erst nach Zahlung, Rechnungskauf auf der Rechnung, Cockpit mit eigener Rechnung", async () => {
     const iso = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), d1 = iso(6), d2 = iso(8);
     M.possOf = u => [{ carrier: "DPD", method: "DPD_B2C", deliveryDate: d1, pickupDate: iso(4), urgency: u, price: { base: 5, cost: 5, urgency: 0 }, reliability: 1, submission: "x", transitDuration: 2, allowedDeliveryPromises: [0] },

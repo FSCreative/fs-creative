@@ -109,7 +109,7 @@ function kpis(live){
 function needs(){
   var o=(ST&&ST.orders)||[], it=[], add=function(tone,ic,t,sub,act){ it.push('<button type="button" class="pr-need" data-act="'+act+'"><span class="pr-need-i '+tone+'">'+ico(ic)+'</span><span class="pr-need-t"><b>'+t+'</b><span>'+sub+'</span></span>'+ico("chevR")+'</button>'); };
   o.filter(function(x){ return x.pcNoFile; }).slice(0,3).forEach(function(x){ add("bad","alertCircle","Druckdatei fehlt bei Print.com",esc(x.product)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
-  o.filter(function(x){ return x.redo==="uploaded"&&!x.pcOrder&&["paid","invoice_requested","problem"].indexOf(x.status)>-1; }).slice(0,3).forEach(function(x){ add("bad","upload","Neue Druckdaten – bitte prüfen",esc(x.product)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
+  o.filter(function(x){ return (x.redo==="uploaded"||x.redo==="graphic")&&!x.pcOrder&&["paid","invoice_requested","problem"].indexOf(x.status)>-1; }).slice(0,3).forEach(function(x){ add("bad","upload","Neue Druckdaten – bitte prüfen",esc(x.product)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
   o.filter(function(x){ return x.invoice&&x.invoice.needsStorno; }).slice(0,2).forEach(function(x){ add("bad","alertCircle","Rechnung stornieren",esc(x.nr)+" · "+esc(x.customer),"prord:"+esc(x.id)); });
   if(ST.review) add("warn","check",ST.review+(ST.review===1?" Auftrag":" Aufträge")+" zur Prüfung","freigeben und bei Print.com bestellen","prf:review");
   var pf=o.filter(function(x){ return x.status==="payment_failed"; }).length; if(pf) add("warn","card",pf+" Zahlung"+(pf===1?"":"en")+" fehlgeschlagen","Kund:innen ggf. erinnern","prf:unpaid");
@@ -139,7 +139,7 @@ function row(o){
   var rv=o.status==="paid"||o.status==="invoice_requested", fl=[], chip=function(c,t){ fl.push('<span class="pr-flag '+c+'">'+t+'</span>'); };
   if(o.check==="pro") chip(rv?"bad":"grey","Profi-Datencheck"+(rv?" – du prüfst":""));
   if(o.protect) chip("ok","Sorglos-Schutz");   /* Transportschaden: Ersatz laut Staffel (20 % / 80 % des Anteils / Nachdruck) */
-  if(o.redo==="open") chip("warn","Daten angefordert"+(o.redoTries?" · "+o.redoTries+" abgelehnt":"")); else if(o.redo==="uploaded") chip("bad","Neue Daten – prüfen");
+  if(o.redo==="open") chip("warn","Daten angefordert"+(o.redoTries?" · "+o.redoTries+" abgelehnt":"")); else if(o.redo==="uploaded") chip("bad","Neue Daten – prüfen"); else if(o.redo==="graphic") chip("bad","Grafikaufbereitung beauftragt");
   if(o.pcNoFile) chip("bad","Datei fehlt bei Print.com");
   if(o.warn) chip("warn","Datei-Hinweise");
   if(o.invoice&&o.invoice.needsStorno) chip("bad","Rechnung stornieren");
@@ -277,6 +277,7 @@ function prNext(o,j,can){ var id=esc(o.id), docs=j.docs||[], nb=0, nw=0, r=o.red
   else if(o.status==="problem"){ n.tone="bad"; n.ic="!"; n.t="Problem bei Print.com"; n.s=pc.error?String(pc.error).slice(0,200):"Bitte Status prüfen."; n.a=can?place("primary","Erneut bestellen"):'<button class="btn primary" data-act="prpoll:'+id+'">Status abrufen</button>'; }
   else if(can){
     if(r&&r.status!=="uploaded"&&prRedoOpen(o)){ n.tone="warn"; n.ic="…"; n.used="redo"; n.k="Wartet auf neue Datei"+(r.sentAt?" · seit "+dt(r.sentAt):"")+(r.round>1?" · Runde "+r.round:""); n.t=r.reason?"„"+r.reason+"“":"Druckdaten abgelehnt"; n.s="Mail an den Kunden gesendet · Bestellen gesperrt, bis die neue Datei da ist."; n.a=upl; }
+    else if(r&&r.status==="graphic"&&!(pf&&!pf.stale&&pf.sentAt>=(r.graphicAt||""))){ n.tone="bad"; n.ic="!"; n.used="redo"; n.k="Grafikaufbereitung beauftragt"+(r.graphicAt?" · "+dt(r.graphicAt):""); n.t="Kunde möchte, dass wir die Druckdaten aufbereiten (25 €)"; n.s=(r.reason?"Abgelehnt wegen: „"+r.reason+"“ · ":"")+"Daten anpassen, „Druckdaten austauschen“ und dann zur Freigabe senden."; n.a=upl; n.b=proof("","Zur Freigabe senden"); }
     else if(pf&&pf.status==="changes"){ n.tone="bad"; n.ic="!"; n.used="proof"; n.t="Kunde wünscht Änderungen"; n.s=(pf.reply?"„"+pf.reply+"“ · ":"")+"Druckdaten anpassen und erneut zur Freigabe senden."; n.a=proof("primary","Erneut zur Freigabe senden"); }
     else if(pf&&pf.status!=="approved"&&!pf.stale){ n.tone="warn"; n.ic="…"; n.used="proof"; n.k="Wartet auf Freigabe"+(pf.sentAt?" · seit "+dt(pf.sentAt):"")+(pf.round>1?" · Runde "+pf.round:""); n.t="Der Kunde hat die Druckdaten noch nicht freigegeben"; n.s="Bestellt wird nach der Freigabe."; n.b=place("","Trotzdem bestellen"); }
     else if(nb){ n.tone="bad"; n.ic="!"; n.t=nb+" Fehler in den Druckdaten – neue Datei anfordern"; n.s=(nw?nw+" Hinweis"+(nw>1?"e":"")+" · ":"")+"Details stehen im Prüfbericht bei der Druckdatei."+(r&&r.status==="uploaded"?" Die Datei ist bereits neu vom Kunden.":""); n.a=redo("danger"); n.b=place("","Trotzdem bestellen"); }

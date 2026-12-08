@@ -3850,6 +3850,7 @@
     if (k === "order") return order();
     if (k === "retrypay") return retryPay(v);
     if (k === "ldz") return ldzPick(v);
+    if (k === "grafik") return grafikReq(v, t);
   });
   root.addEventListener("change", function (e) {
     if (e.target.hasAttribute && e.target.hasAttribute("data-pgin")) { var ppr = S.prod.props.filter(function (x) { return x.slug === "pages"; })[0]; if (!ppr) return; var want = parseFloat(e.target.value) || 0, po = optsOf(ppr), bestO = po[0];
@@ -4380,6 +4381,20 @@
       (o.extraOpen ? '<p class="pd-muted">Die Zahlung für den Aufpreis ist noch offen – sobald sie eingegangen ist, gilt der neue Termin.</p>' : "") + (ex ? '<ul class="ps-ldz-x">' + ex + "</ul>" : "") +
       (o.redate ? '<p class="pd-muted">Weil die Druckdaten neu gekommen sind, kann sich der Termin verschoben haben. Du kannst ihn hier anpassen – auch schneller, gegen Aufpreis.</p><button type="button" class="ps-btn small" data-act="ldz:' + esc(id) + "|" + esc(t) + '">Lieferzeit ändern</button>' : "") + "</div>";
   }
+  // Grafikaufbereitung anfordern: 1. Klick = Bestätigung, 2. Klick = verbindlich (Mollie-Zahlung bzw. auf die Rechnung)
+  function grafikReq(v, b) {
+    var a = String(v).split("|"), id = a[0], t = a[1], bx = b && b.closest(".ps-redo-g"), err = bx && bx.querySelector(".ps-err");
+    if (!b) return;
+    if (!b.hasAttribute("data-sure")) { b.setAttribute("data-sure", "1"); b.setAttribute("data-lab", b.textContent); b.textContent = "Ja, verbindlich anfordern · " + b.textContent.split("· ").pop();
+      var no = document.createElement("button"); no.type = "button"; no.className = "ps-btn ghost small"; no.style.marginLeft = "8px"; no.textContent = "Abbrechen";
+      no.onclick = function () { b.removeAttribute("data-sure"); b.textContent = b.getAttribute("data-lab"); no.remove(); }; b.insertAdjacentElement("afterend", no); return; }
+    b.disabled = true; b.textContent = "Wird angefordert …"; if (err) err.hidden = true;
+    api("/print/api/order/" + encodeURIComponent(id) + "/grafik?t=" + encodeURIComponent(t), {}).then(function (r) {
+      if (r && r.checkoutUrl) { location.href = r.checkoutUrl; return; }
+      if (!r || !r.ok) { b.disabled = false; b.textContent = b.getAttribute("data-lab") || "Grafikaufbereitung anfordern"; b.removeAttribute("data-sure"); var nx = b.nextElementSibling; if (nx && nx.tagName === "BUTTON") nx.remove();
+        if (err) { err.textContent = (r && r.error) || "Das hat nicht geklappt – bitte erneut versuchen."; err.hidden = false; } return; }
+      toast("Grafikaufbereitung angefordert ✓"); if (r.order) { if (LIVE.o) LIVE.o = r.order; renderStatus(r.order, id, t); } });
+  }
   function ldzPick(v) {
     var a = String(v).split("|"), id = a[0], t = a[1], base = "/print/api/order/" + encodeURIComponent(id) + "/lieferzeit?t=" + encodeURIComponent(t);
     var back = document.activeElement, ov = document.createElement("div"); ov.className = "ps-pop ps-daypop"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Lieferzeit ändern");
@@ -4409,9 +4424,15 @@
     var files = (o.files || []).map(function (f) { return '<a class="ps-btn small ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.label) + " ansehen</a>"; }).join(" ");
     var up = function (lab) { return r.canUpload ? '<div class="ps-redo-u">' + (r.motifs ? '<label class="ps-lbl">Motiv <select class="ps-redo-m">' + Array.apply(null, Array(r.motifs)).map(function (_, i) { return '<option value="' + i + '">Motiv ' + (i + 1) + "</option>"; }).join("") + "</select></label>" : "") +
       '<label class="ps-btn primary ps-redo-b">' + lab + '<input type="file" accept="' + ACC_UP + ',.ai,.eps,.tif,.tiff,.svg,.zip" data-redoup hidden></label><span class="pd-muted">am besten PDF · auch JPG, PNG, AI, EPS · max. 500 MB · wir prüfen die Datei persönlich</span></div><div class="ps-redo-p" hidden><span class="ps-spin"></span> <span>Datei wird hochgeladen …</span></div><div class="ps-redo-c"></div><p class="ps-err" role="alert" hidden></p>' : ""; };
+    // Grafikaufbereitung statt neuer Datei (Simon 08.12.2026): 25 € brutto, danach bereitet FS Creative die Daten auf und schickt sie zur Freigabe
+    var gfee = eur(r.graphicFee || 25);
+    var gbtn = r.canUpload ? '<div class="ps-redo-g"><p><b>Du möchtest, dass wir deine Druckdaten bearbeiten?</b> Das kostet dich nur ' + gfee + (o.business ? " (inkl. USt)" : "") + ' – wir bereiten sie druckfertig auf und schicken sie dir vor dem Druck zur Freigabe.</p>' +
+      (r.graphicOpen ? '<p class="pd-muted">Die Zahlung für die Grafikaufbereitung ist noch offen – sobald sie eingegangen ist, legen wir los.</p>' : "") +
+      '<button type="button" class="ps-btn primary ps-redo-b" data-act="grafik:' + esc(id) + "|" + esc(t) + '">Grafikaufbereitung anfordern · ' + gfee + '</button><p class="ps-err" role="alert" hidden></p></div>' : "";
+    if (r.status === "graphic") return '<div class="ps-pfx ok" id="neu" data-id="' + esc(id) + '" data-t="' + esc(t) + '"><h3>✓ Grafikaufbereitung beauftragt</h3><p>Danke! Wir bereiten deine Druckdaten jetzt druckfertig auf und schicken sie dir zur Freigabe. Erst wenn du sie freigegeben hast, geht der Auftrag in den Druck.</p>' + (files ? "<p>Bisherige Datei: " + files + "</p>" : "") + "</div>";
     if (r.status === "uploaded") return ldzHtml(o, id, t) + '<div class="ps-pfx ok" id="neu" data-id="' + esc(id) + '" data-t="' + esc(t) + '"><h3>✓ Neue Druckdaten sind angekommen</h3><p>Danke! Wir prüfen sie und geben den Auftrag dann in den Druck. Bei Fragen melden wir uns.</p><p>' + files + "</p>" + (r.canUpload ? "<details><summary>Doch eine andere Datei hochladen</summary>" + up("Andere Datei wählen") + "</details>" : "") + "</div>";
     return '<div class="ps-pfx warn" id="neu" data-id="' + esc(id) + '" data-t="' + esc(t) + '"><h3>Bitte neue Druckdaten hochladen</h3><p>Wir haben deine Druckdaten angesehen – so können wir sie leider noch nicht drucken lassen.</p>' +
-      (r.reason ? '<p class="ps-pfx-n"><b>Grund:</b> ' + esc(r.reason) + "</p>" : "") + (files ? "<p>Bisherige Datei: " + files + "</p>" : "") + up("Neue Datei hochladen") + "</div>";
+      (r.reason ? '<p class="ps-pfx-n"><b>Grund:</b> ' + esc(r.reason) + "</p>" : "") + (files ? "<p>Bisherige Datei: " + files + "</p>" : "") + up("Neue Datei hochladen") + gbtn + "</div>";
   }
   document.addEventListener("change", function (e) {
     var inp = e.target; if (!inp || !inp.hasAttribute || !inp.hasAttribute("data-redoup")) return; var f = inp.files && inp.files[0]; inp.value = ""; if (!f) return;
