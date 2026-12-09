@@ -2680,3 +2680,12 @@ html.light .ps-kft{color:#c2410c}
 .ps-capbrief{display:flex;flex-direction:column;gap:4px;margin:12px 0 6px}
 .ps-capbrief textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--ps-line,#d6d9e0);border-radius:10px;resize:vertical;min-height:96px;background:#fff}
 .ps-capbrief textarea:focus{outline:2px solid var(--ps-acc,#1d4ed8);outline-offset:1px}
+/* Preisvergleich im Preiskasten (09.12.2026) */
+.ps-cmp{margin:10px 0 4px;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,#2e9e5b 45%,transparent);background:color-mix(in srgb,#2e9e5b 9%,transparent);font-size:13px;line-height:1.45}
+.ps-cmp>b{display:block;color:#2e9e5b;font-size:14px}
+.ps-cmp>span{display:block;color:var(--text-dim)}
+.ps-cmp ul{list-style:none;margin:6px 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 14px}
+.ps-cmp li s{color:var(--text-dim)}
+.ps-cmp li.me b{color:#2e9e5b}
+.ps-cmp small{display:block;color:var(--text-dim);font-size:11.5px}
+.ps-cmp small a{color:inherit}

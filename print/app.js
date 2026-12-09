@@ -1067,7 +1067,7 @@
       var seq = ++pSeq;
       api("/print/api/price", Object.assign(cfgOf(), { country: S.customer.country || S.country, zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "" })).then(function (j) {
         if (seq !== pSeq) return; S.priceBusy = false;
-        if (j.ok) { var before = isLogo() ? logoKey() : ""; S.noFile = !!j.noFile && !isLogo(); if (S.noFile) { if (!S.file || !S.file.noFile) { S.file = noFileObj(); S.previews = null; S.design = null; } } else if (S.file && S.file.noFile) S.file = null; S.price = j.price; S.price.size = j.size; S.price.folds = j.folds || null; S.price.closed = j.closed || null; S.price.bleed = j.bleed; S.price.sides = j.sides; S.price.pages = j.pages || null; S.price.copies = j.copies; S.price.labels = j.labels; S.price.positions = j.positions; S.priceErr = "";
+        if (j.ok) { var before = isLogo() ? logoKey() : ""; S.noFile = !!j.noFile && !isLogo(); if (S.noFile) { if (!S.file || !S.file.noFile) { S.file = noFileObj(); S.previews = null; S.design = null; } } else if (S.file && S.file.noFile) S.file = null; S.price = j.price; S.price.size = j.size; S.price.folds = j.folds || null; S.price.closed = j.closed || null; S.price.bleed = j.bleed; S.price.sides = j.sides; S.price.pages = j.pages || null; S.price.copies = j.copies; S.price.labels = j.labels; S.price.positions = j.positions; S.price.cmp = j.cmp || null; S.priceErr = "";
           if (isLogo() && before !== logoKey()) { S.logos = {}; S.file = null; } }
         else if (S.undo && /nicht lieferbar|keinen Preis/i.test(j.error || "")) {   // gerade gewählte Option geht nicht → zurück zur letzten bestellbaren Auswahl
           var u = S.undo, t0 = Object.assign({}, u.sel); t0[u.slug] = u.val; BAD[badKey(t0)] = 1; BAD[badKey(S.sel)] = 1; S.undo = null;
@@ -1280,14 +1280,23 @@
     var u = unitOf();
     if (u && u.div > 0) return what + '<div class="sum' + (S.priceBusy ? " loading" : "") + '">' + eur(main / u.div) + '<small>pro ' + u.label + " · " + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" +
       '<div class="sum2 ps-tot">Gesamt ' + eur(main) + "<small>" + (u.piece ? (+n).toLocaleString(LOC) + "\u00a0" + U() + "" : (+n > 1 ? (+n).toLocaleString(LOC) + "\u00a0" + U() + " · " : "") + String(Math.round(u.div * 100) / 100).replace(".", ",") + " " + u.unit) + (co && p.rate ? " · " + eur(p.gross) + " inkl. USt" : "") + "</small></div>" +
-      '<p class="note">' + (p.taxCase === "fr_autoliq" ? taxNote(p, co) : co ? "netto zzgl. " + p.rate + " % USt" : "inkl. " + p.rate + " % USt") + " · " + shipNote() + "</p>" + (compact ? tierHintHtml() : tierHintHtml() + dueHtml() + "<!--CTA-->" + '<details class="ps-pmore"><summary>Preisdetails, Tipps &amp; Teilen</summary>' + socialHtml() + trustHtml()) +
+      '<p class="note">' + (p.taxCase === "fr_autoliq" ? taxNote(p, co) : co ? "netto zzgl. " + p.rate + " % USt" : "inkl. " + p.rate + " % USt") + " · " + shipNote() + "</p>" + cmpHtml(p) + (compact ? tierHintHtml() : tierHintHtml() + dueHtml() + "<!--CTA-->" + '<details class="ps-pmore"><summary>Preisdetails, Tipps &amp; Teilen</summary>' + socialHtml() + trustHtml()) +
       (compact ? "" : '<dl><dt>Preis je ' + u.label + "</dt><dd>" + eur(main / u.div) + "</dd>" + (+n > 1 && !u.piece ? "<dt>" + (U() === "m" ? "Meterpreis" : "Stückpreis") + "</dt><dd>" + eur(main / n) + "</dd>" : "") + "<dt>Datencheck</dt><dd>automatisch gratis</dd><dt>Versand (" + (isFR() ? "FR" : "AT") + ")</dt><dd>inklusive</dd>" + (p.deliveryDate ? "<dt>Lieferung voraussichtlich</dt><dd>" + esc(deDate(p.deliveryDate)) + "</dd>" : "") + "</dl>" + (p.deliveryDate ? '<p class="ps-dnote">Zustellung durch den Paketdienst – in Einzelfällen auch erst am darauffolgenden Werktag.</p>' : "") + "</details>") +
       (p.taxNote ? '<p class="note">' + esc(p.taxNote) + "</p>" : "");
     return what + '<div class="sum' + (S.priceBusy ? " loading" : "") + '">' + eur(main) + '<small>' + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" +
       (p.rate ? '<div class="sum2">' + eur(co ? p.gross : p.net) + "<small>" + (co ? "inkl. USt" : "exkl. USt") + "</small></div>" : "") +
-      '<p class="note">' + taxNote(p, co) + " · " + shipNote() + "</p>" + (compact ? tierHintHtml() : tierHintHtml() + dueHtml() + "<!--CTA-->" + '<details class="ps-pmore"><summary>Preisdetails, Tipps &amp; Teilen</summary>' + socialHtml() + trustHtml()) +
+      '<p class="note">' + taxNote(p, co) + " · " + shipNote() + "</p>" + cmpHtml(p) + (compact ? tierHintHtml() : tierHintHtml() + dueHtml() + "<!--CTA-->" + '<details class="ps-pmore"><summary>Preisdetails, Tipps &amp; Teilen</summary>' + socialHtml() + trustHtml()) +
       (compact ? "" : '<dl><dt>' + (U() === "m" ? "Meterpreis" : "Stückpreis") + '</dt><dd>' + eur(main / (n || 1)) + "</dd><dt>Datencheck</dt><dd>automatisch gratis</dd><dt>Versand (" + (isFR() ? "FR" : "AT") + ")</dt><dd>inklusive</dd>" + (p.deliveryDate ? "<dt>Lieferung voraussichtlich</dt><dd>" + esc(deDate(p.deliveryDate)) + "</dd>" : "") + "</dl>" + (p.deliveryDate ? '<p class="ps-dnote">Zustellung durch den Paketdienst – in Einzelfällen auch erst am darauffolgenden Werktag.</p>' : "") + "</details>") +
       (p.taxNote ? '<p class="note">' + esc(p.taxNote) + "</p>" : "");
+  }
+  /* Preisvergleich mit Mitbewerbern (Simon 09.12.2026): nur wenn der Server für genau diese Ausführung + Menge Vergleichspreise kennt und wir überall günstiger sind (p.cmp);
+     Vergleich immer brutto inkl. Versand – auch in der Firmenansicht */
+  function cmpHtml(p) {
+    var c = p && p.cmp; if (!c || !c.p || !c.p.length || S.priceBusy) return "";
+    var d = String(c.at || "").split("-"), st = d.length === 3 ? +d[2] + "." + +d[1] + "." + d[0] : "";
+    return '<div class="ps-cmp"><b>✓ Günstiger als die Großen</b><span>Gleiche Ausführung &amp; Menge, brutto inkl. Versand nach Österreich:</span><ul>' +
+      c.p.map(function (x) { return "<li>" + esc(x.n) + " <s>" + eur(x.g) + "</s></li>"; }).join("") + '<li class="me">FS Creative <b>' + eur(p.gross) + "</b></li></ul>" +
+      "<small>Mitbewerberpreise vom " + esc(st) + ', normale Produkte, Standard-Produktion. <a href="/print/flyeralarm-alternative" target="_blank" rel="noopener">Mehr Vergleiche</a></small></div>';
   }
   // Persönlicher Anbieter (Wunsch Simon 06.11.2026): Foto, „Simon aus Gaschurn“, direkter Kontakt – regional statt allgemeiner Qualitätsversprechen
   function meHtml() {

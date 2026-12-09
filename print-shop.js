@@ -5068,6 +5068,100 @@ module.exports = function (D) {
       .replace("</head>", () => '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, "\\u003c") + "</script>\n</head>");
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "public, max-age=900" });
   }
+  /* Preisvergleich mit Mitbewerbern (Simon 09.12.2026: „mehr Leute auf die Website, die aktuell Flyeralarm und druck.at nutzen“).
+     Einzelpreise je Mitbewerber aus print-compare.json (erzeugt aus dem Preislauf: ~/fsc-preisvergleich-werkzeug/compare/build-compare.py) – immer gleiche
+     Ausführung, gleiche Menge, Standardproduktion, brutto inkl. Versand nach Österreich, normale Produkte (keine Aktionen). Gezeigt wird nur, wo wir günstiger sind.
+     Nutzung: Kasten auf der Produktseite (/print/api/price → cmp) und Vergleichsseiten /print/flyeralarm-alternative, /print/druck-at-alternative. */
+  let CMPF = null, CMPP = null;
+  const CMP_NAME = { da: "druck.at", fa: "Flyeralarm", sx: "Saxoprint" };
+  function cmpFile() {
+    if (CMPF && Date.now() - CMPF.t < 3600e3) return CMPF.d; let d = null;
+    try { d = JSON.parse(fs.readFileSync(path.join(__dirname, "print-compare.json"), "utf8")); } catch (e) { d = null; }
+    CMPF = { t: Date.now(), d }; return d;
+  }
+  const cmpExtra = (sel, sig) => Object.keys(sel).some(k => (OPT_EXTRA.test(k) || EXTRA_PROPS.test(k)) && !(k in sig) && sel[k] != null && String(sel[k]) !== NONE_OPT && !NONE_SLUG.test(String(sel[k])));
+  function cmpFor(key, sel, copies, urgency) {   // → { at, p: { da: 41.92, fa: 30.98 … } } oder null
+    const d = cmpFile(); if (!d || !sel || (urgency && urgency !== "standard")) return null;
+    const rows = (d.products || {})[key]; if (!rows) return null;
+    const r = rows.find(x => Object.keys(x.sig).every(k => String(sel[k]) === String(x.sig[k]))); if (!r || cmpExtra(sel, r.sig)) return null;
+    const q = String(Math.round(+copies)), p = {}; for (const s of Object.keys(r.src)) if (r.src[s][q] > 0) p[s] = r.src[s][q];
+    return Object.keys(p).length ? { at: d.at, p } : null;
+  }
+  // Ausgewählte, häufig bestellte Ausführungen für die Vergleichsseiten (sig = Teil der Ausführung, übrige Eigenschaften „ohne“)
+  const CMP_ROWS = [
+    { key: "flyer", sig: { size: "a6", material: "135gr_gesatineerd_mc", printtype: "44" }, n: 500, t: "Flyer DIN A6", d: "135 g Bilderdruck glänzend, beidseitig farbig" },
+    { key: "flyer", sig: { size: "a5", material: "170gr_gesatineerd_mc", printtype: "44" }, n: 500, t: "Flyer DIN A5", d: "170 g Bilderdruck glänzend, beidseitig farbig" },
+    { key: "flyer", sig: { size: "a4", material: "135gr_gesatineerd_mc", printtype: "44" }, n: 500, t: "Flyer DIN A4", d: "135 g Bilderdruck glänzend, beidseitig farbig" },
+    { key: "flyer", sig: { size: "din_large", material: "135gr_gesatineerd_mc", printtype: "44" }, n: 1000, t: "Flyer DIN lang", d: "135 g Bilderdruck glänzend, beidseitig farbig" },
+    { key: "visitenkarten", sig: { size: "bc", material: "350gr_silk_mc", printtype: "44" }, n: 250, t: "Visitenkarten 85 × 55 mm", d: "350 g Bilderdruck matt, beidseitig farbig" },
+    { key: "visitenkarten", sig: { size: "bc", material: "350gr_silk_mc", printtype: "44" }, n: 500, t: "Visitenkarten 85 × 55 mm", d: "350 g Bilderdruck matt, beidseitig farbig" },
+    { key: "folder", sig: { size: "1/3_a4", fold: "wikkel_6", material: "135gr_gesatineerd_mc", printtype: "44" }, n: 500, t: "Folder DIN lang, Wickelfalz", d: "6 Seiten, 135 g Bilderdruck glänzend" },
+    { key: "folder", sig: { size: "a4", fold: "single_4", material: "135gr_gesatineerd_mc", printtype: "44" }, n: 250, t: "Folder A4, Einbruchfalz", d: "4 Seiten, 135 g Bilderdruck glänzend" },
+    { key: "postcards", sig: { size: "a6", material: "300gr_gesatineerd_mc", printtype: "44" }, n: 250, t: "Postkarten DIN A6", d: "300 g Bilderdruck glänzend, beidseitig farbig" },
+    { key: "printed-letterheads", sig: { size: "a4", material: "90gr_hv_bankpost", printtype: "40" }, n: 500, t: "Briefpapier DIN A4", d: "90 g Offsetpapier, einseitig farbig" },
+    { key: "blocknotes", sig: { size: "a5", sheets_per_block: "25s", material: "80gr_hvo", printtype: "40" }, n: 250, t: "Schreibblöcke DIN A5", d: "25 Blatt, 80 g, einseitig farbig, Kopfleimung" },
+    { key: "beer-mats", sig: { shape: "square_beer", size: "93_x_93_mm", printtype: "40" }, n: 500, t: "Bierdeckel 93 × 93 mm", d: "einseitig farbig" }];
+  async function cmpPrices() {   // je Zeile: eigener Endpreis (live gerechnet, 6 h gemerkt) + Mitbewerberpreise
+    if (CMPP && Date.now() - CMPP.at < 6 * 3600e3) return CMPP.l;
+    const d = cmpFile(), s0 = await settings().catch(() => null), out = []; if (!d) return [];
+    for (const R of CMP_ROWS) {
+      try { const rows = (d.products || {})[R.key] || [], hit = rows.find(x => Object.keys(R.sig).every(k => String(x.sig[k]) === String(R.sig[k])) && Object.keys(x.sig).every(k => k in R.sig || NONE_SLUG.test(String(x.sig[k])) || String(x.sig[k]) === NONE_OPT));
+        if (!hit) continue; const pr = await findProduct(R.key, s0); const inp = pr && stdInput(pr); if (!inp) continue;
+        inp.sel = Object.assign({}, inp.sel, hit.sig); inp.copies = R.n; const nn = normalizeSel(pr, inp);
+        if (!Object.keys(hit.sig).every(k => String(nn.sel[k]) === String(hit.sig[k])) || nn.copies !== R.n) continue;   // Ausführung im Shop nicht genau so bestellbar → nicht vergleichen
+        nn.low = true; const q = await quote(pr, nn, "AT", "", {}); const c = cmpFor(R.key, nn.sel, R.n, "standard"); if (!c || !(q.gross > 0)) continue;
+        out.push(Object.assign({}, R, { gross: q.gross, p: c.p, url: prodUrl(R.key) })); } catch (e) { log("Preisvergleich " + R.key + ":", e.message); }
+    }
+    CMPP = { at: Date.now(), l: out, stand: d.at }; return out;
+  }
+  const CMP_PAGES = {
+    "flyeralarm-alternative": { s: "fa", h1: "Flyeralarm-Alternative aus Österreich", title: "Flyeralarm-Alternative aus Österreich – günstiger drucken | FS Creative",
+      lead: "Gleiche Drucksachen, gleiche Ausführung – bei uns günstiger, mit Versand in ganz Österreich inklusive und einem persönlichen Ansprechpartner aus Vorarlberg statt Callcenter." },
+    "druck-at-alternative": { s: "da", h1: "druck.at-Alternative: Drucksachen günstiger online bestellen", title: "druck.at-Alternative – Flyer & Visitenkarten günstiger | FS Creative",
+      lead: "Flyer, Visitenkarten, Folder und mehr in derselben Ausführung wie bei druck.at – bei uns günstiger, Versand in ganz Österreich inklusive, mit persönlichem Datencheck auf Wunsch." } };
+  async function cmpPage(req, res, slug) {
+    const P = CMP_PAGES[slug]; let html = ""; try { html = xmasNav(printHtmlRaw()); } catch (e) { return D.send(res, 404, "Not found"); }
+    await slugMap().catch(() => null);
+    const all = await cmpPrices().catch(() => []), stand = dateDe((CMPP && CMPP.stand) || nowIso()), nm = CMP_NAME[P.s];
+    const l = all.filter(r => r.p[P.s] > 0 && r.gross < r.p[P.s] - 0.005); if (!l.length) return D.send(res, 404, PAGE404, "text/html; charset=utf-8", { "X-Robots-Tag": "noindex" });
+    const pct = r => Math.round((1 - r.gross / r.p[P.s]) * 100), avg = Math.round(l.reduce((m, r) => m + pct(r), 0) / l.length), best = l.reduce((m, r) => pct(r) > pct(m) ? r : m, l[0]);
+    const other = Object.keys(CMP_PAGES).filter(k => k !== slug)[0];
+    const faq = [["Ist FS Creative wirklich günstiger als " + nm + "?", "Für die Ausführungen in der Tabelle ja – im Schnitt rund " + avg + " % (Stand " + stand + "). Verglichen wird immer dieselbe Ausführung und Menge in Standard-Produktionszeit, brutto inklusive 20 % USt und Versand nach Österreich, beim Mitbewerber das normale Produkt (keine Aktions- oder Bestpreis-Artikel). Unsere Preise werden laufend mit " + nm + " und weiteren großen Online-Druckereien abgeglichen."],
+      ["Kann ich meine Druckdaten von " + nm + " weiterverwenden?", "In der Regel ja: PDF im Endformat mit Beschnitt hochladen – der automatische Datencheck prüft Format, Beschnitt, Auflösung und Schriften sofort. Mit dem Profi-Datencheck sieht sich die Datei vor dem Druck zusätzlich ein Mensch an."],
+      ["Wie schnell wird geliefert?", "Den voraussichtlichen Liefertermin zeigt der Konfigurator vor der Bestellung – meist rund 6–11 Werktage in Standard, schneller gegen Aufpreis. Versand innerhalb Österreichs ist immer inklusive."],
+      ["Gibt es Rechnungskauf für Firmen?", "Ja – Firmen sehen auf Wunsch Nettopreise und können auf Wunsch auf Rechnung bestellen. Sonst wird sicher online bezahlt."],
+      ["Wer steckt hinter FS Creative?", "FS Creative ist eine Werbeagentur mit Online-Druckshop aus dem Montafon (Vorarlberg). Du hast einen persönlichen Ansprechpartner – per Chat, Mail oder Telefon – statt eines anonymen Callcenters."]];
+    const rows = l.map(r => '<tr><td><a href="' + escH(r.url) + '"><b>' + escH(r.t) + "</b></a><br><span class=\"pd-muted\">" + escH(r.d) + "</span></td><td>" + r.n.toLocaleString("de-AT") + " Stk.</td><td>" + escH(eurDe(r.p[P.s])) + "</td><td><b>" + escH(eurDe(r.gross)) + '</b></td><td class="cp-sv">−' + escH(eurDe(r.p[P.s] - r.gross)) + " (" + pct(r) + " %)</td></tr>").join("");
+    const main = '<main id="main"><div class="wrap ps-helppage cp"><section class="lhero ps-hero"><nav class="ps-crumbs" aria-label="Brotkrumen"><a href="/print">Druckshop</a> › Preisvergleich ' + escH(nm) + '</nav><span class="eyebrow">Preisvergleich · gleiche Ausführung · Versand in Österreich inklusive</span>' +
+      "<h1>" + escH(P.h1) + '</h1><p class="lead">' + escH(P.lead) + "</p>" +
+      '<div class="cp-k"><div><b>' + avg + ' %</b><span>im Schnitt günstiger</span></div><div><b>bis ' + pct(best) + ' %</b><span>' + escH(best.t) + '</span></div><div><b>0 €</b><span>Versand in Österreich</span></div></div>' +
+      '<div class="btn-row"><a class="btn primary" href="#vergleich">Preise vergleichen</a><a class="btn ghost" href="/print">Zum Druckshop</a></div></section>' +
+      '<section class="sect" id="vergleich"><h2>' + escH(nm) + " oder FS Creative – Preise im Vergleich</h2><p class=\"pd-muted\">Endpreise brutto inkl. 20 % USt und Versand nach Österreich, Standard-Produktion, jeweils dieselbe Ausführung und Menge. " + escH(nm) + "-Preise vom " + escH(stand) + ", unsere Preise aktuell.</p>" +
+      '<div class="cp-w"><table class="pp-t cp-t"><thead><tr><th>Produkt</th><th>Menge</th><th>' + escH(nm) + "</th><th>FS Creative</th><th>Du sparst</th></tr></thead><tbody>" + rows + "</tbody></table></div></section>" +
+      '<section class="sect"><h2>Warum Kundinnen und Kunden von ' + escH(nm) + " zu uns wechseln</h2><ul>" +
+      "<li><b>Günstiger bei gleicher Qualität</b> – wir vergleichen unsere Preise laufend mit den großen Online-Druckereien und liegen bei gängigen Drucksachen darunter.</li>" +
+      "<li><b>Versand in ganz Österreich inklusive</b> – der Preis im Konfigurator ist der Endpreis, ohne Aufschlag an der Kasse.</li>" +
+      "<li><b>Persönlich statt Callcenter</b> – Ansprechpartner aus dem Montafon, per Chat, Mail oder Telefon.</li>" +
+      "<li><b>Datencheck</b> – automatisch bei jeder Datei, auf Wunsch zusätzlich persönlich geprüft (Profi-Datencheck).</li>" +
+      "<li><b>Gratis Online-Designer</b> mit Vorlagen – oder eigene PDF hochladen.</li>" +
+      "<li><b>Für Firmen</b>: Nettopreise, auf Wunsch Rechnungskauf, eine Sammelrechnung pro Warenkorb.</li></ul></section>" +
+      faqBlock(faq) +
+      '<section class="sect"><h2>Weiter</h2><p><a href="/print/' + other + '">Preisvergleich ' + escH(CMP_NAME[CMP_PAGES[other].s]) + '</a> · <a href="/print/preise">Alle Preise im Überblick</a> · <a href="/print/fakten">Druckshop auf einen Blick</a> · <a href="/print">Alle Produkte</a></p>' +
+      '<p class="pd-muted" style="font-size:13px">' + escH(nm) + " ist eine Marke des jeweiligen Inhabers. FS Creative ist mit " + escH(nm) + " nicht verbunden. Die Mitbewerberpreise wurden am " + escH(stand) + " auf der öffentlichen Website für Lieferung nach Österreich abgefragt und können sich seither geändert haben.</p></section>" +
+      '<style>.cp-k{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.cp-k div{flex:1 1 150px;padding:14px 16px;border-radius:16px;border:1px solid var(--border,rgba(255,255,255,.1));background:var(--surface)}.cp-k b{display:block;font-size:26px}.cp-k span{font-size:13px;opacity:.75}.cp-w{overflow-x:auto}.cp .pp-t{width:100%;border-collapse:collapse;margin:10px 0 14px;min-width:560px}.cp .pp-t td,.cp .pp-t th{padding:8px 6px;border-bottom:1px solid var(--border,rgba(255,255,255,.1));text-align:left;vertical-align:top}.cp .pp-t a{color:inherit}.cp-sv{color:#2e9e5b;font-weight:600;white-space:nowrap}</style>' +
+      "</div></main>";
+    const ld = [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [["Druckshop", SITE + "/print"], ["Preisvergleich " + nm, SITE + "/print/" + slug]].map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c[0], item: c[1] })) },
+      { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(q => ({ "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } })) }];
+    const desc = P.lead.slice(0, 120).replace(/\s+\S*$/, "") + " – im Schnitt " + avg + " % günstiger als " + nm + " (gleiche Ausführung, inkl. Versand).";
+    html = html.replace(/(\/print\/(?:app\.js|print\.css))\?v=[\w.-]+/g, "$1?v=" + ASSET_V).replace(/<main id="main">[\s\S]*<\/main>/, () => main)
+      .replace(/<title>[^<]*<\/title>/, () => "<title>" + escH(P.title) + "</title>")
+      .replace(/(<meta name="description" content=")[^"]*/, (m, a) => a + escH(desc))
+      .replace(/<link rel="canonical" href="[^"]*"/, '<link rel="canonical" href="' + SITE + "/print/" + slug + '"').replace(/(<meta property="og:url" content=")[^"]*/, "$1" + SITE + "/print/" + slug)
+      .replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, '<script>try{var c=JSON.parse(localStorage.getItem("fsc-print-cart")||"null");var n=c&&Date.now()-c.at<2592e6&&c.items?c.items.length:0;document.querySelectorAll("[data-cart-n]").forEach(function(b){b.textContent=n||"";b.hidden=!n;});}catch(e){}</script>')
+      .replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "")
+      .replace("</head>", () => '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, "\\u003c") + "</script>\n</head>");
+    return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "public, max-age=900" });
+  }
   /* KI-Faktenseite /print/fakten (Simon 07.12.2026): „Druckshop auf einen Blick“ – kompakte, ohne JavaScript lesbare Seite mit Fakten, kurzen Antworten
      auf typische KI-Fragen („Was kosten 500 Flyer in Österreich?“) mit echten Preisen, Preistabelle und strukturierten Daten. Für ChatGPT-Suche (Bing-Index),
      Google-KI-Übersicht, Perplexity & Co., die HTML-Seiten zitieren. Preise aus der Preisübersicht (print_pub), eigene Produkte lokal gerechnet; 6 h gemerkt. */
@@ -5406,7 +5500,7 @@ module.exports = function (D) {
   async function blogLinks() {   // erlaubte Link-Ziele (Whitelist) für die Beiträge: Shop-Seiten, Ratgeber, Themenseiten, Produkte (mit Bild über den Bild-Proxy)
     if (BLINKS.v.length && Date.now() - BLINKS.at < 3600e3) return BLINKS.v;
     await slugMap().catch(() => null); const s = await settings(), cat = await catalog(false).catch(() => null), pub = cat ? publicCatalog(cat, s, await catalogAll().catch(() => null)) : [];
-    const out = [["/print", "Druckshop – alle Produkte"], ["/print/preise", "Alle Preise im Überblick"], ["/print/fakten", "Druckshop auf einen Blick"], ["/print/" + CAP_LP, "Flexfit Caps mit Logo besticken"], ["/print/online-designer", "Online-Designer (gratis gestalten)"], ["/print/qr-code-generator", "QR-Code-Generator (gratis)"], ["/print/hilfe", "So geht’s & FAQ"], ["/print/ratgeber", "Ratgeber-Übersicht"]].map(x => ({ path: x[0], title: x[1], kind: "seite" }));
+    const out = [["/print", "Druckshop – alle Produkte"], ["/print/preise", "Alle Preise im Überblick"], ["/print/fakten", "Druckshop auf einen Blick"], ["/print/" + CAP_LP, "Flexfit Caps mit Logo besticken"], ["/print/flyeralarm-alternative", "Preisvergleich Flyeralarm"], ["/print/druck-at-alternative", "Preisvergleich druck.at"], ["/print/online-designer", "Online-Designer (gratis gestalten)"], ["/print/qr-code-generator", "QR-Code-Generator (gratis)"], ["/print/hilfe", "So geht’s & FAQ"], ["/print/ratgeber", "Ratgeber-Übersicht"]].map(x => ({ path: x[0], title: x[1], kind: "seite" }));
     GUIDES.forEach(g => out.push({ path: "/print/ratgeber/" + g.slug, title: g.title, kind: "ratgeber" }));
     ((BLOG && (await BLOG.published().catch(() => []))) || []).forEach(p => out.push({ path: "/print/ratgeber/" + p.slug, title: p.title, kind: "ratgeber" }));
     LLM_TOPICS.forEach(t => out.push({ path: "/print/" + t.slug, title: t.h || t.title, kind: "thema" }));
@@ -5862,6 +5956,7 @@ module.exports = function (D) {
       [].concat.apply([], groups.map(g => g.subs.filter(su => has(g.slug, su.slug)).map(su => loc(topicUrl(g.slug, su.slug, true)) + (topicOf(g.slug, su.slug) ? "0.8" : "0.6") + "</priority></url>")))).join("\n") + "\n";
     return '  <url><loc>' + SITE + '/print/preise</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' +
       '  <url><loc>' + SITE + '/print/' + CAP_LP + '</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n' +
+      Object.keys(CMP_PAGES).map(k => '  <url><loc>' + SITE + '/print/' + k + '</loc><lastmod>' + d + '</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n').join("") +
       '  <url><loc>' + SITE + '/print/fakten</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' +
       '  <url><loc>' + SITE + '/print/online-designer</loc><lastmod>' + DESIGNER_V + '</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n' +
       '  <url><loc>' + SITE + '/print/qr-code-generator</loc><lastmod>' + DESIGNER_V + '</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n' +
@@ -6592,6 +6687,7 @@ module.exports = function (D) {
     if ((p === "/print/preise" || p === "/print/preise/") && (req.method === "GET" || req.method === "HEAD")) return pricesPage(req, res);
     if ((p === "/print/fakten" || p === "/print/fakten/") && (req.method === "GET" || req.method === "HEAD")) return factsPage(req, res);
     if ((p === "/print/" + CAP_LP || p === "/print/" + CAP_LP + "/") && (req.method === "GET" || req.method === "HEAD")) return capLandingPage(req, res);
+    { const cs = (p.match(/^\/print\/(flyeralarm-alternative|druck-at-alternative)\/?$/) || [])[1]; if (cs && (req.method === "GET" || req.method === "HEAD")) return cmpPage(req, res, cs); }
     if ((p === "/print/online-designer" || p === "/print/online-designer/") && (req.method === "GET" || req.method === "HEAD")) return designerPage(req, res);
     if ((p === "/print/qr-code-generator" || p === "/print/qr-code-generator/") && (req.method === "GET" || req.method === "HEAD")) return designerPage(req, res, QR_PAGE);
     { const dpg = (req.method === "GET" || req.method === "HEAD") && pageOfSlug((p.match(/^\/print\/([a-z-]+)\/?$/) || [])[1]); if (dpg) return designerPage(req, res, dpg); }
@@ -7133,7 +7229,10 @@ module.exports = function (D) {
         const dd = await discFor(await accountMod().current(req), cust.company, b.voucher, ""); cust.disc = dd.disc;
         if (cust.company && cust.uid && country !== "AT") { const r = await uidCheck(cust.uid); cust.uidValid = r.valid; }
         const q = await quote(prod, n, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust);
-        return J(res, 200, { ok: true, noFile: noFileNeeded(prod, n.sel), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions });
+        // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
+        let cmp = null; try { const c = country === "AT" && !prod.own ? cmpFor(prod.key, n.sel, n.copies, n.urgency || b.urgency) : null;
+          if (c && q.gross > 0 && Object.keys(c.p).every(k => q.gross < c.p[k] - 0.005)) cmp = { at: c.at, p: Object.keys(c.p).map(k => ({ n: CMP_NAME[k], g: c.p[k] })).sort((x, y) => x.g - y.g) }; } catch (e) { cmp = null; }
+        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions });
       }
       if (p === "/print/api/deltas") {   // Aufpreise je Option („+ 4,20 €“) gegenüber der aktuellen Auswahl – gleiches Druckverfahren, niedrige Priorität, max. 12 je Anfrage
         if (limited("delta", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
