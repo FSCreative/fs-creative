@@ -45,9 +45,13 @@
     var els = document.querySelectorAll(TILES);
     for (var i = 0; i < els.length; i++) {
       var r = els[i].getBoundingClientRect();
-      if (r.width < 60 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
-      var rad = Math.min(14, parseFloat(getComputedStyle(els[i]).borderTopLeftRadius) || 0);
-      tiles.push({ el: els[i], l: r.left + rad * 0.6, rr: r.right - rad * 0.6, t: r.top, cap: capOf(els[i], r.width - rad * 1.2) });
+      if (r.width < 60 || r.top < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+      // nur wenn die Oberkante wirklich zu sehen ist (nicht in ausgeblendeten Karussell-Folien, nicht verdeckt, nicht unter dem Kopfbereich)
+      try { if (els[i].checkVisibility && !els[i].checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue; } catch (e) {}
+      var hit = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.left + r.width / 2)), Math.min(H - 1, r.top + 4));
+      if (!hit || !(hit === els[i] || els[i].contains(hit))) continue;
+      var rad = Math.min(r.width / 2, parseFloat(getComputedStyle(els[i]).borderTopLeftRadius) || 0);
+      tiles.push({ el: els[i], l: r.left, rr: r.right, t: r.top, rad: rad, cap: capOf(els[i], r.width) });
     }
   }
   function land(tile, x) {
@@ -62,12 +66,18 @@
     var c = tile.cap, n = c.length, w = tile.rr - tile.l, any = false;
     for (var i = 0; i < n; i++) if (c[i] > 0.3) { any = true; break; }
     if (!any) return;
-    // Haube liegt über der Oberkante: oben 35 % darüber, unten 65 % auf der Kachel (sonst weiß auf weißer Seite unsichtbar)
-    var step = w / (n - 1), hs = [];
-    for (var j = 0; j < n; j++) { var a = c[Math.max(0, j - 1)], b = c[j], d = c[Math.min(n - 1, j + 1)]; hs.push((a + 2 * b + d) / 4); }
-    cx.beginPath(); cx.moveTo(tile.l, tile.t);
-    for (j = 0; j < n; j++) cx.lineTo(tile.l + j * step, tile.t - hs[j] * 0.35);
-    for (j = n - 1; j >= 0; j--) cx.lineTo(tile.l + j * step, tile.t + hs[j] * 0.65);
+    // Haube folgt der Oberkante samt runden Ecken: oben 35 % darüber, unten 65 % auf der Kachel (sonst weiß auf weißer Seite unsichtbar);
+    // in den Ecken wird sie zur Seite hin dünn und endet auf der Rundung, nie daneben
+    var step = w / (n - 1), rad = tile.rad, hs = [], ys = [];
+    for (var j = 0; j < n; j++) {
+      var a = c[Math.max(0, j - 1)], b = c[j], d = c[Math.min(n - 1, j + 1)], h = (a + 2 * b + d) / 4;
+      var x = j * step, dx = Math.min(x, w - x), y = tile.t;
+      if (rad > 0 && dx < rad) { var q = rad - dx; y = tile.t + rad - Math.sqrt(Math.max(0, rad * rad - q * q)); h *= Math.sqrt(Math.max(0, dx / rad)); }
+      hs.push(h); ys.push(y);
+    }
+    cx.beginPath(); cx.moveTo(tile.l, ys[0]);
+    for (j = 0; j < n; j++) cx.lineTo(tile.l + j * step, ys[j] - hs[j] * 0.35);
+    for (j = n - 1; j >= 0; j--) cx.lineTo(tile.l + j * step, ys[j] + hs[j] * 0.65);
     cx.closePath();
     cx.fill(); cx.stroke();
   }
