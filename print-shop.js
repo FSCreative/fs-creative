@@ -4354,6 +4354,47 @@ module.exports = function (D) {
     } finally { pubRun = false; }
   }
   async function pubState() { if (!PUB) PUB = await store.getMeta("print_pub").catch(() => null); return PUB; }
+  /* Google-Shopping-Feed erweitern (Simon 09.12.2026: „deutlich mehr Produkte im Merchant Center“ – bisher nur die ~155 Produkte der Preisübersicht, sichtbar sind ~950):
+     alle übrigen sichtbaren Produkte nach und nach mit Startausführung (+ nächste Mengenstufe) rechnen – höchstens FEXT_N je Lauf alle 2 h, niedrige Priorität, Pause zwischen
+     den Abfragen (Print.com-Limit, viele Besucher), Stand 7 Tage gültig (danach neu, nach 10 Tagen ohne Erfolg raus). Einträge wie in pubBuild → feedBuild nutzt sie unverändert. */
+  let FEXT = null, fextRun = false, lastFext = 0; const FEXT_N = 40;
+  async function fextState() { if (!FEXT) FEXT = (await store.getMeta("print_feed_ext").catch(() => null)) || { at: null, items: {} }; return FEXT; }
+  async function fextBuild() {
+    if (fextRun) return; fextRun = true;
+    try {
+      const s = await settings(), cat = await catalog(false), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), byKey = {}; pub.forEach(x => { byKey[x.key] = x; });
+      const P = await pubState(), inPub = {}; ((P && P.items) || []).forEach(x => { inPub[x.key] = 1; });
+      const st = await fextState(), now0 = Date.now(), items = Object.assign({}, st.items || {});
+      Object.keys(items).forEach(k => { if (inPub[k] || !byKey[k] || now0 - Date.parse(items[k].at || 0) > 10 * 864e5) delete items[k]; });
+      const cand = pub.filter(x => !inPub[x.key] && x.img && !isInternal(x.key, x.title)).map(x => [x, items[x.key] ? Date.parse(items[x.key].at || 0) : 0])
+        .filter(c => now0 - c[1] > 7 * 864e5).sort((a, b) => a[1] - b[1]).slice(0, FEXT_N).map(c => c[0]);
+      let ok = 0, bad = 0;
+      for (const x of cand) {
+        if (pcLow.length > 24 || pcWait.length > 6) await new Promise(r => setTimeout(r, 30e3));   // Andrang: Besucher zuerst
+        try {
+          const p = await findProduct(x.key, s), base = p && stdInput(p); if (!base || p.own) { bad++; continue; }
+          const startN = normalizeSel(p, JSON.parse(JSON.stringify(base))).copies, tex = p.kind === "textile";
+          if (!tex && (p.tiers || []).indexOf(startN) < 0) { bad++; continue; }   // Link würde sonst nicht genau diese Ausführung zeigen
+          const qs = [startN].concat(tex ? [] : (p.tiers || []).filter(t => t > startN).slice(0, 1)), rows = []; let label = "", attrs = null, stop = false;
+          for (const q of qs) {
+            const inp = JSON.parse(JSON.stringify(base)); if (!tex) inp.copies = q;
+            try { const n = normalizeSel(p, inp); n.low = true; const qt = await quote(p, n, "AT", "", {});
+              rows.push({ copies: n.copies, gross: qt.gross, net: qt.net, link: n.copies === startN || (!tex && (p.tiers || []).indexOf(n.copies) > -1) });
+              if (!label) { label = (n.labels || []).filter(l => !/Druckverfahren|Zuschnitt|^Bündelung/i.test(l[0]) && !/^(ohne|nein|keine?)$/i.test(String(l[1]).trim())).map(l => l[1]).slice(0, 5).join(" · "); attrs = attrsOf(p, n); }
+            } catch (e) { if (e && (e.status === 429 || e.busy)) stop = true; break; }
+            await new Promise(r => setTimeout(r, 1500));
+          }
+          if (stop && !rows.length) break;   // gedrosselt: Rest beim nächsten Lauf
+          if (rows.length > 1 && rows[1].gross <= rows[0].gross + 0.004) rows.splice(0, 1);   // größere Menge nicht teurer (wie Preisübersicht)
+          if (!rows.length) { bad++; continue; }
+          items[x.key] = { key: x.key, at: nowIso(), title: x.title, group: (x.cat && x.cat.mainName) || "", label: clip(label, 180), desc: clip(x.desc || "", 160), img: x.img || "", kind: p.kind, start: startN, attrs: attrs || undefined, rows, ext: true };
+          ok++; if (stop) break;
+        } catch (e) { bad++; if (e && (e.status === 429 || e.busy)) break; }
+      }
+      FEXT = { at: nowIso(), items }; await store.setMeta("print_feed_ext", FEXT).catch(() => {});
+      log("Shopping-Feed erweitert: " + ok + " Produkte neu gerechnet, " + bad + " ohne Preis/Link – insgesamt " + Object.keys(items).length + " zusätzliche Produkte");
+    } finally { fextRun = false; }
+  }
   // Ausführung in Worten (wie in der Preisübersicht): Format · Papier · Druck … ohne Verfahren/Zuschnitt/„ohne“
   const cfgLabel = n => clip(scrubText((n.labels || []).filter(l => !/Druckverfahren|Zuschnitt|^Bündelung/i.test(l[0]) && !/^(ohne|nein|keine?)$/i.test(String(l[1]).trim())).map(l => l[1]).slice(0, 5).join(" · ")), 180);
   // Einstiegspreise ALLER Produkte aus der wöchentlichen Sortiments-Prüfung (Preis der Startausführung, dazu die kleinste Auflage als günstigste
@@ -6055,7 +6096,9 @@ module.exports = function (D) {
       const gpc = gpcOf(it.key, title, x.group || (x.cat && x.cat.main), kind), ptype = scrubText([x.cat && x.cat.mainName, x.cat && x.cat.subName].filter(Boolean).join(" > "));
       const tag = (k, v) => v ? "<g:" + k + ">" + xmlEsc(v) + "</g:" + k + ">" : "";
       const apparel = gpc === 212 || gpc === 1604 ? tag("gender", "unisex") + tag("age_group", "adult") + tag("color", a.color || (kind === "textile" ? seg[0] : "")) + tag("size", a.size || (kind === "textile" ? "M" : "")) : "";
-      const fid = k => k.length <= 50 ? k : k.slice(0, 41) + "-" + crypto.createHash("sha1").update(k).digest("hex").slice(0, 8), grp = it.formats && it.formats.length ? tag("item_group_id", fid(it.key)) : "";
+      // weitere Mengen als eigene Einträge (Simon 09.12.2026: „deutlich mehr Produkte“): nur Mengen, die der Link genau so vorwählt (row.link), höchstens 3 zusätzlich
+      const qvar = it.start != null && !OWN.isOwn(it.key) ? (it.rows || []).filter(r => r && r.link === true && r.gross > 0 && r.copies > n).sort((a, b) => a.copies - b.copies).slice(0, 3) : [];
+      const fid = k => k.length <= 50 ? k : k.slice(0, 41) + "-" + crypto.createHash("sha1").update(k).digest("hex").slice(0, 8), grp = (it.formats && it.formats.length) || qvar.length ? tag("item_group_id", fid(it.key)) : "";
       // Stückpreis bei Google („12,46 €/Stk.“): Grundpreis-Angabe in Stück (ct); sachliche Highlights und Kampagnen-Label (Textil/Werbeartikel/Druck) – Wunsch Simon 03.11.2026
       const ms = x.methods || [], mT = ms.find(m => m.key === "transfer"), mS = ms.find(m => /^screen/.test(m.key || ""));
       const hl = (kind === "textile" ? [mT ? "Logo per Transferdruck schon ab " + (mT.min || 1) + " Stück" + (mS ? ", ab " + mS.min + " Stück auch Siebdruck" : "") : mS ? "Siebdruck ab " + mS.min + " Stück" : "Mit eigenem Logo bedruckt", "Größen in einer Bestellung frei kombinierbar"] : kind === "promo" ? ["Mit eigenem Logo bedruckt, schon ab kleinen Stückzahlen"] : [])
@@ -6094,6 +6137,11 @@ module.exports = function (D) {
       const xml = itemXml(fid(it.key), t, desc, pk.link, pk.row.gross, n);
       if (SUPPLIER_RX.test(xml)) { skipped.push(it.key + " (Lieferanten-Name)"); continue; }
       items.push(xml);
+      for (const r of qvar) {   // gleiche Ausführung, größere Menge – Link wählt die Menge vor (?menge=…)
+        const qs = String(Math.round(r.copies)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", qt = /[\d.]+ Stück$/.test(t) ? t.replace(/[\d.]+ Stück$/, qs) : "";
+        if (!qt) break;
+        const qx = itemXml(fid(it.key + "-q" + r.copies), qt, desc, prodLink(it.key, true, r.copies !== it.start ? "menge=" + r.copies : ""), r.gross, r.copies); if (!SUPPLIER_RX.test(qx)) items.push(qx);
+      }
       // weitere Formate: eigener Eintrag (gleiche Gruppe), Link wählt Format und Auflage genau so vor (?format=…&menge=…)
       for (const f of it.formats || []) {
         const row = f.rows.filter(r => r && r.gross > 0 && r.copies > 0).sort((a, b) => a.copies - b.copies)[0]; if (!row) continue;
@@ -6111,8 +6159,11 @@ module.exports = function (D) {
   let MF = null;
   async function merchantFeed() {
     await slugMap().catch(() => null);
-    const s = await settings(), cat = await catalog(false).catch(() => null), all = await catalogAll().catch(() => null), P = await pubState(), pat = (P && P.at) || "";
+    const s = await settings(), cat = await catalog(false).catch(() => null), all = await catalogAll().catch(() => null), P0 = await pubState(), X = await fextState().catch(() => null), pat = ((P0 && P0.at) || "") + "|" + ((X && X.at) || "");
     if (MF && MF.s === s && MF.cat === cat && MF.all === all && MF.pat === pat && Date.now() - MF.t < 3600e3) return MF;
+    // Preisübersicht + schrittweise erweiterte Produkte (fextBuild) – Preisübersicht geht vor
+    const inP = {}; ((P0 && P0.items) || []).forEach(x => { inP[x.key] = 1; });
+    const P = P0 ? { at: P0.at, items: (P0.items || []).concat(Object.values((X && X.items) || {}).filter(x => x && !inP[x.key])) } : null;
     const r = feedBuild(s, cat, all, P); if (r.skipped.length && (!MF || MF.pat !== pat)) log("Shopping-Feed: " + r.n + " Produkte, ausgelassen: " + r.skipped.join(", "));
     MF = Object.assign(r, { s, cat, all, pat, t: Date.now() }); return MF;
   }
@@ -6221,6 +6272,7 @@ module.exports = function (D) {
       if (!warmLoaded) { warmLoaded = true; const w = await store.getMeta("print_warm").catch(() => null); lastWarm = Math.max(lastWarm, Date.parse((w && w.at) || 0) || 0);
         const pb = await pubState().catch(() => null); lastPub = Math.max(lastPub, Date.parse((pb && pb.at) || 0) || 0); }   // Preisübersicht: Stand aus print_pub
       if (Date.now() - lastPub > 6 * 3600e3) { lastPub = Date.now(); setTimeout(() => pubBuild().catch(e => log("Preisübersicht:", e.message)), 5 * 60e3); }   // nach dem Vorwärmen (Cache)
+      if (Date.now() - lastFext > 2 * 3600e3) { lastFext = Date.now(); setTimeout(() => fextBuild().catch(e => log("Feed-Erweiterung:", e.message)), 20 * 60e3); }   // weitere Produkte für Google Shopping, schonend
       if (VISIT_AT > lastWarm && Date.now() - lastWarm > (warmedHere ? 6 : 1) * 3600e3) { lastWarm = Date.now(); warmedHere = true; store.setMeta("print_warm", { at: nowIso() }).catch(() => {}); warmPrices().catch(e => log("Vorwärmen:", e.message)); }
     }
     syncTasks().catch(e => log("Aufträge:", e.message));   // Druckaufträge ↔ Aufträge im Cockpit
