@@ -4345,6 +4345,7 @@
       var id = S.cat.gtag.id; window.dataLayer = window.dataLayer || []; window.gtag = function () { window.dataLayer.push(arguments); };
       window.gtag("consent", "default", { ad_storage: "granted", ad_user_data: "granted", ad_personalization: "denied", analytics_storage: "granted" });
       window.gtag("js", new Date()); window.gtag("config", id);
+      var aw = /^(AW-\d+)\//.exec(S.cat.gtag.label || ""); if (aw && aw[1] !== id) window.gtag("config", aw[1]);   // Ads-Conversion („AW-…/Label“) zusätzlich zum Merchant-Tag GT-…
       var sc = document.createElement("script"); sc.async = true; sc.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id); document.head.appendChild(sc);
     }
     return true;
@@ -4355,7 +4356,8 @@
     var net = Math.round((+o.net || 0) * 100) / 100, g = S.cat.gtag;
     window.gtag("event", "purchase", { transaction_id: o.nr, value: net, tax: Math.round(((+o.gross || 0) - net) * 100) / 100, shipping: 0, currency: "EUR",
       items: [{ item_id: o.pkey || "", item_name: o.product || "", price: net, quantity: 1 }] });
-    if (g.label && /^AW-/.test(g.id)) window.gtag("event", "conversion", { send_to: g.id + "/" + g.label, value: net, currency: "EUR", transaction_id: o.nr });
+    var st = /^AW-\d+\//.test(g.label || "") ? g.label : g.label && /^AW-/.test(g.id) ? g.id + "/" + g.label : "";
+    if (st) window.gtag("event", "conversion", { send_to: st, value: net, currency: "EUR", transaction_id: o.nr });
   }
   function gtInit() {
     if (gtBound || !S.cat || !S.cat.gtag) return; gtBound = true;
