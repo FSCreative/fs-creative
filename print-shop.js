@@ -8614,7 +8614,8 @@ module.exports = function (D) {
           // prop: welche Eigenschaft geändert wird – Standard Format („size“), z. B. auch Seitenzahl („pages“, Simon 09.12.2026: Kunde 32 bestellt, 48 geliefert)
           const PROP = /^[a-z0-9_]{1,60}$/.test(String(b.prop || "")) ? String(b.prop) : "size", PNAME = PROP === "size" ? "Format" : PROP === "pages" ? "Seitenzahl" : PROP;
           const pr = (prod.props || []).find(x => x.slug === PROP), cur = String((o.sel || {})[PROP] || "");
-          if (b.list) return J(res, 200, { ok: true, can: canRedate(o), current: cur, gross: o.price.gross, options: pr ? pr.options.map(x => ({ slug: x.slug, name: x.name })) : [] });
+          if (b.list) return J(res, 200, { ok: true, can: canRedate(o), prop: PROP, current: cur, gross: o.price.gross, options: pr ? pr.options.map(x => ({ slug: x.slug, name: x.name })) : [],
+            props: (prod.props || []).filter(x => (x.options || []).length > 1).map(x => ({ slug: x.slug, title: x.title || x.slug, current: String((o.sel || {})[x.slug] || "") })) });
           if (!canRedate(o)) throw new Error("Schon bei Print.com bestellt – " + PNAME + " lässt sich hier nicht mehr ändern");
           const slug = String(PROP === "size" ? (b.size || "") : (b.value || "")), opt = pr && pr.options.find(x => x.slug === slug); if (!opt) throw new Error(PNAME + ": diese Option gibt es für das Produkt nicht");
           if (slug === cur) throw new Error("Das ist schon die aktuelle Auswahl");
