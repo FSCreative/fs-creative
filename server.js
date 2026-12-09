@@ -240,7 +240,7 @@ const ROUTE_META_PRINT = {
   "/": ["Webdesign Montafon & Vorarlberg · Druckshop | FS Creative", "Webdesign aus dem Montafon: Websites, Online-Shops & Buchungsplattformen für Vorarlberg & Tirol – plus Drucksachen direkt online bestellen. Gratis Entwurf anfragen."],
 };
 
-const NOINDEX_ROUTES = { "/empfehlungen": true, "/paketshop": true };
+const NOINDEX_ROUTES = { "/empfehlungen": true };
 
 // Öffentlich ausgeliefert werden nur Website-Dateien — nie Server-Code, Admin-Vorlage oder Projektdateien.
 const PUBLIC_EXT = { ".html": 1, ".css": 1, ".png": 1, ".jpg": 1, ".jpeg": 1, ".webp": 1, ".gif": 1, ".svg": 1, ".ico": 1, ".pdf": 1, ".woff2": 1, ".woff": 1, ".txt": 1, ".xml": 1, ".webmanifest": 1 };
@@ -5609,7 +5609,8 @@ const server = http.createServer((req, res) => {
     const OLD_FOTOBOX = {
       "/fotobox/fotobox-ausleihen-vorarlberg": "https://www.blitzdings.co.at/pakete",
       "/fotobox/blitzdings-premium": "https://www.blitzdings.co.at/boxen",
-      "/service-page/360-blitzdings-premium": "https://www.blitzdings.co.at/buchen?paket=videobooth-360"
+      "/service-page/360-blitzdings-premium": "https://www.blitzdings.co.at/buchen?paket=videobooth-360",
+      "/paketshop": "/"   // Paketshop (GLS/Hermes) nicht mehr auf der Website (Simon 09.12.2026)
     };
     const oldKey = p.length > 1 ? p.replace(/\/+$/, "").toLowerCase() : p;
     if ((req.method === "GET" || req.method === "HEAD") && OLD_FOTOBOX[oldKey]) {
