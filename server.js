@@ -4515,6 +4515,13 @@ async function handleAdmin(req, res, u, p) {
     const inv = SEV_CACHE.data && (SEV_CACHE.data.invoicesAll || SEV_CACHE.data.invoices || []).find(x => x.id === id);
     return sevPdfSend(res, "/Invoice/" + id + "/getPdf", (inv && inv.nr) ? inv.nr + ".pdf" : "Rechnung-" + id + ".pdf", u.searchParams.get("dl") === "1");
   }
+  // Gutschrift als PDF (Simon 10.12.2026: „ich kann Gutschriften nicht öffnen“ – Liste unter Finanzen → Gutschriften hatte keinen Link)
+  if (p === "/admin/api/sevdesk/cn-pdf" && req.method === "GET") {
+    const id = String(u.searchParams.get("id") || "").replace(/\D/g, "");
+    if (!id) return send(res, 400, "missing id");
+    const nr = String(u.searchParams.get("nr") || "").replace(/[^\w.-]/g, "").slice(0, 40);
+    return sevPdfSend(res, "/CreditNote/" + id + "/getPdf", (nr || "Gutschrift-" + id) + ".pdf", u.searchParams.get("dl") === "1");
+  }
   // ---- sevDesk-Angebote (Kunden & Leads) ----
   if (p === "/admin/api/sevdesk/offers" && req.method === "GET") {
     try { const d = await sevOffers(u.searchParams.get("force") === "1"); return sendGz(req, res, 200, JSON.stringify(d), TYPES[".json"], { "Cache-Control": "no-store" }); }
