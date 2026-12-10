@@ -2472,7 +2472,7 @@
       if (/kiss_?cut/.test(x)) add("Kisscut", "Schnittkontur als geschlossene Linie um jedes Motiv – nur die Folie wird geschnitten");
       else if (/die_?cut|thru_?cut/.test(x)) add("Thrucut", "Schnittkontur als geschlossene Linie – hier wird komplett durchgeschnitten");
       else if (/^custom_shape/.test(k) && /shape|complex|simple|contour/.test(x)) add("Thrucut", "Umriss als eine durchgehende, geschlossene Vektorlinie zeichnen, Sonderfarbe „Thrucut“, auf Überdrucken gestellt – entlang dieser Linie wird ausgeschnitten (ohne enge Ecken und schmale Stege). Das Design rundum 10 mm über die Linie hinaus anlegen (Beschnitt)");
-      if (k === "die_cut" && !/kiss/.test(x)) add("Thrucut", "Stanzkontur deiner Form als geschlossene Linie – hier wird ausgestanzt");
+      if (k === "die_cut" && !/kiss/.test(x)) add("Thrucut", "Stanzkontur deiner Form als geschlossene Linie – hier wird ausgestanzt. Schlitze oder Löcher innerhalb der Form als eigene Linien in der Sonderfarbe „Insidecut“");
       if (/^(variable_creasing_line|creasing_lines?)$/.test(k)) add("Creasing", "Lage der Rilllinie(n) als gerade Linie einzeichnen");
       if (/^spot_finish/.test(k) && !/foil|sense|3d/.test(x)) add("Scodix Spot", "Flächen, die veredelt (glänzend lackiert) werden");
       if (/^perforation/.test(k)) add("Perforation", "Lage der Perforationslinie(n) als gerade Linie einzeichnen");
