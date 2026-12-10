@@ -95,8 +95,8 @@ const CURATED = [
   // Gutscheinhülle (Simon 10.12.2026, Vorbild Esszimmer): Print.com-Flyer A4 mit eigener Form (Lasche, Einsteckschlitz, Kartenfach) + 2 Falzlinien – nur diese Ausführung,
   // wählbar sind Menge und Veredelung. Vorlage im Designer (feste Stanzform „Thrucut“ + Falz „Creasing“ auf Seite 1) und als Download (print/vorlage-gutscheinhuelle.pdf)
   { key: "gutscheinhuelle", group: PAPER, title: "Gutscheinhülle mit Kartenfach", icon: "🎁", desc: "A4-Hülle mit Steck-Lasche und Fach für eine Gutscheinkarte im Scheckkartenformat – fertig gestanzt und gerillt.", skus: ["flyers", "flyer"], rx: /^flyers?$|^flyer/i,
-    expose: ["finish"], titles: { finish: "Veredelung" }, fixedOpts: { size: "a4", material: "300gr_silk_mc", printtype: "44", die_cut: "yes", variable_creasing_line: "2", spot_finish: "none", spot_finish_back: "none", perforation: "none", personalize: "none", drillholes: "none", rounded_corners: "none", pallet_delivery: "none", sealed: "none" },
-    tiers: [25, 50, 100, 250, 500], designer: true, safe: 3, prefer: { finish: ["geen"] } },
+    expose: ["finish"], titles: { finish: "Veredelung" }, fixedOpts: { size: "a4", material: "300gr_silk_mc", printtype: "44", die_cut: "yes", variable_creasing_line: "2", spot_finish: "none", spot_finish_back: "none", perforation: "none", personalize: "none", drillholes: "none", rounded_corners: "none", pallet_delivery: "none", sealed: "none", bundle: "__none" },
+    tiers: [25, 50, 100, 250, 500], designer: true, safe: 3, prefer: { finish: ["geen"] }, fixedMarkup: 10 },
   { key: "plakate", group: PAPER, title: "Plakate", icon: "📢", desc: "Große Wirkung für Veranstaltungen und Aktionen.", skus: ["posters", "poster"], rx: /posters?|plakat/i,
     expose: "auto", tiers: [1, 2, 5, 10, 25, 50, 100], designer: true, safe: 5, prefer: { size: ["a2", "a1"] } ,
     feedFormats: ["a3", "a1", "a0"] },
@@ -1558,7 +1558,9 @@ module.exports = function (D) {
     const ancMin = s.anchorMinPct != null && isFinite(+s.anchorMinPct) ? +s.anchorMinPct : 5, ancUp = ancMin / (100 - ancMin) * 100 / (1 - 1.2 * fee.pct / 100);
     // Erreichen wir den Mitbewerber selbst mit anchorMinPct nicht, bringt der Nachlass nichts: dann normale Mindestmarge (Wunsch Simon 06.11.2026, z. B. 10 000 Flyer)
     const lpOf = b => b && b.listProduct > b.product ? Object.assign({}, b, { product: b.listProduct, total: r2(b.listProduct + (+b.shipping || 0)), listProduct: undefined }) : b;   // Preisbasis (fester Rabatt) statt echtem Einkauf
-    const floorA = b0 => { const b = lpOf(b0); return gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b); };
+    // fester Aufschlag je Produkt (kuratiert fixedMarkup, z. B. Gutscheinhülle 10 % auf Einkauf inkl. Versand – Simon 10.12.2026): ersetzt Mindestmarge/Anker
+    const FIXM = (CURATED.find(x => x.key === prod.key) || {}).fixedMarkup;
+    const floorA = b0 => { const b = lpOf(b0); if (FIXM != null) return (b.product + b.shipping) * (1 + FIXM / 100); return gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b); };
     const floor5 = b => ((b.product + b.shipping) * (1 + Math.min(ancUp, s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
     // Große Aufträge ohne Mitbewerberpreis: Aufschlag sinkt ab bulkFrom € Einkauf linear bis auf bulkFactor × Aufschlag bei bulkTo € (Standard 150 € → 1 500 €: 30 % → 12 %)
     const bulkF = b => { if (gmUp != null || ov.markupPct != null) return 1; const t = b.product + b.shipping, a = s.bulkFrom != null ? +s.bulkFrom : 150, z = s.bulkTo != null ? +s.bulkTo : 1500, f = s.bulkFactor != null ? +s.bulkFactor : 0.4;
@@ -1574,7 +1576,7 @@ module.exports = function (D) {
     // rechnen wir mit cheapMarginPct (35 %) Marge vom Nettopreis – nie über dem Anker abzüglich Abstand, die 25-%-Grenze gilt hier nicht
     const cheapB = s.cheapBelowPct != null && isFinite(+s.cheapBelowPct) ? +s.cheapBelowPct : 45, cheapM = s.cheapMarginPct != null && isFinite(+s.cheapMarginPct) ? +s.cheapMarginPct : 35;
     const cheapOf = b => { const a = ancOf(b); if (!a || promoCap != null || mkp(b) * 1.2 >= (1 - cheapB / 100) * ancGross) return 0; return Math.min(a, (b.product + b.shipping) / (1 - cheapM / 100)); };
-    const netOf0 = b => Math.max(floorA(b), ancCap(b) || mkp(b), cheapOf(b));
+    const netOf0 = b => FIXM != null ? floorA(b) : Math.max(floorA(b), ancCap(b) || mkp(b), cheapOf(b));
     const capOf = b => Math.max(b.product * (1 + promoCap / 100) + b.shipping, (b.product + b.shipping + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100));
     // auf 10 Cent: aufrunden – nur ein Preis knapp unter dem Mitbewerber wird abgerundet, damit der Abstand nicht unter anchorGap fällt (Mindestmarge sichert netFin)
     const netOf = b0 => { const b = lpOf(b0); const v0 = netOf0(b), v = promoCap != null ? Math.min(v0, capOf(b)) : v0, a = Math.max(ancCap(b), cheapOf(b) === ancOf(b) ? ancOf(b) : 0); return (a && v === v0 && v0 === a ? Math.floor(v * 10 + 1e-6) : Math.ceil(v * 10 - 1e-6)) / 10; };
