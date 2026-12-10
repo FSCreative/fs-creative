@@ -1560,7 +1560,7 @@ module.exports = function (D) {
     const lpOf = b => b && b.listProduct > b.product ? Object.assign({}, b, { product: b.listProduct, total: r2(b.listProduct + (+b.shipping || 0)), listProduct: undefined }) : b;   // Preisbasis (fester Rabatt) statt echtem Einkauf
     // fester Aufschlag je Produkt (kuratiert fixedMarkup, z. B. Gutscheinhülle 10 % auf Einkauf inkl. Versand – Simon 10.12.2026): ersetzt Mindestmarge/Anker
     const FIXM = (CURATED.find(x => x.key === prod.key) || {}).fixedMarkup;
-    const floorA = b0 => { const b = lpOf(b0); if (FIXM != null) return (b.product + b.shipping) * (1 + FIXM / 100); return gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b); };
+    const floorA = b0 => { if (FIXM != null) return (b0.product + b0.shipping) * (1 + FIXM / 100); const b = lpOf(b0); return gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b); };
     const floor5 = b => ((b.product + b.shipping) * (1 + Math.min(ancUp, s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
     // Große Aufträge ohne Mitbewerberpreis: Aufschlag sinkt ab bulkFrom € Einkauf linear bis auf bulkFactor × Aufschlag bei bulkTo € (Standard 150 € → 1 500 €: 30 % → 12 %)
     const bulkF = b => { if (gmUp != null || ov.markupPct != null) return 1; const t = b.product + b.shipping, a = s.bulkFrom != null ? +s.bulkFrom : 150, z = s.bulkTo != null ? +s.bulkTo : 1500, f = s.bulkFactor != null ? +s.bulkFactor : 0.4;
@@ -1579,7 +1579,7 @@ module.exports = function (D) {
     const netOf0 = b => FIXM != null ? floorA(b) : Math.max(floorA(b), ancCap(b) || mkp(b), cheapOf(b));
     const capOf = b => Math.max(b.product * (1 + promoCap / 100) + b.shipping, (b.product + b.shipping + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100));
     // auf 10 Cent: aufrunden – nur ein Preis knapp unter dem Mitbewerber wird abgerundet, damit der Abstand nicht unter anchorGap fällt (Mindestmarge sichert netFin)
-    const netOf = b0 => { const b = lpOf(b0); const v0 = netOf0(b), v = promoCap != null ? Math.min(v0, capOf(b)) : v0, a = Math.max(ancCap(b), cheapOf(b) === ancOf(b) ? ancOf(b) : 0); return (a && v === v0 && v0 === a ? Math.floor(v * 10 + 1e-6) : Math.ceil(v * 10 - 1e-6)) / 10; };
+    const netOf = b0 => { const b = FIXM != null ? b0 : lpOf(b0); const v0 = netOf0(b), v = promoCap != null ? Math.min(v0, capOf(b)) : v0, a = Math.max(ancCap(b), cheapOf(b) === ancOf(b) ? ancOf(b) : 0); return (a && v === v0 && v0 === a ? Math.floor(v * 10 + 1e-6) : Math.ceil(v * 10 - 1e-6)) / 10; };
     const tax = taxFor(country, cust);
     // Druckverfahren: lässt Print.com mehrere zu (z. B. Digital/Offset), jedes rechnen und standardmäßig das günstigste nehmen; gewähltes Verfahren geht in die Bestellung
     let buy, methods = null;
