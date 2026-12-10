@@ -7305,6 +7305,17 @@ module.exports = function (D) {
         const cust = { company: b.customerType === "company", uid: String(b.uid || "") };
         const dd = await discFor(await accountMod().current(req), cust.company, b.voucher, ""); cust.disc = dd.disc;
         if (cust.company && cust.uid && country !== "AT") { const r = await uidCheck(cust.uid); cust.uidValid = r.valid; }
+        /* Ab OFF_MIN Stk. nur Offset (Simon 10.12.2026): liegt die Menge nicht in den Offset-Auflagen des Produkts (prod.qty), gibt es die Ausführung aber im Offset,
+           → nicht digital rechnen, sondern die nächste Offset-Menge mit Preis zurückgeben (Shop zeigt Pop-up „übernehmen“) */
+        { const offR = (prod.qty || []).find(x => x.pm === "offset"), cp = +n.copies, urg = String(n.urgency || b.urgency || "standard");
+          const inR = v => offR.ranges.some(g => v >= g.min && v <= g.max && (v - g.min) % g.step === 0);
+          if (offR && Array.isArray(offR.ranges) && cp >= OFF_MIN && urg === "standard" && !inR(cp)) {
+            let c = Infinity; offR.ranges.forEach(g => { let v = cp < g.min ? g.min : g.min + Math.ceil((cp - g.min) / g.step) * g.step; if (v === cp) v += g.step; if (v <= g.max && v < c) c = v; });
+            if (isFinite(c)) { const n2 = normalizeSel(prod, Object.assign({}, b, { copies: c, pm: "offset" }));
+              if (n2.pmAlts && n2.pmAlts.some(a => a.pm === "offset")) {
+                const q2 = await quote(prod, n2, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust).catch(() => null);
+                if (q2 && q2.pm === "offset") return J(res, 200, { ok: false, error: cp.toLocaleString("de-AT") + " Stk. können wir in dieser Ausführung nicht drucken – die nächste mögliche Menge ist " + c.toLocaleString("de-AT") + " Stk.", qtyNext: { copies: c, net: q2.net, gross: q2.gross } });
+              } } } }
         let q; try { q = await quote(prod, n, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust); }
         catch (e) { if (e && e.qtyNext !== undefined) return J(res, 200, { ok: false, error: e.message, qtyNext: e.qtyNext }); throw e; }   // Menge nicht im Offset → Shop zeigt Pop-up mit nächster Menge
         // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
