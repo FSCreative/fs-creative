@@ -51,7 +51,45 @@
     kanzlei: { name: "Kanzlei", bg: "#ffffff", fg: "#1c2b39", mute: "#5d6b78", ac: "#8c6d3f", ac2: "#e8dfd0", fh: "Libre Baskerville", hb: true, fb: "Source Sans 3", lay: "band" },
     werkstatt: { name: "Werkstatt", bg: "#ececec", fg: "#222222", mute: "#5a5a5a", ac: "#f77f00", ac2: "#003049", fh: "Alfa Slab One", hb: false, fb: "Barlow", lay: "split", upper: true },
     verspielt: { name: "Verspielt", bg: "#fff8e1", fg: "#2b2b2b", mute: "#6d6d6d", ac: "#7b2ff7", ac2: "#ffcc00", fh: "Dancing Script", hb: true, fb: "Poppins", lay: "center", circles: true, dots: true },
+    huelle: { name: "Gutscheinhülle (Stanzform)", bg: "#ffffff", fg: "#1d1d1f", mute: "#6e6e73", ac: "#0a84ff", ac2: "#5ac8fa", fh: "Montserrat", hb: true, fb: "Inter", lay: "left" },
   };
+  /* Gutscheinhülle A4 mit Lasche, Einsteckschlitz und Kartenfach (Simon 10.12.2026, Vorbild Esszimmer-Hülle): Stanzform als EINE Thrucut-Form
+     (Außenkontur + Schlitze als 1 mm schmale geschlossene Langlöcher – Print.com: „maximal eine komplexe Form“), Falzlinien als Creasing.
+     Maße in mm ab Endformat-Ecke links oben. Geschlossen 210 × 102 mm; Klappe A faltet nach unten, Feld C nach oben (Lasche steckt in den Schlitz). */
+  var HUELLE = { F1: 97.5, F2: 199.5, slitY: 211.6, slitL: 46, card: { cx: 144.8, cy: 251.4, w: 86.6, h: 55 }, cardIn: 12, slotW: 1 };
+  function huelleGeo() {
+    var f = function (v) { return Math.round(v * 1000) / 1000; }, d = "";
+    var mv = function (x, y) { d += "M " + f(x) + " " + f(y) + " "; }, ln = function (x, y) { d += "L " + f(x) + " " + f(y) + " "; }, cv = function (a, b, c) { d += "C " + [a[0], a[1], b[0], b[1], c[0], c[1]].map(f).join(" ") + " "; };
+    var pts = [[0, 10.5], [80.6, 10.5], [86.8, 1], [123.2, 1], [129.4, 10.5], [210, 10.5], [210, 297], [0, 297]], rad = [0, 2, 1.5, 1.5, 2, 0, 0, 0], first = true;
+    pts.forEach(function (p, i) { var a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length], r = rad[i];
+      if (!r) { if (first) mv(p[0], p[1]); else ln(p[0], p[1]); first = false; return; }
+      var la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]), p1 = [p[0] + (a[0] - p[0]) / la * r, p[1] + (a[1] - p[1]) / la * r], p2 = [p[0] + (b[0] - p[0]) / lb * r, p[1] + (b[1] - p[1]) / lb * r];
+      if (first) mv(p1[0], p1[1]); else ln(p1[0], p1[1]); first = false;
+      cv([p1[0] + (p[0] - p1[0]) * 0.552, p1[1] + (p[1] - p1[1]) * 0.552], [p2[0] + (p[0] - p2[0]) * 0.552, p2[1] + (p[1] - p2[1]) * 0.552], p2); });
+    d += "Z ";
+    var slot = function (c, dir, L) { var n = Math.hypot(dir[0], dir[1]), ux = dir[0] / n, uy = dir[1] / n, nx = -uy, ny = ux, r = HUELLE.slotW / 2, h = L / 2 - r, k = 0.552 * r;
+      var a = [c[0] - ux * h, c[1] - uy * h], b = [c[0] + ux * h, c[1] + uy * h];
+      mv(a[0] + nx * r, a[1] + ny * r); ln(b[0] + nx * r, b[1] + ny * r);
+      cv([b[0] + nx * r + ux * k, b[1] + ny * r + uy * k], [b[0] + ux * r + nx * k, b[1] + uy * r + ny * k], [b[0] + ux * r, b[1] + uy * r]);
+      cv([b[0] + ux * r - nx * k, b[1] + uy * r - ny * k], [b[0] - nx * r + ux * k, b[1] - ny * r + uy * k], [b[0] - nx * r, b[1] - ny * r]);
+      ln(a[0] - nx * r, a[1] - ny * r);
+      cv([a[0] - nx * r - ux * k, a[1] - ny * r - uy * k], [a[0] - ux * r - nx * k, a[1] - uy * r - ny * k], [a[0] - ux * r, a[1] - uy * r]);
+      cv([a[0] - ux * r + nx * k, a[1] - uy * r + ny * k], [a[0] + nx * r - ux * k, a[1] + ny * r - uy * k], [a[0] + nx * r, a[1] + ny * r]); d += "Z "; };
+    var C = HUELLE.card, a = HUELLE.cardIn, x1 = C.cx - C.w / 2, x2 = C.cx + C.w / 2, y1 = C.cy - C.h / 2, y2 = C.cy + C.h / 2, L = a * Math.SQRT2 + 7;
+    slot([105, HUELLE.slitY], [1, 0], HUELLE.slitL);
+    slot([x2 - a / 2, y1 + a / 2], [1, 1], L); slot([x1 + a / 2, y2 - a / 2], [1, 1], L);
+    return { cut: d.trim(), crease: "M -3 " + HUELLE.F1 + " L 213 " + HUELLE.F1 + " M -3 " + HUELLE.F2 + " L 213 " + HUELLE.F2, card: { x: x1, y: y1, w: C.w, h: C.h } };
+  }
+  function huellePages(st, ctx) {
+    var g = huelleGeo(), F1 = HUELLE.F1, F2 = HUELLE.F2, ph = function (x, y, w, h, label, rot) { var e = { t: "img", x: x, y: y, w: w, h: h, label: label }; if (rot) { e.rot = 180; e.x = x + w; e.y = y + h; } return e; };
+    var out = [ { t: "bg", fill: st.bg }, { t: "spot", spot: "Thrucut", d: g.cut, name: "Stanzform (fest)" }, { t: "spot", spot: "Creasing", d: g.crease, name: "Falzlinien (fest)" },
+      ph(25, 22, 160, 62, "Klappe vorne – steht auf dem Kopf, nach dem Falten richtig herum", true),
+      ph(12, F1 + 8, 186, F2 - F1 - 16, "Rückseite der Hülle (Kontakt, Karte, QR)"),
+      ph(8, F2 + 18, 86, 70, "Für / Von – auf dem Kopf", true),
+      ph(g.card.x, g.card.y, g.card.w, g.card.h, "Kartenfach – Scheckkarte 85,6 × 54 mm (wird eingesteckt)", true) ];
+    var inn = [ { t: "bg", fill: st.bg }, ph(10, 16, 190, F1 - 24, "Innen oben"), ph(10, F1 + 6, 190, F2 - F1 - 12, "Innen Mitte"), ph(10, F2 + 6, 190, 297 - F2 - 14, "Innen unten") ];
+    return ctx.sides > 1 ? [out, inn] : [out];
+  }
   // dunkler Hintergrund? (für Logo-/QR-Farbe und Rückseiten)
   function dk(hex) { var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "")); if (!m) return false; var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, bl = n & 255; return (0.299 * r + 0.587 * g + 0.114 * bl) < 110; }
   var PER = {
@@ -61,6 +99,7 @@
     folder: ["klar", "nacht", "natur", "elegant", "akzent", "kreise", "business", "kreide", "festlich", "terracotta", "ozean", "pastell", "mono", "editorial", "klassik", "modern", "kanzlei", "alpin", "markt", "diner", "vintage", "hochzeit"],
     aufkleber: ["klar", "nacht", "bold", "natur", "elegant", "kreise", "retro", "neon", "pastell", "handmade", "verspielt", "festlich", "frisch", "sport", "street", "vintage", "markt", "kunterbunt", "impact", "diner", "tech", "notiz", "modern"],
     rollups: ["klar", "split", "nacht", "bold", "akzent", "natur", "business", "sport", "neon", "terracotta", "ozean", "editorial", "frisch", "mono", "modern", "impact", "alpin", "tech", "kanzlei", "street", "werkstatt"],
+    gutscheinhuelle: ["huelle"],
   };
   var ALIAS = { postcards: "flyer", karten: "flyer", "postcards-with-envelopes": "flyer", "pvc-banner": "plakate", "mesh-banner": "plakate", bauzaun: "plakate", "garden-poster": "plakate", "framed-posters": "plakate", "plano-printsheets": "plakate" };
   function upper(st, s) { return st.upper ? String(s).toUpperCase() : s; }
@@ -77,6 +116,7 @@
     if (ctx.noImg && tx.img) tx = Object.assign({}, tx, { img: false });   // KI-Vorschlag ohne eigenes Foto: kein leerer Bildrahmen
     if (ctx.texts) { tx = Object.assign({}, tx); Object.keys(ctx.texts).forEach(function (x) { if (typeof ctx.texts[x] === "string" && "HSOBFAW".indexOf(x) > -1 && x.length === 1) tx[x] = ctx.texts[x]; }); }
     if (ctx.pal) { st = Object.assign({}, st); ["bg", "fg", "mute", "ac", "ac2"].forEach(function (x) { if (/^#[0-9a-f]{6}$/i.test(ctx.pal[x] || "")) st[x] = ctx.pal[x]; }); if (ctx.pal.fh) st.fh = ctx.pal.fh; if (ctx.pal.fb) st.fb = ctx.pal.fb; }
+    if (k === "gutscheinhuelle") return huellePages(STYLES[id] || STYLES.huelle, ctx);
     var pages = [];
     /* gefalzt (egal welches Produkt: Folder, Klappkarten, Menükarten, Pläne, gefalzte Visitenkarten): Inhalte je Feld nach seiner Rolle – sonst läuft die Vorlage über die Falz */
     for (var side = 0; side < ctx.sides; side++) pages.push(folded ? foldPage(st, tx, sz, ctx, side) : k === "folder" ? folderPage(st, tx, sz, ctx, side) : page(st, tx, sz, ctx, side));
@@ -321,7 +361,7 @@
     styles: STYLES, texts: TXT, isDark: dk,
     // Vorlagen nur, wo sie zum Produkt passen (Wunsch Simon 04.11.2026: kein Sommerfest-Plakat auf dem Pappaufsteller) – sonst leere Fläche
     list: function (product) { var k = PER[product] ? product : ALIAS[product] || ""; return (PER[k] || []).map(function (id) { return { id: id, name: STYLES[id].name }; }); },
-    build: build,
+    build: build, huelleGeo: huelleGeo,
     blank: function (ctx) { var p = []; for (var i = 0; i < ctx.sides; i++) p.push([{ t: "bg", fill: "#ffffff" }]); return p; },
   };
 })();

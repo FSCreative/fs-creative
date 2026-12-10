@@ -665,6 +665,10 @@
     else if (e.t === "text") o = textObj({ text: e.text, left: X(e.x), top: X(e.y), width: e.w * U, font: e.font, fontSize: ptToU(e.size), bold: e.bold && (fontInfo(e.font) || {}).bold !== false, italic: e.italic, color: e.color, align: e.align, lh: e.lh, ls: e.ls });
     else if (e.t === "img") o = placeholder(X(e.x), X(e.y), e.w * U, e.h * U, e.label, e.dark);
     else if (e.t === "qr") { o = qrObj(e.data, e.s * U, e.color); o.set({ left: X(e.x), top: X(e.y) }); o.qr = { mode: "url", url: e.data, color: e.color || "#000000" }; }
+    else if (e.t === "spot") {   // feste Sonderfarben-Form aus der Vorlage (z. B. Stanzform + Falzlinien der Gutscheinhülle): Pfad in mm (absolute M/L/C/Z), gesperrt
+      var sp0 = spotOf(e.spot) || [e.spot, e.spot, "#ff00ff"], d0 = String(e.d || "").replace(/(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)/g, function (m, a, b) { return X(+a).toFixed(3) + " " + X(+b).toFixed(3); });
+      o = new fabric.Path(d0, { fill: "", stroke: sp0[2], strokeWidth: 2, strokeUniform: true, objectCaching: false, selectable: false, evented: false, hasControls: false, lockMovementX: true, lockMovementY: true, lockScalingX: true, lockScalingY: true, lockRotation: true, hoverCursor: "default", name: e.name || sp0[1] });
+      o.spot = e.spot; o.locked = true; }
     if (o && e.rot) { o.set({ angle: e.rot }); o.setCoords(); }   /* auf dem Kopf stehende Felder (Kreuzfalz, Falz oben): x/y = Ankerpunkt nach der Drehung */
     return o;
   }

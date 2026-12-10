@@ -92,6 +92,11 @@ const CURATED = [
   { key: "flyer", group: PAPER, title: "Flyer", icon: "📄", desc: "Angebote, Events und Infos – von A6 bis A4.", skus: ["flyers", "flyer"], rx: /^flyers?$|^flyer/i,
     expose: "auto", tiers: [50, 100, 250, 500, 1000, 2500, 5000], designer: true, safe: 3, prefer: { size: ["a5", "a6", "dl", "din_lang"] },
     feedFormats: ["a6", "a4", "din_large"] },   // zusätzliche Google-Shopping-Einträge je Format (Link ?format=…)
+  // Gutscheinhülle (Simon 10.12.2026, Vorbild Esszimmer): Print.com-Flyer A4 mit eigener Form (Lasche, Einsteckschlitz, Kartenfach) + 2 Falzlinien – nur diese Ausführung,
+  // wählbar sind Menge und Veredelung. Vorlage im Designer (feste Stanzform „Thrucut“ + Falz „Creasing“ auf Seite 1) und als Download (print/vorlage-gutscheinhuelle.pdf)
+  { key: "gutscheinhuelle", group: PAPER, title: "Gutscheinhülle mit Kartenfach", icon: "🎁", desc: "A4-Hülle mit Steck-Lasche und Fach für eine Gutscheinkarte im Scheckkartenformat – fertig gestanzt und gerillt.", skus: ["flyers", "flyer"], rx: /^flyers?$|^flyer/i,
+    expose: ["finish"], titles: { finish: "Veredelung" }, fixedOpts: { size: "a4", material: "300gr_silk_mc", printtype: "44", die_cut: "yes", variable_creasing_line: "2", spot_finish: "none", spot_finish_back: "none", perforation: "none", personalize: "none", drillholes: "none", rounded_corners: "none", pallet_delivery: "none", sealed: "none" },
+    tiers: [25, 50, 100, 250, 500], designer: true, safe: 3, prefer: { finish: ["geen"] } },
   { key: "plakate", group: PAPER, title: "Plakate", icon: "📢", desc: "Große Wirkung für Veranstaltungen und Aktionen.", skus: ["posters", "poster"], rx: /posters?|plakat/i,
     expose: "auto", tiers: [1, 2, 5, 10, 25, 50, 100], designer: true, safe: 5, prefer: { size: ["a2", "a1"] } ,
     feedFormats: ["a3", "a1", "a0"] },
@@ -7061,6 +7066,10 @@ module.exports = function (D) {
       if (p === "/print/api/template" && req.method === "GET") {
         if (limited("tpl", ip, 80, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
         const prod = await findProduct(u.searchParams.get("product")); if (!prod) return J(res, 404, { ok: false, error: "Produkt nicht verfügbar" });
+        if (prod.key === "gutscheinhuelle") {   // feste Vorlage mit Stanzform/Falz (Ebenen Thrucut, Creasing, Hinweise) – Simon 10.12.2026
+          const buf = await require("fs").promises.readFile(require("path").join(__dirname, "print", "vorlage-gutscheinhuelle.pdf")).catch(() => null);
+          if (buf) return D.send(res, 200, buf, "application/pdf", { "Content-Disposition": (u.searchParams.get("dl") === "1" ? "attachment" : "inline") + '; filename="Druckvorlage_Gutscheinhuelle_A4_216x303mm.pdf"', "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex" });
+        }
         let b = {}; try { b = JSON.parse(String(u.searchParams.get("c") || "{}")) || {}; } catch (e) {}
         const inp = { sel: objOf(b.sel), custom: objOf(b.custom), copies: b.copies || (prod.tiers || [])[0] || (prod.qty && prod.qty[0] && prod.qty[0].min) || 1, textile: b.textile };
         let n; try { n = normalizeSel(prod, inp); } catch (e) { if (prod.kind !== "textile") return J(res, 400, { ok: false, error: e.message }); n = { kind: "textile", positions: prod.positions, labels: [] }; }
