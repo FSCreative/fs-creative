@@ -4410,7 +4410,7 @@ module.exports = function (D) {
       const P = await pubState(), inPub = {}; ((P && P.items) || []).forEach(x => { inPub[x.key] = 1; });
       const st = await fextState(), now0 = Date.now(), items = Object.assign({}, st.items || {});
       Object.keys(items).forEach(k => { if (inPub[k] || !byKey[k] || now0 - Date.parse(items[k].at || 0) > 10 * 864e5) delete items[k]; });
-      const cand = pub.filter(x => !inPub[x.key] && x.img && !isInternal(x.key, x.title)).map(x => [x, items[x.key] ? Date.parse(items[x.key].at || 0) : 0])
+      const cand = pub.filter(x => !inPub[x.key] && x.img && !isInternal(x.key, x.title)).map(x => [x, items[x.key] && !(items[x.key].kind === "textile" && !items[x.key].tex) ? Date.parse(items[x.key].at || 0) : 0])
         .filter(c => now0 - c[1] > 7 * 864e5).sort((a, b) => a[1] - b[1]).slice(0, FEXT_N).map(c => c[0]);
       let ok = 0, bad = 0;
       for (const x of cand) {
@@ -4431,7 +4431,9 @@ module.exports = function (D) {
           if (stop && !rows.length) break;   // gedrosselt: Rest beim nächsten Lauf
           if (rows.length > 1 && rows[1].gross <= rows[0].gross + 0.004) rows.splice(0, 1);   // größere Menge nicht teurer (wie Preisübersicht)
           if (!rows.length) { bad++; continue; }
-          items[x.key] = { key: x.key, at: nowIso(), title: x.title, group: (x.cat && x.cat.mainName) || "", label: clip(label, 180), desc: clip(x.desc || "", 160), img: x.img || "", kind: p.kind, start: startN, attrs: attrs || undefined, rows, ext: true };
+          items[x.key] = { key: x.key, at: nowIso(), title: x.title, group: (x.cat && x.cat.mainName) || "", label: clip(label, 180), desc: clip(x.desc || "", 160), img: x.img || "", kind: p.kind, start: startN, attrs: attrs || undefined, rows, ext: true,
+            // Textil: Druckverfahren, Positionen, Größen für die Feed-Beschreibung (lazy Katalogeinträge haben sie nicht)
+            tex: tex ? { methods: (p.methods || []).map(m => ({ key: m.key, label: m.label, min: m.min })), positions: (p.positions || []).map(q => ({ title: q.title, area: q.area })), sizes: (p.sizes || []).map(z => ({ name: z.name, slug: z.slug })) } : undefined };
           ok++; if (stop) break;
         } catch (e) { bad++; if (e && (e.status === 429 || e.busy)) break; }
       }
@@ -6138,10 +6140,11 @@ module.exports = function (D) {
       const about = lines.map(l => /[.!?:]$/.test(l) ? l : l + ".").join(" ").replace(/(^|[.!?]\s+)[^.!?]*:$/, "$1").trim(), logo = kind === "textile" || kind === "promo";
       // Textil: mehr Details für Google (Merchant Center 10.12.2026: „mehr Details bei T-Shirts“) – Druckverfahren, Druckpositionen mit Fläche, Größen, Mengen
       const cmF = v => String(Math.round(v / 10 * 10) / 10).replace(".", ",");
+      const tx = (x.methods || []).length ? x : (it.tex || {});
       const texMore = kind === "textile" ? [
-        (x.methods || []).length ? "Druckverfahren: " + x.methods.map(m => scrubText(String(m.label || m.key))).join(", ") + "." : "",
-        (x.positions || []).length ? "Druckpositionen: " + x.positions.map(q => scrubText(q.title) + (Array.isArray(q.area) ? " (bis " + cmF(q.area[0]) + " × " + cmF(q.area[1]) + " cm)" : "")).join(", ") + " – auch kombinierbar, z. B. Brust und Rücken." : "",
-        (x.sizes || []).length ? "Größen: " + x.sizes.slice(0, 14).map(z => scrubText(z.name || z.slug)).join(", ") + " – Größen frei mischbar, jede Größe ab 1 Stück." : "",
+        (tx.methods || []).length ? "Druckverfahren: " + tx.methods.map(m => scrubText(String(m.label || m.key))).join(", ") + "." : "",
+        (tx.positions || []).length ? "Druckpositionen: " + tx.positions.map(q => scrubText(q.title) + (Array.isArray(q.area) ? " (bis " + cmF(q.area[0]) + " × " + cmF(q.area[1]) + " cm)" : "")).join(", ") + " – auch kombinierbar, z. B. Brust und Rücken." : "",
+        (tx.sizes || []).length ? "Größen: " + tx.sizes.slice(0, 14).map(z => scrubText(z.name || z.slug)).join(", ") + " – Größen frei mischbar, jede Größe ab 1 Stück." : "",
         "Ideal für Vereine, Teams, Firmen, Junggesellenabschiede und Events. Vorschau mit deinem Logo in der gewählten Textilfarbe direkt im Shop."].filter(Boolean).join(" ") : "";
       const desc = clip([title + (logo ? " – individuell mit deinem Logo bedruckt." : " – individuell bedruckt nach deinen Druckdaten."), about, texMore, it.label ? "Ausführung: " + scrubText(it.label) + "." : "",
         logo ? "Logo hochladen, automatischer Datencheck vor dem Druck." : "Online gestalten oder Druckdatei hochladen, mit automatischem Datencheck vor dem Druck."].filter(Boolean).join(" "), 4900);
