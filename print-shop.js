@@ -1497,6 +1497,15 @@ module.exports = function (D) {
       rate: tax.rate, taxCase: tax.case, taxNote: tax.note, uid: tax.uid, purchase, payFee: payCost, margin: r2(net - c.total - payCost), markupPct: r2(markup), minMarginEur: 0,
       deliveryDate, defDate: deliveryDate, wish: "", days: [], at: nowIso() };
   }
+  /* Ab OFF_MIN Stk. nur Offset (Simon 10.12.2026): liegt die Menge nicht in den Offset-Auflagen des Produkts (prod.qty), die Ausführung gibt es aber im Offset
+     → nächste Offset-Menge, sonst 0 (Menge druckbar bzw. Ausführung nur digital) – nur normalizeSel, keine Print.com-Abfrage */
+  function offNextOf(prod, inp, cp) {
+    const offR = (prod.qty || []).find(x => x.pm === "offset"); if (!offR || !Array.isArray(offR.ranges) || !(cp >= OFF_MIN)) return 0;
+    if (offR.ranges.some(g => cp >= g.min && cp <= g.max && (cp - g.min) % g.step === 0)) return 0;
+    let c = Infinity; offR.ranges.forEach(g => { let v = cp < g.min ? g.min : g.min + Math.ceil((cp - g.min) / g.step) * g.step; if (v === cp) v += g.step; if (v <= g.max && v < c) c = v; });
+    if (!isFinite(c)) return 0;
+    try { const n2 = normalizeSel(prod, Object.assign({}, inp, { copies: c, pm: "offset" })); return n2.pmAlts && n2.pmAlts.some(a => a.pm === "offset") ? c : 0; } catch (e) { return 0; }
+  }
   async function quote(prod, n, country, postcode, cust) {
     if (prod && prod.own) return ownQuote(prod, n, country, postcode, cust);
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
@@ -7307,15 +7316,12 @@ module.exports = function (D) {
         if (cust.company && cust.uid && country !== "AT") { const r = await uidCheck(cust.uid); cust.uidValid = r.valid; }
         /* Ab OFF_MIN Stk. nur Offset (Simon 10.12.2026): liegt die Menge nicht in den Offset-Auflagen des Produkts (prod.qty), gibt es die Ausführung aber im Offset,
            → nicht digital rechnen, sondern die nächste Offset-Menge mit Preis zurückgeben (Shop zeigt Pop-up „übernehmen“) */
-        { const offR = (prod.qty || []).find(x => x.pm === "offset"), cp = +n.copies, urg = String(n.urgency || b.urgency || "standard");
-          const inR = v => offR.ranges.some(g => v >= g.min && v <= g.max && (v - g.min) % g.step === 0);
-          if (offR && Array.isArray(offR.ranges) && cp >= OFF_MIN && urg === "standard" && !inR(cp)) {
-            let c = Infinity; offR.ranges.forEach(g => { let v = cp < g.min ? g.min : g.min + Math.ceil((cp - g.min) / g.step) * g.step; if (v === cp) v += g.step; if (v <= g.max && v < c) c = v; });
-            if (isFinite(c)) { const n2 = normalizeSel(prod, Object.assign({}, b, { copies: c, pm: "offset" }));
-              if (n2.pmAlts && n2.pmAlts.some(a => a.pm === "offset")) {
-                const q2 = await quote(prod, n2, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust).catch(() => null);
-                if (q2 && q2.pm === "offset") return J(res, 200, { ok: false, error: cp.toLocaleString("de-AT") + " Stk. können wir in dieser Ausführung nicht drucken – die nächste mögliche Menge ist " + c.toLocaleString("de-AT") + " Stk.", qtyNext: { copies: c, net: q2.net, gross: q2.gross } });
-              } } } }
+        { const c = offNextOf(prod, b, +n.copies);
+          if (c) { const n2 = normalizeSel(prod, Object.assign({}, b, { copies: c, pm: "offset" }));
+            const q2 = await quote(prod, n2, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust).catch(() => null);
+            if (q2 && q2.pm === "offset") return J(res, 200, { ok: false, error: (+n.copies).toLocaleString("de-AT") + " Stk. können wir in dieser Ausführung nicht drucken – die nächste mögliche Menge ist " + c.toLocaleString("de-AT") + " Stk.", qtyNext: { copies: c, net: q2.net, gross: q2.gross } });
+            return J(res, 200, { ok: false, error: (+n.copies).toLocaleString("de-AT") + " Stk. können wir mit dieser Produktionszeit nicht drucken – bitte eine andere Anzahl oder Produktionszeit wählen.", qtyNext: null });
+          } }
         let q; try { q = await quote(prod, n, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust); }
         catch (e) { if (e && e.qtyNext !== undefined) return J(res, 200, { ok: false, error: e.message, qtyNext: e.qtyNext }); throw e; }   // Menge nicht im Offset → Shop zeigt Pop-up mit nächster Menge
         // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
@@ -7331,7 +7337,9 @@ module.exports = function (D) {
         const cust = { company: b.customerType === "company", uid: String(b.uid || "") };
         const dd = await discFor(await accountMod().current(req), cust.company, b.voucher, ""); cust.disc = dd.disc;
         const busy = pcLow.length > 24 || pcWait.length > 6;   // Andrang: Aufpreise nur aus dem Zwischenspeicher, der Rest kommt ein paar Sekunden später (Client fragt nach)
-        const run = (sel, urg, cp) => { const n = normalizeSel(prod, Object.assign({}, b, { sel, wish: "" }, urg ? { urgency: String(urg) } : {}, cp ? { copies: cp } : {})); n.quick = true; n.low = true; n.cacheOnly = busy; return quote(prod, n, country, zip, cust); };   // urg: andere Produktionszeit (Standard/Schnell/Express)
+        const run = (sel, urg, cp) => { const inp = Object.assign({}, b, { sel, wish: "" }, urg ? { urgency: String(urg) } : {}, cp ? { copies: cp } : {});
+          if (offNextOf(prod, inp, +inp.copies)) return Promise.reject(Object.assign(new Error("Menge nicht im Offset"), { status: 400 }));   // ab 500 Stk. nur Offset: keine Digital-Preise für Zwischenmengen (Kalender/Aufpreise)
+          const n = normalizeSel(prod, inp); n.quick = true; n.low = true; n.cacheOnly = busy; return quote(prod, n, country, zip, cust); };   // urg: andere Produktionszeit (Standard/Schnell/Express)
         let base; try { base = await run(b.sel); } catch (e) { return J(res, 200, { ok: true, d: {}, busy: !!(e.busy || e.shipping) }); }
         const alts = (Array.isArray(b.alts) ? b.alts : []).slice(0, 12), d = {}; let i = 0;
         await Promise.all([0, 1, 2, 3].map(async () => { while (i < alts.length) { const a = alts[i++] || {}, k = String(a.k == null ? "" : a.k).slice(0, 120); if (!k || !a.sel || typeof a.sel !== "object") continue;
