@@ -90,7 +90,7 @@ const CAPS = {
 const CAPS_OFF = ["flexfit-dadcap-6245cm"];   // Simon 07.12.2026: Dad Cap aus dem Sortiment (sportliche 6277 bleibt); Adresse leitet auf Caps/Accessoires um
 Object.keys(CAPS).filter(k => CAPS_OFF.indexOf(k) < 0).forEach(k => { const C = CAPS[k]; C.area = C.front.slice(); C.mw = Math.round(C.mw * C.front[0] / 110 * 1000) / 1000;   // Frontfläche = Printful „Front groß“ (gleicher Preis)
   MODELS[k] = Object.assign({ family: "cap", calc: "cap", brand: "flexfit", brandName: "Flexfit", supplier: "Printful", group: "clothing-textile", icon: "🧢", art: String(C.pf),
-  dims: null, markup: 30, days: 9, lead: "ca. 1–2 Wochen", colors: Object.keys(CAPCOLS[k]), tiers: [1, 5, 10, 25, 50, 100], qty: [1, 500, 1] }, C); });
+  dims: null, markup: 30, days: 10, lead: "ca. 2 Wochen", colors: Object.keys(CAPCOLS[k]), tiers: [1, 5, 10, 25, 50, 100], qty: [1, 500, 1] }, C); });
 const KEYS = Object.keys(MODELS);
 const isCap = k => !!(MODELS[k] && MODELS[k].family === "cap");
 const supplierOf = k => (MODELS[k] && MODELS[k].supplier) || SUPPLIER;
