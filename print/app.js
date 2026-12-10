@@ -650,10 +650,17 @@
   function autoVars() { var au = S.prod.auto || {}, pm = pmsFor(+S.copies); return Object.keys(au).map(function (k) { var l = k === "printingmethod" && pm ? au[k].filter(function (x) { return pm.indexOf(x) > -1; }) : au[k]; return [k, OMITTABLE.test(k) ? l.concat([null]) : l]; }); }
   function baseOf(sel) { var p = S.prod, b = Object.assign({}, p.implicit || {}), au = p.auto || {}; Object.keys(p.fixed || {}).forEach(function (k) { if (!au[k]) b[k] = p.fixed[k]; }); if (kind() === "banner") b.size = "custom"; return Object.assign(b, sel); }
   function excluded(sel) { return !solve(autoVars(), baseOf(sel)); }
+  // Reihenfolge der Ersatz-Optionen: aktuelle zuerst, dann die ähnlichste (Papier: nächste Grammatur, gleiche Oberfläche) – nicht einfach die erste der Liste (Simon 10.12.2026: Glanzfolie schlug 80 g Naturpapier vor)
+  function candOrder(pr, c) {
+    var g = function (v) { var m = String(v).match(/^(\d+)\s*gr?_?/i); return m ? +m[1] : null; }, sf = function (v) { return String(v).replace(/^\d+\s*gr?_?/i, ""); }, gc = g(c), sc = sf(c);
+    var o = pr.options.map(function (x) { return x.slug; }).filter(function (x) { return x !== c; });
+    if (gc != null) { var sco = function (v) { var gv = g(v); return (gv == null ? 1e6 : Math.abs(gv - gc) + (gv < gc ? 5 : 0)) + (sf(v) === sc ? 0 : 60); }; o = o.map(function (v, i) { return [v, sco(v), i]; }).sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[0]; }); }
+    return [c].concat(o);
+  }
   function fixSel(changed) { // ausgeschlossene Kombination → die übrigen Optionen auf die nächste gültige Kombination setzen (aktuelle Werte zuerst probieren)
     var p = S.prod; if (!excluded(S.sel)) return;
     var keep = {}; if (changed) keep[changed] = S.sel[changed];
-    var vars = p.props.filter(function (pr) { return pr.slug !== changed; }).map(function (pr) { var c = S.sel[pr.slug]; return [pr.slug, [c].concat(pr.options.map(function (o) { return o.slug; }).filter(function (x) { return x !== c; }))]; });
+    var vars = p.props.filter(function (pr) { return pr.slug !== changed; }).map(function (pr) { return [pr.slug, candOrder(pr, S.sel[pr.slug])]; });
     var r = solve(vars.concat(autoVars()), baseOf(keep)); if (!r) return;
     p.props.forEach(function (pr) { if (r[pr.slug] != null) S.sel[pr.slug] = r[pr.slug]; });
   }
@@ -661,7 +668,7 @@
   function resolveWith(slug, val) {
     var p = S.prod, t = Object.assign({}, S.sel); t[slug] = val; if (!excluded(t)) return {};
     var keep = {}; keep[slug] = val;
-    var vars = p.props.filter(function (pr) { return pr.slug !== slug; }).map(function (pr) { var c = S.sel[pr.slug]; return [pr.slug, [c].concat(pr.options.map(function (o) { return o.slug; }).filter(function (x) { return x !== c; }))]; });
+    var vars = p.props.filter(function (pr) { return pr.slug !== slug; }).map(function (pr) { return [pr.slug, candOrder(pr, S.sel[pr.slug])]; });
     var r = solve(vars.concat(autoVars()), baseOf(keep)); if (!r) return null;
     var ch = {}; p.props.forEach(function (pr) { if (pr.slug !== slug && r[pr.slug] != null && r[pr.slug] !== S.sel[pr.slug]) ch[pr.slug] = r[pr.slug]; }); return ch;
   }
