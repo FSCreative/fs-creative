@@ -174,6 +174,8 @@ const PUB_MORE = [
 // Prüfsumme der kuratierten Auswahl (+ Version der Zuordnungslogik): ändert sie sich (Deploy), wird der Katalog sofort neu eingelesen statt erst nach 24 h
 const TEX_AREAS = (() => { try { return JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "print-tex-areas.json"), "utf8")); } catch (e) { return {}; } })();
 const CUR_V = require("crypto").createHash("sha1").update("29" + JSON.stringify(TEX_AREAS) + JSON.stringify(CURATED, (k, v) => v instanceof RegExp ? String(v) : v)).digest("hex").slice(0, 10);
+// Ab OFF_MIN Stück nur Offsetdruck, wenn das Produkt Offset kann; OFF_QTY = übliche Print.com-Offset-Auflagen (Flyer geprüft 10.12.2026: 500–4 000 in 500ern/1 000ern, 5 000, 7 500, 10 000, 15 000 …)
+const OFF_MIN = 500, OFF_QTY = [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, 150000, 200000, 250000, 500000];
 // Textil: Druckpositionen (Reihenfolge = Seitenreihenfolge der Logo-PDF) mit maximaler Druckfläche in mm; Druckarten vereinfacht
 const TEX_POS = [["positions_chest", "Brust links", [100, 100]], ["positions_chest_right", "Brust rechts", [100, 100]], ["positions_front", "Vorne groß", [280, 400]], ["positions_back", "Rücken", [280, 400]], ["positions_sleeve_left", "Ärmel links", [100, 100]], ["positions_sleeve_right", "Ärmel rechts", [100, 100]]];
 // Druckflächen laut Print.com (Produktseite Stanley/Stella Hoodies, geprüft 04.11.2026): vorne 280 × 220 mm (Hoodie: Bauchtasche), Rücken 280 × 400 mm,
@@ -1568,8 +1570,29 @@ module.exports = function (D) {
     if (n.pmAlts) {
       // 1. Durchgang: je Verfahren die erste lieferbare Variante; 2. Durchgang: nur beim günstigsten Verfahren 1–2 weitere Varianten vergleichen (spart Print.com-Anfragen)
       // n.quick (Aufpreise): nur das Verfahren der aktuellen Auswahl, ohne Feinvergleich – 2 Print.com-Anfragen je Option
-      const pmL = n.quick && n.pmAlts.some(a => a.pm === n.pmWanted) ? n.pmAlts.filter(a => a.pm === n.pmWanted) : n.pmAlts;
-      const tries = await Promise.all(pmL.map(a => buyFirst(prod, n, a.more || [a.pcOpts], country, postcode).then(r => ({ pm: a.pm, pcOpts: r.pcOpts, v: r.v }), () => null)));
+      /* Ab OFF_MIN Stück nur Offsetdruck (Simon 10.12.2026: 6 000 Flyer kosteten digital fast 5× so viel wie 7 500 im Offset). Kann Print.com die Menge nicht im Offset,
+         sucht der Server die nächstgrößere Offset-Menge (qtyNext) – der Shop bietet sie im Pop-up an. Gibt es gar keine Offset-Menge (Ausführung/Express), bleibt es beim Digitaldruck. */
+      const offMode = +n.copies >= OFF_MIN && n.pmAlts.some(a => a.pm === "offset") && !n.offFree;
+      const pmL = offMode ? n.pmAlts.filter(a => a.pm === "offset") : n.quick && n.pmAlts.some(a => a.pm === n.pmWanted) ? n.pmAlts.filter(a => a.pm === n.pmWanted) : n.pmAlts;
+      const offErr = [];
+      let tries = await Promise.all(pmL.map(a => buyFirst(prod, n, a.more || [a.pcOpts], country, postcode).then(r => ({ pm: a.pm, pcOpts: r.pcOpts, v: r.v }), e => { offErr.push(e); return null; })));
+      if (offMode && !tries.some(Boolean)) {
+        const bz = offErr.find(e => e && (e.busy || e.shipping)); if (bz) throw bz;   // Andrang/Versandfehler ≠ „Menge nicht druckbar“
+        const qerr = nx => Object.assign(new Error((+n.copies).toLocaleString("de-AT") + " Stk. können wir in dieser Ausführung nicht drucken" + (nx ? " – die nächste mögliche Menge ist " + nx.copies.toLocaleString("de-AT") + " Stk." : ".")), { status: 400, qtyNext: nx || null });
+        if (n.offOnly) throw qerr(null);
+        let nx = null;
+        // nur bei Standard-Produktion suchen (Express/Schnell gibt es im Offset oft gar nicht → dort wie bisher Digital); Aufpreis-Abfragen (quick) suchen nicht
+        if (!n.quick && (!n.urgency || n.urgency === "standard")) for (const c of OFF_QTY.filter(q => q > +n.copies).slice(0, 4)) {
+          const n2 = Object.assign({}, n, { copies: c, offOnly: true, labels: n.labels ? n.labels.slice() : n.labels, wish: "",
+            pmAlts: n.pmAlts.map(a => ({ pm: a.pm, pcOpts: Object.assign({}, a.pcOpts, { copies: c }), more: (a.more || []).map(o => Object.assign({}, o, { copies: c })) })),
+            pcOpts: Object.assign({}, n.pcOpts, { copies: c }), pcMore: (n.pcMore || []).map(o => Object.assign({}, o, { copies: c })) });
+          const q2 = await quote(prod, n2, country, postcode, cust).catch(() => null);
+          if (q2 && q2.pm === "offset") { nx = { copies: c, net: q2.net, gross: q2.gross }; break; }
+        }
+        if (nx) throw qerr(nx);
+        // keine Offset-Menge in Sicht → wie bisher alle Verfahren
+        tries = await Promise.all(n.pmAlts.filter(a => a.pm !== "offset").map(a => buyFirst(prod, n, a.more || [a.pcOpts], country, postcode).then(r => ({ pm: a.pm, pcOpts: r.pcOpts, v: r.v }), () => null)));
+      }
       const ok = tries.filter(Boolean).sort((a, b) => netOf(a.v) - netOf(b.v));
       if (ok.length && !n.quick && pcWait.length < 8) { const b0 = ok[0], al = n.pmAlts.find(a => a.pm === b0.pm), sig = JSON.stringify(b0.pcOpts), alts = ((al && al.more) || []).filter(o => JSON.stringify(o) !== sig).slice(0, 2);
         if (alts.length) { const r = await buyAny(prod, n, [b0.pcOpts].concat(alts), country, postcode).catch(() => null); if (r && r.v.total < b0.v.total) ok[0] = { pm: b0.pm, pcOpts: r.pcOpts, v: r.v }; }
@@ -7282,7 +7305,8 @@ module.exports = function (D) {
         const cust = { company: b.customerType === "company", uid: String(b.uid || "") };
         const dd = await discFor(await accountMod().current(req), cust.company, b.voucher, ""); cust.disc = dd.disc;
         if (cust.company && cust.uid && country !== "AT") { const r = await uidCheck(cust.uid); cust.uidValid = r.valid; }
-        const q = await quote(prod, n, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust);
+        let q; try { q = await quote(prod, n, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust); }
+        catch (e) { if (e && e.qtyNext !== undefined) return J(res, 200, { ok: false, error: e.message, qtyNext: e.qtyNext }); throw e; }   // Menge nicht im Offset → Shop zeigt Pop-up mit nächster Menge
         // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
         let cmp = null; try { const c = country === "AT" && !prod.own ? cmpFor(prod.key, n.sel, n.copies, n.urgency || b.urgency) : null;
           if (c && q.gross > 0 && Object.keys(c.p).every(k => q.gross < c.p[k] - 0.005)) cmp = { at: c.at, p: Object.keys(c.p).map(k => ({ n: CMP_NAME[k], g: c.p[k] })).sort((x, y) => x.g - y.g) }; } catch (e) { cmp = null; }

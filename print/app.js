@@ -1076,7 +1076,12 @@
         else if (S.undo && /nicht lieferbar|keinen Preis/i.test(j.error || "")) {   // gerade gewählte Option geht nicht → zurück zur letzten bestellbaren Auswahl
           var u = S.undo, t0 = Object.assign({}, u.sel); t0[u.slug] = u.val; BAD[badKey(t0)] = 1; BAD[badKey(S.sel)] = 1; S.undo = null;
           var pr0 = S.prod.props.filter(function (x) { return x.slug === u.slug; })[0], o0 = pr0 && pr0.options.filter(function (x) { return x.slug === u.val; })[0];
-          S.sel = u.sel; toast("„" + (o0 ? o0.name : u.val) + "“ ist in dieser Kombination nicht lieferbar – deine vorige Auswahl ist wiederhergestellt.", true); render(); loadPrice(); wishAlts(u, o0 ? o0.name : u.val); return;
+          S.sel = u.sel; render(); loadPrice(); comboWish(u.slug, u.val, true); void o0; return;   // Pop-up statt Hinweis unten (Simon 10.12.2026)
+        }
+        else if (j.qtyNext !== undefined) {   // ab 500 Stk. nur Offset: Menge nicht druckbar → Pop-up mit nächster Menge
+          S.price = null; S.priceErr = j.error || "Diese Anzahl ist nicht druckbar"; var nq = j.qtyNext; altSeq++;
+          S.alts = nq ? [{ sel: Object.assign({}, S.sel), copies: nq.copies, label: "Anzahl " + nq.copies.toLocaleString(LOC) + " " + U(), w: 1, price: { net: nq.net, gross: nq.gross } }] : [];
+          var qk = S.prod.key + "|" + JSON.stringify(S.sel) + "|" + S.copies; if (S.qtyPopKey !== qk) { S.qtyPopKey = qk; qtyPop(nq, j.error); }
         }
         else { S.price = null; S.priceErr = j.error || "Preis nicht verfügbar"; if (/nach Österreich lieferbar/i.test(S.priceErr)) { altSeq++; S.alts = []; } else findAlts(); }   // regional gesperrt: keine Alternativen suchen (gilt für alle Ausführungen)
         if (j.ok) { S.undo = null; S.autoFix = null; S.good = { key: S.prod.key, sel: JSON.parse(JSON.stringify(S.sel)) }; }
@@ -3954,14 +3959,52 @@
   function badKey(sel) { return S.prod.key + "|" + JSON.stringify(Object.keys(sel).sort().map(function (k) { return [k, sel[k]]; })); }
   // Gewünschte, aber so nicht lieferbare Option: bis zu 4 Kombinationen suchen, in denen sie geht (eine andere Eigenschaft geändert, Material zuerst)
   var wishSeq = 0;
-  function wishAlts(u, name) {
+  /* Pop-up für Kombinationen, die so nicht gehen (Simon 10.12.2026: „nicht einfach umstellen, sondern über ein Pop-up – damit wird's verständlicher“):
+     o = { title, html, btns: [{ label, primary, fn }], list: [{ label, price, fn }] | "busy", cancel, onCancel } */
+  function choicePop(o) {
+    var old = document.getElementById("psCPop"); if (old) old.remove();
+    var d = document.createElement("div"); d.id = "psCPop"; d.className = "ps-mpop"; var co = S.ctype === "company";
+    var draw = function () { var l = o.list;
+      d.innerHTML = '<div class="ps-mpop-bg" data-cp="x"></div><div class="ps-mpop-c" role="dialog" aria-modal="true" aria-labelledby="psCpT"><h3 id="psCpT">' + esc(o.title) + "</h3>" + (o.html || "") +
+        (l === "busy" ? '<p class="note"><span class="ps-spin"></span> Wir suchen passende Kombinationen …</p>' : l && l.length ? '<div class="ps-alts">' + l.map(function (a, i) { return '<button type="button" class="ps-alt" data-cl="' + i + '"><span>' + esc(a.label) + "</span>" + (a.price ? "<b>" + eur(co ? a.price.net : a.price.gross) + "</b>" : "") + "<small>Übernehmen →</small></button>"; }).join("") + "</div>" : l ? '<p class="note">' + esc(o.none || "Leider haben wir keine passende Kombination gefunden – frag uns gern im Chat.") + "</p>" : "") +
+        '<div class="ps-mpop-b">' + (o.btns || []).map(function (b, i) { return '<button type="button" class="ps-btn' + (b.primary ? " primary" : "") + '" data-cp="' + i + '">' + esc(b.label) + "</button>"; }).join("") + '<button type="button" class="ps-btn" data-cp="x">' + esc(o.cancel || "Schließen") + "</button></div></div>";
+      var f = d.querySelector(".ps-btn.primary,.ps-alt"); if (f) f.focus(); };
+    var close = function () { d.remove(); document.removeEventListener("keydown", k0); }, k0 = function (e) { if (e.key === "Escape") { close(); if (o.onCancel) o.onCancel(); } };
+    document.addEventListener("keydown", k0);
+    d.addEventListener("click", function (e) { var a = e.target.closest("[data-cl]"), b = e.target.closest("[data-cp]");
+      if (a && Array.isArray(o.list)) { var it = o.list[+a.getAttribute("data-cl")]; close(); if (it && it.fn) it.fn(); return; }
+      if (!b) return; var v = b.getAttribute("data-cp"); close(); if (v === "x") { if (o.onCancel) o.onCancel(); return; } var bt = (o.btns || [])[+v]; if (bt && bt.fn) bt.fn(); });
+    draw(); document.body.appendChild(d);
+    return { set: function (pt) { Object.assign(o, pt); if (d.isConnected) draw(); }, close: close };
+  }
+  // Option braucht Änderungen an anderen Optionen → fragen statt still umstellen
+  function comboAsk(slug, val, ch) {
+    choicePop({ title: "Das geht nur mit einer Änderung", html: "<p>„" + esc(optName(slug, val)) + "“ (" + esc(propTitle(slug)) + ") ist nur in dieser Kombination lieferbar:</p><ul class=\"ps-cpop-l\">" +
+      Object.keys(ch).map(function (k) { return "<li><b>" + esc(propTitle(k)) + ":</b> " + esc(optName(k, S.sel[k])) + " → <b>" + esc(optName(k, ch[k])) + "</b></li>"; }).join("") + "</ul>",
+      btns: [{ label: "So übernehmen", primary: true, fn: function () { setProp(slug, val, true); } }], cancel: "Abbrechen – Auswahl behalten" });
+  }
+  // Option geht mit der aktuellen Auswahl gar nicht → Pop-up mit Kombinationen, in denen sie geht (mit Preis)
+  function comboWish(slug, val, priced) {
+    var nm = optName(slug, val), pp = choicePop({ title: "„" + nm + "“ geht so nicht", html: "<p>„" + esc(nm) + "“ (" + esc(propTitle(slug)) + ") ist mit deiner aktuellen Ausführung" + (priced ? " leider nicht lieferbar" : " nicht möglich") + ". Deine Auswahl bleibt unverändert" + " – oder wähle eine passende Kombination:</p>", list: "busy", cancel: "Auswahl behalten" });
+    wishAlts({ slug: slug, val: val }, nm, function (found) {
+      pp.set({ list: found.map(function (a) { return { label: a.label, price: a.price, fn: function () { S.sel = Object.assign({}, a.sel); fixSel(); S.wish = null; wishSeq++; toast("Übernommen"); render(); loadPrice(); } }; }) }); });
+  }
+  // Menge nicht druckbar (ab 500 Stk. nur Offset) → nächste mögliche Menge mit Preis anbieten
+  function qtyPop(nx, msg) {
+    var co = S.ctype === "company", n0 = (+S.copies).toLocaleString(LOC);
+    if (!nx) { choicePop({ title: "Diese Anzahl geht nicht", html: "<p>" + esc(msg || n0 + " Stk. können wir in dieser Ausführung nicht drucken.") + "</p>" }); return; }
+    var n1 = nx.copies.toLocaleString(LOC);
+    choicePop({ title: "Diese Anzahl geht nicht", html: "<p><b>" + n0 + " Stk.</b> können wir in dieser Ausführung nicht drucken – die nächste mögliche Menge ist <b>" + n1 + " Stk.</b> zum Preis von <b>" + eur(co ? nx.net : nx.gross) + "</b> " + (co ? "exkl." : "inkl.") + " USt.</p>",
+      btns: [{ label: n1 + " Stk. übernehmen", primary: true, fn: function () { S.copies = nx.copies; S.alts = null; S.priceErr = ""; render(); loadPrice(); } }], cancel: "Andere Anzahl wählen" });
+  }
+  function wishAlts(u, name, cb) {
     var p = S.prod, seq = ++wishSeq, base = Object.assign({}, S.sel), cands = [], found = []; base[u.slug] = u.val;
     p.props.slice().sort(function (a, b) { return (b.slug === "material") - (a.slug === "material"); }).forEach(function (pr) { if (pr.slug === u.slug || cands.length >= 4) return; var cur = S.sel[pr.slug], n = 0;
       bestOf(pr).concat(pr.options.map(function (o) { return o.slug; })).filter(function (v, i, a) { return v !== cur && a.indexOf(v) === i; }).some(function (v) {
         var t = Object.assign({}, base); t[pr.slug] = v; if (excluded(t) || BAD[badKey(t)]) return false;
         cands.push({ sel: t, label: (pr.title || pr.slug) + ": " + optName(pr.slug, v) }); return ++n >= 2 || cands.length >= 4; }); });
-    if (!cands.length) return; S.wish = { name: name, items: "busy" }; renderPrice();
-    (function next(i) { if (seq !== wishSeq) return; if (i >= cands.length) { S.wish.items = found; renderPrice(); if (found.length && window.innerWidth <= 900 && S.step === 2 && !document.getElementById("psSheet")) openSheet(); return; }   // Handy: Vorschläge gleich zeigen
+    if (!cands.length) { if (cb) cb([]); return; } if (!cb) { S.wish = { name: name, items: "busy" }; renderPrice(); }
+    (function next(i) { if (seq !== wishSeq) return; if (i >= cands.length) { if (cb) return cb(found); S.wish.items = found; renderPrice(); if (found.length && window.innerWidth <= 900 && S.step === 2 && !document.getElementById("psSheet")) openSheet(); return; }   // Handy: Vorschläge gleich zeigen
       api("/print/api/price", Object.assign(cfgOf(), { sel: cands[i].sel, country: S.customer.country || S.country, zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "" }))
         .then(function (j) { if (j.ok) found.push(Object.assign(cands[i], { price: j.price })); else BAD[badKey(cands[i].sel)] = 1; }).catch(function () {}).then(function () { next(i + 1); }); })(0);
   }
@@ -3969,7 +4012,11 @@
     if (w.items === "busy") return '<div class="ps-wish"><p>„' + esc(w.name) + '“ geht so nicht – wir suchen passende Kombinationen <span class="ps-spin"></span></p></div>';
     if (!w.items.length) return '<div class="ps-wish"><p>„' + esc(w.name) + '“ ist mit dieser Ausführung leider nicht lieferbar.</p></div>';
     return '<div class="ps-wish"><p>„' + esc(w.name) + '“ gibt es so:</p>' + w.items.map(function (a, i) { return '<button type="button" class="ps-alt" data-wish="' + i + '"><span>' + esc(a.label) + "</span><b>" + eur(co ? a.price.net : a.price.gross) + "</b><small>Übernehmen →</small></button>"; }).join("") + '<button type="button" class="ps-link" data-wishx="1">Ausblenden</button></div>'; }
-  function setProp(slug, val) { S.autoFix = null;
+  function setProp(slug, val, force) {
+    if (!force && S.prod && String(S.sel[slug]) !== String(val)) { var ch = resolveWith(slug, val);   // Kombination geht nicht → Pop-up statt still umstellen (Simon 10.12.2026)
+      if (ch === null) { comboWish(slug, val); return; }
+      if (Object.keys(ch).length) { comboAsk(slug, val, ch); return; } }
+    S.autoFix = null;
     var before = JSON.stringify(S.sel), lk = isLogo() ? logoKey() : ""; S.wish = null; wishSeq++;
     S.undo = S.good && S.good.key === S.prod.key ? { sel: JSON.parse(JSON.stringify(S.good.sel)), slug: slug, val: val } : null;   // zurück zur letzten Auswahl mit gültigem Preis
     S.sel[slug] = val; fixSel(slug);
