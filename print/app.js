@@ -330,6 +330,8 @@
     var mp = (x.motifs || []).filter(function (m) { return m.preview; }).slice(0, 4);   // mehrere Motive: aufgefächerter Stapel aller Motive
     if (mp.length > 1) return '<span class="ps-ci-img ps-ci-stack" title="' + x.motifs.length + ' Motive">' + mp.map(function (m, i) { return '<img src="' + esc(m.preview) + '" alt="" loading="lazy" style="--i:' + i + ";--n:" + mp.length + '">'; }).join("") + '<b>' + x.motifs.length + "</b></span>";
     // Textil ohne Kleidungsfoto (Caps, Mützen, Schürzen …): die Vorschau zeigt nur die Druckfläche – im Warenkorb das Produktfoto zeigen (Simon 10.12.2026)
+    im = colImg(im, (x.sel || {}).color);   // eigene Produktfotos (/print/eigen/…?f=Farbe) in der gewählten Farbe statt der Standardfarbe
+    if (x.cap && (x.capPv || im)) return '<span class="ps-ci-img"><img src="' + esc(x.capPv || im) + '" alt="" loading="lazy"' + (x.capPv && im ? ' data-fb="' + esc(im) + '"' : "") + "></span>";
     if (x.textile && im && texGarm(x.title || pp.title) === "other") return '<span class="ps-ci-img"><img src="' + esc(im) + '" alt="" loading="lazy"></span>';
     return '<span class="ps-ci-img">' + (x.preview || im ? '<img src="' + esc(x.preview || im) + '" alt="" loading="lazy"' + (x.preview && im ? ' data-fb="' + esc(im) + '"' : "") + ">" : '<span aria-hidden="true">' + esc(x.icon || pp.icon || "🖨️") + "</span>") + "</span>"; }
   // Aktionsbanner: Code kopieren / Banner schließen (merkt sich das Gerät)
@@ -2739,6 +2741,25 @@
   function cartThumbFix() {   // Textil ohne Vorschau (ältere Positionen, Warenkorb-Links): eingefärbtes Shirt mit Logo nachrüsten
     (S.cart || []).forEach(function (x) { if (!x.textile || !x.fileId || x.preview || x.pvTry) return; x.pvTry = 1;
       texItemMock(x, 360).then(function (l) { var u = l[0] && l[0].img; if (u && u.length < 90000) { x.preview = u; delete x.pvTry; cartSave(); if (S.step === 4) render(); } }).catch(function () {}); });
+    (S.cart || []).forEach(function (x) { if (!x.cap || !x.fileId || x.capPv || x.capTry) return; x.capTry = 1;
+      capItemMock(x, 360).then(function (u) { if (u && u.length < 90000) { x.capPv = u; delete x.capTry; cartSave(); if (S.step === 4) render(); } }).catch(function () {}); });
+  }
+  /* Caps im Warenkorb (Simon 10.12.2026: „die dunkelgrau melierte Kappe als Vorschau, beim Öffnen die Kappe zeigen, nicht den Druck“):
+     Produktfoto in der gewählten Farbe + Logo der Position in der Stick-/Druckfläche – gleiche Fläche wie im Cap-Designer (capTpl) */
+  function colImg(u, c) { return c && /\/print\/eigen\//.test(u || "") && /[?&]f=/.test(u) ? u.replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(c)) : u; }
+  var CAPIT = {};
+  function capItemMock(x, px) {
+    var k = x.fileId + "|" + JSON.stringify(x.sel || {}) + "|" + px; if (CAPIT[k]) return CAPIT[k];
+    return (CAPIT[k] = api("/print/api/product?key=" + encodeURIComponent(x.product), null, "GET").then(function (j) {
+      var p = (j && (j.product || j)) || {}, cc = (x.sel || {}).color || (p.defaults && p.defaults.color), T = p.capTpl, base = colImg(imgOk(p.img) ? p.img : x.img, cc);
+      var r = T && T.r && T.c && T.c.indexOf(cc) > -1 ? ((x.sel || {}).stick === "druck" && T.rd && T.rd.vorne) || T.r.vorne : null, bg = r ? base.replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(cc + "-tpl-vorne")) : base;
+      var ld = function (u) { return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = "anonymous"; im.onload = function () { res(im); }; im.onerror = rej; im.src = u; }); };
+      return Promise.all([ld(bg), r ? pdfImgs("/print/api/file/" + encodeURIComponent(x.fileId) + "?t=" + encodeURIComponent(x.fileToken) + "&pdf=1", { pages: 1, transparent: true, px: Math.max(600, px) }).then(function (a) { return a[0] ? ld(a[0]) : null; }) : null]).then(function (q) {
+        var b = q[0], lg = q[1], s = Math.min(1, px / b.naturalWidth), cv = document.createElement("canvas"); cv.width = Math.round(b.naturalWidth * s); cv.height = Math.round(b.naturalHeight * s);
+        var g = cv.getContext("2d"); g.drawImage(b, 0, 0, cv.width, cv.height);
+        if (lg && r) { var W = r[2] * cv.width, H = r[3] * cv.height, f = Math.min(W / lg.naturalWidth, H / lg.naturalHeight), w = lg.naturalWidth * f, h = lg.naturalHeight * f; g.drawImage(lg, r[0] * cv.width + (W - w) / 2, r[1] * cv.height + (H - h) / 2, w, h); }
+        return cv.toDataURL("image/jpeg", px > 600 ? 0.9 : 0.8); });
+    }).catch(function (e) { delete CAPIT[k]; throw e; }));
   }
   function cartTexDesigner(x) {   // Position im Shirt-Designer öffnen: Logos je Position (Seite der Logo-PDF in Druckflächengröße) landen 1:1 im Designer
     toast("Shirt-Designer wird geladen …");
@@ -3307,7 +3328,8 @@
     document.addEventListener("keydown", key);
     ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".ps-pv-x")) return close(); if (e.target.closest(".ps-pv-prev")) return show(cur - 1); if (e.target.closest(".ps-pv-next")) return show(cur + 1); var t = e.target.closest("[data-pvn]"); if (t) show(+t.getAttribute("data-pvn")); });
     var sx = null; ov.addEventListener("touchstart", function (e) { sx = e.touches[0].clientX; }, { passive: true }); ov.addEventListener("touchend", function (e) { if (sx == null) return; var dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1)); });
-    (x.textile ? texItemMock(x, Math.min(1100, Math.round(window.innerWidth * (window.devicePixelRatio || 1)))).then(function (l) { return [l.map(function (p, i) { return { img: p.img, n: i + 1, of: l.length, label: p.label }; })]; })
+    (x.cap ? capItemMock(x, Math.min(1100, Math.round(window.innerWidth * (window.devicePixelRatio || 1)))).then(function (u) { return [[{ img: u, n: 1, of: 1, label: "Vorschau" }]]; })
+      : x.textile ? texItemMock(x, Math.min(1100, Math.round(window.innerWidth * (window.devicePixelRatio || 1)))).then(function (l) { return [l.map(function (p, i) { return { img: p.img, n: i + 1, of: l.length, label: p.label }; })]; })
       : Promise.all(src.map(function (s2) { return pdfImgs(pvize(s2.url), { pages: 60, px: Math.min(1400, Math.round(window.innerWidth * (window.devicePixelRatio || 1))) }).then(function (l) { return l.map(function (img, i) { return { img: img, n: i + 1, of: l.length, label: s2.label }; }); }); })))
       .then(function (ll) { pages = [].concat.apply([], ll); if (!ov.isConnected) return;
         ov.querySelector(".ps-pv-st").outerHTML = '<div class="ps-pv-main"><button type="button" class="ps-pv-nav ps-pv-prev" aria-label="Vorherige Seite">‹</button><figure><img class="ps-pv-img" alt=""><figcaption class="ps-pv-c"></figcaption></figure><button type="button" class="ps-pv-nav ps-pv-next" aria-label="Nächste Seite">›</button></div>' +
