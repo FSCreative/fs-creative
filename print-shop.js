@@ -6098,6 +6098,7 @@ module.exports = function (D) {
   // Produktbild als absolute Adresse über unseren Bild-Proxy (JPEG, 1200 px) – nur gültige Contentful-Pfade, kein SVG, kein Lieferanten-Name im Dateinamen
   function feedImg(u) {
     if (/^\/print\/eigen\/[a-z0-9-]+\.jpg\?/.test(String(u || ""))) return SITE + u;   // eigene Produktfotos (Blender-Renders der Werbefeuerzeuge)
+    if (/^\/print\/produkte\/[a-z0-9-]+\.jpg$/.test(String(u || ""))) return SITE + String(u).replace(/-600\.jpg$/, ".jpg");   // eigene Produktbilder (Gutscheinhülle 10.12.2026) – große Fassung
     const m = String(u || "").match(/^https:\/\/images\.ctfassets\.net\/([^?#]+)/); if (!m || /\.svg$/i.test(m[1])) return "";
     const pth = PRINT_BILD.PREFIX + m[1]; if (SUPPLIER_RX.test(pth) || !PRINT_BILD.upstreamUrl(pth, "")) return "";
     const bump = FEED_IMG_BUMP.find(x => pth.indexOf(x[0]) > -1);
@@ -6135,7 +6136,14 @@ module.exports = function (D) {
       // Beschreibung: Produkttext (Aufzählungen als Sätze, keine offene Überschrift am Ende), Standard-Ausführung, Ablauf – ohne Preis-/Versandwerbung (Google-Richtlinie)
       const lines = scrubText(noHtml(x.about || x.desc || it.desc || "")).split(/\n+/).map(l => l.replace(/^[-*•–\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
       const about = lines.map(l => /[.!?:]$/.test(l) ? l : l + ".").join(" ").replace(/(^|[.!?]\s+)[^.!?]*:$/, "$1").trim(), logo = kind === "textile" || kind === "promo";
-      const desc = clip([title + (logo ? " – individuell mit deinem Logo bedruckt." : " – individuell bedruckt nach deinen Druckdaten."), about, it.label ? "Ausführung: " + scrubText(it.label) + "." : "",
+      // Textil: mehr Details für Google (Merchant Center 10.12.2026: „mehr Details bei T-Shirts“) – Druckverfahren, Druckpositionen mit Fläche, Größen, Mengen
+      const cmF = v => String(Math.round(v / 10 * 10) / 10).replace(".", ",");
+      const texMore = kind === "textile" ? [
+        (x.methods || []).length ? "Druckverfahren: " + x.methods.map(m => scrubText(String(m.label || m.key))).join(", ") + "." : "",
+        (x.positions || []).length ? "Druckpositionen: " + x.positions.map(q => scrubText(q.title) + (Array.isArray(q.area) ? " (bis " + cmF(q.area[0]) + " × " + cmF(q.area[1]) + " cm)" : "")).join(", ") + " – auch kombinierbar, z. B. Brust und Rücken." : "",
+        (x.sizes || []).length ? "Größen: " + x.sizes.slice(0, 14).map(z => scrubText(z.name || z.slug)).join(", ") + " – Größen frei mischbar, jede Größe ab 1 Stück." : "",
+        "Ideal für Vereine, Teams, Firmen, Junggesellenabschiede und Events. Vorschau mit deinem Logo in der gewählten Textilfarbe direkt im Shop."].filter(Boolean).join(" ") : "";
+      const desc = clip([title + (logo ? " – individuell mit deinem Logo bedruckt." : " – individuell bedruckt nach deinen Druckdaten."), about, texMore, it.label ? "Ausführung: " + scrubText(it.label) + "." : "",
         logo ? "Logo hochladen, automatischer Datencheck vor dem Druck." : "Online gestalten oder Druckdatei hochladen, mit automatischem Datencheck vor dem Druck."].filter(Boolean).join(" "), 4900);
       const gpc = gpcOf(it.key, title, x.group || (x.cat && x.cat.main), kind), ptype = scrubText([x.cat && x.cat.mainName, x.cat && x.cat.subName].filter(Boolean).join(" > "));
       const tag = (k, v) => v ? "<g:" + k + ">" + xmlEsc(v) + "</g:" + k + ">" : "";
