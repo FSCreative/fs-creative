@@ -11,7 +11,7 @@ async function pf(method, path, body, opt) {
   return j.result !== undefined ? j.result : j.data !== undefined ? j : j;
 }
 // Nur lesende Abfragen bzw. Kostenschätzung für die Admin-Prüfung – keine Bestellung möglich
-const PROBE_OK = [/^GET \/(stores|store)(\/|$|\?)/, /^GET \/v2\/catalog-products\/\d+(\/prices|\/availability|\/catalog-variants)?(\?|$)/, /^GET \/v2\/catalog-variants\/\d+\/prices(\?|$)/, /^GET \/products\/\d+(\?|$)/,
+const PROBE_OK = [/^GET \/(stores|store)(\/|$|\?)/, /^GET \/webhooks(\?|$)/, /^GET \/orders(\?|$)/, /^GET \/v2\/catalog-products\/\d+(\/prices|\/availability|\/catalog-variants)?(\?|$)/, /^GET \/v2\/catalog-variants\/\d+\/prices(\?|$)/, /^GET \/products\/\d+(\?|$)/,
   /^POST \/shipping\/rates$/, /^POST \/orders\/estimate-costs$/, /^GET \/orders(\?|$|\/@?[\w-]+$)/, /^GET \/v2\/stores(\?|$)/,
   /^GET \/v2\/catalog-products\/\d+\/(images|mockup-templates|mockup-styles)(\?|$)/, /^GET \/mockup-generator\/printfiles\/\d+(\?|$)/,
   /^GET \/v2\/catalog-products(\?|$)/, /^GET \/v2\/catalog-categories(\/\d+)?(\?|$)/];
