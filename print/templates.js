@@ -83,10 +83,10 @@
   function huellePages(st, ctx) {
     var g = huelleGeo(), F1 = HUELLE.F1, F2 = HUELLE.F2, ph = function (x, y, w, h, label, rot) { var e = { t: "img", x: x, y: y, w: w, h: h, label: label }; if (rot) { e.rot = 180; e.x = x + w; e.y = y + h; } return e; };
     var out = [ { t: "bg", fill: st.bg }, { t: "spot", spot: "Thrucut", d: g.cut, name: "Stanzform (fest)" }, { t: "spot", spot: "Creasing", d: g.crease, name: "Falzlinien (fest)" },
-      ph(25, 22, 160, 62, "Klappe vorne – steht auf dem Kopf, nach dem Falten richtig herum", true),
-      ph(12, F1 + 8, 186, F2 - F1 - 16, "Rückseite der Hülle (Kontakt, Karte, QR)"),
-      ph(8, F2 + 18, 86, 70, "Für / Von – auf dem Kopf", true),
-      ph(g.card.x, g.card.y, g.card.w, g.card.h, "Kartenfach – Scheckkarte 85,6 × 54 mm (wird eingesteckt)", true) ];
+      ph(25, 22, 160, 62, "Klappe (Kopf)", true),
+      ph(12, F1 + 8, 186, F2 - F1 - 16, "Rückseite"),
+      ph(8, F2 + 18, 86, 70, "Für / Von", true),
+      ph(g.card.x, g.card.y, g.card.w, g.card.h, "Kartenfach", true) ];
     var inn = [ { t: "bg", fill: st.bg }, ph(10, 16, 190, F1 - 24, "Innen oben"), ph(10, F1 + 6, 190, F2 - F1 - 12, "Innen Mitte"), ph(10, F2 + 6, 190, 297 - F2 - 14, "Innen unten") ];
     return ctx.sides > 1 ? [out, inn] : [out];
   }
