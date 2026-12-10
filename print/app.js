@@ -2753,11 +2753,19 @@
     return texItem(x).then(function (t) { return Promise.all([loadDesigner(), pdfImgs(t.url, { pages: t.pos.length, transparent: true, px: px > 600 ? 1600 : 900 })]).then(function (r) {
       return r[0].texMock(t.tex, r[1], px).then(function (l) { return l.map(function (img, i) { return { img: img, label: t.pos[i].title }; }); }); }); });
   }
+  /* Kleines Bild im Warenkorb immer mit Vorschau (Simon 10.12.2026: „auch im kleinen Bild immer die Vorschau einspielen“): zu große Vorschauen
+     (über ~90 KB, z. B. Shirt-Mockup als PNG) werden verkleinert statt verworfen – vorher blieb dann das Herstellerfoto in falscher Farbe stehen */
+  function smallThumb(u) { return new Promise(function (res) { if (!u) return res(""); if (u.length < 90000) return res(u); var im = new Image();
+    im.onload = function () { try { var f = Math.min(1, 320 / (im.naturalWidth || 320)), cv = document.createElement("canvas"); cv.width = Math.max(1, Math.round(im.naturalWidth * f)); cv.height = Math.max(1, Math.round(im.naturalHeight * f));
+      var g = cv.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); var q = 0.82, o = cv.toDataURL("image/jpeg", q); while (o.length >= 90000 && q > 0.4) { q -= 0.12; o = cv.toDataURL("image/jpeg", q); } res(o.length < 90000 ? o : ""); } catch (e) { res(""); } };
+    im.onerror = function () { res(""); }; im.src = u; }); }
+  var THUMB_TRY = {};   // nur im Speicher (früher x.pvTry im Warenkorb gespeichert → nie wieder versucht)
   function cartThumbFix() {   // Textil ohne Vorschau (ältere Positionen, Warenkorb-Links): eingefärbtes Shirt mit Logo nachrüsten
-    (S.cart || []).forEach(function (x) { if (!x.textile || !x.fileId || x.preview || x.pvTry) return; x.pvTry = 1;
-      texItemMock(x, 360).then(function (l) { var u = l[0] && l[0].img; if (u && u.length < 90000) { x.preview = u; delete x.pvTry; cartSave(); if (S.step === 4) render(); } }).catch(function () {}); });
-    (S.cart || []).forEach(function (x) { if (!x.cap || !x.fileId || x.capPv || x.capTry) return; x.capTry = 1;
-      capItemMock(x, 360).then(function (u) { if (u && u.length < 90000) { x.capPv = u; delete x.capTry; cartSave(); if (S.step === 4) render(); } }).catch(function () {}); });
+    (S.cart || []).forEach(function (x) { delete x.pvTry; delete x.capTry; });
+    (S.cart || []).forEach(function (x) { var k = "t" + x.id + "|" + JSON.stringify(x.sel || {}); if (!x.textile || !x.fileId || x.preview || THUMB_TRY[k]) return; THUMB_TRY[k] = 1;
+      texItemMock(x, 360).then(function (l) { return smallThumb(l[0] && l[0].img); }).then(function (u) { if (u) { x.preview = u; cartSave(); if (S.step === 4 || S.step === 6) render(); } else delete THUMB_TRY[k]; }).catch(function () { delete THUMB_TRY[k]; }); });
+    (S.cart || []).forEach(function (x) { var k = "c" + x.id + "|" + JSON.stringify(x.sel || {}); if (!x.cap || !x.fileId || x.capPv || THUMB_TRY[k]) return; THUMB_TRY[k] = 1;
+      capItemMock(x, 360).then(smallThumb).then(function (u) { if (u) { x.capPv = u; cartSave(); if (S.step === 4 || S.step === 6) render(); } else delete THUMB_TRY[k]; }).catch(function () { delete THUMB_TRY[k]; }); });
   }
   /* Caps im Warenkorb (Simon 10.12.2026: „die dunkelgrau melierte Kappe als Vorschau, beim Öffnen die Kappe zeigen, nicht den Druck“):
      Produktfoto in der gewählten Farbe + Logo der Position in der Stick-/Druckfläche – gleiche Fläche wie im Cap-Designer (capTpl) */
