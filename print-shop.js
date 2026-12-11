@@ -4252,11 +4252,15 @@ module.exports = function (D) {
     if (!pfo) return o; const before = o.status, st = String(pfo.status || "").toLowerCase();
     o.extern = Object.assign({}, o.extern); o.extern.pf = Object.assign({}, o.extern.pf, { status: st, checkedAt: nowIso() });
     const tracks = [], info = [];
-    (Array.isArray(pfo.shipments) ? pfo.shipments : []).forEach(sp => { const url = String(sp.tracking_url || ""); if (/^https?:\/\//.test(url) && tracks.indexOf(url) < 0) { tracks.push(url); info.push({ url, code: clip(sp.tracking_number || "", 60), carrier: clip(sp.carrier || sp.service || carrierOf(url), 40) }); } });
+    // Simon 11.12.2026 (MBTrac): Printful legt schon bei „pending“ eine Sendung mit Tracking-Seite an → nur wirklich verschickte Sendungen zählen (shipped_at/Status), sonst kam sofort „Versendet“ + Versandmail
+    const sent = sp => !!(sp && (sp.shipped_at || sp.ship_date || /^(shipped|delivered|in_transit|returned)$/i.test(String(sp.status || ""))));
+    const shipped = (Array.isArray(pfo.shipments) ? pfo.shipments : []).filter(sent);
+    shipped.forEach(sp => { const url = String(sp.tracking_url || ""); if (/^https?:\/\//.test(url) && tracks.indexOf(url) < 0) { tracks.push(url); info.push({ url, code: clip(sp.tracking_number || "", 60), carrier: clip(sp.carrier || sp.service || carrierOf(url), 40) }); } });
     if (tracks.length) { o.extern.pf.tracks = tracks.slice(0, 5); o.extern.pf.trackInfo = info.slice(0, 5); }
-    if (st === "fulfilled" || tracks.length || (Array.isArray(pfo.shipments) && pfo.shipments.length)) { if (["delivered"].indexOf(o.status) < 0) o.status = "shipped"; }
+    if (st === "fulfilled" || st === "partial" || shipped.length) { if (["delivered"].indexOf(o.status) < 0) o.status = "shipped"; }
     else if (/failed|canceled|onhold/.test(st)) o.status = "problem";
-    if (o.status !== before) { stamp(o); hist(o, ({ shipped: "Versendet", problem: "Problem" }[o.status] || o.status) + " – Printful-Status: " + st);
+    else if (o.status === "shipped") { o.status = "in_production"; delete o.extern.pf.tracks; delete o.extern.pf.trackInfo; }   // fälschlich „Versendet“ (Sendung ohne Versand, s. o.) → zurück
+    if (o.status !== before) { stamp(o); hist(o, ({ shipped: "Versendet", problem: "Problem", in_production: "Zurück auf In Produktion (noch nicht verschickt)" }[o.status] || o.status) + " – Printful-Status: " + st);
       if (o.status === "problem" && D.push) D.push("lead", { title: "Printful-Problem: " + o.nr, body: "Printful-Status " + st + " – bitte im Printful-Dashboard prüfen.", url: "/admin#print", tag: "pfproblem-" + o.id }).catch(() => {}); }
     await shipMails(o, tracks, info); await store.putOrder(o); return o;
   }
@@ -4264,7 +4268,7 @@ module.exports = function (D) {
   async function pollAll() {
     const all = await store.listOrders(); let n = 0;
     for (const o of all) {
-      if (o.own && o.extern && o.extern.pf && o.extern.pf.id && o.extern.ordered && ["in_production", "problem"].indexOf(o.status) > -1) { try { await pfPoll(o); n++; } catch (e) { log("Printful-Status", o.nr, e.message); } continue; }
+      if (o.own && o.extern && o.extern.pf && o.extern.pf.id && o.extern.ordered && (["in_production", "problem"].indexOf(o.status) > -1 || (o.status === "shipped" && ["fulfilled", "partial"].indexOf(o.extern.pf.status) < 0))) { try { await pfPoll(o); n++; } catch (e) { log("Printful-Status", o.nr, e.message); } continue; }
       if (!o.printcom || !o.printcom.orderNumber) continue;
       if (o.status === "delivered" || o.status === "rejected") continue;
       if (o.status === "shipped" && o.mails.shipped && Date.now() - Date.parse(o.printcom.at) > 30 * 864e5) continue;
