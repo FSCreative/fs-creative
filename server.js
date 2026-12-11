@@ -4641,6 +4641,26 @@ async function handleAdmin(req, res, u, p) {
         SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches();
         const o = r.objects && r.objects.creditNote; return J(200, { ok: true, result: o && { id: String(o.id), nr: o.creditNoteNumber || "", gross: +o.sumGross } });
       }
+      // Gutschrift-Entwurf (z. B. kochdu-Auszahlung GU-…) fertigstellen, löschen oder Bankumsatz zuordnen (Simon 11.12.2026, La Taverna GU-1009/GU-1010)
+      if (kind === "creditnote" && ["finalize", "delete", "book"].indexOf(pl.op) > -1) {
+        const id = String(pl.id || "").replace(/\D/g, ""), cn = id && FIN_LOCAL.get("CreditNote", id); if (!cn) return J(200, { ok: false, error: "Gutschrift nicht gefunden" });
+        if (pl.op === "delete") {
+          if (String(cn.status) !== "100" || +cn.paidAmount > 0) return J(200, { ok: false, error: "Nur Entwürfe ohne Zahlung können gelöscht werden" });
+          for (const x of FIN_LOCAL.positionsOf("CreditNote", id)) await FIN_LOCAL.request("DELETE", "/CreditNotePos/" + x.id);
+          await FIN_LOCAL.request("DELETE", "/CreditNote/" + id);
+        } else {
+          if (String(cn.status) === "100") await FIN_LOCAL.request("PUT", "/CreditNote/" + id + "/sendBy", { body: { sendType: "VPDF", sendDraft: false } });
+          if (pl.op === "book") {
+            const tx = FIN_LOCAL.get("CheckAccountTransaction", String(pl.txId || "")); if (!tx) return J(200, { ok: false, error: "Bankumsatz nicht gefunden" });
+            if (String(tx.status) !== "100") return J(200, { ok: false, error: "Bankumsatz ist schon zugeordnet" });
+            const amt = Math.round(Math.abs(+tx.amount || 0) * 100) / 100, open = Math.round((Math.abs(+cn.sumGross || 0) - (+cn.paidAmount || 0)) * 100) / 100;
+            if (!(+tx.amount < 0) || Math.abs(amt - open) > 0.005) return J(200, { ok: false, error: "Betrag passt nicht (Umsatz " + amt + ", offen " + open + ")" });
+            await FIN_LOCAL.request("PUT", "/CreditNote/" + id + "/bookAmount", { body: { amount: amt, date: String(tx.valueDate || "").slice(0, 10), type: "N", checkAccountTransaction: { id: String(tx.id), objectName: "CheckAccountTransaction" } } });
+          }
+        }
+        SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches(); kochduFreshSoon();
+        const o = FIN_LOCAL.get("CreditNote", id); return J(200, { ok: true, result: o ? { id: String(o.id), nr: o.creditNoteNumber || "", status: String(o.status), paid: +o.paidAmount || 0 } : { deleted: id } });
+      }
       const path = { creditnote: "/Fin/creditNoteFromInvoice", cash: "/Fin/cash", partial: "/Fin/partialFromOrder", final: "/Fin/finalFromOrder", recurring: "/Fin/recurring" }[kind];
       const r = await FIN_LOCAL.request("POST", path, { body: pl });
       SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches();
