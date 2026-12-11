@@ -303,15 +303,18 @@ function ownTile(o,j){ var w=o.own||{}, c=w.cost||{}, ex=o.extern||{}; OWNTXT[o.
     '<span>Lieferzeit</span><b>'+esc(w.lead||"")+' ab Druckfreigabe</b>'+(ex.ref?'<span>Auftrag</span><b>'+esc(ex.ref)+'</b>':'')+'</div>'+
     '<p class="row wrap" style="margin:8px 0 0;gap:6px"><button type="button" class="btn" data-act="prowncopy:'+esc(o.id)+'">Bestelltext kopieren</button>'+(!ex.ordered&&(o.status==="paid"||o.status==="invoice_requested")?'<button type="button" class="btn primary" data-act="prown:'+esc(o.id)+'">Beim Lieferanten bestellt …</button>':'')+'</p></div>'; }
 function ownCopy(id,done){ var t=OWNTXT[id]||""; if(!t){ F.toast("Bestelltext fehlt – Auftrag neu öffnen",true); return; } (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Bestelltext kopiert"); if(done) done(); },function(){ window.prompt("Bestelltext kopieren:",t); }); }
+/* Simon 11.12.2026: In der Übersicht ist o.own nur true/false – Cap-Daten (family, pf, Farbe) kommen erst mit dem Auftrag selbst → OWNDET, sonst fehlte „An Printful senden“ */
+var OWNDET={};
+function dord(id){ var a=ord(id), d=OWNDET[id]; return d?Object.assign({},a,d):a; }
 F.prOwn=function(id){ var o=ord(id), t=OWNTXT[id];
-  var show=function(txt){ OWNTXT[id]=txt||OWNTXT[id]||""; var oo=ord(id);
+  var show=function(txt){ OWNTXT[id]=txt||OWNTXT[id]||""; var oo=dord(id);
     F.modal('<h2 style="font-size:19px;margin:0 0 6px">Beim Lieferanten bestellen'+(oo.nr?' · '+esc(oo.nr):'')+'</h2><p class="muted small" style="margin:0 0 10px">1. Bestelltext kopieren und beim Lieferanten bestellen, Logo-PDF mitschicken. 2. Hier bestätigen – der Auftrag geht in Produktion, die Rechnung wird fertiggestellt und an den Kunden gesendet (Warenkorb: Sammelrechnung, sobald alle Positionen bestellt sind).</p>'+
       '<textarea class="f" rows="14" readonly id="prOwnT" style="font-family:ui-monospace,monospace;font-size:12.5px">'+esc(OWNTXT[id])+'</textarea>'+
       '<p class="row wrap" style="gap:6px;margin:8px 0"><button type="button" class="btn" data-act="prowncopy:'+esc(id)+'">Text kopieren</button><button type="button" class="btn" data-act="prdl:'+esc(id)+'|dl">'+ico("download")+' Logo-PDF herunterladen</button>'+(oo.own&&oo.own.family==="cap"?'<button type="button" class="btn" data-act="prpfpng:'+esc(id)+'">'+ico("download")+' Printful-Dateien (PNG)</button>'+(!(oo.extern&&oo.extern.ordered)&&(oo.status==="paid"||oo.status==="invoice_requested")?'<button type="button" class="btn primary" data-act="prpfsend:'+esc(id)+'">An Printful senden</button>':''):'')+'</p>'+
       '<label class="fl">Auftragsnummer beim Lieferanten (optional)<input class="f" id="prOwnR" autocomplete="off"></label><label class="fl">Einkauf netto laut Lieferant (optional, sonst Kalkulation'+(oo.purchase!=null?' '+eur(oo.purchase):'')+')<input class="f" id="prOwnP" inputmode="decimal" autocomplete="off"></label>'+
       '<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn primary" id="prOwnOk">Bestellt – Rechnung senden</button></span></div>');
     document.getElementById("prOwnOk").onclick=function(){ var r=document.getElementById("prOwnR").value.trim(), pz=document.getElementById("prOwnP").value.trim(); F.closeModal(); op({op:"ownordered",id:id,ref:r,purchase:pz},"Als beim Lieferanten bestellt markiert – Rechnung wird gesendet"); }; };
-  if(t) show(t); else F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } show(j.ownText); }); };
+  F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok){ if(t) show(t); else F.toast((j&&j.error)||"Fehler",true); return; } if(j.order) OWNDET[id]=j.order; show(j.ownText); }); };
 F.action("prown",function(id){ F.prOwn(id); });
 /* Caps (Printful, Simon 07.12.2026): jede Seite der Logo-PDF = komplette Stickfläche mit der Logo-Lage des Kunden → PNG in exakter Printful-Pixelgröße (transparent, 300 dpi) */
 /* Garnfarben einer PNG: Pixel auf die 15 Printful-Garne, Anteil ≥ 1,5 % (Kantenpixel zählen nicht) */
@@ -319,13 +322,13 @@ var PF_THR=["#FFFFFF","#000000","#96A1A8","#A67843","#FFCC00","#E25C27","#CC3366
 function pfThreads(cv){ var x=cv.getContext("2d"), d=x.getImageData(0,0,cv.width,cv.height).data, T=PF_THR.map(function(h){ return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16),0]; }), n=0;
   for(var i=0;i<d.length;i+=16){ if(d[i+3]<200) continue; var r=d[i],g=d[i+1],b=d[i+2],bi=0,bd=1e9; for(var k=0;k<T.length;k++){ var dr=r-T[k][0],dg=g-T[k][1],db=b-T[k][2],rm=(r+T[k][0])/2,dd=(2+rm/256)*dr*dr+4*dg*dg+(2+(255-rm)/256)*db*db; if(dd<bd){ bd=dd; bi=k; } } T[bi][3]++; n++; }
   return PF_THR.map(function(h,k){ return [h,T[k][3]]; }).filter(function(x){ return n&&x[1]/n>0.015; }).sort(function(a,b){ return b[1]-a[1]; }).map(function(x){ return x[0]; }); }
-function pfRender(id){ var o=ord(id), w=(o&&o.own)||{}, pf=w.pf&&w.pf.length?w.pf:[{title:"Vorne",placement:"embroidery_front_large",px:[1770,600]}];
+function pfRender(id){ var o=dord(id), w=(o&&o.own)||{}, pf=w.pf&&w.pf.length?w.pf:[{title:"Vorne",placement:"embroidery_front_large",px:[1770,600]}];
   return fetch("/admin/api/print/file?id="+encodeURIComponent(id)+"&dl=1",{credentials:"same-origin"}).then(function(r){ if(!r.ok) throw new Error("Logo-PDF nicht gefunden"); return r.arrayBuffer(); })
   .then(function(buf){ return prdPdf().then(function(L){ return L.getDocument({data:new Uint8Array(buf)}).promise; }); })
   .then(function(doc){ if(doc.numPages<pf.length) throw new Error("Logo-PDF hat "+doc.numPages+" Seite(n), gebraucht werden "+pf.length);
     return Promise.all(pf.map(function(f,i){ return doc.getPage(i+1).then(function(pg){ var v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:f.px[0]/v0.width}), cv=document.createElement("canvas"); cv.width=f.px[0]; cv.height=f.px[1];
       return pg.render({canvasContext:cv.getContext("2d"),viewport:vp,background:"rgba(0,0,0,0)"}).promise.then(function(){ return { f:f, cv:cv, threads:pfThreads(cv) }; }); }); })); }); }
-F.action("prpfsend",function(id){ var o=ord(id), w=(o&&o.own)||{}, a=o.shipTo||o.customer||{}; F.toast("Printful-Dateien werden vorbereitet …");
+F.action("prpfsend",function(id){ var o=dord(id), w=(o&&o.own)||{}, a=o.shipTo||o.customer||{}; F.toast("Printful-Dateien werden vorbereitet …");
   pfRender(id).then(function(L){ var bad=L.filter(function(x){ return !x.threads.length||x.threads.length>6; });
     var rows=L.map(function(x){ return "<li><b>"+esc(x.f.title)+"</b> ("+esc(x.f.placement)+", "+x.f.px.join(" × ")+" px): "+x.threads.map(function(h){ return '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin:0 2px;border:1px solid #0003;background:'+h+'"></span>'; }).join("")+" "+x.threads.length+" Garnfarbe(n)</li>"; }).join("");
     F.modal('<h2 style="font-size:19px;margin:0 0 6px">An Printful senden · '+esc(o.nr||"")+'</h2><p class="muted small" style="margin:0 0 10px">Printful bestickt und versendet direkt an den Kunden. Der Einkauf wird über die bei Printful hinterlegte Zahlungsart abgebucht. Danach geht der Auftrag auf „In Produktion“ und der Kunde bekommt die Rechnung.</p>'+
@@ -339,7 +342,7 @@ F.action("prpfsend",function(id){ var o=ord(id), w=(o&&o.own)||{}, a=o.shipTo||o
         if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); var b=document.getElementById("pfGo"); if(b) b.disabled=false; return; }
         F.closeModal(); F.toast(j.draft?"Entwurf bei Printful angelegt (#"+j.pf.id+")":"An Printful gesendet (#"+j.pf.id+") – Rechnung geht an den Kunden"); load(true); }); }; })
   .catch(function(e){ F.toast((e&&e.message)||"Fehler",true); }); });
-F.action("prpfpng",function(id){ var o=ord(id), w=(o&&o.own)||{}, pf=w.pf&&w.pf.length?w.pf:[{title:"Vorne",placement:"embroidery_front_large",px:[1770,600]}]; F.toast("Printful-Dateien werden erstellt …");
+F.action("prpfpng",function(id){ var o=dord(id), w=(o&&o.own)||{}, pf=w.pf&&w.pf.length?w.pf:[{title:"Vorne",placement:"embroidery_front_large",px:[1770,600]}]; F.toast("Printful-Dateien werden erstellt …");
   fetch("/admin/api/print/file?id="+encodeURIComponent(id)+"&dl=1",{credentials:"same-origin"}).then(function(r){ if(!r.ok) throw new Error("Logo-PDF nicht gefunden"); return r.arrayBuffer(); })
   .then(function(buf){ return prdPdf().then(function(L){ return L.getDocument({data:new Uint8Array(buf)}).promise; }); })
   .then(function(doc){ var jobs=pf.slice(0,doc.numPages).map(function(f,i){ return doc.getPage(i+1).then(function(pg){ var v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:f.px[0]/v0.width}), cv=document.createElement("canvas"); cv.width=f.px[0]; cv.height=f.px[1];
@@ -1843,4 +1846,17 @@ F.css('#prSheet .pr-sheet-w{position:fixed;inset:0;z-index:3000;display:flex;ali
   '#prSheet .pr-tile em{position:absolute;top:8px;right:8px;font-style:normal;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}'+
   '@keyframes prUp{from{transform:translateY(100%)}to{transform:none}}@keyframes prFade{from{opacity:0}to{opacity:1}}'+
   '@media (prefers-reduced-motion:reduce){#prSheet .pr-sheet,#prSheet .pr-sheet-bg,.prg .pr-pill i{animation:none}}');
+/* Simon 11.12.2026: Caps gehen automatisch an Printful – sobald bezahlt (bzw. auf Rechnung freigegeben) erstellt das Cockpit die Stickdateien und sendet.
+   Der Server sperrt doppeltes Senden und sendet automatisch nie, wenn schon ein Entwurf/Fehlversuch bei Printful liegt. Feuerzeuge bleiben manuell. */
+var PFAUTO={busy:false,tried:{}};
+function pfAuto(){ if(PFAUTO.busy) return; PFAUTO.busy=true;
+  F.api("/admin/api/print/state").then(function(j){
+    var L=((j&&j.ok&&j.orders)||[]).filter(function(x){ return x.own&&!PFAUTO.tried[x.id]&&(x.status==="paid"||x.status==="invoice_requested")&&!(x.extern&&(x.extern.ordered||x.extern.pf))&&x.redo!=="open"&&/flexfit|cap/i.test((x.product&&x.product.key)||""); });
+    return L.reduce(function(p,x){ return p.then(function(){ PFAUTO.tried[x.id]=1;
+      return F.api("/admin/api/print/order?id="+encodeURIComponent(x.id)).then(function(d){ var o=d&&d.order; if(!o||!o.own||o.own.family!=="cap"||(o.extern&&(o.extern.ordered||o.extern.pf))) return; OWNDET[x.id]=o;
+        return pfRender(x.id).then(function(R){ if(R.some(function(r){ return !r.threads.length||r.threads.length>6; })){ F.toast("Cap "+(o.nr||"")+": Garnfarben unklar – bitte von Hand an Printful senden",true); return; }
+          return F.api("/admin/api/print/op",{body:{confirm:true,op:"pfsend",id:x.id,auto:true,files:R.map(function(r){ return { png:r.cv.toDataURL("image/png"), threads:r.threads }; })}}).then(function(r){
+            if(r&&r.ok){ F.toast("Cap "+(o.nr||"")+" automatisch an Printful gesendet (#"+r.pf.id+")"); load(true); } else F.toast("Cap "+(o.nr||"")+": "+((r&&r.error)||"Printful-Fehler")+" – bitte von Hand prüfen",true); }); }); }).catch(function(e){ F.toast("Cap "+(x.nr||"")+": "+((e&&e.message)||"Fehler"),true); }); }); },Promise.resolve());
+  }).catch(function(){}).then(function(){ PFAUTO.busy=false; }); }
+setTimeout(pfAuto,8000); setInterval(pfAuto,120000);
 })();

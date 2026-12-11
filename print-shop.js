@@ -8522,6 +8522,12 @@ module.exports = function (D) {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           const w = o.own || {}; if (!o.own || w.family !== "cap") return J(res, 400, { ok: false, error: "Nur für Flexfit-Caps" });
           if (o.extern && o.extern.ordered) return J(res, 400, { ok: false, error: "Schon beim Lieferanten bestellt" });
+          // Simon 11.12.2026: Caps gehen automatisch an Printful (das Cockpit sendet nach der Zahlung selbst, b.auto). Sperre gegen doppeltes Senden (mehrere Geräte/Klicks);
+          // automatisch nie, wenn schon ein Entwurf/Fehlversuch bei Printful liegt – dann entscheidet Simon von Hand.
+          const PFL = global.__pfSendLock || (global.__pfSendLock = new Map());
+          if (PFL.has(o.id) && Date.now() - PFL.get(o.id) < 180000) return J(res, 409, { ok: false, error: "Wird gerade an Printful gesendet – bitte kurz warten" });
+          if (b.auto === true && ((o.extern && o.extern.pf) || (o.history || []).some(h => /^Printful-(Auftrag fehlgeschlagen|Entwurf)/.test(String(h.what || ""))))) return J(res, 400, { ok: false, error: "Automatisch nicht – bei Printful liegt schon ein Entwurf oder Fehlversuch, bitte von Hand prüfen" });
+          PFL.set(o.id, Date.now());   // sofort sperren (danach kommen awaits); Fehler vor dem Senden geben nach 3 Min. wieder frei
           if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
           if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
           if (o.check === "graphic" && !(o.proof && o.proof.status === "approved" && !o.proof.stale)) return J(res, 400, { ok: false, error: "Datenaufbereitung gebucht – zuerst die aufbereitete Datei hochladen („Druckdaten austauschen“) und vom Kunden freigeben lassen" });
@@ -8548,8 +8554,9 @@ module.exports = function (D) {
           if (!recipient.address1 || !recipient.city || !recipient.zip) return J(res, 400, { ok: false, error: "Lieferadresse unvollständig" });
           const body = { external_id: String(o.id).slice(0, 32), shipping: "STANDARD", recipient, items: [{ variant_id: +w.variantId, quantity: +o.copies, name: clip(o.product.title, 80), files: outFiles, options }] };
           let r;
+          PFL.set(o.id, Date.now());
           try { r = await PF.createOrder(body, b.draft !== true); }
-          catch (e) { const msg = clip(e.message, 300); hist(o, "Printful-Auftrag fehlgeschlagen: " + msg + (e.draft ? " (Entwurf " + e.draft.id + " liegt bei Printful)" : "")); await store.putOrder(o); return J(res, 200, { ok: false, error: msg, draft: e.draft ? e.draft.id : null }); }
+          catch (e) { PFL.delete(o.id); const msg = clip(e.message, 300); hist(o, "Printful-Auftrag fehlgeschlagen: " + msg + (e.draft ? " (Entwurf " + e.draft.id + " liegt bei Printful)" : "")); await store.putOrder(o); return J(res, 200, { ok: false, error: msg, draft: e.draft ? e.draft.id : null }); }
           const c = r.costs || {}, buy = Math.round(((+c.total || 0) - (+c.vat || 0) - (+c.tax || 0)) * 100) / 100;
           const pfInfo = { id: r.id, status: r.status, at: nowIso(), costs: c, dashboard: r.dashboard_url || "" };
           if (b.draft === true) { o.extern = Object.assign({}, o.extern, { pf: pfInfo }); hist(o, "Printful-Entwurf " + r.id + " angelegt (noch nicht bestätigt)"); await store.putOrder(o); return J(res, 200, { ok: true, draft: true, pf: pfInfo, order: o }); }
