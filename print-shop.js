@@ -4469,8 +4469,10 @@ module.exports = function (D) {
   function lowestOf(key, P, E) { const it = P && P.items ? P.items.find(y => y.key === key) : null; if (it && it.rows.length) return Object.assign({ src: "pub" }, it.rows.slice().sort((a, b) => a.gross - b.gross)[0], { label: it.label });
     const e = E && E.by[key]; return e ? Object.assign({ src: "entry", label: e.label }, e.min || { copies: e.copies, gross: e.gross }) : null; }
   const SITE = "https://www.fs-creative.at";
-  const eurDe = n => (Math.round(n * 100) / 100).toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-  const pieceDe = (g, n) => n > 1 ? (g / n < 1 ? (Math.round(g / n * 1000) / 1000).toLocaleString("de-AT", { minimumFractionDigits: 3 }) : (Math.round(g / n * 100) / 100).toLocaleString("de-AT", { minimumFractionDigits: 2 })) + " €" : "";
+  // Simon 11.12.2026: Preise überall „6.438,96 €“ – Tausenderpunkt, immer genau 2 Nachkommastellen (auch Stückpreise, kein 0,924 €)
+  const num2De = n => { const s = (Math.round((+n || 0) * 100) / 100).toFixed(2).split("."); return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + s[1]; };
+  const eurDe = n => num2De(n) + " €";
+  const pieceDe = (g, n) => n > 1 ? num2De(g / n) + " €" : "";
   const dateDe = iso => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("de-AT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Vienna" }); };
   // Rückgabe laut Shop-AGB Punkt 6: Drucksachen, bedruckte Textilien, Banner und Werbeartikel sind nach Kundenvorgaben angefertigt –
   // kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG), also keine Rückgabe; Gewährleistung (Punkt 8) bleibt unberührt. Lieferung nur nach Österreich.
