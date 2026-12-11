@@ -968,6 +968,8 @@ em.ps-rec{display:inline-block;font-style:normal;font-size:11px;font-weight:700;
 .ps-tpl.soft{margin-top:16px}
 .ps-selinfo .ps-tpl{margin:12px 0 4px}
 .ps-pfv-l .f{border-top:2px dashed #bf5af2;height:0;border-radius:0}
+.ps-imgl{margin:6px 0}.ps-imgl summary{cursor:pointer;font-size:13px;font-weight:600;padding:4px 0}
+.ps-pfv-l .k{background:repeating-linear-gradient(135deg,rgba(60,60,67,.6) 0 2px,rgba(60,60,67,.18) 2px 5px)}
 
 /* Startseite: Schnellwahl mit Produktbild */
 .ps-qchips button{display:inline-flex;align-items:center;gap:8px;padding:6px 16px 6px 6px}

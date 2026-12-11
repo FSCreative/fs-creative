@@ -1954,6 +1954,16 @@ module.exports = function (D) {
   const hexPts = (x0, y0, x1, y1, d) => { d = d || 0; const w = x1 - x0, h = y1 - y0, k = 1.1547 * d;
     if (w >= h) { x0 += k; x1 -= k; y0 += d; y1 -= d; const q = (x1 - x0) / 4, cy = (y0 + y1) / 2; return [[x0, cy], [x0 + q, y0], [x1 - q, y0], [x1, cy], [x1 - q, y1], [x0 + q, y1]]; }
     x0 += d; x1 -= d; y0 += k; y1 -= k; const q = (y1 - y0) / 4, cx = (x0 + x1) / 2; return [[cx, y0], [x1, y0 + q], [x1, y1 - q], [cx, y1], [x0, y1 - q], [x0, y0 + q]]; };
+  /* Nicht sichtbarer Bereich unten (Simon 11.12.2026: Roll-up-Kassette fehlte im Studio und in der Bestellvorschau) – EINE Regel für Vorlage, Cockpit und Shop (print/app.js cassetteMm):
+     Quelle sind die Print.com-Größenoptionen selbst: der Slug nennt die sichtbare Größe in cm („banner_85_x_200“ = 85 × 200 cm), die Option die Druckhöhe in mm (850 × 2060) →
+     Differenz = Streifen, der in Kassette/Standfuß verschwindet (85 × 200: 60 mm). Gilt für alle Roll-up-Produkte (auch allgemeine Print.com-Roll-ups), sobald die Daten eine Differenz zeigen;
+     beim kuratierten Roll-up ohne verwertbare Differenz wie bisher im Shop ca. 60 mm (Wert der Print.com-Größe 85 × 200). Ergebnis { bottom: mm, label, text } oder null. */
+  const ROLLUP_RX = /roll.?ups?|roller.?banners?/i;
+  const hiddenZoneOf = (prod, sel, size) => { if (!prod || prod.imprint || !size || !(+size.h > 0)) return null;
+    if (!(prod.key === "rollups" || ROLLUP_RX.test(String(prod.sku || "") + " " + String(prod.key || "")))) return null;
+    const m = /(\d+)_x_(\d+)/.exec(String((sel && sel.size) || "")), vis = m ? +m[2] * 10 : 0, hid = vis ? Math.round(+size.h - vis) : 0;
+    const mm = hid > 0 && hid < 300 ? hid : prod.key === "rollups" ? 60 : 0;
+    return mm > 0 ? { bottom: mm, label: "Kassette – nicht sichtbar", title: "Kassette unten", text: "verschwinden im Standfuß (Kassette)" } : null; };
   const safeFor = (prod, sel) => { if (!prod || prod.imprint) return prod ? 0 : 3; const sl = sleeveMm(sel); return Math.max(+prod.safe || 3, sl ? sl + 10 : 0, hemEyeMm(sel)); };
   /* Saum/Ösen (Simon 21.11.2026): Print.com säumt mit 4 cm (verstärkter Saum), Ösen sitzen darin → Texte/Logos mind. 5 cm innerhalb des Endformats; nur Ösen ohne Saum 4 cm */
   const hemEyeMm = sel => { let m = 0; Object.values(sel || {}).forEach(v => { const s = String(v); if (/^hem/.test(s)) m = Math.max(m, 50); else if (/^eyelets?_/.test(s)) m = Math.max(m, 40); }); return m; };
@@ -1980,9 +1990,9 @@ module.exports = function (D) {
       if (B > 0) { doc.save().rect(0, 0, W, H).fillColor(C.bleed).fillOpacity(0.2).fill().restore(); doc.save(); round ? doc.ellipse(W / 2, H / 2, tw / 2, th / 2) : hex ? doc.polygon(...hexPts(B, B, B + tw, B + th)) : doc.rect(B, B, tw, th); doc.fillColor([0, 0, 0, 0]).fill().restore(); }
       // Endformat (Schnitt)
       doc.save().lineWidth(lw).strokeColor(C.trim); round ? doc.ellipse(W / 2, H / 2, tw / 2, th / 2) : hex ? doc.polygon(...hexPts(B, B, B + tw, B + th)) : doc.rect(B, B, tw, th); doc.stroke().restore();
-      // Roll-up: unterer Bereich steckt in der Kassette (Druckformat 850 × 2060 bei sichtbaren 2000 mm)
-      const vis = prod.key === "rollups" && /(\d+)_x_(\d+)/.exec(String(n.sel && n.sel.size || "")), hid = vis ? sh.h - +vis[2] * 10 : 0;
-      if (hid > 0 && hid < 300) { const hy = B + th - mm(hid); doc.save().rect(B, hy, tw, mm(hid)).fillColor([0, 0, 0, 40]).fillOpacity(0.18).fill().restore();
+      // Roll-up: unterer Bereich steckt in der Kassette (Druckformat 850 × 2060 bei sichtbaren 2000 mm) – gleiche Regel wie Cockpit und Shop (hiddenZoneOf)
+      const hz = !sh.area ? hiddenZoneOf(prod, n.sel, { w: sh.w, h: sh.h }) : null, hid = hz ? hz.bottom : 0;
+      if (hid > 0) { const hy = B + th - mm(hid); doc.save().rect(B, hy, tw, mm(hid)).fillColor([0, 0, 0, 40]).fillOpacity(0.18).fill().restore();
         doc.save().fillColor(C.text).font("Helvetica").fontSize(Math.max(6, Math.min(30, mm(hid) * 0.28))).text("ca. " + fmtMm(hid) + " mm verschwinden in der Kassette – hier nur Hintergrund, keine Texte/Logos", B + S, hy + mm(hid) * 0.32, { width: tw - 2 * S, align: "center" }).restore(); }
       // Falzlinien (Innenseite gespiegelt)
       const f = !sh.area && n.folds, xs = f ? f.x.map(x => sh.side ? sh.w - x : x).sort((a, b) => a - b) : [], ys = f ? f.y : [], FS = 3;
@@ -8184,10 +8194,10 @@ module.exports = function (D) {
       }
       if (p === "/admin/api/print/order" && req.method === "GET") {
         // Prüfbericht (Simon 11.11.2026): technische Infos zum Original (bzw. zur Druckdatei) – einmal lesen, im Datei-Eintrag merken
-        const infoOf = async id => { if (!id) return null; const fm = await store.fileMeta(id).catch(() => null); if (!fm) return null; if (fm.info && fm.info.v === 4) return Object.assign({ name: fm.name || "" }, fm.info);
+        const infoOf = async id => { if (!id) return null; const fm = await store.fileMeta(id).catch(() => null); if (!fm) return null; if (fm.info && fm.info.v === 5) return Object.assign({ name: fm.name || "" }, fm.info);   // v5 (11.12.2026): Bilder mit Lage auf der Seite (box) + Seitenmaße – ältere Einträge werden einmal neu gelesen
           let info = null; if (+fm.bytes > 80e6) info = { type: String(fm.original || "pdf").toUpperCase(), bytes: fm.bytes, big: true };
           else { const data = await store.fileData(id).catch(() => null); info = data ? await withPdf(() => FILEINFO.fileInfo(Buffer.from(data))).catch(e => ({ error: String(e.message || e).slice(0, 120) })) : null; }
-          if (!info) return null; info.v = 4; fm.info = info; await store.putFile(fm).catch(() => {}); return Object.assign({ name: fm.name || "" }, info); };
+          if (!info) return null; info.v = 5; fm.info = info; await store.putFile(fm).catch(() => {}); return Object.assign({ name: fm.name || "" }, info); };
 
         const o = await store.getOrder(String(u.searchParams.get("id") || "")); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
         const fm = await store.fileMeta(o.fileId);
@@ -8203,12 +8213,13 @@ module.exports = function (D) {
           else if (m && m.id && (m.bytes || 0) < 150e6) { try { const data = await store.fileData(fid); if (data) { spot = await spotReview(Buffer.from(data), prodX, o.sel); m.spotRev = { k: spK, r: spot }; await store.putFile(m).catch(() => {}); } } catch (e) { log("Sonderfarben-Prüfung", fid, e.message); } }
           const srcInfo = await infoOf(m.src || fid).catch(() => null), effDpi = m.dpi ? Math.round(m.dpi / Math.max(0.05, +(m.place && m.place.scale) || 1)) : 0;
           const ck = dropMidRes((m.checks || []).filter(c => !((m.bleedFix || freeCutOf(prodX, o.sel)) && (BLEED_RX.test(c.text || "") || CUT_BLEED_RX.test(c.text || "")))), prodX);
-          const hemMm = sleeveMm(o.sel); let rec = FILEINFO.recommend(srcInfo, { dpi: (prodX && prodX.dpi) || 300, size: m.size || o.size, bleed: m.bleed != null ? +m.bleed : +(o.bleed || 0), safe: safeMm, sides: m.sides || 1, effDpi,
+          const hz = hiddenZoneOf(prodX, o.sel, m.size || o.size);   // Roll-up: Kassette unten (gleiche Regel wie Shop/Vorlage)
+          const hemMm = sleeveMm(o.sel); let rec = FILEINFO.recommend(srcInfo, { dpi: (prodX && prodX.dpi) || 300, size: m.size || o.size, bleed: m.bleed != null ? +m.bleed : +(o.bleed || 0), safe: safeMm, sides: m.sides || 1, effDpi, hidden: hz ? { mm: hz.bottom, title: hz.title, text: hz.text } : null,
             noBleed: ck.some(c => BLEED_RX.test(c.text || "")), hem: hemMm ? "Tunnelsaum " + hemMm / 10 + " cm: in diesem Bereich steckt die Stange – keine Texte/Logos hinein." : /eyelet|oese|öse/i.test(JSON.stringify(o.sel || {})) ? "Ösen sitzen im Rand – Texte und Logos nicht in die Ecken bzw. an den Rand legen." : "" });
           if (spot) rec = rec.filter(r => r.title !== "Technische Farben");
           // Falzlinien + Felder (Titel, Rückseite, Innen …) fürs Cockpit: aus Falzart und offenem Format der Druckdatei (gleiche Rechnung wie im Shop)
           let folds = null; try { const fsl = String((o.sel || {}).fold || ""), sz0 = m.size || o.size; if (FOLD_RX.test(fsl) && sz0 && sz0.w > 0 && sz0.h > 0) folds = foldFromOpen(fsl, +sz0.w, +sz0.h); } catch (e) { folds = null; }
-          return { label, motif: mot ? motif : null, folds, fileId: fid, name: m.name || "", kind: m.kind || "", src: m.src || null, info: srcInfo, effDpi, original: m.original || "", bytes: m.bytes || 0, rec, pages: m.pages || null, size: m.size || o.size || null, bleed: m.bleed != null ? +m.bleed : +(o.bleed || 0), checks: (spot ? spot.checks.map(c => Object.assign({ admin: true }, c)) : []).concat(lowResJudge(pfNorm(m.checks), srcInfo, m).filter(c => !(spot && c.spot) && !((m.bleedFix || freeCutOf(prodX, o.sel)) && (BLEED_RX.test(c.text || "") || CUT_BLEED_RX.test(c.text || ""))))), spot: spot ? { white: spot.white, spots: spot.spots, needs: spot.needs } : null, mirr: !!(m.size && (m.bleedFix || (m.src && m.place)) && (m.src || m.from)) ? (m.bleedFix ? "bleed" : "adj") : "", adj: !!m.size, place: m.src && m.place ? m.place : { mode: "fill", rotate: 0, scale: 1, dx: 0, dy: 0 }, copies: mot ? o.motifs[motif].copies : o.copies, safe: safeMm, shape: shapeOf(o.sel, o.labels), ok: !!(o.docOk && o.docOk[mot ? "m" + motif : "f"] && o.docOk[mot ? "m" + motif : "f"].fid === fid), pv: pvOk(m) || pvBig(m),
+          return { label, motif: mot ? motif : null, folds, hidden: hz, dpiT: (prodX && prodX.dpi) || 300, infoSame: !m.src, fileId: fid, name: m.name || "", kind: m.kind || "", src: m.src || null, info: srcInfo, effDpi, original: m.original || "", bytes: m.bytes || 0, rec, pages: m.pages || null, size: m.size || o.size || null, bleed: m.bleed != null ? +m.bleed : +(o.bleed || 0), checks: (spot ? spot.checks.map(c => Object.assign({ admin: true }, c)) : []).concat(lowResJudge(pfNorm(m.checks), srcInfo, m).filter(c => !(spot && c.spot) && !((m.bleedFix || freeCutOf(prodX, o.sel)) && (BLEED_RX.test(c.text || "") || CUT_BLEED_RX.test(c.text || ""))))), spot: spot ? { white: spot.white, spots: spot.spots, needs: spot.needs } : null, mirr: !!(m.size && (m.bleedFix || (m.src && m.place)) && (m.src || m.from)) ? (m.bleedFix ? "bleed" : "adj") : "", adj: !!m.size, place: m.src && m.place ? m.place : { mode: "fill", rotate: 0, scale: 1, dx: 0, dy: 0 }, copies: mot ? o.motifs[motif].copies : o.copies, safe: safeMm, shape: shapeOf(o.sel, o.labels), ok: !!(o.docOk && o.docOk[mot ? "m" + motif : "f"] && o.docOk[mot ? "m" + motif : "f"].fid === fid), pv: pvOk(m) || pvBig(m),
             prev: hs ? { fileId: hs.old, name: (om && om.name) || "", at: hs.at, by: hs.by || "Cockpit", pv: pvOk(om) || pvBig(om) } : null }; };
         const prodX = await findProduct(o.product.key).catch(() => null), safeMm = safeFor(prodX, o.sel);   // Sicherheitsabstand des Produkts (ab Endformat), z. B. Banner 30 mm
         const docs = mot ? await Promise.all(o.motifs.map((m, i) => dv(m.fileId, "Motiv " + (i + 1) + " · " + m.copies + " Stk.", i))) : o.fileId ? [await dv(o.fileId, "Druckdatei", null)] : [];

@@ -2882,17 +2882,20 @@
   // Tiefenprüfung je Seite: effektive Bildauflösung (Platzierung aus dem Inhaltsstrom) und nicht eingebettete Schriften
   function pdfDeep(pg) {
     var O = window.pdfjsLib.OPS; return pg.getOperatorList().then(function (ol) {
-      var ctm = [1, 0, 0, 1, 0, 0], st = [], imgs = [], fonts = {}, byId = {};
+      var ctm = [1, 0, 0, 1, 0, 0], st = [], list = [], fonts = {}, byId = {};
       var mul = function (m, c) { return [m[0] * c[0] + m[1] * c[2], m[0] * c[1] + m[1] * c[3], m[2] * c[0] + m[3] * c[2], m[2] * c[1] + m[3] * c[3], m[4] * c[0] + m[5] * c[2] + c[4], m[4] * c[1] + m[5] * c[3] + c[5]]; };
       for (var i = 0; i < ol.fnArray.length; i++) { var fn = ol.fnArray[i], a = ol.argsArray[i];
         if (fn === O.save) st.push(ctm.slice()); else if (fn === O.restore) ctm = st.pop() || [1, 0, 0, 1, 0, 0]; else if (fn === O.transform) ctm = mul(a, ctm);
         else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintJpegXObject) { var im = null; try { im = typeof a[0] === "string" ? (pg.objs.has(a[0]) ? pg.objs.get(a[0]) : pg.commonObjs.has(a[0]) ? pg.commonObjs.get(a[0]) : null) : a[0]; } catch (e) {}
           var wpt = Math.hypot(ctm[0], ctm[1]), hpt = Math.hypot(ctm[2], ctm[3]); if (im && im.width && wpt > 14 && hpt > 14) { var dpi = Math.round(Math.min(im.width / (wpt / 72), im.height / (hpt / 72)));
+            /* Lage auf der Seite (mm ab links oben) für „Auflösung je Bild“ (Simon 11.12.2026) */
+            var xs = [ctm[4], ctm[0] + ctm[4], ctm[2] + ctm[4], ctm[0] + ctm[2] + ctm[4]], ys = [ctm[5], ctm[1] + ctm[5], ctm[3] + ctm[5], ctm[1] + ctm[3] + ctm[5]], vw = pg.view || [0, 0, 0, 0], k25 = 25.4 / 72, r1 = function (v) { return Math.round(v * 10) / 10; };
+            var e = { dpi: dpi, w: im.width, h: im.height, mm: [r1(wpt * k25), r1(hpt * k25)], box: [r1((Math.min.apply(null, xs) - vw[0]) * k25), r1((vw[3] - Math.max.apply(null, ys)) * k25), r1((Math.max.apply(null, xs) - Math.min.apply(null, xs)) * k25), r1((Math.max.apply(null, ys) - Math.min.apply(null, ys)) * k25)] };
             /* dasselbe Bild mehrfach gezeichnet (z. B. vergrößert im ergänzten Beschnitt): zählt die beste Platzierung – sonst falsche „30 dpi“-Warnung */
-            if (typeof a[0] === "string") byId[a[0]] = Math.max(byId[a[0]] || 0, dpi); else imgs.push(dpi); } }
+            if (typeof a[0] === "string") { if (!byId[a[0]] || byId[a[0]].dpi < dpi) byId[a[0]] = e; } else list.push(e); } }
         else if (fn === O.setFont) { try { var f = pg.commonObjs.get(a[0]); if (f && f.missingFile) fonts[String(f.name || "").replace(/^[A-Z]{6}\+/, "")] = 1; } catch (e) {} } }
-      Object.keys(byId).forEach(function (k) { imgs.push(byId[k]); });
-      return { imgs: imgs, fonts: Object.keys(fonts) };
+      Object.keys(byId).forEach(function (k) { list.push(byId[k]); });
+      return { imgs: list.map(function (x) { return x.dpi; }), list: list, fonts: Object.keys(fonts) };
     });
   }
   /* Schnitt-/Beschnittmarken erkennen (Wunsch Simon 03.11.2026): je Ecke kurze, dünne, gerade Linie (waagrecht oder senkrecht, 2–15 mm lang,
@@ -3014,7 +3017,7 @@
         '<div class="ps-upv-chk" id="psStuChk">' + checksHtml(shown) + (rest.length ? '<details><summary>Alle Prüfungen anzeigen (' + top.length + ")</summary>" + checksHtml(rest) + "</details>" : "") + '<div id="psPfvW"></div></div>' +
         coverCardHtml(cvN) + bleedFixHtml(f) + backHtml(f) + adjHtml(f) +
         (f.preflight && f.preflight.status === "PROCESSING" ? '<p class="pd-muted"><span class="ps-spin"></span> Die Datei wird zusätzlich geprüft …</p>' : "") + reqHtml(false) +
-        '<ul class="ps-pfv-l"><li><i class="b"></i>Beschnitt – wird abgeschnitten</li><li><i class="t"></i>Endformat – hier wird geschnitten</li><li><i class="s"></i>Sicherheitsabstand – Texte &amp; Logos innerhalb halten</li>' + (S.price && S.price.folds ? '<li><i class="f"></i>Falzlinie</li>' : "") + "</ul>" +
+        '<ul class="ps-pfv-l"><li><i class="b"></i>Beschnitt – wird abgeschnitten</li><li><i class="t"></i>Endformat – hier wird geschnitten</li><li><i class="s"></i>Sicherheitsabstand – Texte &amp; Logos innerhalb halten</li>' + (S.price && S.price.folds ? '<li><i class="f"></i>Falzlinie</li>' : "") + (cassetteMm(f.size || sizeOf()) ? '<li><i class="k"></i>Kassette unten – ca. ' + cassetteMm(f.size || sizeOf()) + " mm nicht sichtbar, nur Hintergrund</li>" : "") + "</ul>" +
         '<div hidden><div class="ps-pfv" id="psPfv" data-fid="' + esc(f.fileId) + '"><div class="ps-pfv-c"></div></div></div>' +
       "</aside></div></div>";
   }
@@ -3068,6 +3071,8 @@
           else if (!off) { x.save(); x.fillStyle = "rgba(255,59,48,.28)"; if (bp > 0) { x.fillRect(0, 0, W, bp); x.fillRect(0, H - bp, W, bp); x.fillRect(0, bp, bp, H - 2 * bp); x.fillRect(W - bp, bp, bp, H - 2 * bp); }
             x.lineWidth = 2; x.strokeStyle = "#ff3b30"; if (bp > 0) x.strokeRect(bp, bp, W - 2 * bp, H - 2 * bp); else x.strokeRect(1, 1, W - 2, H - 2);
             x.strokeStyle = "#30d158"; x.setLineDash([8, 5]); x.strokeRect(sp, sp, W - 2 * sp, H - 2 * sp);
+            /* Roll-up: Kassette unten als eigene Zone (Simon 11.12.2026: fehlte in der Druckansicht – nur die versteckte Randanalyse hatte sie) */
+            var casS = cassetteMm(trim); if (casS && H > W) hiddenZone(x, W, H, bp, pxmm, casS);
             if (fo && trim.w === (S.price.size || {}).w) { x.strokeStyle = "#bf5af2"; x.lineWidth = 2; x.setLineDash([10, 6]);
               fo.x.forEach(function (fx) { var X = bp + (idx % 2 ? trim.w - fx : fx) * pxmm; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, H); x.stroke(); });
               fo.y.forEach(function (fy) { var Y = bp + fy * pxmm; x.beginPath(); x.moveTo(0, Y); x.lineTo(W, Y); x.stroke(); });
@@ -3121,7 +3126,7 @@
         var sc = Math.min(2, 560 / v0.width), vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
         return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp, background: "rgba(0,0,0,0)" }).promise.then(function () { return f.pvk ? {} : pdfDeep(pg).catch(function () { return {}; }); }).then(function (deep) { return { cv: cv, b: b, mmW: wmm, deep: deep }; }); })); });
     }).then(function (res) {
-      var warns = [], okNotes = [], edgeFree = [], out = res.map(function (r, idx) {
+      var warns = [], okNotes = [], edgeFree = [], imgRows = [], out = res.map(function (r, idx) {
         var cv = r.cv, x = cv.getContext("2d"), pxmm = cv.width / r.mmW, bp = r.b * pxmm, sp = (r.b + safe) * pxmm, W = cv.width, H = cv.height;
         // Randanalyse: Pixel zwischen Endformat und Sicherheitslinie, die deutlich vom typischen Randton abweichen
         if (!shapeNow()) try { var wc = document.createElement("canvas"); wc.width = W; wc.height = H; var wx = wc.getContext("2d"); wx.fillStyle = "#fff"; wx.fillRect(0, 0, W, H); wx.drawImage(cv, 0, 0); var data = wx.getImageData(0, 0, W, H).data, lab = res.length > 1 ? pgLabel(idx, res.length) + ": " : "";
@@ -3137,7 +3142,7 @@
             var rows = 0; for (k = Math.round(sp); k < sd[2] - Math.round(sp); k++) { for (d = 0; d <= s0 - b0; d++) { var q = sd[1](k, d); if (dist(px(q[0], q[1]), med) > 120) { rows++; break; } } }
             if (rows / pxmm > 1.2) { hit++; sideNames.push(sd[0]); } });
           /* Roll-up: unterer Streifen verschwindet in der Kassette – erkennbare Texte/Logos dort melden (Simon 19.11.2026) */
-          var cas = cassetteMm(trim); if (cas && idx === 0 && H > W) { var zy0 = Math.round(H - bp - cas * pxmm), zy1 = Math.round(H - bp) - 1, xa0 = Math.round(bp + 2), xa1 = Math.round(W - bp - 2), stp = Math.max(1, Math.round(0.3 * pxmm)), rowsT = 0;
+          var cas = cassetteMm(trim); if (cas && H > W) { var zy0 = Math.round(H - bp - cas * pxmm), zy1 = Math.round(H - bp) - 1, xa0 = Math.round(bp + 2), xa1 = Math.round(W - bp - 2), stp = Math.max(1, Math.round(0.3 * pxmm)), rowsT = 0;
             var lum = function (xx, yy) { var o = (yy * W + xx) * 4; return 0.3 * data[o] + 0.59 * data[o + 1] + 0.11 * data[o + 2]; };
             for (var zy = Math.max(0, zy0); zy <= zy1; zy++) { var ed = 0; for (var zx = xa0; zx + stp <= xa1; zx += stp) if (Math.abs(lum(zx, zy) - lum(zx + stp, zy)) > 90) ed++; if (ed >= 6) rowsT++; }
             if (rowsT >= 2) warns.push(lab + "Im unteren Bereich (ca. " + cas + " mm über der Unterkante) sind Texte oder Logos erkennbar – dieser Streifen verschwindet beim Roll-up in der Kassette. Bitte nur Hintergrund dort platzieren und Inhalte weiter nach oben rücken."); }
@@ -3175,6 +3180,10 @@
         if (dp.imgs && dp.imgs.length) { var lo = Math.min.apply(null, dp.imgs), D0 = +S.prod.dpi || 300, fq = D0 / 300;   // gleiche Grenzen wie die Prüfung am Server: Großformat (Banner, D0 100 dpi) braucht weniger Auflösung – wird aus der Ferne betrachtet
           if (lo < Math.round(150 * fq)) warns.push("!" + lab2 + "Ein Bild hat nur ca. " + lo + " dpi in Druckgröße – wird sichtbar unscharf. Bitte ein größeres Bild verwenden (empfohlen " + D0 + " dpi).");
           else if (lo < Math.round(250 * fq)) warns.push(lab2 + "Ein Bild hat nur ca. " + lo + " dpi in Druckgröße (empfohlen " + D0 + " dpi) – kann leicht unscharf wirken."); else okNotes.push(lab2 + dp.imgs.length + " Bild(er) mit ausreichender Auflösung (ab " + lo + " dpi)."); }
+        /* Auflösung je Bild (Simon 11.12.2026): welches Bild ist zu klein? Seite, Größe + Lage (mm ab links oben), Pixel, dpi, Ampel – gleiche Grenzen wie oben;
+           auch wenn die Server-Prüfung die niedrigste Auflösung schon nennt (dann fehlt sonst die Zuordnung). Bild-Uploads (JPG/PNG) haben nur ein Bild. */
+        if (f.original !== "jpg" && f.original !== "png") { var fqL = (+S.prod.dpi || 300) / 300;
+          (dp.list || []).slice().sort(function (a, b3) { return (a.box[1] - b3.box[1]) || (a.box[0] - b3.box[0]); }).forEach(function (im, k) { imgRows.push({ pg: res.length > 1 ? pgLabel(idx, res.length) : "", n: k + 1, im: im, lv: im.dpi < Math.round(150 * fqL) ? "error" : im.dpi < Math.round(250 * fqL) ? "warn" : "ok" }); }); }
         // Standardschriften (Helvetica, Times, Courier, Arial …) hat jede Druckerei – kein Hinweis; Bild-Uploads (JPG/PNG): Auflösung prüft schon der Server
         if (dp.fonts) dp.fonts = dp.fonts.filter(function (fn) { return !/^(Helvetica|Times|Courier|Symbol|ZapfDingbats|Arial|TimesNewRoman|CourierNew)([-,].*)?$/i.test(String(fn).replace(/\s+/g, "")); });
         if (dp.fonts && dp.fonts.length) warns.push(lab2 + "Schrift nicht eingebettet: " + dp.fonts.slice(0, 3).join(", ") + " – beim Export „Schriften einbetten“ aktivieren oder Text in Pfade umwandeln.");
@@ -3183,7 +3192,7 @@
         else if (!S.pfvOff) { x.save(); x.fillStyle = "rgba(255,59,48,.28)"; if (bp > 0) { x.fillRect(0, 0, W, bp); x.fillRect(0, H - bp, W, bp); x.fillRect(0, bp, bp, H - 2 * bp); x.fillRect(W - bp, bp, bp, H - 2 * bp); }
           x.lineWidth = 1.5; x.strokeStyle = "#ff3b30"; x.setLineDash([]); if (bp > 0) x.strokeRect(bp, bp, W - 2 * bp, H - 2 * bp); else x.strokeRect(1, 1, W - 2, H - 2);
           x.strokeStyle = "#30d158"; x.setLineDash([6, 4]); x.strokeRect(sp, sp, W - 2 * sp, H - 2 * sp);
-          var cas2 = cassetteMm(trim); if (cas2 && idx === 0 && H > W) { var cz = cas2 * pxmm; x.fillStyle = "rgba(60,60,67,.35)"; x.fillRect(bp, H - bp - cz, W - 2 * bp, cz); x.fillStyle = "#fff"; x.font = "600 " + Math.max(10, Math.round(cz * 0.35)) + "px -apple-system,Segoe UI,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("Kassette – nicht sichtbar", W / 2, H - bp - cz / 2); }
+          var cas2 = cassetteMm(trim); if (cas2 && H > W) hiddenZone(x, W, H, bp, pxmm, cas2);   /* jede Seite (beidseitige Roll-ups: auch Rückseite) */
           var fo = S.price && S.price.folds; if (fo && trim.w === (S.price.size || {}).w) { x.strokeStyle = "#bf5af2"; x.lineWidth = 2; x.setLineDash([8, 5]);
             fo.x.forEach(function (fx) { var X = bp + (idx % 2 ? trim.w - fx : fx) * pxmm; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, H); x.stroke(); });
             fo.y.forEach(function (fy) { var Y = bp + fy * pxmm; x.beginPath(); x.moveTo(0, Y); x.lineTo(W, Y); x.stroke(); });
@@ -3196,14 +3205,26 @@
         f.bleedOk = true; f.checks = (f.checks || []).filter(function (c) { return !/keinen Beschnitt|ohne Beschnitt/.test(c.text || ""); }).concat([{ level: "ok", text: "Kein Beschnitt nötig – dein Motiv hat rundum einen weißen Rand." }]);
         setTimeout(function () { if (S.file === f) render(); }, 0); }
       if (okNotes.length) wh += '<ul class="ps-checks">' + okNotes.map(function (w) { return '<li class="ok">' + esc(w) + "</li>"; }).join("") + "</ul>";
+      if (imgRows.length > 1 || imgRows.some(function (q) { return q.lv !== "ok"; })) { var fm1 = function (v) { return String(v).replace(".", ","); };
+        wh += '<details class="ps-imgl"' + (imgRows.some(function (q) { return q.lv !== "ok"; }) ? " open" : "") + '><summary>Auflösung je Bild (' + imgRows.length + ")</summary><ul class=\"ps-checks\">" + imgRows.map(function (q) { var im = q.im;
+          return '<li class="' + q.lv + '"><b>' + esc((q.pg ? q.pg + " · " : "") + "Bild " + q.n) + ": " + im.dpi + " dpi</b> – " + fm1(im.mm[0]) + " × " + fm1(im.mm[1]) + " mm groß, " + fm1(im.box[0]) + " mm von links / " + fm1(im.box[1]) + " mm von oben · " + im.w + " × " + im.h + " Pixel</li>"; }).join("") + "</ul></details>"; }
       PFV[key] = { html: html, warn: wh }; var b2 = document.getElementById("psPfv"); if (b2 && b2.getAttribute("data-fid") === f.fileId) { b2.querySelector(".ps-pfv-c").innerHTML = html; document.getElementById("psPfvW").innerHTML = wh; }
       if (warns.length && S.file === f) { f.edgeWarn = warns; f.edgeErr = warns.some(function (w) { return w[0] === "!"; }); var qb = document.querySelector(".ps-qual"); if (qb && !/bad/.test(qb.className)) { qb.className = "ps-qual " + (f.edgeErr ? "bad" : "warn"); qb.innerHTML = '<i aria-hidden="true"></i><div><b>' + (f.edgeErr ? "Bitte korrigieren" : "Druckbar – mit Hinweisen") + "</b><span>Die automatische Prüfung hat etwas gefunden – siehe Hinweise unten." + (f.edgeErr ? " So würde der Druck sichtbar schlechter aussehen." : "") + " Unsicher? Wähle beim Hochladen oder an der Kasse den Profi-Datencheck.</span></div>"; }
         if (f.edgeErr && !S.cartEdit && !(S.mot.n > 1)) document.querySelectorAll('.ps-stu [data-act="next3"]').forEach(function (bt) { if (!/Trotzdem/.test(bt.textContent)) bt.textContent = "Trotzdem in den Warenkorb →"; }); }
     }).catch(function () { var b3 = document.getElementById("psPfv"); if (b3) b3.querySelector(".ps-pfv-c").innerHTML = '<p class="pd-muted">Vorschau gerade nicht möglich – bitte „PDF ansehen“ nutzen.</p>'; });
   }
   // Kein Beschnitt in der PDF → automatisch ergänzen lassen (Ränder spiegeln oder Motiv minimal vergrößern), jederzeit rückgängig
-  /* Roll-up: Höhe des Streifens, der in der Kassette verschwindet (Druckhöhe minus sichtbare Höhe aus der Größe, sonst ca. 60 mm) */
-  function cassetteMm(trim) { if (!S.prod || S.prod.key !== "rollups" || !trim) return 0; var m = /(\d+)_x_(\d+)/.exec(String((S.sel || {}).size || "")), vis = m ? +m[2] * 10 : 0, hid = vis ? Math.round(trim.h - vis) : 0; return hid > 0 && hid < 300 ? hid : 60; }
+  /* Roll-up: Höhe des Streifens, der in der Kassette verschwindet (Druckhöhe minus sichtbare Höhe aus der Print.com-Größe, z. B. banner_85_x_200 bei 850 × 2060 mm = 60 mm; sonst ca. 60 mm)
+     – gleiche Regel wie am Server (print-shop.js hiddenZoneOf: Vorlage, Cockpit-Studio, Profi-Datencheck); auch allgemeine Print.com-Roll-ups, sobald die Größe eine Differenz zeigt (Simon 11.12.2026) */
+  function cassetteMm(trim) { var p = S.prod; if (!p || p.imprint || !trim || !(trim.h > 0)) return 0; var cur = p.key === "rollups"; if (!cur && !/roll.?ups?|roller.?banners?/i.test(String(p.sku || "") + " " + String(p.key || ""))) return 0;
+    var m = /(\d+)_x_(\d+)/.exec(String((S.sel || {}).size || "")), vis = m ? +m[2] * 10 : 0, hid = vis ? Math.round(trim.h - vis) : 0; return hid > 0 && hid < 300 ? hid : cur ? 60 : 0; }
+  /* Kassette als eigene Zone: grau schraffiert über die Endformat-Breite + Beschriftung – gleich wie im Cockpit-Studio (zprint.js prdHidden) */
+  function hiddenZone(x, W, H, bp, pxmm, mm) { if (!(mm > 0)) return; var hz = mm * pxmm, x0 = bp > 0 ? bp : 0, y1 = H - x0, y0 = y1 - hz, w = W - 2 * x0; if (hz < 2 || w < 4) return;
+    x.save(); x.setLineDash([]); x.beginPath(); x.rect(x0, y0, w, hz); x.clip(); x.fillStyle = "rgba(60,60,67,.30)"; x.fillRect(x0, y0, w, hz);
+    x.strokeStyle = "rgba(60,60,67,.55)"; x.lineWidth = Math.max(1, W / 500); var st = Math.max(6, W / 60); x.beginPath(); for (var s = -hz; s < w + hz; s += st) { x.moveTo(x0 + s, y1); x.lineTo(x0 + s + hz, y0); } x.stroke();
+    var fz = Math.max(10, Math.min(hz * 0.42, W / 26)); x.font = "600 " + fz + "px -apple-system,Segoe UI,sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; var t = "Kassette – nicht sichtbar (ca. " + String(mm).replace(".", ",") + " mm)";
+    if (x.measureText(t).width > w - 8) t = "nicht sichtbar · " + String(mm).replace(".", ",") + " mm"; var tw = x.measureText(t).width + fz; x.fillStyle = "rgba(28,28,30,.78)"; x.fillRect(W / 2 - tw / 2, y0 + hz / 2 - fz * 0.75, tw, fz * 1.5); x.fillStyle = "#fff"; x.fillText(t, W / 2, y0 + hz / 2); x.restore();
+    x.save(); x.strokeStyle = "rgba(60,60,67,.9)"; x.lineWidth = Math.max(1.5, W / 400); x.setLineDash([Math.max(5, W / 100), Math.max(3, W / 160)]); x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + w, y0); x.stroke(); x.restore(); }
   function bleedFixHtml(f) {
     if (S.fileOrig && S.fileOrig.next === f.fileId) return '<div class="ps-bfix ok"><b>✓ Beschnitt ergänzt</b><span>' + (f.bleedMode === "zoom" ? "Motiv minimal vergrößert." : "Randfarben nach außen erweitert – dein Motiv bleibt unverändert.") + ' Kontrolliere die Vorschau unten.</span><button type="button" class="ps-link" data-act="bleedundo">Rückgängig</button></div>';
     // beim Hochladen automatisch gespiegelt → jederzeit wieder ausschaltbar (Simon 18.11.2026)

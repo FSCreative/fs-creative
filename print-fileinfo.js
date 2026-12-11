@@ -85,6 +85,15 @@ function a85(buf) {
   if (grp.length) { const n = grp.length; while (grp.length < 5) grp.push(84); let v = 0; for (const g of grp) v = v * 85 + g; const bytes = [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]; out.push(...bytes.slice(0, n - 1)); }
   return Buffer.from(out);
 }
+/* Lage eines platzierten Bildes auf der Seite (Simon 11.12.2026: „welches Bild hat welche Auflösung“): Einheitsquadrat × CTM → umschließendes Rechteck,
+   in mm ab der linken oberen Ecke der MediaBox [x, y, Breite, Höhe] – passt direkt auf die Seitenvorschau (gleiche Seite, gleiche Datei) */
+function imgBox(ctm, mb) {
+  try {
+    const xs = [ctm[4], ctm[0] + ctm[4], ctm[2] + ctm[4], ctm[0] + ctm[2] + ctm[4]], ys = [ctm[5], ctm[1] + ctm[5], ctm[3] + ctm[5], ctm[1] + ctm[3] + ctm[5]], MM = 72 / 25.4;
+    const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    return [r1((x0 - mb.x) / MM), r1((mb.y + mb.height - y1) / MM), r1((x1 - x0) / MM), r1((y1 - y0) / MM)];
+  } catch (e) { return null; }
+}
 const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
 
 async function pdfInfo(buf) {
@@ -139,6 +148,7 @@ async function pdfInfo(buf) {
   pages.forEach((pg, pi) => {
     try {
       const mb = pg.getMediaBox(), tb = pg.getTrimBox();
+      (out.pageMm = out.pageMm || [])[pi] = { w: r1(mb.width / MM), h: r1(mb.height / MM) };   // je Seite (Bild-Markierung in der Vorschau)
       if (pi === 0) { out.page = { w: r1(mb.width / MM), h: r1(mb.height / MM) }; if (Math.abs(tb.width - mb.width) > 0.5 || Math.abs(tb.height - mb.height) > 0.5) out.trim = { w: r1(tb.width / MM), h: r1(tb.height / MM) }; }
       const walk = (contents, res, base, depth) => {
         if (depth > 3 || !contents) return;
@@ -162,7 +172,7 @@ async function pdfInfo(buf) {
           else if (op === "Do" && xo && lastName) {
             try { const ref = xo.get(N(lastName)), x = ctx.lookup(ref);
               if (x && x.dict) { const st = String(x.dict.lookup(N("Subtype")) || "");
-                if (st === "/Image") { const im = imgByRef.get(String(ref)); if (im && im.w) { const sx = Math.hypot(ctm[0], ctm[1]), sy = Math.hypot(ctm[2], ctm[3]); if (sx > 0.5 && sy > 0.5) { const e = { page: pi + 1, ref: String(ref), w: im.w, h: im.h, space: im.space, mm: [r1(sx / MM), r1(sy / MM)], dpi: Math.round(Math.min(im.w / (sx / 72), im.h / (sy / 72))) };
+                if (st === "/Image") { const im = imgByRef.get(String(ref)); if (im && im.w) { const sx = Math.hypot(ctm[0], ctm[1]), sy = Math.hypot(ctm[2], ctm[3]); if (sx > 0.5 && sy > 0.5) { const e = { page: pi + 1, ref: String(ref), w: im.w, h: im.h, space: im.space, mm: [r1(sx / MM), r1(sy / MM)], dpi: Math.round(Math.min(im.w / (sx / 72), im.h / (sy / 72))), box: imgBox(ctm, mb) };
                   // dasselbe Bild mehrfach auf der Seite (z. B. vergrößert im ergänzten Beschnitt „Farben erweitern“): beste Platzierung zählt – sonst falsche „30 dpi“-Warnung (Simon 19.11.2026)
                   const ix = out.images.findIndex(x => x.ref === e.ref && x.page === e.page); if (ix > -1) { if (e.dpi > out.images[ix].dpi) out.images[ix] = e; } else if (out.images.length < 40) out.images.push(e); } } }
                 else if (st === "/Form") { const fm = x.dict.lookup(N("Matrix")); const mx = fm instanceof PDFArray ? fm.asArray().map(v => v.asNumber ? v.asNumber() : 0) : [1, 0, 0, 1, 0, 0]; walk([x], x.dict.lookup(N("Resources")) || res, mul(mx, ctm), depth + 1); } } } catch (e) {}
@@ -207,6 +217,7 @@ function recommend(info, ctx) {
   if (info && info.type === "PNG" && info.alpha) add("warn", "Transparenter Hintergrund", "PNG mit Transparenz – freie Flächen werden weiß gedruckt.");
   if (c.noBleed) add("bad", "Beschnitt fehlt", "Hintergrund um " + bleed + " mm je Seite verlängern (im Studio „Farben erweitern“ oder „Leicht vergrößern“), sonst können weiße Blitzer entstehen.");
   add("check", "Sicherheitsabstand", "Texte, Logos und Ränder mindestens " + String(safe).replace(".", ",") + " mm innerhalb des Endformats" + (size ? " (" + size.w + " × " + size.h + " mm)" : "") + " – in der Vorschau grün gestrichelt.");
+  if (c.hidden && c.hidden.mm > 0) add("check", c.hidden.title || "Nicht sichtbarer Bereich", "Die unteren " + String(c.hidden.mm).replace(".", ",") + " mm " + (c.hidden.text || "sind später nicht sichtbar") + " – dort nur Hintergrund, keine Texte, Logos oder QR-Codes. In der Vorschau grau schraffiert.");
   if (c.hem) add("check", "Saum & Ösen", c.hem);
   add("check", "Inhalt", "Rechtschreibung, Telefonnummer, E-Mail, Web-Adresse und QR-Code (mit dem Handy scannen) kontrollieren.");
   if ((c.sides || 1) > 1) add("check", "Vorder-/Rückseite", "Reihenfolge und Ausrichtung beider Seiten prüfen (Rückseite nicht auf dem Kopf).");
