@@ -201,14 +201,14 @@ function staleYear(title, sea) { const m = String(title || "").match(/\b(20\d\d)
 const img = (p, w) => PROXY + p + "?fm=webp&w=" + w + "&q=75";
 const srcset = (p, ws) => ws.map(w => img(p, w) + " " + w + "w").join(", ");
 const escH = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const eurDe = n => (Math.round(n * 100) / 100).toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "\u00a0€";
+const eurDe = n => { const s = (Math.round((+n || 0) * 100) / 100).toFixed(2).split("."); return s[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + s[1] + "\u00a0€"; };   // 6.438,96 € (Simon 11.12.2026)
 const dayDe = iso => { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? +m[3] + "." + +m[2] + "." : ""; };
 const wdDe = iso => { const d = new Date(String(iso).slice(0, 10) + "T12:00:00Z"); return isNaN(d) ? "" : ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][d.getUTCDay()] + ".\u00a0"; };
 
 // Preiszeile wie Shop-Karten und Website-Startseite: „ab 49,90 €“, darunter Menge und Stückpreis (Werbeartikel: Stückpreis groß, darunter Menge und Summe)
 function priceHtml(x) {
   if (!x || !(x.gross > 0)) return '<span class="xm-p xm-p0">Preis sofort im Konfigurator</span>';
-  const n = +x.copies || 1, stkTxt = n.toLocaleString("de-AT") + "\u00a0Stk.", per = eurDe(x.gross / n).replace(/(,\d\d)\d*/, "$1");
+  const n = +x.copies || 1, stkTxt = String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "\u00a0Stk.", per = eurDe(x.gross / n).replace(/(,\d\d)\d*/, "$1");
   if (x.promo && n > 1) return '<span class="xm-p">ab <b>' + per + "</b>/Stk.<small>" + stkTxt + " · " + eurDe(x.gross) + "</small></span>";
   return '<span class="xm-p">ab <b>' + eurDe(x.gross) + "</b><small>für " + stkTxt + (n > 1 ? " · " + per + "/Stk." : "") + "</small></span>";
 }
