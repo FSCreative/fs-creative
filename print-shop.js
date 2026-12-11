@@ -3581,6 +3581,16 @@ module.exports = function (D) {
       if (D.notifyTo) await mail(D.notifyTo, "Druckshop: neue Bestellung " + o.nr + " – " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck" : o.check === "graphic" ? " · Grafikaufbereitung" : ""), "Neue Bestellung im Druckshop", [(o.check === "pro" ? "PROFI-DATENCHECK gebucht: Druckdaten bitte persönlich prüfen (Format, Beschnitt, Auflösung, Texte am Rand), erst dann bestellen. " : o.check === "graphic" ? "DATENCHECK MIT GRAFIKAUFBEREITUNG gebucht: Grafik druckfertig machen, im Cockpit „Druckdaten austauschen“ und „Zur Freigabe senden“ – bestellt wird erst nach der Freigabe des Kunden. " + (o.brief ? "Vorgaben des Kunden: „" + o.brief + "“ " : "") : "") + (o.own ? "Eigenes Produkt: bitte im Cockpit unter „Druckaufträge“ prüfen, beim Lieferanten bestellen (Bestelltext im Auftrag) und „Beim Lieferanten bestellt“ klicken. Einkauf ca. " : "Bitte im Cockpit unter „Druckaufträge“ prüfen und bei Print.com bestellen. Einkauf ") + eur(o.price.purchase.total) + ", Marge " + eur(o.price.margin) + "."], orderRows(o).concat([["E-Mail", o.customer.email], ["Telefon", o.customer.phone]].concat(o.customer.uid ? [["UID", o.customer.uid + (o.customer.uidValid ? " (gültig)" : " (nicht bestätigt)")]] : [])), [], o.customer.email);
       await store.putOrder(o);
     }
+    // Firmen-Portal (Simon 11.12.2026): Bestätigung auch an die bestellende Person (Bestätigung/Rechnung selbst gehen an die Firma)
+    if (o.team && o.team.email && !(o.mails && o.mails.teamConfirm) && String(o.team.email).toLowerCase() !== String(o.customer.email || "").toLowerCase()) {
+      o.mails = o.mails || {};
+      o.mails.teamConfirm = await mail(o.team.email, "Deine Visitenkarten sind bestellt · " + o.nr, "Danke für deine Bestellung!",
+        ["Hallo " + (String(o.team.name || "").split(" ")[0] || "") + ",", "deine Visitenkarten sind bestellt. Geliefert wird an deinen Standort, die Rechnung geht an " + (o.team.company || "deine Firma") + "."],
+        [["Bestellung", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."], ["Lieferung an", o.team.site || addrLine(shipOf(o))], ["Lieferung", "voraussichtlich " + (o.price && o.price.deliveryDate ? deDate(o.price.deliveryDate) : "in ca. 6–8 Werktagen") + " (abhängig vom Paketdienst)"]],
+        ["Den Stand siehst du jederzeit in deinem Kundenkonto unter „Bestellungen“.", "Bei Fragen antworte einfach auf diese Mail."]) ? nowIso() : "skip";
+      hist(o, o.mails.teamConfirm !== "skip" ? "Bestellbestätigung auch an " + o.team.email + " (bestellende Person) gesendet" : "Bestellbestätigung an die bestellende Person fehlgeschlagen");
+      await store.putOrder(o);
+    }
     const s = await settings();
     const directOf = x => x.check === "self" && !(x.fileChecks || []).some(c => c.level === "error") && !(x.clientChecks || []).some(t => /wird sichtbar unscharf/.test(t));
     // Profi-Datencheck bezahlt → nie automatisch senden, Simon prüft persönlich (Bestellung D-261104-33V2 ging trotz „pro“ direkt raus)
