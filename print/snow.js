@@ -50,7 +50,10 @@
       try { if (els[i].checkVisibility && !els[i].checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue; } catch (e) {}
       var hit = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.left + r.width / 2)), Math.min(H - 1, r.top + 4));
       if (!hit || !(hit === els[i] || els[i].contains(hit))) continue;
-      var rad = Math.min(r.width / 2, parseFloat(getComputedStyle(els[i]).borderTopLeftRadius) || 0);
+      var rad = parseFloat(getComputedStyle(els[i]).borderTopLeftRadius) || 0;
+      // Kachel ohne eigene Rundung (z. B. Themen: nur das Bild oben ist rund) → Rundung des obersten, vollbreiten Kindelements nehmen
+      if (!rad) { var k0 = els[i].firstElementChild; if (k0) { var kr = k0.getBoundingClientRect(); if (Math.abs(kr.top - r.top) < 2 && kr.width > r.width - 4) rad = parseFloat(getComputedStyle(k0).borderTopLeftRadius) || 0; } }
+      rad = Math.min(r.width / 2, rad);
       tiles.push({ el: els[i], l: r.left, rr: r.right, t: r.top, rad: rad, cap: capOf(els[i], r.width) });
     }
   }
