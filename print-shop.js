@@ -6811,13 +6811,13 @@ module.exports = function (D) {
   /* Druckdaten ablehnen (Simon 10.11.2026): Simon schreibt den Grund, sieht die Mail zuerst als Vorschau und sendet sie; der Kunde lädt auf der Bestellseite
      eine neue Datei hoch (gleiche Prüfung wie im Shop) – die ersetzt die Druckdatei der Bestellung, Simon bekommt Push + Mail und prüft erneut. */
   const redoLink = o => cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#neu";
-  const redoMail = (o, reason) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
+  const redoMail = (o, reason, offer) => ({   // offer=false: ohne Angebot Grafikaufbereitung (Simon 11.12.2026, z. B. nur Auflösung zu gering) to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
     intro: [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
       "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist.",
-      ...(isLogoKind(o) ? [] : ["Du möchtest, dass wir deine Druckdaten bearbeiten? Das kostet dich nur " + eur(REDO_GRAPHIC_GROSS) + " – du kannst die Grafikaufbereitung über denselben Button anfordern."])],
+      ...(isLogoKind(o) || offer === false ? [] : ["Du möchtest, dass wir deine Druckdaten bearbeiten? Das kostet dich nur " + eur(REDO_GRAPHIC_GROSS) + " – du kannst die Grafikaufbereitung über denselben Button anfordern."])],
     rows: [["Neue Druckdatei hochladen", redoLink(o), "button"], ["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]],
     outro: ["Fragen oder lieber gemeinsam anschauen? Antworte einfach auf diese Mail."] });
-  const redoPublic = o => o.redo ? { status: o.redo.status, reason: o.redo.reason || "", sentAt: o.redo.sentAt || "", uploadedAt: o.redo.uploadedAt || "", motifs: Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs.length : 0, canUpload: (!!REVIEW[o.status] || o.status === "problem") && !(o.printcom && o.printcom.orderNumber) && !isLogoKind(o), graphicFee: REDO_GRAPHIC_GROSS, graphicAt: o.redo.graphicAt || "", graphicOpen: (o.extrasPending || []).some(x => x.kind === "grafik" && x.status === "open") } : null;
+  const redoPublic = o => o.redo ? { status: o.redo.status, reason: o.redo.reason || "", sentAt: o.redo.sentAt || "", uploadedAt: o.redo.uploadedAt || "", motifs: Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs.length : 0, canUpload: (!!REVIEW[o.status] || o.status === "problem") && !(o.printcom && o.printcom.orderNumber) && !isLogoKind(o), graphicOffer: o.redo.graphic !== false, graphicFee: REDO_GRAPHIC_GROSS, graphicAt: o.redo.graphicAt || "", graphicOpen: (o.extrasPending || []).some(x => x.kind === "grafik" && x.status === "open") } : null;
   const isLogoKind = o => o.product && (o.product.kind === "textile" || o.product.kind === "promo");
   const proofPublic = o => o.proof && o.proof.fileId ? { status: o.proof.status, sentAt: o.proof.sentAt, note: o.proof.note || "", answeredAt: o.proof.answeredAt || "", reply: o.proof.reply || "",
     files: (o.proof.files || [o.proof.fileId]).map((id, i, a) => ({ url: fileLink(id), label: a.length > 1 ? "Motiv " + (i + 1) : "Druck-PDF" })) } : null;
@@ -8818,11 +8818,11 @@ module.exports = function (D) {
           if (!REVIEW[o.status] && !(o.status === "problem" && !(o.printcom && o.printcom.orderNumber))) throw new Error("Schon bei Print.com bestellt");
           if (isLogoKind(o)) throw new Error("Bei Textil/Werbeartikeln bitte die Logos per Mail anfordern");
           const reason = clip(String(b.reason || "").trim(), 2000); if (reason.length < 5) throw new Error("Bitte den Grund kurz beschreiben");
-          const m = redoMail(o, reason);
+          const offer = b.graphic !== false, m = redoMail(o, reason, offer);
           if (b.send !== true) return J(res, 200, { ok: true, preview: { to: m.to, subject: m.subject, html: mailHtml(m.title, m.intro, m.rows, m.outro) } });
           const sent = await mail(m.to, m.subject, m.title, m.intro, m.rows, m.outro, D.notifyTo);
           if (!sent) return J(res, 200, { ok: false, error: "Mail an den Kunden fehlgeschlagen" });
-          o.redo = { status: "open", reason, sentAt: nowIso(), round: ((o.redo && o.redo.round) || 0) + 1 };
+          o.redo = { status: "open", reason, sentAt: nowIso(), round: ((o.redo && o.redo.round) || 0) + 1, graphic: offer };
           hist(o, "Druckdaten abgelehnt – Kunde gebeten, neue Daten hochzuladen" + (o.redo.round > 1 ? " (Runde " + o.redo.round + ")" : "") + ": " + reason); stamp(o); await store.putOrder(o);
           return J(res, 200, { ok: true, order: o });
         }
