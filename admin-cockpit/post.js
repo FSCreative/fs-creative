@@ -1479,7 +1479,8 @@ function trfSave(msgs){ var o=F.ls(TRF_KEY)||{}, now=Date.now(), n={};
   msgs.forEach(function(m){ if(!m.messageId||m.local) return; var k=accOf(m)+"|"+msgKey(m.messageId), f=m.folder||"INBOX"; if(f==="INBOX"||TRASHRX.test(f)) delete o[k]; else o[k]=[f,now]; });
   Object.keys(o).filter(function(k){ return now-o[k][1]<60*864e5; }).sort(function(a,b){ return o[b][1]-o[a][1]; }).slice(0,600).forEach(function(k){ n[k]=o[k]; }); F.ls(TRF_KEY,n); }
 function trashedFrom(m){ var acc=accOf(m), f=m.trashedFrom; if(!f&&m.messageId){ var e=(F.ls(TRF_KEY)||{})[acc+"|"+msgKey(m.messageId)]; f=e&&e[0]; }
-  if(!f||f==="INBOX"||TRASHRX.test(f)||SPAMRX.test(f)) return "INBOX";
+  /* Gmail-Sammelansichten (Wichtig, Alle Nachrichten, Markiert …) sind keine echten Ordner – dorthin zurück = Mail unsichtbar (Simon 11.12.2026) */
+  if(!f||f==="INBOX"||TRASHRX.test(f)||SPAMRX.test(f)||(/^\[(Gmail|Google Mail)\]\//i.test(f)&&!SENTRX.test(f)&&!DRAFTRX.test(f))) return "INBOX";
   return fmeta(acc,f)||S.messages.some(function(x){ return accOf(x)===acc&&x.folder===f&&!x.deleted; })?f:"INBOX"; }
 M.trashedFrom=trashedFrom;
 function trashMessages(ids,o){
