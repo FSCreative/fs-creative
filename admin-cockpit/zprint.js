@@ -1851,7 +1851,7 @@ F.css('#prSheet .pr-sheet-w{position:fixed;inset:0;z-index:3000;display:flex;ali
 var PFAUTO={busy:false,tried:{}};
 function pfAuto(){ if(PFAUTO.busy) return; PFAUTO.busy=true;
   F.api("/admin/api/print/state").then(function(j){
-    var L=((j&&j.ok&&j.orders)||[]).filter(function(x){ return x.own&&!PFAUTO.tried[x.id]&&(x.status==="paid"||x.status==="invoice_requested")&&!(x.extern&&(x.extern.ordered||x.extern.pf))&&x.redo!=="open"&&/flexfit|cap/i.test((x.product&&x.product.key)||""); });
+    var L=((j&&j.ok&&j.orders)||[]).filter(function(x){ return x.own&&!PFAUTO.tried[x.id]&&(x.status==="paid"||x.status==="invoice_requested")&&x.redo!=="open"&&!(x.extern&&typeof x.extern==="object"&&(x.extern.ordered||x.extern.pf)); });   // Übersicht: extern = Lieferantenname, Produkt fehlt → Cap-Prüfung über den Auftrag
     return L.reduce(function(p,x){ return p.then(function(){ PFAUTO.tried[x.id]=1;
       return F.api("/admin/api/print/order?id="+encodeURIComponent(x.id)).then(function(d){ var o=d&&d.order; if(!o||!o.own||o.own.family!=="cap"||(o.extern&&(o.extern.ordered||o.extern.pf))) return; OWNDET[x.id]=o;
         return pfRender(x.id).then(function(R){ if(R.some(function(r){ return !r.threads.length||r.threads.length>6; })){ F.toast("Cap "+(o.nr||"")+": Garnfarben unklar – bitte von Hand an Printful senden",true); return; }
