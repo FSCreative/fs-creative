@@ -91,6 +91,7 @@
     if (q.get("bestellung") && q.get("t")) return showStatus(q.get("bestellung"), q.get("t"));
     if (q.get("entwurf") && q.get("t")) return loadDraft(q.get("entwurf"), q.get("t"));
     if (q.get("wk") && q.get("t")) return cartRestore(q.get("wk"), q.get("t"), q.get("wkop"));
+    if (q.get("team")) teamInvStart(q.get("team"));   // Einladung ins Firmen-Team (Link aus der Mail)
     if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("thema") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
     var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug>
     if (pk && c.products.some(function (p) { return p.key === pk; })) { pickProduct(pk, function () { if (q.get("c") && cfgApply(q.get("c"))) { if (!q.get("angebot")) toast("Gespeicherte Konfiguration geladen"); loadPrice(); } else { setFormat(q.get("format")); setColor(q.get("farbe")); setCopies(q.get("menge")); } S.step = 2; render(); if (q.get("angebot")) offerLoad(q.get("angebot"));
@@ -374,6 +375,7 @@
   // ── Kundenkonto ──
   function applyMe(j) {
     S.me = j.customer || null; S.orders = j.orders || []; S.bonus = j.bonus || null;
+    if (S.me && teamTok()) setTimeout(teamAccept, 0);   // offene Team-Einladung nach Anmeldung/Bestätigung annehmen
     if (S.me) {
       var have = {}; S.cart.forEach(function (x) { have[x.id] = 1; }); var add = (j.cart || []).filter(function (x) { return x && x.id && !have[x.id]; });
       if (add.length) S.cart = S.cart.concat(add);
@@ -383,6 +385,23 @@
       cartSave(!add.length && (j.cart || []).length === S.cart.length);
     }
     headUpdate();
+  }
+  /* Firmen-Team (Simon 11.12.2026): Einladungs-Link ?konto&team=<Token> – Token bis nach Anmeldung/Registrierung (Code) in der Sitzung merken, dann annehmen */
+  var TEAM_K = "ps-team-inv";
+  function teamTok(v) { try { if (v === null) sessionStorage.removeItem(TEAM_K); else if (v) sessionStorage.setItem(TEAM_K, v); return sessionStorage.getItem(TEAM_K) || ""; } catch (e) { return v || ""; } }
+  function teamInvStart(t) {
+    teamTok(t); S.view = "konto"; try { history.replaceState(null, "", location.pathname + "?konto"); } catch (e) {}
+    api("/print/api/account/bc/invite-info?t=" + encodeURIComponent(t)).then(function (j) {
+      if (!j.ok) { teamTok(null); S.acct.err = j.error || "Die Einladung ist ungültig."; render(); return; }
+      S.acct.inv = j; if (S.me) return teamAccept();
+      S.acct.mode = j.hasAccount ? "login" : "register"; S.acct.email = j.email; render(); }).catch(function () {});
+  }
+  function teamAccept() {
+    var t = teamTok(); if (!t || S.acct.invBusy) return; S.acct.invBusy = true;
+    api("/print/api/account/bc/accept", { t: t }).then(function (j) { S.acct.invBusy = false;
+      if (j.ok) { teamTok(null); S.me = j.customer; S.acct.inv = null; S.acct.tab = "bc"; S.view = "konto"; S.acct.err = ""; S.acct.msg = ""; toast("Willkommen im Team von " + ((j.customer.org && j.customer.org.company) || "deiner Firma") + " ✓"); render(); return; }
+      if (j.status !== 403) teamTok(null);   // falsche E-Mail-Adresse: Link merken, damit nach dem Anmelden mit der richtigen Adresse angenommen wird
+      S.acct.err = j.error || "Die Einladung konnte nicht angenommen werden."; S.view = "konto"; render(); }).catch(function () { S.acct.invBusy = false; });
   }
   function refreshMe() { api("/print/api/account/me").then(function (j) { if (j.ok && j.customer) S.me = j.customer; }).catch(function () {}); }
   function loadMe() { api("/print/api/account/me").then(function (j) { if (j.ok) { applyMe(j); if (S.cat) { var sp = root.querySelector(".ps-status[data-oid]"); if (sp && LIVE.o) { if (!liveBusy()) renderStatus(LIVE.o, LIVE.id, LIVE.t); } else if (!sp && !(LIVE.statusMode && !S.view)) render(); } } }).catch(function () {}); }   // Bestellseite nicht durch die Startseite ersetzen
@@ -404,7 +423,7 @@
   var bcP = null;
   function bcMount() {
     if (!bcP) bcP = new Promise(function (res, rej) { if (window.PrintBCard) return res(); var s = document.createElement("script"); s.src = "/print/bcard.js?v=" + (window.PRINT_V || "1"); s.onload = res; s.onerror = function () { bcP = null; rej(new Error("Konnte nicht geladen werden")); }; document.head.appendChild(s); });
-    bcP.then(function () { var el = document.getElementById("psBcard"); if (el && window.PrintBCard) window.PrintBCard.mount(el, { me: S.me, fonts: (S.cat && S.cat.fonts) || [], toast: toast, eur: eur, onOrder: function () { refreshMe(); } }); })
+    bcP.then(function () { var el = document.getElementById("psBcard"); if (el && window.PrintBCard) window.PrintBCard.mount(el, { me: S.me, fonts: (S.cat && S.cat.fonts) || [], countries: (S.cat && S.cat.countries) || [], toast: toast, eur: eur, onOrder: function () { refreshMe(); } }); })
       .catch(function (e) { var el = document.getElementById("psBcard"); if (el) el.innerHTML = '<p class="ps-err">' + esc(e.message) + "</p>"; });
   }
   function vAccount() {
@@ -413,7 +432,9 @@
     var msg = (A.msg ? '<p class="ps-ok" role="status">' + esc(A.msg) + "</p>" : "") + '<p class="ps-err" role="alert">' + esc(A.err) + "</p>";
     if (!S.me) {
       var m = A.mode, f = function (inner, act, btn) { return '<form class="ps-form" data-acct-form="' + act + '" novalidate>' + inner + msg + '<button type="submit" class="ps-btn primary"' + (A.busy ? " disabled" : "") + ">" + (A.busy ? '<span class="ps-spin"></span> ' : "") + btn + "</button></form>"; };
-      h += back + (V2 ? '<div class="ps-v2login">' : "") + '<div class="ps-panel"><div class="ps-seg" role="group" aria-label="Konto"><button type="button" data-act="am:login" aria-pressed="' + (m === "login" || m === "forgot" || m === "reset") + '">Anmelden</button><button type="button" data-act="am:register" aria-pressed="' + (m === "register" || m === "code") + '">Registrieren</button></div>';
+      h += back + (V2 ? '<div class="ps-v2login">' : "") + '<div class="ps-panel">' +
+        (A.inv ? '<p class="ps-help ps-info">Einladung von <b>' + esc(A.inv.company) + "</b>: " + (A.inv.hasAccount ? "Melde dich" : "Lege ein Konto an") + " mit <b>" + esc(A.inv.email) + "</b> an – danach kannst du eure Visitenkarten bestellen" + (A.inv.site ? " (Lieferung an „" + esc(A.inv.site) + "“)" : "") + ".</p>" : "") +   /* Firmen-Team */
+        '<div class="ps-seg" role="group" aria-label="Konto"><button type="button" data-act="am:login" aria-pressed="' + (m === "login" || m === "forgot" || m === "reset") + '">Anmelden</button><button type="button" data-act="am:register" aria-pressed="' + (m === "register" || m === "code") + '">Registrieren</button></div>';
       if (m === "login") h += "<h2>Anmelden</h2>" + f(acctField("email", "E-Mail", "email", A.email, "email") + acctField("password", "Passwort", "password", "", "current-password"), "login", "Anmelden") + '<p><button type="button" class="ps-link" data-act="am:forgot">Passwort vergessen?</button></p>';
       else if (m === "register") h += '<h2>Kundenkonto anlegen</h2><p class="sub">Bestellungen im Blick, Adresse gespeichert, Warenkorb auf allen Geräten. Wir schicken dir einen Bestätigungscode per E-Mail.</p>' +
         f('<div class="ps-row2">' + acctField("firstName", "Vorname", "text", "", "given-name") + acctField("lastName", "Nachname", "text", "", "family-name") + "</div>" + acctField("email", "E-Mail", "email", A.email, "email") + acctField("password", "Passwort (mind. 8 Zeichen)", "password", "", "new-password") +
@@ -430,7 +451,7 @@
     }
     var me = S.me, co = me.type === "company", tab = A.tab || "start", fm = function (k) { return A.form === k ? msg : ""; };
     var TABS = [["start", "Übersicht"], ["orders", "Bestellungen" + (S.orders.length ? " (" + S.orders.length + ")" : "")], ["saved", "Merkliste" + ((me.saved || []).length ? " (" + me.saved.length + ")" : "")], ["drafts", "Entwürfe" + ((me.drafts || []).length ? " (" + me.drafts.length + ")" : "")], ["address", "Adresse"], ["settings", "Einstellungen"]];
-    var bcOk = !!(me.features && me.features.bc && me.type === "company"); if (bcOk) TABS.splice(1, 0, ["bc", "Visitenkarten"]); else if (tab === "bc") tab = "start";   /* Visitenkarten-Vorlagen: nur freigeschaltete Firmenkonten (Simon 19.11.2026) */
+    var bcOk = !!(me.org || (me.features && me.features.bc && me.type === "company")); if (bcOk)   /* me.org: Firmen-Team (Simon 11.12.2026) – auch Mitarbeiter-Konten */ TABS.splice(1, 0, ["bc", "Visitenkarten"]); else if (tab === "bc") tab = "start";   /* Visitenkarten-Vorlagen: nur freigeschaltete Firmenkonten (Simon 19.11.2026) */
     var ini = ((me.firstName || "")[0] || "") + ((me.lastName || "")[0] || "") || (me.email || "?")[0];
     if (V2) {   // Vorschau Kundenportal (Entwurf Simon 04.11.2026): Menü links, Begrüßung, Kennzahlen, letzte Bestellungen als Tabelle
       var AIC = { start: V2I.home, orders: V2I.box, saved: V2I.heart, drafts: V2I.pen, address: V2I.pin, settings: V2I.user, bc: V2I.pen };

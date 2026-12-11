@@ -67,7 +67,7 @@ module.exports = function (D) {
   const pub = c => ({ id: c.id, email: c.email, verified: !!c.verified, createdAt: c.createdAt, type: c.type || "private", company: c.company || "", uid: c.uid || "", firstName: c.firstName || "", lastName: c.lastName || "",
     phone: c.phone || "", street: c.street || "", zip: c.zip || "", city: c.city || "", country: c.country || "AT", newsletter: !!c.newsletter,
     uidValid: c.uidCheck ? !!c.uidCheck.valid : null, typeAt: c.typeAt || "", pendingEmail: c.pendingEmail || "", drafts: draftsOf(c), saved: savedOf(c),
-    features: { bc: !!(c.features && c.features.bc) } });
+    features: { bc: !!(c.features && c.features.bc) }, org: orgPub(c) });
   // ── Visitenkarten-Vorlagen (Simon 19.11.2026): vom Cockpit je Konto freigeschaltet – eigene Schriften + Vorlagen (Designer-Stand) im Konto ──
   const bcOn = c => !!(c && c.features && c.features.bc && c.type === "company");   // nur Firmenkonten
   const FONT_MAX = 10 * 1048576, TPL_MAX = 30 * 1048576;
@@ -76,11 +76,89 @@ module.exports = function (D) {
   const readRaw = (req, max) => new Promise((ok, no) => { const parts = []; let n = 0; req.on("data", d => { n += d.length; if (n > max) { no(Object.assign(new Error("Datei zu groß"), { status: 413 })); req.destroy(); } else parts.push(d); }); req.on("end", () => ok(Buffer.concat(parts))); req.on("error", no); });
   const newId = pre => pre + crypto.randomBytes(10).toString("hex");
   const bcOf = c => ({ fonts: (c.bcFonts || []).slice(0, 40), templates: (c.bcTemplates || []).slice(0, 60) });
-  async function bcHandle(req, res, p, ip, J) {
+  // ── Firmen-Team (Simon 11.12.2026): Firmenkonto mit Portal = Inhaber (Admin); weitere Personen mit eigenem Konto per Einladung.
+  // Mitarbeiter-Konto: c.org = Id des Firmenkontos, c.orgRole = "admin" | "member", c.orgSite = Standort-Id. Firmenkonto: bcSites (Standorte),
+  // bcInvites (offene Einladungen, 14 Tage), orgSite (eigener Standort des Inhabers). Vorlagen/Schriften liegen weiter nur im Firmenkonto.
+  const INV_DAYS = 14, INV_SENT = hitCounter(5000, 3600000);
+  const findId = id => CACHE ? Object.values(CACHE).find(y => y.id === id) || null : null;   // synchron – CACHE ist nach current()/all() geladen
+  function orgOf(c) {
+    if (!c) return null;
+    if (c.org) { const o = findId(c.org); return o && o.id !== c.id && bcOn(o) ? { owner: o, role: c.orgRole === "admin" ? "admin" : "member", site: c.orgSite || "" } : null; }
+    return bcOn(c) ? { owner: c, role: "owner", site: c.orgSite || "" } : null;
+  }
+  const isAdm = ctx => !!ctx && (ctx.role === "owner" || ctx.role === "admin");
+  const sitesOf = o => (o.bcSites || []).slice(0, 100);
+  const siteOf = (o, id) => (id && sitesOf(o).find(s => s.id === id)) || null;
+  const membersOf = o => Object.values(CACHE || {}).filter(y => y.org === o.id && y.id !== o.id);
+  const invitesOf = o => (o.bcInvites || []).filter(i => i && i.exp > Date.now());
+  const nameOf = y => [y.firstName, y.lastName].filter(Boolean).join(" ");
+  const orgPub = c => { const ctx = orgOf(c); if (!ctx) return null; const s = siteOf(ctx.owner, ctx.site);
+    return { role: ctx.role, admin: isAdm(ctx), company: ctx.owner.company || "", site: s ? s.label : "", sites: sitesOf(ctx.owner).length }; };
+  function teamOf(o) {
+    return [{ id: o.id, name: nameOf(o), email: o.email, role: "owner", site: o.orgSite || "" }]
+      .concat(membersOf(o).map(y => ({ id: y.id, name: nameOf(y), email: y.email, role: y.orgRole === "admin" ? "admin" : "member", site: y.orgSite || "", at: y.orgAt || "" })));
+  }
+  function bcState(c, ctx) {
+    const o = ctx.owner, adm = isAdm(ctx), mine = siteOf(o, ctx.site);
+    return Object.assign({ ok: true }, bcOf(o), { role: ctx.role, admin: adm, me: c.id, company: o.company || "", uid: o.uid || "", uidValid: !!(o.uidCheck && o.uidCheck.valid),
+      billing: { company: o.company || "", street: o.street || "", zip: o.zip || "", city: o.city || "" }, mySite: mine ? mine.id : "",
+      sites: adm ? sitesOf(o) : mine ? [mine] : [] }, adm ? { team: teamOf(o), invites: invitesOf(o).map(i => ({ id: i.id, email: i.email, role: i.role, site: i.site, at: i.at, exp: new Date(i.exp).toISOString() })) } : {});
+  }
+  const invTok = (o, i) => o.id + "." + i.id + "." + i.exp + "." + sig("bcinv", o.id + "." + i.id + "." + i.exp);
+  function invOf(t) {   // Einladungs-Link prüfen: Signatur, Ablauf, Einladung noch offen, Portal noch freigeschaltet
+    const mm = String(t || "").match(/^([A-Za-z0-9]{8,40})\.(inv[a-f0-9]{20})\.(\d{10,13})\.([a-f0-9]{40})$/); if (!mm) return { error: "Der Einladungs-Link ist ungültig." };
+    if (!sigOk("bcinv", mm[1] + "." + mm[2] + "." + mm[3], mm[4])) return { error: "Der Einladungs-Link ist ungültig." };
+    if (+mm[3] < Date.now()) return { error: "Die Einladung ist abgelaufen – bitte deinen Firmen-Admin um eine neue." };
+    const o = findId(mm[1]), i = o && invitesOf(o).find(y => y.id === mm[2] && y.exp === +mm[3]);
+    if (!o || !bcOn(o) || !i) return { error: "Die Einladung gilt nicht mehr – bitte deinen Firmen-Admin um eine neue." };
+    return { owner: o, inv: i };
+  }
+  function siteIn(b) {   // Standort aus dem Formular: Bezeichnung, Firma/Abteilung, Straße, PLZ, Ort, Land (+ Telefon für den Paketdienst)
+    const s = { label: clip(b.label, 60), company: clip(b.company, 120), street: clip(b.street, 120), zip: clip(b.zip, 10), city: clip(b.city, 80), country: clip(b.country || "AT", 2).toUpperCase(), phone: clip(b.phone, 40) };
+    const bad = [];
+    if (s.label.length < 2) bad.push("Bezeichnung"); if (!s.street || !/\d/.test(s.street)) bad.push("Straße und Hausnummer"); if (!s.city) bad.push("Ort");
+    if (D.addrOk ? !D.addrOk(s.country, s.zip) : !/^\d{4}$/.test(s.zip)) bad.push("PLZ/Land");
+    if (s.phone && (!/^[+0-9 ()\/-]{6,40}$/.test(s.phone) || s.phone.replace(/[^\d+]/g, "").length > 15)) bad.push("Telefon");
+    return bad.length ? { error: "Bitte prüfen: " + bad.join(", ") } : { site: s };
+  }
+  async function sendInvite(o, i, by) {
+    const link = (D.base ? D.base() : "") + "/print?konto&team=" + encodeURIComponent(invTok(o, i)), s = siteOf(o, i.site);
+    await mail(i.email, "Einladung: Visitenkarten für " + (o.company || "deine Firma") + " bestellen", "Du bist ins Firmen-Team eingeladen", ["Hallo,",
+      (nameOf(by) || o.company || "Deine Firma") + " hat dich ins Visitenkarten-Portal von " + (o.company || "eurer Firma") + " im FS Creative Druckshop eingeladen.",
+      "Dort trägst du deine Daten in die Firmenvorlage ein, siehst die Vorschau und bestellst deine Visitenkarten – geliefert wird an deinen Standort, die Rechnung geht an die Firma."],
+      [["Firma", o.company || ""], ["Dein Standort", s ? s.label : "wird noch zugeordnet"], ["Rolle", i.role === "admin" ? "Admin" : "Mitarbeiter:in"], ["Einladung annehmen", link, "button"]],
+      ["Der Link ist " + INV_DAYS + " Tage gültig. Melde dich mit dieser E-Mail-Adresse (" + i.email + ") an oder lege damit ein Kundenkonto an.", "Wenn du die Einladung nicht erwartet hast, kannst du diese Mail einfach ignorieren."]);
+  }
+  // Einladung ansehen (ohne Anmeldung) und annehmen (angemeldet, Konto mit der eingeladenen E-Mail-Adresse)
+  async function teamInvite(req, res, p, ip, J) {
+    if (limited("acctbcinv", ip, 30, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte später erneut" });
+    await all();
+    if (req.method === "GET") { const u = new URL(req.url, "http://x"), r = invOf(u.searchParams.get("t")); if (r.error) return J(res, 400, { ok: false, error: r.error });
+      const s = siteOf(r.owner, r.inv.site); return J(res, 200, { ok: true, company: r.owner.company || "", email: r.inv.email, role: r.inv.role, site: s ? s.label : "", hasAccount: !!(CACHE[r.inv.email] && CACHE[r.inv.email].verified) }); }
+    if (req.method !== "POST") return J(res, 405, { ok: false, error: "method_not_allowed" });
     const c = await current(req); if (!c) return J(res, 401, { ok: false, error: "Bitte anmelden." });
-    if (!bcOn(c)) return J(res, 403, { ok: false, error: "Visitenkarten-Vorlagen sind für dein Konto nicht freigeschaltet." });
-    const m = await all(), x = m[c.email];
-    if (p === "/print/api/account/bc" && req.method === "GET") return J(res, 200, Object.assign({ ok: true }, bcOf(x)));
+    let b; try { b = JSON.parse((await readRaw(req, 4000)).toString("utf8") || "{}"); } catch (e) { return J(res, 400, { ok: false, error: "Ungültige Anfrage" }); }
+    const r = invOf(b.t); if (r.error) return J(res, 400, { ok: false, error: r.error });
+    const o = r.owner, i = r.inv;
+    if (c.email !== i.email) return J(res, 403, { ok: false, error: "Diese Einladung gilt für " + i.email + " – bitte mit dieser E-Mail-Adresse anmelden." });
+    if (c.id === o.id) return J(res, 400, { ok: false, error: "Das ist dein eigenes Firmenkonto." });
+    if (bcOn(c)) return J(res, 409, { ok: false, error: "Dein Konto hat ein eigenes Visitenkarten-Portal und kann keinem anderen Firmen-Team beitreten." });
+    if (c.org && c.org !== o.id && findId(c.org)) return J(res, 409, { ok: false, error: "Dein Konto gehört schon zu einem anderen Firmen-Team." });
+    c.org = o.id; c.orgRole = i.role === "admin" ? "admin" : "member"; c.orgSite = siteOf(o, i.site) ? i.site : ""; c.orgAt = nowIso();
+    c.orgLog = (c.orgLog || []).concat([{ org: o.id, at: nowIso(), what: "beigetreten" }]).slice(-10);
+    o.bcInvites = (o.bcInvites || []).filter(y => y.id !== i.id); await save();
+    return J(res, 200, { ok: true, customer: pub(c) });
+  }
+  async function bcHandle(req, res, p, ip, J) {
+    if (p === "/print/api/account/bc/invite-info" || p === "/print/api/account/bc/accept") return teamInvite(req, res, p, ip, J);
+    const c = await current(req); if (!c) return J(res, 401, { ok: false, error: "Bitte anmelden." });
+    const ctx = orgOf(c); if (!ctx) return J(res, 403, { ok: false, error: "Visitenkarten-Vorlagen sind für dein Konto nicht freigeschaltet." });
+    const x = ctx.owner, adm = isAdm(ctx);   // Vorlagen, Schriften, Standorte und Team liegen im Firmenkonto
+    if (p === "/print/api/account/bc" && req.method === "GET") return J(res, 200, bcState(c, ctx));
+    if (p === "/print/api/account/bc/orders" && req.method === "GET") {   // alle Bestellungen der Firma aus dem Portal (nur Admins)
+      if (!adm) return J(res, 403, { ok: false, error: "Nur für Firmen-Admins." });
+      return J(res, 200, { ok: true, orders: D.teamOrders ? await D.teamOrders(x.id) : [] });
+    }
     const fm = p.match(/^\/print\/api\/account\/bc\/font\/([a-z0-9]{6,40})$/);
     if (fm && req.method === "GET") { const f = (x.bcFonts || []).find(y => y.id === fm[1]); if (!f) return J(res, 404, { ok: false, error: "not_found" });
       const buf = await store.fileData(f.id); if (!buf) return J(res, 404, { ok: false, error: "not_found" });
@@ -91,12 +169,13 @@ module.exports = function (D) {
       let design = null; try { design = JSON.parse(buf.toString("utf8")); } catch (e) {} return J(res, 200, { ok: true, template: t, design }); }
     if (req.method !== "POST") return J(res, 405, { ok: false, error: "method_not_allowed" });
     if (limited("acctbc", ip, 400, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte später erneut" });
+    if (!adm) return J(res, 403, { ok: false, error: "Das kann nur ein Firmen-Admin ändern." });   // Mitarbeiter: Vorlagen nur lesen und bestellen
     if (p === "/print/api/account/bc/font") {   // Body = Schriftdatei (TTF/OTF/WOFF/WOFF2), Name im Header
       if ((x.bcFonts || []).length >= 40) return J(res, 400, { ok: false, error: "Höchstens 40 Schriften je Konto." });
       let buf; try { buf = await readRaw(req, FONT_MAX); } catch (e) { return J(res, e.status || 400, { ok: false, error: e.message }); }
       const fmt = fontKind(buf); if (!fmt) return J(res, 400, { ok: false, error: "Bitte eine Schriftdatei hochladen (TTF, OTF, WOFF oder WOFF2)." });
       const file = clip(decodeURIComponent(String(req.headers["x-file-name"] || "schrift")), 120), name = clip(decodeURIComponent(String(req.headers["x-font-name"] || "")), 60) || file.replace(/\.(ttf|otf|woff2?)$/i, "");
-      const id = newId("fnt"); await store.putFile({ id, kind: "font", customerId: c.id, name: file, fmt, bytes: buf.length, createdAt: nowIso() }, buf);
+      const id = newId("fnt"); await store.putFile({ id, kind: "font", customerId: x.id, name: file, fmt, bytes: buf.length, createdAt: nowIso() }, buf);
       x.bcFonts = (x.bcFonts || []).concat([{ id, name, file, fmt, at: nowIso() }]); await save(); return J(res, 200, Object.assign({ ok: true }, bcOf(x)));
     }
     if (p === "/print/api/account/bc/tpl") {   // Vorlage speichern: Designer-Stand (JSON) + Produkt/Ausführung + kleine Vorschau
@@ -104,7 +183,7 @@ module.exports = function (D) {
       if (!b || !b.design || !Array.isArray(b.design.pages) || typeof b.product !== "string") return J(res, 400, { ok: false, error: "Ungültige Vorlage" });
       const old = b.id ? (x.bcTemplates || []).find(y => y.id === String(b.id)) : null; if (!old && (x.bcTemplates || []).length >= 60) return J(res, 400, { ok: false, error: "Höchstens 60 Vorlagen je Konto." });
       const id = old ? old.id : newId("tpl"), buf = Buffer.from(JSON.stringify(b.design), "utf8");
-      await store.putFile({ id, kind: "bctpl", customerId: c.id, name: clip(b.name, 80), bytes: buf.length, createdAt: old ? old.createdAt || nowIso() : nowIso() }, buf);
+      await store.putFile({ id, kind: "bctpl", customerId: x.id, name: clip(b.name, 80), bytes: buf.length, createdAt: old ? old.createdAt || nowIso() : nowIso() }, buf);
       const t = { id, name: clip(b.name, 80) || "Visitenkarte", product: clip(b.product, 80), sel: b.sel && typeof b.sel === "object" ? JSON.parse(JSON.stringify(b.sel)) : {}, sides: Math.max(1, Math.min(2, +b.sides || 1)),
         preview: /^data:image\/jpeg;base64,/.test(b.preview || "") && b.preview.length < 60000 ? b.preview : (old && old.preview) || "", fields: Array.isArray(b.fields) ? b.fields.slice(0, 20).map(f => clip(f, 40)) : [], at: nowIso(), createdAt: old ? old.createdAt : nowIso() };
       x.bcTemplates = [t].concat((x.bcTemplates || []).filter(y => y.id !== id)); await save(); return J(res, 200, Object.assign({ ok: true, id }, bcOf(x)));
@@ -114,6 +193,46 @@ module.exports = function (D) {
     if (p === "/print/api/account/bc/font-name") { const f = (x.bcFonts || []).find(y => y.id === String(b.id || "")); if (f) { f.name = clip(b.name, 60) || f.name; await save(); } return J(res, 200, Object.assign({ ok: true }, bcOf(x))); }
     if (p === "/print/api/account/bc/tpl-del") { const id = String(b.id || ""); if ((x.bcTemplates || []).some(y => y.id === id)) { x.bcTemplates = x.bcTemplates.filter(y => y.id !== id); await store.delFile(id).catch(() => {}); await save(); } return J(res, 200, Object.assign({ ok: true }, bcOf(x))); }
     if (p === "/print/api/account/bc/tpl-name") { const t = (x.bcTemplates || []).find(y => y.id === String(b.id || "")); if (t) { t.name = clip(b.name, 80) || t.name; await save(); } return J(res, 200, Object.assign({ ok: true }, bcOf(x))); }
+    const st = () => J(res, 200, bcState(c, orgOf(c) || ctx)), no = (code, e) => J(res, code, { ok: false, error: e });
+    // ── Standorte ──
+    if (p === "/print/api/account/bc/site") {
+      const r = siteIn(b); if (r.error) return no(400, r.error);
+      const old = b.id ? sitesOf(x).find(s => s.id === String(b.id)) : null; if (b.id && !old) return no(404, "Standort nicht gefunden.");
+      if (!old && sitesOf(x).length >= 100) return no(400, "Höchstens 100 Standorte je Firma.");
+      if (old) Object.assign(old, r.site, { at: nowIso() }); else x.bcSites = sitesOf(x).concat([Object.assign({ id: newId("st") }, r.site, { at: nowIso() })]);
+      await save(); return st();
+    }
+    if (p === "/print/api/account/bc/site-del") {
+      const id = String(b.id || ""); if (!siteOf(x, id)) return no(404, "Standort nicht gefunden.");
+      const used = (x.orgSite === id ? 1 : 0) + membersOf(x).filter(y => y.orgSite === id).length + invitesOf(x).filter(i => i.site === id).length;
+      if (used) return no(409, "Der Standort ist noch " + (used === 1 ? "einer Person" : used + " Personen") + " (inkl. offener Einladungen) zugeordnet – bitte zuerst einen anderen Standort zuordnen.");
+      x.bcSites = sitesOf(x).filter(s => s.id !== id); await save(); return st();
+    }
+    // ── Team ──
+    if (p === "/print/api/account/bc/invite") {
+      const email = normMail(b.email), role = b.role === "admin" ? "admin" : "member", site = String(b.site || "");
+      if (!mailOk(email)) return no(400, "Bitte eine gültige E-Mail-Adresse eingeben.");
+      if (!siteOf(x, site)) return no(400, "Bitte einen Standort zuordnen.");
+      if (email === x.email || membersOf(x).some(y => y.email === email)) return no(409, "Diese Person ist schon im Team.");
+      if (invitesOf(x).length >= 100 && !invitesOf(x).some(i => i.email === email)) return no(400, "Zu viele offene Einladungen.");
+      if (INV_SENT.hit(x.id, 30, 3600000) || INV_SENT.hit(x.id + "|" + email, 3, 3600000)) return no(429, "Zu viele Einladungen in kurzer Zeit – bitte später erneut.");
+      const i = { id: newId("inv"), email, role, site, at: nowIso(), exp: Date.now() + INV_DAYS * DAY, by: c.id };
+      x.bcInvites = invitesOf(x).filter(y => y.email !== email).concat([i]); await save();
+      await sendInvite(x, i, c); return st();
+    }
+    if (p === "/print/api/account/bc/invite-del") { const id = String(b.id || ""); x.bcInvites = invitesOf(x).filter(i => i.id !== id); await save(); return st(); }
+    if (p === "/print/api/account/bc/member") {   // Rolle und/oder Standort einer Person ändern (auch den eigenen Standort)
+      const id = String(b.id || ""), y = id === x.id ? x : membersOf(x).find(z => z.id === id); if (!y) return no(404, "Person nicht gefunden.");
+      if (b.site !== undefined) { if (!siteOf(x, String(b.site || ""))) return no(400, "Bitte einen Standort der Firma wählen."); if (y === x) x.orgSite = String(b.site); else y.orgSite = String(b.site); }
+      if (b.role !== undefined && y !== x) y.orgRole = b.role === "admin" ? "admin" : "member";
+      await save(); return st();
+    }
+    if (p === "/print/api/account/bc/member-del") {   // Person aus dem Team nehmen (ihr Konto bleibt, nur die Zuordnung zur Firma endet)
+      const id = String(b.id || ""); if (id === x.id) return no(400, "Das Firmenkonto selbst kann nicht entfernt werden.");
+      const y = membersOf(x).find(z => z.id === id); if (!y) return no(404, "Person nicht gefunden.");
+      y.orgLog = (y.orgLog || []).concat([{ org: x.id, at: nowIso(), what: "entfernt von " + c.id }]).slice(-10); delete y.org; delete y.orgRole; delete y.orgSite; delete y.orgAt;
+      await save(); if (y.id === c.id) return J(res, 200, { ok: true, left: true }); return st();
+    }
     return J(res, 404, { ok: false, error: "not_found" });
   }
   // Merkliste: gespeicherte Konfigurationen (Produkt + Optionen als Link-Code, Preis beim Merken), max. 30
@@ -251,12 +370,29 @@ module.exports = function (D) {
     return J(res, 404, { ok: false, error: "not_found" });
   }
   // Cockpit: alle Kunden, eigener Rabatt je Kunde (zusätzlich zum Bonusprogramm – der höhere gilt)
-  async function listAll() { const m = await all(); return Object.values(m).map(c => Object.assign(pub(c), { newsletterAt: c.newsletterAt || "", lastLogin: c.lastLogin || "", discountPct: +c.discountPct || 0, discountNote: c.discountNote || "", bcCount: (c.bcTemplates || []).length })); }
+  async function listAll() { const m = await all(); return Object.values(m).map(c => Object.assign(pub(c), { newsletterAt: c.newsletterAt || "", lastLogin: c.lastLogin || "", discountPct: +c.discountPct || 0, discountNote: c.discountNote || "", bcCount: (c.bcTemplates || []).length,
+    teamCount: bcOn(c) ? membersOf(c).length : 0, inviteCount: bcOn(c) ? invitesOf(c).length : 0, orgOf: c.org && findId(c.org) ? { id: c.org, company: findId(c.org).company || "", role: c.orgRole === "admin" ? "admin" : "member" } : null })); }
+  // Bestellung aus dem Firmen-Portal (/print/api/checkout mit team: true): Rechnung immer an das Firmenkonto (Adresse, UID), Lieferung an den Standort
+  // der bestellenden Person – beides kommt nur vom Server, nie aus der Anfrage. person = Name aus dem Namensfeld der Karte, falls im Konto keiner steht.
+  async function teamOrder(c, person) {
+    await all(); const ctx = orgOf(c); if (!ctx) return { status: 403, error: "Das Visitenkarten-Portal ist für dein Konto nicht freigeschaltet." };
+    const o = ctx.owner, s = siteOf(o, ctx.site);
+    if (!s) return { status: 400, error: "Bitte deinen Firmen-Admin, dir einen Standort zuzuordnen." };
+    if (!(o.type === "company" && o.uidCheck && o.uidCheck.valid && o.uid)) return { status: 400, error: "Für die Bestellung auf Rechnung braucht das Firmenkonto eine gültige UID-Nummer – bitte deinen Firmen-Admin, sie zu hinterlegen." };
+    if (!o.street || !o.zip || !o.city || !o.company) return { status: 400, error: "Im Firmenkonto fehlt die Rechnungsadresse – bitte deinen Firmen-Admin, sie unter „Adresse“ zu ergänzen." };
+    const pn = person && typeof person === "object" ? person : {}, first = c.firstName || clip(pn.firstName, 60), last = c.lastName || clip(pn.lastName, 60);
+    if (!first || !last) return { status: 400, error: "Bitte trag unter „Adresse“ in deinem Konto deinen Vor- und Nachnamen ein." };
+    const phone = s.phone || c.phone || o.phone; if (!phone) return { status: 400, error: "Für den Paketdienst fehlt eine Telefonnummer – bitte im Standort oder in deinem Konto hinterlegen." };
+    return { owner: o,
+      customer: { type: "company", company: o.company, uid: o.uid, firstName: first, lastName: last, email: o.email, phone: o.phone || phone, street: o.street, zip: o.zip, city: o.city, country: o.country || "AT" },
+      shipTo: { company: s.company || o.company, firstName: first, lastName: last, street: s.street, zip: s.zip, city: s.city, country: s.country || "AT", phone },
+      team: { org: o.id, company: o.company, by: c.id, name: first + " " + last, email: c.email, role: ctx.role, siteId: s.id, site: s.label } };
+  }
   // Cockpit: Funktionen je Konto freischalten (bc = Visitenkarten-Vorlagen)
   async function setFlags(id, flags) { const c = await byId(id); if (!c) return null; c.features = Object.assign({}, c.features || {}); if (flags && "bc" in flags) c.features.bc = flags.bc === true; await save(); return c; }
   async function setDiscount(id, pct, note) { const c = await byId(id); if (!c) return null; const n = parseFloat(String(pct == null ? "" : pct).replace(",", ".")); c.discountPct = isFinite(n) && n > 0 ? Math.min(50, Math.round(n * 10) / 10) : 0; c.discountNote = clip(note, 200); await save(); return c; }
   const byEmail = async e => (await all())[normMail(e)] || null;   // gibt es zu dieser Adresse schon ein Konto?
   // Simon 01.12.2026: Druckdateien in gespeicherten Konto-Warenkörben (30 Tage) dürfen nicht nach 3 Tagen gelöscht werden
   async function cartFiles() { const ids = []; Object.values(await all()).forEach(c => cartOf(c).forEach(x => [x].concat(Array.isArray(x.motifs) ? x.motifs : []).forEach(m => { if (m && m.fileId) ids.push(String(m.fileId)); if (m && m.coverId) ids.push(String(m.coverId)); }))); return ids; }
-  return { handle, current, createFromCheckout, byEmail, pub, listAll, cartFiles, setDiscount, setFlags, addDraft, _test: { codeOk, newCode, hash, fontKind } };
+  return { handle, current, createFromCheckout, byEmail, pub, listAll, cartFiles, setDiscount, setFlags, addDraft, teamOrder, _test: { codeOk, newCode, hash, fontKind, orgOf, invOf, invTok, siteIn } };
 };

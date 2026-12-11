@@ -2614,6 +2614,21 @@ html.ps-stu-open .ps-toast{z-index:9500}html.ps-stu-open .ps-pop,html.ps-stu-ope
   .bc-ed .bc-top .bc-name{min-width:0;flex:1 1 140px}
 }
 .bc-pair{display:grid;gap:12px}.bc-pair.two figure+figure{max-width:60%;justify-self:center;width:100%}.bc-pair figure{margin:0;flex-direction:column;align-items:center;gap:6px}.bc-pair figcaption{font-size:12px;color:var(--text-dim)}
+/* Firmen-Team (Simon 11.12.2026): Admin-Bereiche Vorlagen · Standorte · Team · Bestellungen, Mitarbeiter-Ansicht, Standort-Anzeige beim Bestellen */
+.bc-tabs{display:flex;max-width:100%;overflow-x:auto;margin:0 0 14px}.bc-tabs button{white-space:nowrap}
+.bc-list{list-style:none;padding:0;margin:8px 0 14px;display:grid;gap:8px}
+.bc-li{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;border:1px solid var(--ps-line2);border-radius:12px;padding:10px 14px;background:var(--surface)}
+.bc-li .who{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.bc-li .who small{color:var(--text-dim);font-size:12.5px}
+.bc-li select{font:inherit;font-size:14px;color:var(--text);background:var(--bg,#fff);border:1px solid var(--ps-line2);border-radius:9px;padding:6px 8px;max-width:100%}
+.bc-tag{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(127,127,127,.14);color:var(--text-dim);margin-left:6px;vertical-align:middle}.bc-tag.adm{background:rgba(10,132,255,.14);color:#0a6ad8}
+.bc-form{border:1px solid var(--ps-line2);border-radius:16px;padding:14px;background:var(--surface);display:grid;grid-template-columns:repeat(6,1fr);gap:10px 12px;margin:6px 0 16px}
+.bc-form>*{grid-column:span 3}.bc-form .w2{grid-column:1/-1}.bc-form .zp{grid-column:span 2}.bc-form .ct{grid-column:span 4}.bc-form .ac{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:560px){.bc-form>*,.bc-form .zp,.bc-form .ct{grid-column:1/-1}}
+.bc-site{font-size:14px;line-height:1.5;padding:10px 14px;border:1px solid var(--ps-line2);border-radius:12px;background:rgba(127,127,127,.06)}.bc-site b{display:block}
+.bc-site.miss{border-color:rgba(255,159,10,.6);background:rgba(255,159,10,.1);color:var(--text)}
+.bc-tbl{overflow-x:auto;border:1px solid var(--ps-line2);border-radius:12px}.bc-tbl table{width:100%;border-collapse:collapse;font-size:14px}
+.bc-tbl th,.bc-tbl td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--ps-line2);white-space:nowrap}.bc-tbl th{font-size:12.5px;color:var(--text-dim);font-weight:600}.bc-tbl tr:last-child td{border-bottom:0}.bc-tbl .r{text-align:right}
+@media(max-width:640px){.bc-tbl table,.bc-tbl tbody,.bc-tbl tr,.bc-tbl td{display:block;white-space:normal}.bc-tbl thead{display:none}.bc-tbl tr{padding:8px 12px;border-bottom:1px solid var(--ps-line2)}.bc-tbl td{border:0;padding:2px 0}.bc-tbl td[data-l]::before{content:attr(data-l) ": ";color:var(--text-dim);font-size:12.5px}.bc-tbl .r{text-align:left}}
 
 /* Matt-Hinweis (Simon 24.11.2026): Veredelung leicht orange, bis kratzfest gewählt ist + Pop-up vor der Gestaltung */
 .ps-tile.ps-kf,.ps-cfg .ps-tile.ps-kf{border-color:#ff9f0a;background:rgba(255,159,10,.08);box-shadow:0 0 0 1px rgba(255,159,10,.35) inset}

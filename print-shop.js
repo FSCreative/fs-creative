@@ -3057,7 +3057,8 @@ module.exports = function (D) {
     xmasData: async () => { await xmasState(); return xmasData(); }, scrub: scrubText }));   // Weihnachtsblock: Preise/Liefertermine aus dem Weihnachts-Zwischenspeicher (nur frische Einträge)
   // Kundenkonten (print-account.js): erst bei Bedarf laden
   let ACCOUNT = null;
-  const accountMod = () => ACCOUNT || (ACCOUNT = require("./print-account.js")({ store, mail, sig, sigOk, limited, nowIso, secure: /^https:/.test(cfg().publicUrl), uidCheck, reorderOf }));
+  const accountMod = () => ACCOUNT || (ACCOUNT = require("./print-account.js")({ store, mail, sig, sigOk, limited, nowIso, secure: /^https:/.test(cfg().publicUrl), uidCheck, reorderOf,
+    base: () => cfg().publicUrl, addrOk: (country, zip) => !!COUNTRIES[country] && PLZ[country].test(String(zip || "")), teamOrders: teamOrdersOf }));   // Firmen-Team (Simon 11.12.2026): Einladungs-Link, Standort-Prüfung, Bestellübersicht
   // ── KI-Assistent im Designer: Tageslimit je Kunde (Konto bzw. IP) und gesamt; Kosten werden je Aufruf exakt verbucht ──
   const AI_STYLES = { klar: "klar, modern, weiß mit Blau", nacht: "dunkel, edel, Nachtblau mit Leuchten", elegant: "elegant, Creme mit Gold, Serifen", akzent: "seriös mit farbigem Band", bold: "plakativ, Gelb/Schwarz, große Großbuchstaben", natur: "natürlich, grün, ruhig", split: "großes Bild + Text, orange Akzente", kreise: "dunkel mit bunten Kreisen, lebendig", pastell: "sanfte Pastelltöne, freundlich", retro: "Retro 70er, Orange/Creme, Streifen", mono: "minimalistisch schwarz-weiß", business: "Business, Dunkelblau/Türkis", neon: "Neon, Nacht, Party", terracotta: "warm, Terracotta, Bild + Serifen", ozean: "frisch, Blau/Türkis, Wellen", kreide: "Kreidetafel, Gastro, dunkel mit Gelb", festlich: "festlich, Bordeaux mit Gold", sport: "sportlich, Schwarz/Rot, kräftig", frisch: "frisch, Grün/Weiß", handmade: "handgemacht, Kraftpapier, Schreibschrift", editorial: "Magazin-Stil, Rot-Akzent, Serifen", verspielt: "verspielt, Lila/Gelb, Punkte, Kinder & Feste" };
   const aiCfg = () => ({ day: Math.max(0.05, parseFloat(String(process.env.PRINT_AI_DAY_EUR || "0.3").replace(",", ".")) || 0.3), total: Math.max(0.5, parseFloat(String(process.env.PRINT_AI_DAY_TOTAL_EUR || "5").replace(",", ".")) || 5) });
@@ -3160,6 +3161,14 @@ module.exports = function (D) {
   async function ordersOfCustomer(c) {
     const l = (await ordersCached()).filter(o => o.customerId === c.id || (c.verified && o.customer && o.customer.email === c.email));
     return l.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 50).map(o => Object.assign(orderPublic(o), { createdAt: o.createdAt, token: sig("order", o.id), groupId: o.groupId || null, labels: o.labels || [], productKey: o.product.key, canReorder: !!o.fileId && !(o.motifs && o.motifs.length > 1) && o.status !== "pending_payment" && o.status !== "payment_failed" }));
+  }
+  // Firmen-Team (Simon 11.12.2026): alle Portal-Bestellungen einer Firma für die Admins – Person, Standort, Datum, Menge, netto, Status.
+  // Ältere Portal-Bestellungen des Firmenkontos (vor dem Team, ohne o.team) zählen mit.
+  async function teamOrdersOf(orgId) {
+    const l = (await ordersCached()).filter(o => o && ((o.team && o.team.org === orgId) || (!o.team && o.customerId === orgId && o.origin && /^\/print\/konto\/visitenkarten/.test(String(o.origin.land || "")))));
+    return l.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 300).map(o => { const t = o.team || {}, sh = shipOf(o);
+      return { id: o.id, nr: o.nr, createdAt: o.createdAt || "", person: t.name || [o.customer.firstName, o.customer.lastName].filter(Boolean).join(" "), email: t.email || "", site: t.site || [sh.company, sh.city].filter(Boolean).join(", "),
+        product: o.product.title, copies: o.copies, net: o.price.net, status: o.status, statusText: STATUS_PUB[o.status] || o.status }; });
   }
 
   // ───────────────────────── Bestellungen ─────────────────────────
@@ -3289,6 +3298,7 @@ module.exports = function (D) {
     const r = await createCheckout(Object.assign({}, input, { items: [input] }));
     return r.priceChanged ? r : { order: r.orders[0], checkoutUrl: r.checkoutUrl, account: r.account };
   }
+  const TEAM_ORDER = Symbol("teamOrder");   // Firmen-Team: Besteller + Standort, nur vom Server gesetzt (/print/api/checkout mit team: true)
   // Warenkorb-Checkout: Kunde/Zahlung/Bestätigungen einmal prüfen, je Position eine Bestellung (Gruppe), eine gemeinsame Mollie-Zahlung
   async function createCheckout(input) {
     const cat = await catalog(false), s = await settings();
@@ -3334,6 +3344,7 @@ module.exports = function (D) {
     for (const x of prepared) {
       const o = x.o, check = o.check; if (account) o.customerId = account.id; if (groupId) { o.groupId = groupId; o.groupSize = prepared.length; }
       if (input.__origin) o.origin = Object.assign({}, input.__origin);
+      if (input[TEAM_ORDER]) { o.team = Object.assign({}, input[TEAM_ORDER], { at: nowIso() }); hist(o, "Firmen-Portal: bestellt von " + o.team.name + " (" + o.team.email + ") · Standort „" + o.team.site + "“ · Rechnung an " + o.team.company); }
       if (Array.isArray(x.clientWarn) && x.clientWarn.length) { o.clientChecks = x.clientWarn.slice(0, 10).map(t => clip(t, 300)); }
       if (x.bleedOk === true) { o.bleedOk = true; o.fileChecks = bleedOkChecks(o.fileChecks); }   // Vorschau: Motiv endet vor dem Rand → Beschnitt-Hinweis entfällt
       hist(o, "Bestellung eingegangen (" + (method === "invoice" ? "Rechnung" : method === "intern" ? "intern ohne Bezahlung, im Shop als Admin bestellt" : "Mollie") + ", " + (check === "pro" ? "Profi-Datencheck gewünscht" : check === "graphic" ? "Datencheck mit Grafikaufbereitung gewünscht – Grafik druckfertig machen und dem Kunden zur Freigabe senden" : check === "self" ? "Daten vom Kunden direkt freigegeben" : "Prüfung durch FS Creative") + ")" + (groupId ? " · Warenkorb " + groupId + " mit " + prepared.length + " Positionen" : ""));
@@ -3470,7 +3481,7 @@ module.exports = function (D) {
   function invItems(o, withNr) {
     const c = o.customer, mot = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs : null;
     const posName = (withNr ? o.nr + " · " : "") + o.product.title + " – " + o.copies + " Stück" + (mot ? " (" + mot.length + " Motive)" : "");
-    const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).join("\n");
+    const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).concat(o.team ? ["Bestellt von: " + o.team.name + " · Standort: " + o.team.site] : []).join("\n");
     return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []);
   }
   const paidOnline = o => o.payment.method === "mollie" && o.payment.status === "paid" && !!o.payment.mollieId;   // „Zahlung nachgewiesen“ (transfer_ok) = Überweisung, noch nicht bezahlt
@@ -7643,7 +7654,15 @@ module.exports = function (D) {
         if (limited("order", ip, 40, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Bestellversuche – bitte später erneut" });
         const b = await readJson(req, 400000); const me = await accountMod().current(req); b.__customerId = me ? me.id : null; b.__origin = b.origin && typeof b.origin === "object" ? originOf(b.origin, req.headers["user-agent"]) : null;
         b.__admin = !!(D.adminAuthed && D.adminAuthed(req));   // nur angemeldet im Cockpit: Zahlungsart „intern“
-        const dd = await discFor(me, b.customer && b.customer.type === "company", b.voucher, b.customer && b.customer.email);
+        // Firmen-Team (Simon 11.12.2026): Bestellung aus dem Visitenkarten-Portal – Rechnung an die Firma, Lieferung an den eigenen Standort; Adressen nur vom Server
+        let discMe = me;
+        if (b.team === true) {
+          if (!me) return J(res, 401, { ok: false, error: "Bitte anmelden." });
+          const tm = await accountMod().teamOrder(me, b.person); if (tm.error) return J(res, tm.status || 400, { ok: false, error: tm.error });
+          if (!Array.isArray(b.items) || !b.items.length || b.items.length > 5 || !b.items.every(x => x && x.product === "visitenkarten")) return J(res, 400, { ok: false, error: "Über das Firmen-Portal sind nur Visitenkarten bestellbar." });
+          Object.assign(b, { customer: tm.customer, shipTo: tm.shipTo, ship: tm.shipTo, payment: "invoice", protect: false, neutral: false, voucher: "", createAccount: false, accountPassword: "" }); b[TEAM_ORDER] = tm.team; discMe = tm.owner;   // Symbol: kann nicht per JSON eingeschleust werden
+        }
+        const dd = await discFor(discMe, b.customer && b.customer.type === "company", b.voucher, b.customer && b.customer.email);
         if (dd.voucherErr) return J(res, 400, { ok: false, error: dd.voucherErr }); b.__disc = dd.disc;
         const r = await createCheckout(b);
         if (!r.priceChanged && b.customer && b.customer.email) crDone(b.customer.email).catch(() => {});
@@ -8080,7 +8099,7 @@ module.exports = function (D) {
         const out = await Promise.all(list.map(async c => { const mine = orders.filter(o => o.customerId === c.id || (c.verified && o.customer && o.customer.email === c.email)), paid = mine.filter(o => BONUS_COUNTS[o.status]);
           const bo = await bonusOf(c, orders), rev12 = bo.revenue, tier = bo.name;
           return { id: c.id, email: c.email, name: [c.firstName, c.lastName].filter(Boolean).join(" "), company: c.company || "", type: c.type || "private", uid: c.uid || "", phone: c.phone || "", city: [c.zip, c.city].filter(Boolean).join(" "), verified: !!c.verified, createdAt: c.createdAt, lastLogin: c.lastLogin || "",
-            orders: mine.length, revenue: r2(paid.reduce((a, o) => a + (+(o.price && o.price.net) || 0), 0)), revenue12: rev12, tier, discountPct: +c.discountPct || 0, discountNote: c.discountNote || "", newsletter: !!c.newsletter, bc: !!(c.features && c.features.bc), bcCount: c.bcCount || 0, lastOrder: mine.map(o => o.createdAt).sort().pop() || "" }; }));
+            orders: mine.length, revenue: r2(paid.reduce((a, o) => a + (+(o.price && o.price.net) || 0), 0)), revenue12: rev12, tier, discountPct: +c.discountPct || 0, discountNote: c.discountNote || "", newsletter: !!c.newsletter, bc: !!(c.features && c.features.bc), bcCount: c.bcCount || 0, teamCount: c.teamCount || 0, inviteCount: c.inviteCount || 0, orgOf: c.orgOf || null, lastOrder: mine.map(o => o.createdAt).sort().pop() || "" }; }));
         return J(res, 200, { ok: true, customers: out.sort((a, b) => String(b.lastOrder || b.createdAt).localeCompare(String(a.lastOrder || a.createdAt))), tiers: BONUS_TIERS });
       }
       if (p === "/admin/api/print/vouchers") {

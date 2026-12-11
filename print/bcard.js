@@ -74,8 +74,17 @@
   function boxOf(t, it) { var b = t.bleed; if (it.t === "img") return { x: r1(it.x + b), y: r1(it.y + b), w: r1(it.w), h: r1(it.h) };
     var fs = it.size * PT_MM, n = Math.max(1, Math.min(4, String(it.text || "").split(/\n/).length)); return { x: r1(it.x + b - 0.6), y: r1(it.y + b - fs * 0.95), w: r1(it.w + 1.2), h: r1(fs * 1.2 * (n - 1) + fs * 1.3) }; }
   /* ── Daten laden ── */
-  function load() { return jfetch("/print/api/account/bc").then(function (j) { if (!j.ok) { ST.err = j.error; ST.tpls = []; return; } ST.err = ""; ST.tpls = j.templates || []; ST.fonts = j.fonts || []; fontCss(); }); }
-  function setFrom(j) { if (j && j.ok) { ST.tpls = j.templates || ST.tpls; ST.fonts = j.fonts || ST.fonts; fontCss(); } }
+  function load() { return jfetch("/print/api/account/bc").then(function (j) { if (!j.ok) { ST.err = j.error; ST.tpls = []; return; } ST.err = ""; ST.tpls = j.templates || []; ST.fonts = j.fonts || []; teamFrom(j); fontCss(); }); }
+  function setFrom(j) { if (j && j.ok) { ST.tpls = j.templates || ST.tpls; ST.fonts = j.fonts || ST.fonts; teamFrom(j); fontCss(); } }
+  /* ── Firmen-Team (Simon 11.12.2026): Rolle, Standorte, Team, Einladungen – kommt mit jeder Antwort von /print/api/account/bc… ── */
+  function teamFrom(j) { if (!j || j.role === undefined) return; ST.role = j.role; ST.admin = !!j.admin; ST.me = j.me; ST.company = j.company || ""; ST.uid = j.uid || ""; ST.uidValid = !!j.uidValid; ST.billing = j.billing || {};
+    ST.sites = j.sites || []; ST.mySite = j.mySite || ""; ST.team = j.team || []; ST.invites = j.invites || []; }
+  /* Team-Bestellung: Lieferung an den eigenen Standort (vom Server). Bisheriges Lieferadress-Pop-up nur für das Firmenkonto selbst, solange keine Standorte gepflegt sind. */
+  function teamMode() { return !!ST.role && (ST.role !== "owner" || (ST.sites || []).length > 0); }
+  function mySite() { return (ST.sites || []).filter(function (s) { return s.id === ST.mySite; })[0] || null; }
+  function siteName(id) { var s = (ST.sites || []).filter(function (x) { return x.id === id; })[0]; return s ? s.label : ""; }
+  function siteAddr(s) { return [s.company, s.street, [s.zip, s.city].join(" ")].filter(function (x) { return String(x || "").trim(); }).join(" · "); }
+  function teamPost(url, body, ok) { return jfetch(url, body).then(function (j) { if (!j.ok) { toast(j.error || "Fehler", true); return j; } if (j.left) { location.reload(); return j; } setFrom(j); if (ok) toast(ok); paint(); return j; }).catch(function () { toast("Keine Verbindung", true); }); }
   function prodInfo(sides) { var sel = Object.assign({}, BASE_SEL, { printtype: sides > 1 ? "44" : "40" });
     return jfetch("/print/api/price", { product: PROD, sel: sel, copies: 100, urgency: "standard", pm: "auto", country: "AT", zip: "", customerType: "company" }).then(function (j) { if (!j.ok) throw new Error(j.error || "Preis nicht verfügbar");
       var sz = j.price.size || { w: 85, h: 55 }; return { sel: sel, w: +sz.w || 85, h: +sz.h || 55, bleed: j.price.bleed != null ? +j.price.bleed : 1.5 }; }); }
@@ -102,14 +111,72 @@
   /* ════════ Ansichten ════════ */
   function paint() { var el = C && C.el; if (!el || !document.body.contains(el)) return;
     try { var hd = document.querySelector("header.nav"), fx = hd && getComputedStyle(hd).position === "fixed"; el.style.setProperty("--bc-top", (fx ? Math.round(hd.getBoundingClientRect().height) + 6 : 8) + "px"); } catch (e0) {}   /* Abstand der mitlaufenden Karte zur festen Kopfleiste (Handy) */ el.innerHTML = ST.view === "edit" ? vEdit() : ST.view === "order" ? vOrder() : vList(); after(); }
+  var TABS = [["tpl", "Vorlagen"], ["sites", "Standorte"], ["team", "Team"], ["orders", "Bestellungen"]];
   function vList() {
     if (!ST.tpls) return '<p class="pd-muted"><span class="ps-spin"></span> Vorlagen werden geladen …</p>';
-    var me = C.me || {}, inv = me.type === "company" && me.uidValid;
-    return '<div class="bc-head"><div><h2>Visitenkarten</h2><p class="pd-muted">Vorlage einmal einrichten – dann für jede Person nur noch Name &amp; Daten eintippen und bestellen. Geliefert wird an den Standort, verrechnet auf Rechnung an ' + esc(me.company || "eure Firma") + ".</p></div></div>" +
-      (ST.err ? '<p class="ps-err">' + esc(ST.err) + "</p>" : "") + (inv ? "" : '<p class="ps-help ps-info">Für die Bestellung auf Rechnung braucht euer Konto eine gültige UID-Nummer – bitte unter „Profil &amp; Einstellungen“ hinterlegen.</p>') +
+    if (ST.role && !ST.admin) return vMember();
+    var tab = ST.tab || "tpl", nav = ST.role ? '<div class="bc-seg bc-tabs" role="tablist" aria-label="Visitenkarten">' + TABS.map(function (t) { return '<button type="button" role="tab" data-bc="tab:' + t[0] + '" aria-pressed="' + (tab === t[0]) + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + (t[0] === "team" && ST.team.length > 1 ? " (" + ST.team.length + ")" : "") + "</button>"; }).join("") + "</div>" : "";
+    if (tab === "sites") return head() + nav + vSites();
+    if (tab === "team") return head() + nav + vTeam();
+    if (tab === "orders") return head() + nav + vOrders();
+    return head() + nav + vTpl();
+  }
+  function head() { return '<div class="bc-head"><div><h2>Visitenkarten</h2><p class="pd-muted">Vorlage einmal einrichten – dann für jede Person nur noch Name &amp; Daten eintippen und bestellen. Geliefert wird an den Standort, verrechnet auf Rechnung an ' + esc(ST.company || (C.me || {}).company || "eure Firma") + ".</p></div></div>" + (ST.err ? '<p class="ps-err">' + esc(ST.err) + "</p>" : ""); }
+  function uidOk() { var me = C.me || {}; return ST.role ? ST.uidValid : me.type === "company" && me.uidValid; }
+  /* Hinweis zum eigenen Standort (Admins bestellen auch an ihren Standort) */
+  function siteBox(admin) { var s = mySite();
+    if (!teamMode()) return "";
+    return s ? '<div class="bc-site"><span class="pd-muted small">Lieferung an deinen Standort</span><b>' + esc(s.label) + "</b>" + esc(siteAddr(s)) + "</div>"
+      : '<div class="bc-site miss">' + (admin ? "Dir ist noch kein Standort zugeordnet – bitte unter „Team“ bei deinem Namen einen Standort wählen, dann kannst du bestellen." : "Bitte deinen Firmen-Admin, dir einen Standort zuzuordnen – dann kannst du hier bestellen.") + "</div>"; }
+  /* Mitarbeiter: nur die Vorlagen der Firma ansehen und eigene Karte bestellen */
+  function vMember() {
+    return '<div class="bc-head"><div><h2>Visitenkarten bestellen</h2><p class="pd-muted">Vorlage von ' + esc(ST.company || "deiner Firma") + " wählen, deine Daten eintragen, Vorschau prüfen, bestellen. Die Rechnung geht an die Firma.</p></div></div>" +
+      (ST.err ? '<p class="ps-err">' + esc(ST.err) + "</p>" : "") + siteBox(false) +
+      (ST.uidValid ? "" : '<p class="ps-help ps-info">Das Firmenkonto braucht für die Bestellung auf Rechnung eine gültige UID-Nummer – bitte deinen Firmen-Admin, sie zu hinterlegen.</p>') +
+      (ST.tpls.length ? '<div class="bc-grid">' + ST.tpls.map(function (t) { return '<div class="bc-card"><div class="pv">' + (t.preview ? '<img src="' + esc(t.preview) + '" alt="">' : "") + "</div><b>" + esc(t.name) + '</b><small class="pd-muted">' + (t.sides > 1 ? "Vorder- &amp; Rückseite" : "Einseitig") + "</small>" +
+        '<div class="ac"><button type="button" class="ps-btn primary" data-bc="order:' + esc(t.id) + '"' + (mySite() ? "" : " disabled") + ">Karte bestellen</button></div></div>"; }).join("") + "</div>"
+        : '<p class="pd-muted">Dein Firmen-Admin hat noch keine Vorlage eingerichtet.</p>');
+  }
+  /* Standorte (Admins): Bezeichnung, Firma/Abteilung, Straße, PLZ, Ort, Land, Telefon für den Paketdienst */
+  function vSites() { var f = ST.siteEd, cs = (C.countries && C.countries.length ? C.countries : [{ code: "AT", name: "Österreich" }]);
+    var inp = function (k, l, cls, ph) { return '<label class="bc-fld ' + (cls || "") + '">' + l + '<input data-sf="' + k + '" value="' + esc(f ? f[k] || "" : "") + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + "></label>"; };
+    var used = function (id) { return ST.team.filter(function (p) { return p.site === id; }).length; };
+    return '<p class="pd-muted small">Lieferadressen eurer Standorte. Jede Person im Team bekommt einen Standort – dorthin gehen ihre Visitenkarten, ohne Adressauswahl.</p>' +
+      '<ul class="bc-list">' + (ST.sites.length ? ST.sites.map(function (s) { var n = used(s.id); return '<li class="bc-li"><span class="who"><b>' + esc(s.label) + "</b><small>" + esc(siteAddr(s)) + (s.phone ? " · Tel. " + esc(s.phone) : "") + " · " + n + (n === 1 ? " Person" : " Personen") + '</small></span><button type="button" class="ps-btn small" data-bc="sedit:' + esc(s.id) + '">Bearbeiten</button><button type="button" class="ps-link bad" data-bc="sdel:' + esc(s.id) + '">Löschen</button></li>'; }).join("") : '<li class="pd-muted">Noch keine Standorte – lege den ersten an (z. B. „Zentrale“).</li>') + "</ul>" +
+      (f ? '<div class="bc-form"><h4 class="w2" style="margin:0">' + (f.id ? "Standort bearbeiten" : "Neuer Standort") + "</h4>" + inp("label", "Bezeichnung *", "", "z. B. Zentrale Wien") + inp("company", "Firma / Abteilung", "", ST.company) + inp("street", "Straße & Nr. *", "w2") + inp("zip", "PLZ *", "zp") + inp("city", "Ort *", "ct") +
+        '<label class="bc-fld">Land<select data-sf="country">' + cs.map(function (c) { return '<option value="' + esc(c.code) + '"' + ((f.country || "AT") === c.code ? " selected" : "") + ">" + esc(c.name) + "</option>"; }).join("") + "</select></label>" + inp("phone", "Telefon (Paketdienst)", "", "+43 …") +
+        '<div class="ac"><button type="button" class="ps-btn primary" data-bc="ssave">Standort speichern</button><button type="button" class="ps-btn" data-bc="scancel">Abbrechen</button></div></div>'
+        : '<button type="button" class="ps-btn" data-bc="snew">+ Standort anlegen</button>');
+  }
+  /* Team (Admins): Personen mit Rolle und Standort, offene Einladungen, neue Person einladen */
+  function vTeam() {
+    var siteSel = function (attr, cur, none) { return '<select ' + attr + ' aria-label="Standort">' + (none || !cur ? '<option value="">– Standort wählen –</option>' : "") + ST.sites.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === cur ? " selected" : "") + ">" + esc(s.label) + "</option>"; }).join("") + "</select>"; };
+    var dd = function (iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("de-AT"); };
+    return (ST.sites.length ? "" : '<p class="ps-help ps-info">Lege zuerst unter „Standorte“ mindestens einen Standort an – jede Person braucht einen.</p>') +
+      '<ul class="bc-list">' + ST.team.map(function (p) { var own = p.role === "owner", self = p.id === ST.me;
+        return '<li class="bc-li"><span class="who"><b>' + esc(p.name || p.email) + (self ? " (du)" : "") + '<span class="bc-tag' + (p.role !== "member" ? " adm" : "") + '">' + (own ? "Firmenkonto · Admin" : p.role === "admin" ? "Admin" : "Mitarbeiter:in") + "</span></b><small>" + esc(p.email) + (p.site ? "" : " · noch kein Standort") + "</small></span>" +
+          siteSel('data-ms="' + esc(p.id) + '"', p.site) + (own ? "" : '<select data-mr="' + esc(p.id) + '" aria-label="Rolle"><option value="member"' + (p.role === "member" ? " selected" : "") + '>Mitarbeiter:in</option><option value="admin"' + (p.role === "admin" ? " selected" : "") + ">Admin</option></select>" +
+          '<button type="button" class="ps-link bad" data-bc="mdel:' + esc(p.id) + '">' + (self ? "Team verlassen" : "Entfernen") + "</button>") + "</li>"; }).join("") + "</ul>" +
+      (ST.invites.length ? '<h3 class="bc-h3">Offene Einladungen</h3><ul class="bc-list">' + ST.invites.map(function (i) { return '<li class="bc-li"><span class="who"><b>' + esc(i.email) + '<span class="bc-tag' + (i.role === "admin" ? " adm" : "") + '">' + (i.role === "admin" ? "Admin" : "Mitarbeiter:in") + "</span></b><small>" + esc(siteName(i.site) || "–") + " · gültig bis " + esc(dd(i.exp)) + "</small></span>" +
+        '<button type="button" class="ps-btn small" data-bc="ires:' + esc(i.id) + '">Erneut senden</button><button type="button" class="ps-link bad" data-bc="idel:' + esc(i.id) + '">Zurückziehen</button></li>'; }).join("") + "</ul>" : "") +
+      '<h3 class="bc-h3">Person einladen</h3><p class="pd-muted small">Die Person bekommt eine E-Mail mit einem Link (14 Tage gültig), legt damit ihr eigenes Konto an oder meldet sich an – und kann danach mit eurer Vorlage bestellen.</p>' +
+      '<div class="bc-form"><label class="bc-fld w2">E-Mail *<input type="email" data-if="email" autocomplete="off" placeholder="vorname.nachname@firma.at"></label><label class="bc-fld">Standort *' + siteSel('data-if="site"', "", true) + '</label><label class="bc-fld">Rolle<select data-if="role"><option value="member">Mitarbeiter:in – nur bestellen</option><option value="admin">Admin – Vorlagen, Standorte, Team</option></select></label>' +
+      '<div class="ac"><button type="button" class="ps-btn primary" data-bc="invite"' + (ST.sites.length ? "" : " disabled") + ">Einladung senden</button></div></div>";
+  }
+  /* Bestellungen der Firma (Admins) */
+  function vOrders() {
+    if (!ST.orders) { if (!ST.ordBusy) { ST.ordBusy = true; jfetch("/print/api/account/bc/orders").then(function (j) { ST.ordBusy = false; ST.orders = j.ok ? j.orders || [] : []; if (!j.ok) toast(j.error || "Fehler", true); paint(); }).catch(function () { ST.ordBusy = false; ST.orders = []; paint(); }); }
+      return '<p class="pd-muted"><span class="ps-spin"></span> Bestellungen werden geladen …</p>'; }
+    if (!ST.orders.length) return '<p class="pd-muted">Noch keine Bestellungen über das Portal.</p>';
+    return '<div class="bc-tbl"><table><thead><tr><th>Datum</th><th>Person</th><th>Standort</th><th class="r">Menge</th><th class="r">Betrag netto</th><th>Status</th><th>Nr.</th></tr></thead><tbody>' + ST.orders.map(function (o) {
+      return '<tr><td data-l="Datum">' + esc(new Date(o.createdAt).toLocaleDateString("de-AT")) + '</td><td data-l="Person">' + esc(o.person) + '</td><td data-l="Standort">' + esc(o.site) + '</td><td class="r" data-l="Menge">' + esc(o.copies) + ' Stk.</td><td class="r" data-l="Netto">' + C.eur(o.net) + '</td><td data-l="Status">' + esc(o.statusText) + '</td><td data-l="Nr.">' + esc(o.nr) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+  }
+  function vTpl() {
+    var inv = uidOk();
+    return siteBox(true) + (inv ? "" : '<p class="ps-help ps-info">Für die Bestellung auf Rechnung braucht euer Konto eine gültige UID-Nummer – bitte unter „Profil &amp; Einstellungen“ hinterlegen.</p>') +
       (ST.tpls.length ? "" : '<ol class="bc-how"><li><b>Leeres Kartendesign hochladen</b><span>Eure Visitenkarte ohne Namen und Kontaktdaten – als PDF, PNG oder JPG.</span></li><li><b>Felder platzieren</b><span>Name, Funktion, Telefon … einmal an die richtige Stelle ziehen, Schrift und Farbe wählen.</span></li><li><b>Für jede Person bestellen</b><span>Nur noch die Daten eintippen – Vorschau prüfen, bestellen, fertig.</span></li></ol>') +
       '<div class="bc-grid">' + ST.tpls.map(function (t) { return '<div class="bc-card"><div class="pv">' + (t.preview ? '<img src="' + esc(t.preview) + '" alt="">' : "") + '</div><b>' + esc(t.name) + '</b><small class="pd-muted">' + (t.sides > 1 ? "Vorder- &amp; Rückseite" : "Einseitig") + (t.fields && t.fields.length ? " · " + t.fields.length + " Felder" : "") + "</small>" +
-        '<div class="ac"><button type="button" class="ps-btn primary" data-bc="order:' + esc(t.id) + '">Karte bestellen</button><button type="button" class="ps-btn small" data-bc="edit:' + esc(t.id) + '">Vorlage bearbeiten</button><button type="button" class="ps-link" data-bc="del:' + esc(t.id) + '">Löschen</button></div></div>'; }).join("") +
+        '<div class="ac"><button type="button" class="ps-btn primary" data-bc="order:' + esc(t.id) + '"' + (teamMode() && !mySite() ? " disabled" : "") + '>Karte bestellen</button><button type="button" class="ps-btn small" data-bc="edit:' + esc(t.id) + '">Vorlage bearbeiten</button><button type="button" class="ps-link" data-bc="del:' + esc(t.id) + '">Löschen</button></div></div>'; }).join("") +
       '<div class="bc-card new"><b>Neue Vorlage</b><p class="pd-muted small">Leeres Design der Visitenkarte (ohne Namen) als PDF, PNG oder JPG – 85 × 55 mm, am besten mit 1,5 mm Beschnitt.</p>' +
       '<label class="bc-up">Vorderseite *<input type="file" id="bcF" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"></label><label class="bc-up">Rückseite (optional)<input type="file" id="bcB" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg"></label>' +
       '<button type="button" class="ps-btn primary" data-bc="new"' + (ST.busy ? " disabled" : "") + ">" + (ST.busy ? '<span class="ps-spin"></span> ' + esc(ST.busy) : "Vorlage einrichten →") + "</button>" +
@@ -174,20 +241,22 @@
       '<aside class="bc-side"><h4>Daten der Person</h4>' + fs.map(function (f) { return '<label class="bc-fld">' + esc(f.label) + (/addr/.test(f.key) ? '<textarea data-v="' + esc(f.key) + '" rows="2">' : '<input data-v="' + esc(f.key) + '" value="') + esc(o.vals[f.key] != null ? o.vals[f.key] : "") + (/addr/.test(f.key) ? "</textarea>" : '" placeholder="' + esc(f.text) + '">') + (function (nt) { return '<small class="bc-fit ' + nt.cls + '" data-fit="' + esc(f.key) + '">' + esc(nt.txt) + "</small>"; })(fitNote(t, f.key, o.vals)) + "</label>"; }).join("") +
       '<label class="bc-fld">Menge<select data-q>' + [100, 250, 500, 1000].map(function (n) { return '<option value="' + n + '"' + (o.copies === n ? " selected" : "") + ">" + n + " Stück</option>"; }).join("") + "</select></label>" +
       '<div class="bc-price">' + (o.busy ? '<span class="ps-spin"></span> Preis wird berechnet …' : pr ? '<b>' + C.eur(pr.net) + '</b> netto <small class="pd-muted">(' + C.eur(pr.gross) + " inkl. USt) · inkl. Versand · Lieferung voraussichtlich " + esc(dShort(pr.deliveryDate)) + "</small>" : '<span class="pd-muted">Preis nicht verfügbar</span>') + "</div>" +
-      '<button type="button" class="ps-btn primary bc-go" data-bc="buy"' + (pr && !o.busy ? "" : " disabled") + ">Bestellen →</button>" +
-      '<p class="pd-muted small">Leere Felder werden nicht gedruckt. Verrechnung auf Rechnung an ' + esc(me.company || "eure Firma") + ".</p></aside></div></div>";
+      siteBox(ST.admin) + '<button type="button" class="ps-btn primary bc-go" data-bc="buy"' + (pr && !o.busy && !(teamMode() && !mySite()) ? "" : " disabled") + ">Bestellen →</button>" +
+      '<p class="pd-muted small">Leere Felder werden nicht gedruckt. Verrechnung auf Rechnung an ' + esc(ST.company || me.company || "eure Firma") + ".</p></aside></div></div>";
   }
   function dShort(iso) { var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("de-AT", { weekday: "short", day: "numeric", month: "short" }) : ""; }
   function quote() { var o = ST.ord; o.busy = true; paint();
-    jfetch("/print/api/price", { product: PROD, sel: o.t.sel, copies: o.copies, urgency: "standard", pm: "auto", country: "AT", zip: (o.ship && o.ship.zip) || (C.me || {}).zip || "", customerType: "company", uid: (C.me || {}).uid || "" })
+    jfetch("/print/api/price", { product: PROD, sel: o.t.sel, copies: o.copies, urgency: "standard", pm: "auto", country: (teamMode() && mySite() && mySite().country) || "AT", zip: (teamMode() && mySite() ? mySite().zip : (o.ship && o.ship.zip) || (C.me || {}).zip) || "", customerType: "company", uid: ST.uid || (C.me || {}).uid || "" })
       .then(function (j) { o.busy = false; o.price = j.ok ? j.price : null; if (!j.ok) toast(j.error || "Preis nicht verfügbar", true); paint(); }).catch(function () { o.busy = false; paint(); }); }
   function buyPop() {
     var o = ST.ord, me = C.me || {}, s = o.ship || { company: me.company || "", firstName: me.firstName || "", lastName: me.lastName || "", street: me.street || "", zip: me.zip || "", city: me.city || "", phone: me.phone || "" };
     /* Steht im Konto kein Ansprechpartner, den Empfänger aus dem Namensfeld der Karte vorschlagen (statt leerer Felder) – bleibt änderbar */
     var nm = String((o.vals && o.vals.name) || "").replace(/\s+/g, " ").trim(); if (nm && !o.ship && !s.firstName && !s.lastName) { var nmP = nm.split(" "); s.lastName = nmP.length > 1 ? nmP.pop() : ""; s.firstName = nmP.join(" "); }
-    if (!(me.type === "company" && me.uidValid)) { toast("Kauf auf Rechnung braucht eine gültige UID – bitte im Profil hinterlegen", true); return; }
+    if (!uidOk()) { toast(ST.role && !ST.admin ? "Das Firmenkonto braucht eine gültige UID – bitte deinen Firmen-Admin fragen" : "Kauf auf Rechnung braucht eine gültige UID – bitte im Profil hinterlegen", true); return; }
+    if (teamMode() && !mySite()) { toast("Bitte deinen Firmen-Admin, dir einen Standort zuzuordnen", true); return; }
     var tooLong = fieldsOf(o.t).filter(function (f) { return fitNote(o.t, f.key, o.vals).cls === "bad"; }).map(function (f) { return f.label; });
     if (tooLong.length && !confirm("Der Text ist zu lang für " + (tooLong.length > 1 ? "die Felder " : "das Feld ") + "„" + tooLong.join("“, „") + "“ und ragt über den Rand.\n\nBitte kürzen – oder trotzdem so bestellen?")) return;
+    if (teamMode()) return teamPop();
     var ov = document.createElement("div"); ov.className = "ps-pop bc-pop"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Bestellung bestätigen");
     var f = function (k, l, w) { return '<label class="bc-fld' + (w ? " " + w : "") + '">' + l + '<input data-s="' + k + '" value="' + esc(s[k] || "") + '"></label>'; };
     var inv = [me.company, [me.firstName, me.lastName].join(" "), me.street, [me.zip, me.city].join(" ")].filter(function (x) { return String(x || "").trim(); });
@@ -205,12 +274,34 @@
       if (!ov.querySelector("[data-agb]").checked) { toast("Bitte die Bestellung bestätigen (Häkchen)", true); return; }
       o.ship = sh; var bt = ev.target.closest("[data-ok]"); bt.disabled = true; bt.innerHTML = '<span class="ps-spin"></span> Wird bestellt …'; order(sh).then(function (r) { close(); if (r) { ST.done = r; paint(); } }, function () { bt.disabled = false; bt.textContent = "Jetzt bestellen"; }); });
   }
+  /* Team-Bestellung: Lieferadresse = zugeordneter Standort (nur Anzeige, keine Auswahl), Rechnung an die Firma */
+  function teamPop() {
+    var o = ST.ord, s = mySite(), b = ST.billing || {};
+    var ov = document.createElement("div"); ov.className = "ps-pop bc-pop"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Bestellung bestätigen");
+    ov.innerHTML = '<div class="ps-pop-c"><button type="button" class="bc-pop-x" data-x aria-label="Schließen">×</button><div class="bc-pop-b">' +
+      '<h3>Bestellung bestätigen</h3><div class="bc-pop-sum"><span>' + esc(o.t.name) + "</span><span>" + o.copies + " Stück</span><b>" + C.eur(o.price.net) + " netto</b></div>" +
+      '<section class="bc-pop-s"><h4>Lieferung an deinen Standort</h4><div class="bc-pop-inv"><b>' + esc(s.label) + "</b><br>" + esc(siteAddr(s)) + "</div></section>" +
+      '<section class="bc-pop-s"><h4>Rechnung an</h4><div class="bc-pop-inv"><b>' + esc(b.company || ST.company) + "</b>" + (ST.uid ? ' <span class="pd-muted">· UID ' + esc(ST.uid) + "</span>" : "") + "<br>" + esc([b.street, [b.zip, b.city].join(" ")].filter(function (x) { return String(x || "").trim(); }).join(" · ")) + "</div></section>" +
+      '<label class="ps-cb bc-pop-cb"><input type="checkbox" data-agb><span>Ich bestelle verbindlich auf Rechnung an ' + esc(ST.company || "die Firma") + ' – es gelten die <a href="/print/agb" target="_blank" rel="noopener">AGB</a>. Die Vorschau habe ich geprüft.</span></label></div>' +
+      '<div class="bc-pop-f"><button type="button" class="ps-btn" data-x>Abbrechen</button><button type="button" class="ps-btn primary" data-ok>Jetzt bestellen</button></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); };
+    ov.addEventListener("click", function (ev) { if (ev.target === ov || ev.target.closest("[data-x]")) { close(); return; }
+      if (!ev.target.closest("[data-ok]")) return; if (!ov.querySelector("[data-agb]").checked) { toast("Bitte die Bestellung bestätigen (Häkchen)", true); return; }
+      var bt = ev.target.closest("[data-ok]"); bt.disabled = true; bt.innerHTML = '<span class="ps-spin"></span> Wird bestellt …'; order(null).then(function (r) { close(); if (r) { ST.done = r; ST.orders = null; paint(); } }, function () { bt.disabled = false; bt.textContent = "Jetzt bestellen"; }); });
+  }
   function order(sh) {
     var o = ST.ord, t = o.t, me = C.me || {};
     return fontsReady(t).then(function () { var pages = t.pages.map(function (_, i) { return cardSvg(t, i, o.vals, {}); });
       return jfetch("/print/api/design", { product: PROD, sel: t.sel, copies: o.copies, urgency: "standard", pages: pages }); }).then(function (f) {
       if (!f.ok) throw new Error(f.error || "Druckdatei konnte nicht erstellt werden");
       if (f.blocked) throw new Error("Die Druckdatei hat Fehler – bitte die Vorlage prüfen");
+      if (!sh) {   /* Team: Rechnungs- und Lieferadresse setzt der Server (Firmenkonto + Standort); person = Name von der Karte, falls im Konto keiner steht */
+        var nm = String(o.vals.name || "").replace(/\s+/g, " ").trim().split(" "), ln = nm.length > 1 ? nm.pop() : "";
+        var titem = { product: PROD, sel: t.sel, copies: o.copies, urgency: "standard", pm: "auto", fileId: f.fileId, fileToken: f.token, check: "self" };
+        var tb = function (exp) { return { team: true, person: { firstName: nm.join(" "), lastName: ln }, items: [Object.assign({}, titem, { expectedGross: exp })], payment: "invoice", check: "self", acceptTerms: true, acceptFagg: true, acceptProof: true, origin: { land: "/print/konto/visitenkarten" } }; };
+        return jfetch("/print/api/checkout", tb(o.price.gross)).then(function (j) { if (!j.ok && j.price) return jfetch("/print/api/checkout", tb(j.price.gross)); return j; });
+      }
       var cust = { type: "company", company: me.company, uid: me.uid, firstName: me.firstName || sh.firstName, lastName: me.lastName || sh.lastName, street: me.street, zip: me.zip, city: me.city, country: "AT", email: me.email, phone: me.phone || sh.phone };
       var ship = { company: sh.company, firstName: sh.firstName, lastName: sh.lastName, street: sh.street, zip: sh.zip, city: sh.city, country: "AT", phone: sh.phone };
       var item = { product: PROD, sel: t.sel, copies: o.copies, urgency: "standard", pm: "auto", fileId: f.fileId, fileToken: f.token, check: "self" };
@@ -270,6 +361,20 @@
     if (k === "back") { ST.view = "list"; ST.ed = null; ST.ord = null; ST.done = null; paint(); return; }
     if (k === "new") return newTpl();
     if (k === "blank") return blankTpl();
+    /* Firmen-Team */
+    if (k === "tab") { ST.tab = v; ST.siteEd = null; if (v === "orders") ST.orders = null; paint(); return; }
+    if (k === "snew") { ST.siteEd = { country: "AT" }; paint(); var sf = C.el.querySelector('[data-sf="label"]'); if (sf) sf.focus(); return; }
+    if (k === "sedit") { ST.siteEd = Object.assign({}, (ST.sites || []).filter(function (s) { return s.id === v; })[0] || {}); paint(); return; }
+    if (k === "scancel") { ST.siteEd = null; paint(); return; }
+    if (k === "ssave") { var sd = Object.assign({}, ST.siteEd || {}); [].forEach.call(C.el.querySelectorAll("[data-sf]"), function (x) { sd[x.getAttribute("data-sf")] = x.value.trim(); }); ST.siteEd = sd;
+      b.disabled = true; teamPost("/print/api/account/bc/site", sd).then(function (j) { if (j && j.ok) { ST.siteEd = null; toast("Standort gespeichert ✓"); paint(); } else b.disabled = false; }); return; }
+    if (k === "sdel") { if (confirm("Standort „" + siteName(v) + "“ löschen?")) teamPost("/print/api/account/bc/site-del", { id: v }, "Standort gelöscht"); return; }
+    if (k === "invite") { var iv = {}; [].forEach.call(C.el.querySelectorAll("[data-if]"), function (x) { iv[x.getAttribute("data-if")] = x.value.trim(); });
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(iv.email || "")) { toast("Bitte eine gültige E-Mail-Adresse eingeben", true); return; } if (!iv.site) { toast("Bitte einen Standort zuordnen", true); return; }
+      b.disabled = true; teamPost("/print/api/account/bc/invite", iv, "Einladung an " + iv.email + " gesendet ✓").then(function () { b.disabled = false; }); return; }
+    if (k === "ires") { var i0 = (ST.invites || []).filter(function (x) { return x.id === v; })[0]; if (i0) teamPost("/print/api/account/bc/invite", { email: i0.email, role: i0.role, site: i0.site }, "Einladung erneut gesendet ✓"); return; }
+    if (k === "idel") { teamPost("/print/api/account/bc/invite-del", { id: v }, "Einladung zurückgezogen"); return; }
+    if (k === "mdel") { var p0 = (ST.team || []).filter(function (x) { return x.id === v; })[0]; if (p0 && confirm(v === ST.me ? "Das Firmen-Team wirklich verlassen? Du kannst dann nicht mehr über das Portal bestellen." : "„" + (p0.name || p0.email) + "“ aus dem Team nehmen? Das Konto der Person bleibt bestehen, sie kann aber nicht mehr über das Portal bestellen.")) teamPost("/print/api/account/bc/member-del", { id: v }, "Aus dem Team entfernt"); return; }
     if (k === "addback") { var eb = E(); if (eb.t.pages.length < 2) { eb.t.pages.push({ bg: "", items: [] }); eb.t.sel = Object.assign({}, eb.t.sel, { printtype: "44" }); eb.side = 1; eb.sel = null; eb.hist = []; paint(); toast("Rückseite angelegt – Hintergrund, Logo oder Felder hinzufügen"); } return; }
     if (k === "rmback") { var er = E(); if (er.t.pages.length > 1 && confirm("Rückseite samt Feldern entfernen? Die Karte wird dann einseitig gedruckt.")) { er.t.pages.length = 1; er.t.sel = Object.assign({}, er.t.sel, { printtype: "40" }); er.side = 0; er.sel = null; er.hist = []; paint(); } return; }
     if (k === "rmbg") { var eg = E(); eg.t.pages[eg.side].bg = ""; paint(); return; }
@@ -304,6 +409,8 @@
   function onChange(ev) {
     var x = ev.target; if (!C.el.contains(x)) return;
     if (x.id === "bcFont") { upFonts(x.files); return; }
+    if (x.hasAttribute("data-ms") && x.value) { teamPost("/print/api/account/bc/member", { id: x.getAttribute("data-ms"), site: x.value }, "Standort zugeordnet ✓"); return; }   /* Firmen-Team: Standort / Rolle einer Person */
+    if (x.hasAttribute("data-mr")) { teamPost("/print/api/account/bc/member", { id: x.getAttribute("data-mr"), role: x.value }, "Rolle geändert ✓"); return; }
     if (x.id === "bcBg" && x.files && x.files[0]) { var eb2 = E(), sd = eb2.side; toast("Design wird gelesen …");
       /* PDF mit zwei Seiten: auf der Rückseite Seite 2 nehmen, sonst Seite 1 */
       toImg(x.files[0], sd + 1, false).then(function (im) { return im || toImg(x.files[0], 1, false); }).then(function (im) { if (!im) throw new Error("Design konnte nicht gelesen werden"); eb2.t.pages[sd].bg = im.src; paint(); toast("Hintergrund übernommen"); }).catch(function (er2) { toast(er2.message || "Design konnte nicht gelesen werden", true); }); return; }
@@ -327,9 +434,10 @@
       .then(function (ims) { var sides = ims[1] ? 2 : 1; return prodInfo(sides).then(function (pi) { ST.busy = ""; ST.ed = { t: { id: "", name: "Visitenkarte " + (ST.tpls.length + 1), sel: pi.sel, w: pi.w, h: pi.h, bleed: pi.bleed, pages: [{ bg: ims[0].src, items: [] }].concat(ims[1] ? [{ bg: ims[1].src, items: [] }] : []) }, side: 0, sel: null }; ST.view = "edit"; addField("name"); addField("role"); ST.ed.hist = []; paint(); toast("Felder verschieben, Schrift wählen, dann „Vorlage speichern“"); }); })
       .catch(function (e) { ST.busy = ""; paint(); toast(e.message || "Design konnte nicht gelesen werden", true); });
   }
-  var bound = null;
+  var bound = null, lastMe = null;
   window.PrintBCard = {
     mount: function (el, ctx) { C = Object.assign({}, ctx, { el: el });
+      var mid = (ctx && ctx.me && ctx.me.id) || ""; if (mid !== lastMe) { lastMe = mid; ST = { view: "list", tpls: null, fonts: [], prod: null, info: null }; }   /* anderes Konto (Abmelden/Anmelden ohne Neuladen): Rolle und Daten neu laden */
       if (bound !== el) { if (!bound) document.addEventListener("keydown", onKey); bound = el; el.addEventListener("click", onClick); el.addEventListener("input", onInput); el.addEventListener("change", onChange); }
       if (!ST.tpls) { paint(); load().then(paint); } else paint(); }
   };
