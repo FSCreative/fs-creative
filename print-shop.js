@@ -6812,8 +6812,10 @@ module.exports = function (D) {
      eine neue Datei hoch (gleiche Prüfung wie im Shop) – die ersetzt die Druckdatei der Bestellung, Simon bekommt Push + Mail und prüft erneut. */
   const redoLink = o => cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#neu";
   // offer=false: ohne Angebot Grafikaufbereitung (Simon 11.12.2026, z. B. nur Auflösung zu gering)
-  const redoMail = (o, reason, offer) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
-    intro: [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
+  // greet: Anrede frei aus dem Cockpit (Simon 11.12.2026: „passt ab und an gar nicht“), leer = „Hallo Vorname,“
+  const redoGreet = o => o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,";
+  const redoMail = (o, reason, offer, greet) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
+    intro: [String(greet || "").trim() || redoGreet(o), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
       "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist.",
       ...(isLogoKind(o) || offer === false ? [] : ["Du möchtest, dass wir deine Druckdaten bearbeiten? Das kostet dich nur " + eur(REDO_GRAPHIC_GROSS) + " – du kannst die Grafikaufbereitung über denselben Button anfordern."])],
     rows: [["Neue Druckdatei hochladen", redoLink(o), "button"], ["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]],
@@ -8819,8 +8821,8 @@ module.exports = function (D) {
           if (!REVIEW[o.status] && !(o.status === "problem" && !(o.printcom && o.printcom.orderNumber))) throw new Error("Schon bei Print.com bestellt");
           if (isLogoKind(o)) throw new Error("Bei Textil/Werbeartikeln bitte die Logos per Mail anfordern");
           const reason = clip(String(b.reason || "").trim(), 2000); if (reason.length < 5) throw new Error("Bitte den Grund kurz beschreiben");
-          const offer = b.graphic !== false, m = redoMail(o, reason, offer);
-          if (b.send !== true) return J(res, 200, { ok: true, preview: { to: m.to, subject: m.subject, html: mailHtml(m.title, m.intro, m.rows, m.outro) } });
+          const offer = b.graphic !== false, greet = clip(String(b.greet || "").trim(), 200), m = redoMail(o, reason, offer, greet);
+          if (b.send !== true) return J(res, 200, { ok: true, preview: { to: m.to, subject: m.subject, greet: m.intro[0], html: mailHtml(m.title, m.intro, m.rows, m.outro) } });
           const sent = await mail(m.to, m.subject, m.title, m.intro, m.rows, m.outro, D.notifyTo);
           if (!sent) return J(res, 200, { ok: false, error: "Mail an den Kunden fehlgeschlagen" });
           o.redo = { status: "open", reason, sentAt: nowIso(), round: ((o.redo && o.redo.round) || 0) + 1, graphic: offer };
