@@ -83,6 +83,45 @@ const cust = () => META.print_customers;   // gespeichert wird die Map im Speich
     assert.strictEqual(r.shipTo.phone, "+43 5556 11111");   // Standort ohne Telefon → Firmenkonto
     const r2 = await call("/print/api/account/bc/orders", OW); assert.strictEqual(r2.o.orders[0].org, OW);
   });
+  // ── Sammelbestellung der Zentrale (Simon 11.12.2026): nur Admins, alles an den Standort des bestellenden Admins, Personen je Position ──
+  const pos = (people, copies) => people.length > 1 ? { product: "visitenkarten", copies: copies.reduce((a, x) => a + x, 0), motifs: copies.map((c, k) => ({ fileId: "f" + k, fileToken: "x", copies: c })), people }
+    : { product: "visitenkarten", copies: copies[0], fileId: "f0", fileToken: "x", people };
+  await t("Sammelbestellung: Mitarbeiter:in darf nicht, Admin ohne eigenen Standort gesperrt", async () => {
+    const own = Object.values(cust()).find(c => c.id === OW), mem = Object.values(cust()).find(c => c.id === MB);
+    let r = await A.teamBulk(mem, [pos([{ name: "Anna Beispiel" }], [100])]); assert.strictEqual(r.status, 403);
+    r = await A.teamBulk(own, [pos([{ name: "Anna Beispiel" }], [100])]); assert.strictEqual(r.status, 400); assert.ok(/Zentrale/.test(r.error));
+    r = await call("/print/api/account/bc/member", OW, { id: OW, site: site1 }); assert.strictEqual(r.code, 200);   // Inhaber = Zentrale
+  });
+  await t("Sammelbestellung: Lieferung komplett an die Zentrale, Rechnung an die Firma, Personen je Position", async () => {
+    const own = Object.values(cust()).find(c => c.id === OW), s2 = (await call("/print/api/account/bc", OW)).o.sites[1].id;
+    const r = await A.teamBulk(own, [pos([{ name: "Anna Beispiel", site: site1 }, { name: "Bert Probe", site: s2 }, { name: "Cora Test" }], [250, 100, 250])]);
+    assert.ok(!r.error, r.error); assert.strictEqual(r.shipTo.street, "Hauptstraße 5"); assert.strictEqual(r.shipTo.firstName, "Erika"); assert.strictEqual(r.customer.uid, "ATU99999999");
+    assert.strictEqual(r.team.bulk, true); assert.strictEqual(r.team.count, 3); assert.strictEqual(r.team.site, "Zentrale");
+    assert.deepStrictEqual(r.perItem[0].map(p => p.name + "|" + p.site + "|" + p.copies), ["Anna Beispiel|Zentrale|250", "Bert Probe|Lager|100", "Cora Test||250"]);
+    // eine Position mit mehreren Motiven = Preis nach Gesamtmenge (Summe der Personen)
+    assert.strictEqual(r.perItem[0].reduce((a, p) => a + p.copies, 0), 600);
+  });
+  await t("Sammelbestellung: mehrere Positionen (Print.com-Grenze Motive) gehen alle an dieselbe Adresse", async () => {
+    const own = Object.values(cust()).find(c => c.id === OW);
+    const r = await A.teamBulk(own, [pos([{ name: "Anna Beispiel" }, { name: "Bert Probe" }], [100, 100]), pos([{ name: "Cora Test" }], [500])]);
+    assert.ok(!r.error, r.error); assert.strictEqual(r.perItem.length, 2); assert.strictEqual(r.team.count, 3); assert.strictEqual(r.perItem[1][0].copies, 500);
+  });
+  await t("Sammelbestellung: fremder Standort, fehlender Name, falsche Personenzahl, Limit 50 abgelehnt", async () => {
+    const own = Object.values(cust()).find(c => c.id === OW);
+    let r = await A.teamBulk(own, [pos([{ name: "Anna Beispiel", site: "stfremd" }], [100])]); assert.strictEqual(r.status, 400); assert.ok(/gehört nicht/.test(r.error));
+    r = await A.teamBulk(own, [pos([{ name: " " }], [100])]); assert.strictEqual(r.status, 400);
+    r = await A.teamBulk(own, [Object.assign(pos([{ name: "Anna Beispiel" }, { name: "Bert Probe" }], [100, 100]), { people: [{ name: "Anna Beispiel" }] })]); assert.strictEqual(r.status, 400);
+    const many = Array.from({ length: 51 }, (_, k) => ({ name: "Person " + (k + 1) }));
+    r = await A.teamBulk(own, [pos(many.slice(0, 26), many.slice(0, 26).map(() => 100)), pos(many.slice(26), many.slice(26).map(() => 100))]); assert.strictEqual(r.status, 400); assert.ok(/50 Personen/.test(r.error));
+    r = await A.teamBulk(own, []); assert.strictEqual(r.status, 400);
+  });
+  await t("Sammelbestellung: Admin (nicht Inhaber) bestellt an seinen eigenen Standort", async () => {
+    const mem = Object.values(cust()).find(c => c.id === MB), s2 = (await call("/print/api/account/bc", OW)).o.sites[1].id;
+    mem.orgRole = "admin"; mem.orgSite = s2;
+    const r = await A.teamBulk(mem, [pos([{ name: "Anna Beispiel" }], [100])]); assert.ok(!r.error, r.error); assert.strictEqual(r.shipTo.street, "Lagerweg 9"); assert.strictEqual(r.team.email, mem.email);
+    assert.strictEqual((await A.orgOwner(mem)).id, OW);
+    mem.orgRole = "member";
+  });
   await t("Standort löschen nur, wenn niemand zugeordnet ist", async () => {
     const s2 = (await call("/print/api/account/bc", OW)).o.sites[1].id;
     let r = await call("/print/api/account/bc/site-del", OW, { id: s2 }); assert.strictEqual(r.code, 409);

@@ -3037,7 +3037,7 @@ module.exports = function (D) {
   }
   const ACCT_HINT = "Mit einem Kundenkonto hast du alle Bestellungen, Rechnungen und Druckdaten an einem Ort und bestellst mit einem Klick nach – einfach Passwort festlegen.";
   const orderRows = o => [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(o.labels.filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).map(l => [l[0], l[1]]), [["Lieferzeit", (URGENCY_DE[o.urgency] || o.urgency) + (o.price.deliveryDate ? " · voraussichtlich " + deDate(o.price.deliveryDate) + " (ggf. auch am darauffolgenden Werktag)" : "")],
-    ["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(o.customer)]] : []),
+    ["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(o.customer)]] : []), ...(o.team && o.team.bulk ? [["Sammelbestellung", "durch " + o.team.name + " – Personen: " + bulkLine(o.team)]] : []),
     [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : "Gesamt (steuerfrei)", eur(o.price.gross) + (o.price.rate ? " (netto " + eur(o.price.net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
   const deDate = iso => { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + "." + m[2] + "." + m[1] : ""; };
 
@@ -3169,7 +3169,8 @@ module.exports = function (D) {
     const l = (await ordersCached()).filter(o => o && ((o.team && o.team.org === orgId) || (!o.team && o.customerId === orgId && o.origin && /^\/print\/konto\/visitenkarten/.test(String(o.origin.land || "")))));
     return l.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 300).map(o => { const t = o.team || {}, sh = shipOf(o);
       return { id: o.id, nr: o.nr, createdAt: o.createdAt || "", person: t.name || [o.customer.firstName, o.customer.lastName].filter(Boolean).join(" "), email: t.email || "", site: t.site || [sh.company, sh.city].filter(Boolean).join(", "),
-        product: o.product.title, copies: o.copies, net: o.price.net, status: o.status, statusText: STATUS_PUB[o.status] || o.status }; });
+        product: o.product.title, copies: o.copies, net: o.price.net, status: o.status, statusText: STATUS_PUB[o.status] || o.status,
+        bulk: t.bulk ? (t.people || []).length : 0, names: t.bulk ? (t.people || []).map(p => p.name + (p.site ? " · " + p.site : "")).slice(0, 50) : undefined }; });
   }
 
   // ───────────────────────── Bestellungen ─────────────────────────
@@ -3300,6 +3301,8 @@ module.exports = function (D) {
     return r.priceChanged ? r : { order: r.orders[0], checkoutUrl: r.checkoutUrl, account: r.account };
   }
   const TEAM_ORDER = Symbol("teamOrder");   // Firmen-Team: Besteller + Standort, nur vom Server gesetzt (/print/api/checkout mit team: true)
+  const TEAM_PEOPLE = Symbol("teamPeople");   // Sammelbestellung: Personen (Name · Standort · Stk.) je Position in Motiv-Reihenfolge, nur vom Server gesetzt
+  const bulkLine = t => (t && Array.isArray(t.people) ? t.people : []).map(p => p.name + (p.site ? " · " + p.site : "") + " (" + p.copies + " Stk.)").join(", ");
   // Warenkorb-Checkout: Kunde/Zahlung/Bestätigungen einmal prüfen, je Position eine Bestellung (Gruppe), eine gemeinsame Mollie-Zahlung
   async function createCheckout(input) {
     const cat = await catalog(false), s = await settings();
@@ -3319,6 +3322,7 @@ module.exports = function (D) {
       const it = Object.assign({}, items[i] || {}, { __disc: input.__disc || [], __check: (items[i] && items[i].check) || input.check || "" }), x = await prepItem(it, s, cust, method, uidRes, i, items.length);
       if (x.priceChanged) return { priceChanged: true, price: x.price, index: i };
       if (shipTo && x.o) x.o.shipTo = shipTo;
+      if (items[i] && Array.isArray(items[i][TEAM_PEOPLE])) x.people = items[i][TEAM_PEOPLE];
       if (x.o && input.neutral === true && cust.type === "company" && cust.company) x.o.neutral = true;   // Neutralversand: Firma des Kunden als Absender (Simon 03.12.2026)
       prepared.push(x);
     }
@@ -3345,7 +3349,10 @@ module.exports = function (D) {
     for (const x of prepared) {
       const o = x.o, check = o.check; if (account) o.customerId = account.id; if (groupId) { o.groupId = groupId; o.groupSize = prepared.length; }
       if (input.__origin) o.origin = Object.assign({}, input.__origin);
-      if (input[TEAM_ORDER]) { o.team = Object.assign({}, input[TEAM_ORDER], { at: nowIso() }); hist(o, "Firmen-Portal: bestellt von " + o.team.name + " (" + o.team.email + ") · Standort „" + o.team.site + "“ · Rechnung an " + o.team.company); }
+      if (input[TEAM_ORDER] && input[TEAM_ORDER].bulk) {   // Sammelbestellung: Personen dieser Position; die erste Position kennt alle (eine Mail an den Admin)
+        o.team = Object.assign({}, input[TEAM_ORDER], { at: nowIso(), people: x.people || [], names: (x.people || []).map(p => p.name) }, x === prepared[0] ? { all: prepared.map(y => ({ nr: y.o.nr, people: y.people || [] })) } : {});
+        hist(o, "Firmen-Portal: Sammelbestellung durch " + o.team.name + " (" + o.team.email + ") · Lieferung komplett an die Zentrale „" + o.team.site + "“ · Rechnung an " + o.team.company + " · Personen: " + bulkLine(o.team) + (o.motifs ? " (Reihenfolge = Motiv 1, 2, …)" : ""));
+      } else if (input[TEAM_ORDER]) { o.team = Object.assign({}, input[TEAM_ORDER], { at: nowIso() }); hist(o, "Firmen-Portal: bestellt von " + o.team.name + " (" + o.team.email + ") · Standort „" + o.team.site + "“ · Rechnung an " + o.team.company); }
       if (Array.isArray(x.clientWarn) && x.clientWarn.length) { o.clientChecks = x.clientWarn.slice(0, 10).map(t => clip(t, 300)); }
       if (x.bleedOk === true) { o.bleedOk = true; o.fileChecks = bleedOkChecks(o.fileChecks); }   // Vorschau: Motiv endet vor dem Rand → Beschnitt-Hinweis entfällt
       hist(o, "Bestellung eingegangen (" + (method === "invoice" ? "Rechnung" : method === "intern" ? "intern ohne Bezahlung, im Shop als Admin bestellt" : "Mollie") + ", " + (check === "pro" ? "Profi-Datencheck gewünscht" : check === "graphic" ? "Datencheck mit Grafikaufbereitung gewünscht – Grafik druckfertig machen und dem Kunden zur Freigabe senden" : check === "self" ? "Daten vom Kunden direkt freigegeben" : "Prüfung durch FS Creative") + ")" + (groupId ? " · Warenkorb " + groupId + " mit " + prepared.length + " Positionen" : ""));
@@ -3482,7 +3489,7 @@ module.exports = function (D) {
   function invItems(o, withNr) {
     const c = o.customer, mot = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs : null;
     const posName = (withNr ? o.nr + " · " : "") + o.product.title + " – " + o.copies + " Stück" + (mot ? " (" + mot.length + " Motive)" : "");
-    const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).concat(o.team ? ["Bestellt von: " + o.team.name + " · Standort: " + o.team.site] : []).join("\n");
+    const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).concat(o.team && o.team.bulk ? ["Sammelbestellung durch " + o.team.name + " · Lieferung an Standort " + o.team.site, "Personen: " + bulkLine(o.team)] : o.team ? ["Bestellt von: " + o.team.name + " · Standort: " + o.team.site] : []).join("\n");
     return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []);
   }
   const paidOnline = o => o.payment.method === "mollie" && o.payment.status === "paid" && !!o.payment.mollieId;   // „Zahlung nachgewiesen“ (transfer_ok) = Überweisung, noch nicht bezahlt
@@ -3558,7 +3565,7 @@ module.exports = function (D) {
       else if (sib.length >= (o.groupSize || 1) && sib.every(x => x.id === o.id || ["pending_payment", "payment_failed"].indexOf(x.status) < 0)) {
         const c = o.customer, sum = r2(sib.reduce((a, x) => a + (+x.price.gross || 0), 0)), net = r2(sib.reduce((a, x) => a + (+x.price.net || 0), 0));
         const rows = [].concat.apply([], sib.map((x, k) => [["Position " + (k + 1) + " · " + x.nr, x.product.title + " · " + x.copies.toLocaleString("de-AT") + " Stk. · " + eur(x.price.gross)],
-          ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]]))
+          ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]].concat(x.team && x.team.bulk ? [["Personen", bulkLine(x.team)]] : [])))
           .concat([["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(c)]] : []),
             [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : "Gesamt (steuerfrei)", eur(sum) + (o.price.rate ? " (netto " + eur(net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
         const ok = await mail(c.email, "Bestellbestätigung " + sib[0].nr + " (+" + (sib.length - 1) + ") · FS Creative Druck", "Danke für deine Bestellung!",
@@ -3583,7 +3590,22 @@ module.exports = function (D) {
       await store.putOrder(o);
     }
     // Firmen-Portal (Simon 11.12.2026): Bestätigung auch an die bestellende Person (Bestätigung/Rechnung selbst gehen an die Firma)
-    if (o.team && o.team.email && !(o.mails && o.mails.teamConfirm) && String(o.team.email).toLowerCase() !== String(o.customer.email || "").toLowerCase()) {
+    // Sammelbestellung: EINE Mail an den bestellenden Admin (von der ersten Position, die alle Personen kennt) – mit Personenliste zum Weiterverteilen
+    if (o.team && o.team.bulk && o.team.email && !(o.mails && o.mails.teamConfirm) && String(o.team.email).toLowerCase() !== String(o.customer.email || "").toLowerCase()) {
+      o.mails = o.mails || {};
+      if (!Array.isArray(o.team.all)) o.mails.teamConfirm = "group";
+      else {
+        const all = o.team.all, ppl = [].concat.apply([], all.map(a => a.people || []));
+        o.mails.teamConfirm = await mail(o.team.email, "Sammelbestellung Visitenkarten ist bestellt · " + all.map(a => a.nr).join(", "), "Danke für deine Sammelbestellung!",
+          ["Hallo " + (String(o.team.name || "").split(" ")[0] || "") + ",", "die Visitenkarten für " + ppl.length + (ppl.length === 1 ? " Person" : " Personen") + " sind bestellt. Geliefert wird alles gemeinsam an euren Standort „" + o.team.site + "“, die Rechnung geht an " + (o.team.company || "eure Firma") + "."],
+          [["Bestellung", all.map(a => a.nr).join(", ")], ["Lieferung an", o.team.site || addrLine(shipOf(o))], ["Lieferung", "voraussichtlich " + (o.price && o.price.deliveryDate ? deDate(o.price.deliveryDate) : "in ca. 6–8 Werktagen") + " (abhängig vom Paketdienst)"]]
+            .concat(ppl.map((p, k) => ["Person " + (k + 1), p.name + (p.site ? " · für " + p.site : "") + " · " + p.copies + " Stk."])),
+          ["Die Liste hilft beim Weiterverteilen an die Standorte.", "Bei Fragen antworte einfach auf diese Mail."]) ? nowIso() : "skip";
+        hist(o, o.mails.teamConfirm !== "skip" ? "Bestätigung der Sammelbestellung an " + o.team.email + " (bestellender Admin) gesendet" : "Bestätigung der Sammelbestellung an den Admin fehlgeschlagen");
+      }
+      await store.putOrder(o);
+    }
+    if (o.team && !o.team.bulk && o.team.email && !(o.mails && o.mails.teamConfirm) && String(o.team.email).toLowerCase() !== String(o.customer.email || "").toLowerCase()) {
       o.mails = o.mails || {};
       o.mails.teamConfirm = await mail(o.team.email, "Deine Visitenkarten sind bestellt · " + o.nr, "Danke für deine Bestellung!",
         ["Hallo " + (String(o.team.name || "").split(" ")[0] || "") + ",", "deine Visitenkarten sind bestellt. Geliefert wird an deinen Standort, die Rechnung geht an " + (o.team.company || "deine Firma") + "."],
@@ -7461,11 +7483,15 @@ module.exports = function (D) {
         const n = normalizeSel(prod, b);
         const country = String(b.country || "AT").toUpperCase(), zip = String(b.zip || "").trim();
         const cust = { company: b.customerType === "company", uid: String(b.uid || "") };
-        const dd = await discFor(await accountMod().current(req), cust.company, b.voucher, ""); cust.disc = dd.disc;
+        let pme = await accountMod().current(req);
+        if (pme && b.team === true) pme = (await accountMod().orgOwner(pme)) || pme;   // Firmen-Portal: Bonus der Firma wie an der Kasse (Team-Bestellung rechnet mit dem Firmenkonto)
+        const dd = await discFor(pme, cust.company, b.voucher, ""); cust.disc = dd.disc;
         if (cust.company && cust.uid && country !== "AT") { const r = await uidCheck(cust.uid); cust.uidValid = r.valid; }
         /* Ab OFF_MIN Stk. nur Offset (Simon 10.12.2026): liegt die Menge nicht in den Offset-Auflagen des Produkts (prod.qty), gibt es die Ausführung aber im Offset,
-           → nicht digital rechnen, sondern die nächste Offset-Menge mit Preis zurückgeben (Shop zeigt Pop-up „übernehmen“) */
-        { const c = offNextOf(prod, b, +n.copies);
+           → nicht digital rechnen, sondern die nächste Offset-Menge mit Preis zurückgeben (Shop zeigt Pop-up „übernehmen“).
+           Sammelbestellung im Portal (bulk + mehrere Motive): Offset geht mit mehreren Designs ohnehin nicht – Gesamtmenge = Summe der Personen, keine andere Menge vorschlagen */
+        const bulkMot = b.bulk === true && (Array.isArray(b.motifs) ? b.motifs.length : +b.motifs || 0) > 1;
+        { const c = bulkMot ? 0 : offNextOf(prod, b, +n.copies);
           if (c) { const n2 = normalizeSel(prod, Object.assign({}, b, { copies: c, pm: "offset" }));
             const q2 = await quote(prod, n2, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust).catch(() => null);
             if (q2 && q2.pm === "offset") return J(res, 200, { ok: false, error: (+n.copies).toLocaleString("de-AT") + " Stk. können wir in dieser Ausführung nicht drucken – die nächste mögliche Menge ist " + c.toLocaleString("de-AT") + " Stk.", qtyNext: { copies: c, net: q2.net, gross: q2.gross } });
@@ -7476,7 +7502,7 @@ module.exports = function (D) {
         // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
         let cmp = null; try { const c = country === "AT" && !prod.own ? cmpFor(prod.key, n.sel, n.copies, n.urgency || b.urgency) : null;
           if (c && q.gross > 0 && Object.keys(c.p).every(k => q.gross < c.p[k] - 0.005)) cmp = { at: c.at, p: Object.keys(c.p).map(k => ({ n: CMP_NAME[k], g: c.p[k] })).sort((x, y) => x.g - y.g) }; } catch (e) { cmp = null; }
-        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions });
+        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
       }
       if (p === "/print/api/deltas") {   // Aufpreise je Option („+ 4,20 €“) gegenüber der aktuellen Auswahl – gleiches Druckverfahren, niedrige Priorität, max. 12 je Anfrage
         if (limited("delta", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
@@ -7669,8 +7695,10 @@ module.exports = function (D) {
         let discMe = me;
         if (b.team === true) {
           if (!me) return J(res, 401, { ok: false, error: "Bitte anmelden." });
-          const tm = await accountMod().teamOrder(me, b.person); if (tm.error) return J(res, tm.status || 400, { ok: false, error: tm.error });
-          if (!Array.isArray(b.items) || !b.items.length || b.items.length > 5 || !b.items.every(x => x && x.product === "visitenkarten")) return J(res, 400, { ok: false, error: "Über das Firmen-Portal sind nur Visitenkarten bestellbar." });
+          // Sammelbestellung (bulk): nur Admins, alles an den Standort des bestellenden Admins (Zentrale); Personen je Position prüft print-account.js
+          const bulk = b.bulk === true, tm = bulk ? await accountMod().teamBulk(me, b.items) : await accountMod().teamOrder(me, b.person); if (tm.error) return J(res, tm.status || 400, { ok: false, error: tm.error });
+          if (!Array.isArray(b.items) || !b.items.length || b.items.length > (bulk ? 30 : 5) || !b.items.every(x => x && x.product === "visitenkarten")) return J(res, 400, { ok: false, error: "Über das Firmen-Portal sind nur Visitenkarten bestellbar." });
+          if (bulk) b.items = b.items.map((x, i) => { const y = Object.assign({}, x); delete y.people; y[TEAM_PEOPLE] = tm.perItem[i]; return y; });
           Object.assign(b, { customer: tm.customer, shipTo: tm.shipTo, ship: tm.shipTo, payment: "invoice", protect: false, neutral: false, voucher: "", createAccount: false, accountPassword: "" }); b[TEAM_ORDER] = tm.team; discMe = tm.owner;   // Symbol: kann nicht per JSON eingeschleust werden
         }
         const dd = await discFor(discMe, b.customer && b.customer.type === "company", b.voucher, b.customer && b.customer.email);

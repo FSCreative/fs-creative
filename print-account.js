@@ -388,11 +388,47 @@ module.exports = function (D) {
       shipTo: { company: s.company || o.company, firstName: first, lastName: last, street: s.street, zip: s.zip, city: s.city, country: s.country || "AT", phone },
       team: { org: o.id, company: o.company, by: c.id, name: first + " " + last, email: c.email, role: ctx.role, siteId: s.id, site: s.label } };
   }
+  // Sammelbestellung der Zentrale (Simon 11.12.2026): nur Admins; ALLES geht an den Standort des bestellenden Admins (Zentrale, wegen Versandkosten),
+  // Rechnung an die Firma. items = Warenkorb-Positionen des Portals, je Position people = [{ name, site }] in der Reihenfolge der Motive (bzw. 1 Person ohne Motive).
+  // Standort je Person ist nur Info für die Weiterverteilung, wird aber gegen die Firma geprüft. Rückgabe wie teamOrder + perItem (Personen je Position).
+  const BULK_PEOPLE = 50, BULK_POS = 30;
+  async function teamBulk(c, items) {
+    await all(); const ctx = orgOf(c); if (!ctx) return { status: 403, error: "Das Visitenkarten-Portal ist für dein Konto nicht freigeschaltet." };
+    if (!isAdm(ctx)) return { status: 403, error: "Sammelbestellungen kann nur ein Firmen-Admin aufgeben." };
+    const o = ctx.owner, s = siteOf(o, ctx.site);
+    if (!s) return { status: 400, error: "Dir ist noch kein Standort zugeordnet – bitte unter „Team“ bei deinem Namen den Standort der Zentrale wählen. Die Sammelbestellung wird komplett dorthin geliefert." };
+    if (!(o.type === "company" && o.uidCheck && o.uidCheck.valid && o.uid)) return { status: 400, error: "Für die Bestellung auf Rechnung braucht das Firmenkonto eine gültige UID-Nummer." };
+    if (!o.street || !o.zip || !o.city || !o.company) return { status: 400, error: "Im Firmenkonto fehlt die Rechnungsadresse – bitte unter „Adresse“ ergänzen." };
+    const first = c.firstName, last = c.lastName; if (!first || !last) return { status: 400, error: "Bitte trag unter „Adresse“ in deinem Konto deinen Vor- und Nachnamen ein (Empfänger der Sammellieferung)." };
+    const phone = s.phone || c.phone || o.phone; if (!phone) return { status: 400, error: "Für den Paketdienst fehlt eine Telefonnummer – bitte im Standort oder in deinem Konto hinterlegen." };
+    if (!Array.isArray(items) || !items.length) return { status: 400, error: "Bitte mindestens eine Person eintragen." };
+    if (items.length > BULK_POS) return { status: 400, error: "Zu viele Positionen – bitte die Sammelbestellung aufteilen." };
+    const perItem = []; let n = 0;
+    for (const it of items) {
+      const ms = it && Array.isArray(it.motifs) && it.motifs.length > 1 ? it.motifs : null, pp = it && Array.isArray(it.people) ? it.people : [];
+      if (pp.length !== (ms ? ms.length : 1)) return { status: 400, error: "Die Personenliste passt nicht zu den Karten – bitte die Sammelbestellung neu berechnen." };
+      const list = [];
+      for (let k = 0; k < pp.length; k++) {
+        const p = pp[k] && typeof pp[k] === "object" ? pp[k] : {}, name = clip(p.name, 80), sid = String(p.site || "");
+        if (name.length < 2) return { status: 400, error: "Bitte bei jeder Person einen Namen eintragen." };
+        const st = sid ? siteOf(o, sid) : null; if (sid && !st) return { status: 400, error: "Der Standort bei „" + name + "“ gehört nicht zu eurer Firma." };
+        list.push({ name, siteId: st ? st.id : "", site: st ? st.label : "", copies: Math.max(1, parseInt(ms ? ms[k] && ms[k].copies : it.copies, 10) || 0) });
+      }
+      n += list.length; perItem.push(list);
+    }
+    if (n > BULK_PEOPLE) return { status: 400, error: "Höchstens " + BULK_PEOPLE + " Personen je Sammelbestellung – bitte aufteilen." };
+    return { owner: o, perItem,
+      customer: { type: "company", company: o.company, uid: o.uid, firstName: first, lastName: last, email: o.email, phone: o.phone || phone, street: o.street, zip: o.zip, city: o.city, country: o.country || "AT" },
+      shipTo: { company: s.company || o.company, firstName: first, lastName: last, street: s.street, zip: s.zip, city: s.city, country: s.country || "AT", phone },
+      team: { org: o.id, company: o.company, by: c.id, name: first + " " + last, email: c.email, role: ctx.role, siteId: s.id, site: s.label, bulk: true, count: n } };
+  }
+  // Preis im Portal: Bonus/Rabatt der Firma (alle Portal-Bestellungen zählen für das Firmenkonto) – für /print/api/price mit team: true
+  async function orgOwner(c) { await all(); const ctx = orgOf(c); return ctx ? ctx.owner : null; }
   // Cockpit: Funktionen je Konto freischalten (bc = Visitenkarten-Vorlagen)
   async function setFlags(id, flags) { const c = await byId(id); if (!c) return null; c.features = Object.assign({}, c.features || {}); if (flags && "bc" in flags) c.features.bc = flags.bc === true; await save(); return c; }
   async function setDiscount(id, pct, note) { const c = await byId(id); if (!c) return null; const n = parseFloat(String(pct == null ? "" : pct).replace(",", ".")); c.discountPct = isFinite(n) && n > 0 ? Math.min(50, Math.round(n * 10) / 10) : 0; c.discountNote = clip(note, 200); await save(); return c; }
   const byEmail = async e => (await all())[normMail(e)] || null;   // gibt es zu dieser Adresse schon ein Konto?
   // Simon 01.12.2026: Druckdateien in gespeicherten Konto-Warenkörben (30 Tage) dürfen nicht nach 3 Tagen gelöscht werden
   async function cartFiles() { const ids = []; Object.values(await all()).forEach(c => cartOf(c).forEach(x => [x].concat(Array.isArray(x.motifs) ? x.motifs : []).forEach(m => { if (m && m.fileId) ids.push(String(m.fileId)); if (m && m.coverId) ids.push(String(m.coverId)); }))); return ids; }
-  return { handle, current, createFromCheckout, byEmail, pub, listAll, cartFiles, setDiscount, setFlags, addDraft, teamOrder, _test: { codeOk, newCode, hash, fontKind, orgOf, invOf, invTok, siteIn } };
+  return { handle, current, createFromCheckout, byEmail, pub, listAll, cartFiles, setDiscount, setFlags, addDraft, teamOrder, teamBulk, orgOwner, _test: { codeOk, newCode, hash, fontKind, orgOf, invOf, invTok, siteIn } };
 };

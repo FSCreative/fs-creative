@@ -111,7 +111,7 @@
   /* ════════ Ansichten ════════ */
   function paint() { var el = C && C.el; if (!el || !document.body.contains(el)) return;
     try { var hd = document.querySelector("header.nav"), fx = hd && getComputedStyle(hd).position === "fixed"; el.style.setProperty("--bc-top", (fx ? Math.round(hd.getBoundingClientRect().height) + 6 : 8) + "px"); } catch (e0) {}   /* Abstand der mitlaufenden Karte zur festen Kopfleiste (Handy) */ el.innerHTML = ST.view === "edit" ? vEdit() : ST.view === "order" ? vOrder() : vList(); after(); }
-  var TABS = [["tpl", "Vorlagen"], ["sites", "Standorte"], ["team", "Team"], ["orders", "Bestellungen"]];
+  var TABS = [["tpl", "Vorlagen"], ["sites", "Standorte"], ["team", "Team"], ["bulk", "Sammelbestellung"], ["orders", "Bestellungen"]];
   function vList() {
     if (!ST.tpls) return '<p class="pd-muted"><span class="ps-spin"></span> Vorlagen werden geladen …</p>';
     if (ST.role && !ST.admin) return vMember();
@@ -119,6 +119,7 @@
     if (tab === "sites") return head() + nav + vSites();
     if (tab === "team") return head() + nav + vTeam();
     if (tab === "orders") return head() + nav + vOrders();
+    if (tab === "bulk") return head() + nav + vBulk();
     return head() + nav + vTpl();
   }
   function head() { return '<div class="bc-head"><div><h2>Visitenkarten</h2><p class="pd-muted">Vorlage einmal einrichten – dann für jede Person nur noch Name &amp; Daten eintippen und bestellen. Geliefert wird an den Standort, verrechnet auf Rechnung an ' + esc(ST.company || (C.me || {}).company || "eure Firma") + ".</p></div></div>" + (ST.err ? '<p class="ps-err">' + esc(ST.err) + "</p>" : ""); }
@@ -169,7 +170,7 @@
       return '<p class="pd-muted"><span class="ps-spin"></span> Bestellungen werden geladen …</p>'; }
     if (!ST.orders.length) return '<p class="pd-muted">Noch keine Bestellungen über das Portal.</p>';
     return '<div class="bc-tbl"><table><thead><tr><th>Datum</th><th>Person</th><th>Standort</th><th class="r">Menge</th><th class="r">Betrag netto</th><th>Status</th><th>Nr.</th></tr></thead><tbody>' + ST.orders.map(function (o) {
-      return '<tr><td data-l="Datum">' + esc(new Date(o.createdAt).toLocaleDateString("de-AT")) + '</td><td data-l="Person">' + esc(o.person) + '</td><td data-l="Standort">' + esc(o.site) + '</td><td class="r" data-l="Menge">' + esc(o.copies) + ' Stk.</td><td class="r" data-l="Netto">' + C.eur(o.net) + '</td><td data-l="Status">' + esc(o.statusText) + '</td><td data-l="Nr.">' + esc(o.nr) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+      return '<tr><td data-l="Datum">' + esc(new Date(o.createdAt).toLocaleDateString("de-AT")) + '</td><td data-l="Person">' + (o.bulk ? '<span title="' + esc((o.names || []).join("\n")) + '">Sammelbestellung · ' + o.bulk + (o.bulk === 1 ? " Person" : " Personen") + '</span><br><small class="pd-muted">durch ' + esc(o.person) + "</small>" : esc(o.person)) + '</td><td data-l="Standort">' + esc(o.site) + '</td><td class="r" data-l="Menge">' + esc(o.copies) + ' Stk.</td><td class="r" data-l="Netto">' + C.eur(o.net) + '</td><td data-l="Status">' + esc(o.statusText) + '</td><td data-l="Nr.">' + esc(o.nr) + "</td></tr>"; }).join("") + "</tbody></table></div>";
   }
   function vTpl() {
     var inv = uidOk();
@@ -313,6 +314,133 @@
   function vDone() { var d = ST.done; return '<div class="bc-done"><div class="ic">✓</div><h2>Bestellt!</h2><p>' + (d.name ? "Visitenkarten für <b>" + esc(d.name) + "</b> – " : "") + "Bestellnummer <b>" + esc(d.nr) + "</b>. Die Rechnung kommt an die hinterlegte Firmenadresse.</p>" +
     '<div class="ac"><button type="button" class="ps-btn primary" data-bc="again">Nächste Person bestellen</button><button type="button" class="ps-btn" data-bc="back">Zu den Vorlagen</button></div></div>'; }
 
+  /* ════════ Sammelbestellung der Zentrale (Simon 11.12.2026) ════════
+     Admin wählt eine Vorlage, übernimmt Personen aus dem Team oder tippt neue ein (ohne Konto), füllt je Person die Felder (Zeile aufklappbar mit Live-Vorschau)
+     und die Menge. Alles geht gemeinsam an den eigenen Standort des Admins (Zentrale, wegen Versandkosten) – der Standort je Person ist nur Info zum Weiterverteilen.
+     Alle Personen = EINE Position mit mehreren Motiven (Print.com „designs“, Preis nach Gesamtmenge); mehr Motive als Print.com je Auftrag zulässt (maxDesigns)
+     → mehrere Positionen, alle an dieselbe Adresse, ein Warenkorb, eine Sammelrechnung. Adressen, Rechnung, Rabatt setzt der Server. */
+  var BK_Q = [100, 250, 500, 1000], BK_MAX = 50;
+  function bk() { if (!ST.bk) ST.bk = { tid: "", t: null, rows: [], seq: 0, calc: null, busy: "", done: null, v: 0 }; return ST.bk; }
+  function bkGet(id) { return bk().rows.filter(function (r) { return r.id === id; })[0] || null; }
+  function bkName(r) { var v = String((r.vals && r.vals.name) || "").replace(/\s+/g, " ").trim(); return v || String(r.label || "").trim(); }
+  function bkDirty() { var B = bk(); B.calc = null; B.v++; }
+  function bkVals(t, old, p) { var v = {}; fieldsOf(t).forEach(function (f) { v[f.key] = old && old[f.key] != null ? old[f.key] : ""; });
+    if (p) { if ("name" in v && !v.name) v.name = p.name || ""; if ("mail" in v && !v.mail) v.mail = p.email || ""; } return v; }
+  function bkAdd(p) { var B = bk(); if (B.rows.length >= BK_MAX) { toast("Höchstens " + BK_MAX + " Personen je Sammelbestellung", true); return false; }
+    B.rows.push({ id: "r" + (++B.seq), label: p ? p.name || p.email || "" : "", vals: bkVals(B.t, null, p), copies: 100, site: p ? p.site || "" : "", open: !p, from: p ? p.id : "" }); return true; }
+  function vBulk() {
+    var B = bk(), s = mySite(), t = B.t;
+    if (B.done) return '<div class="bc-done"><div class="ic">✓</div><h2>Sammelbestellung aufgegeben!</h2><p>Visitenkarten für <b>' + B.done.people + (B.done.people === 1 ? " Person" : " Personen") + "</b> · Bestellnummer" + (B.done.nrs.length > 1 ? "n " : " ") + "<b>" + esc(B.done.nrs.join(", ")) + "</b>.<br>Geliefert wird alles gemeinsam an <b>" + esc(B.done.site) + "</b>, die Rechnung kommt an die Firmenadresse.</p>" +
+      '<div class="ac"><button type="button" class="ps-btn primary" data-bc="bkreset">Neue Sammelbestellung</button><button type="button" class="ps-btn" data-bc="tab:orders">Zu den Bestellungen</button></div></div>';
+    var h = '<p class="pd-muted small">Visitenkarten für mehrere Personen auf einmal bestellen: Alle Karten laufen als ein Druckauftrag mit mehreren Motiven – der Preis richtet sich nach der Gesamtmenge und ist deshalb günstiger als einzeln. Geliefert wird alles gemeinsam an euren Standort (Zentrale) und dort verteilt.</p>' +
+      (s ? '<div class="bc-site"><span class="pd-muted small">Lieferung der ganzen Sammelbestellung an</span><b>' + esc(s.label) + "</b>" + esc(siteAddr(s)) + "</div>"
+        : '<div class="bc-site miss">Dir ist noch kein Standort zugeordnet – bitte unter „Team“ bei deinem Namen den Standort der Zentrale wählen. Die Sammelbestellung wird komplett dorthin geliefert.</div>') +
+      (uidOk() ? "" : '<p class="ps-help ps-info">Für die Bestellung auf Rechnung braucht euer Konto eine gültige UID-Nummer – bitte unter „Profil &amp; Einstellungen“ hinterlegen.</p>');
+    if (!ST.tpls.length) return h + '<p class="pd-muted">Bitte zuerst unter „Vorlagen“ eine Vorlage einrichten.</p>';
+    h += '<div class="bc-form"><label class="bc-fld w2">Vorlage<select data-bkt><option value="">– Vorlage wählen –</option>' + ST.tpls.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === B.tid ? " selected" : "") + ">" + esc(x.name) + (x.sides > 1 ? " (Vorder- & Rückseite)" : "") + "</option>"; }).join("") + "</select></label></div>";
+    if (!t) return h + (B.busy ? '<p class="pd-muted"><span class="ps-spin"></span> ' + esc(B.busy) + "</p>" : "");
+    var team = (ST.team || []).filter(function (p) { return !B.rows.some(function (r) { return r.from === p.id; }); });
+    h += '<h3 class="bc-h3">Personen (' + B.rows.length + ")</h3>";
+    if (team.length) h += '<p class="pd-muted small">Aus dem Team übernehmen:</p><div class="bc-bk-team">' + team.map(function (p) { return '<label><input type="checkbox" data-bkm="' + esc(p.id) + '"> ' + esc(p.name || p.email) + (p.site ? ' <small class="pd-muted">· ' + esc(siteName(p.site)) + "</small>" : "") + "</label>"; }).join("") + "</div>" +
+      '<div class="ac" style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="ps-btn small" data-bc="bkteam">Ausgewählte übernehmen</button><button type="button" class="ps-btn small" data-bc="bkall">Alle übernehmen</button></div>';
+    h += (B.rows.length ? '<ul class="bc-list">' + B.rows.map(function (r, i) { return vBkRow(B, r, i); }).join("") + "</ul>" : '<p class="pd-muted">Noch keine Personen – aus dem Team übernehmen oder eine Person ohne Konto eintragen.</p>') +
+      '<p><button type="button" class="ps-btn" data-bc="bkadd"' + (B.rows.length >= BK_MAX ? " disabled" : "") + '>+ Person ohne Konto</button> <span class="pd-muted small">höchstens ' + BK_MAX + " Personen · Menge je Person frei wählbar</span></p>";
+    return h + vBkSum(B);
+  }
+  function vBkRow(B, r, i) {
+    var t = B.t, fs = fieldsOf(t), nm = bkName(r), bad = fs.some(function (f) { return fitNote(t, f.key, r.vals).cls === "bad"; });
+    var info = fs.filter(function (f) { return f.key !== "name" && String(r.vals[f.key] || "").trim(); }).slice(0, 2).map(function (f) { return r.vals[f.key]; }).join(" · ");
+    var head = '<div class="bc-bk-h"><span class="who"><b><span data-bkn="' + r.id + '">' + (i + 1) + ". " + esc(nm || "Neue Person") + "</span>" + (bad ? '<span class="bc-tag">Text zu lang</span>' : "") + "</b><small>" + esc(info || "Daten noch nicht eingetragen") + "</small></span>" +
+      '<select data-bkq="' + r.id + '" aria-label="Menge">' + BK_Q.map(function (n) { return '<option value="' + n + '"' + (r.copies === n ? " selected" : "") + ">" + n + " Stk.</option>"; }).join("") + "</select>" +
+      '<select data-bks="' + r.id + '" aria-label="Standort der Person (Info zum Verteilen)"><option value="">– Standort (Info) –</option>' + (ST.sites || []).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === r.site ? " selected" : "") + ">" + esc(s.label) + "</option>"; }).join("") + "</select>" +
+      '<button type="button" class="ps-btn small" data-bc="bkopen:' + r.id + '" aria-expanded="' + !!r.open + '">' + (r.open ? "Zuklappen" : "Daten &amp; Vorschau") + '</button><button type="button" class="ps-link bad" data-bc="bkdel:' + r.id + '">Entfernen</button></div>';
+    if (!r.open) return '<li class="bc-li bc-bk-li">' + head + "</li>";
+    var flds = (fs.some(function (f) { return f.key === "name"; }) ? "" : '<label class="bc-fld">Name der Person (für Liste &amp; Lieferschein)<input data-bkl="' + r.id + '" value="' + esc(r.label) + '"></label>') +
+      fs.map(function (f) { var k = r.id + "|" + esc(f.key), nt = fitNote(t, f.key, r.vals);
+        return '<label class="bc-fld">' + esc(f.label) + (/addr/.test(f.key) ? '<textarea data-bkv="' + k + '" rows="2">' + esc(r.vals[f.key] || "") + "</textarea>" : '<input data-bkv="' + k + '" value="' + esc(r.vals[f.key] || "") + '" placeholder="' + esc(f.text) + '">') +
+          '<small class="bc-fit ' + nt.cls + '" data-bkfit="' + k + '">' + esc(nt.txt) + "</small></label>"; }).join("");
+    var pv = '<div class="bc-pair' + (t.pages.length > 1 ? " two" : "") + '" data-bkpv="' + r.id + '">' + t.pages.map(function (_, k) { return '<figure class="bc-cv sm">' + cardSvg(t, k, r.vals, { cls: "bc-svg", trim: true }) + "<figcaption>" + (k ? "Rückseite" : "Vorderseite") + "</figcaption></figure>"; }).join("") + "</div>";
+    return '<li class="bc-li bc-bk-li">' + head + '<div class="bc-bk-d">' + pv + "<div>" + flds + '<p class="pd-muted small">Leere Felder werden nicht gedruckt.</p></div></div></li>';
+  }
+  function vBkSum(B) {
+    if (!B.rows.length) return ""; var c = B.calc, s = mySite() || {};
+    var h = '<div class="bc-bk-sum"><h3 class="bc-h3" style="margin:0">Übersicht</h3>';
+    if (B.busy) return h + '<p class="pd-muted"><span class="ps-spin"></span> ' + esc(B.busy) + "</p></div>";
+    if (!c) return h + '<p class="pd-muted small">Personen und Mengen fertig? Dann den Preis berechnen – du siehst den Gesamtpreis und die Ersparnis gegenüber Einzelbestellungen.</p><div><button type="button" class="ps-btn primary" data-bc="bkcalc">Preis berechnen</button></div></div>';
+    if (c.err) return h + '<p class="ps-err">' + esc(c.err) + '</p><div><button type="button" class="ps-btn" data-bc="bkcalc">Erneut berechnen</button></div></div>';
+    h += '<div class="bc-tbl"><table><thead><tr><th>Position</th><th>Personen</th><th class="r">Menge</th><th class="r">Betrag netto</th></tr></thead><tbody>' + c.chunks.map(function (ch, k) {
+      return '<tr><td data-l="Position">' + (c.chunks.length > 1 ? "Druckauftrag " + (k + 1) : "Ein Druckauftrag") + '</td><td data-l="Personen" style="white-space:normal">' + esc(ch.rows.map(function (r) { return bkName(r) + " (" + r.copies + ")"; }).join(", ")) + '</td><td class="r" data-l="Menge">' + ch.copies + ' Stk.</td><td class="r" data-l="Netto">' + C.eur(ch.price.net) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+    h += '<div class="bc-bk-tot"><span>' + c.people + (c.people === 1 ? " Person" : " Personen") + " · " + c.copies + " Karten</span><span></span>" +
+      "<span>Einzeln bestellt (Summe der Einzelpreise)</span><span class=\"r\">" + C.eur(c.single) + "</span>" +
+      '<span class="save">Ersparnis mit der Sammelbestellung</span><span class="r save">' + C.eur(Math.max(0, c.save)) + "</span>" +
+      '<span class="big">Gesamt netto</span><span class="r big">' + C.eur(c.net) + "</span><span>zzgl. " + c.rate + " % USt</span><span class=\"r\">" + C.eur(c.vat) + "</span><span>Gesamt brutto</span><span class=\"r\">" + C.eur(c.gross) + "</span></div>";
+    h += '<p class="pd-muted small">Inkl. Versand an ' + esc(s.label || "eure Zentrale") + " · Lieferung voraussichtlich " + esc(dShort(c.date)) + " (abhängig vom Paketdienst) · Rechnung an " + esc(ST.company || "eure Firma") + "." +
+      (c.chunks.length > 1 ? " Print.com druckt höchstens " + c.mx + " Motive je Auftrag – deshalb " + c.chunks.length + " Druckaufträge, alle an dieselbe Adresse und auf einer Sammelrechnung." : "") + "</p>";
+    return h + '<div><button type="button" class="ps-btn primary bc-go" data-bc="bkgo"' + (mySite() && uidOk() ? "" : " disabled") + ">Sammelbestellung absenden →</button></div></div>";
+  }
+  function bkPrice(copies, motifs) { var B = bk(), s = mySite() || {};
+    return jfetch("/print/api/price", Object.assign({ product: PROD, sel: B.t.sel, copies: copies, urgency: "standard", pm: "auto", country: s.country || "AT", zip: s.zip || "", customerType: "company", uid: ST.uid || "", team: true }, motifs > 1 ? { motifs: motifs, bulk: true } : {}))
+      .then(function (j) { if (!j.ok) throw new Error((motifs > 1 ? "Sammelauftrag " + copies + " Stk.: " : copies + " Stk.: ") + (j.error || "Preis nicht verfügbar")); return j; }); }
+  /* Einzelpreise je Menge (Vergleich + Höchstzahl Motive), dann je Position der Preis nach Gesamtmenge – nacheinander, um Print.com zu schonen */
+  function bkCalc() {
+    var B = bk(), v = B.v; if (!B.t || !B.rows.length) return;
+    if (B.rows.some(function (r) { return bkName(r).length < 2; })) { toast("Bitte bei jeder Person einen Namen eintragen", true); return; }
+    B.busy = "Preise werden berechnet …"; B.calc = null; paint();
+    var qs = B.rows.map(function (r) { return r.copies; }).filter(function (q, i, a) { return a.indexOf(q) === i; }), one = {}, chunks = [], mx = 50;
+    qs.reduce(function (p, q) { return p.then(function () { return bkPrice(q, 1).then(function (j) { one[q] = j; }); }); }, Promise.resolve()).then(function () {
+      mx = Math.max(1, Math.min(BK_MAX, +one[qs[0]].maxDesigns || BK_MAX));
+      for (var i = 0; i < B.rows.length; i += mx) { var rs = B.rows.slice(i, i + mx); chunks.push({ rows: rs, copies: rs.reduce(function (a, r) { return a + r.copies; }, 0) }); }
+      return chunks.reduce(function (p, ch) { return p.then(function () { if (ch.rows.length === 1) { ch.price = one[ch.rows[0].copies].price; return; } return bkPrice(ch.copies, ch.rows.length).then(function (j) { ch.price = j.price; }); }); }, Promise.resolve());
+    }).then(function () {
+      if (B.v !== v) return; var sum = function (f) { return Math.round(chunks.reduce(function (a, ch) { return a + (+f(ch) || 0); }, 0) * 100) / 100; };
+      var single = Math.round(B.rows.reduce(function (a, r) { return a + (+one[r.copies].price.net || 0); }, 0) * 100) / 100, net = sum(function (ch) { return ch.price.net; });
+      B.busy = ""; B.calc = { chunks: chunks, mx: mx, people: B.rows.length, copies: sum(function (ch) { return ch.copies; }), net: net, vat: sum(function (ch) { return ch.price.vat; }), gross: sum(function (ch) { return ch.price.gross; }), rate: chunks[0].price.rate != null ? chunks[0].price.rate : 20,
+        single: single, save: Math.round((single - net) * 100) / 100, date: chunks.map(function (ch) { return ch.price.deliveryDate || ""; }).sort().pop() };
+      paint();
+    }).catch(function (e) { if (B.v !== v) return; B.busy = ""; B.calc = { err: (e && e.message) || "Preis nicht verfügbar" }; paint(); });
+  }
+  function bkPop() {
+    var B = bk(), c = B.calc, t = B.t, s = mySite(), b = ST.billing || {}; if (!c || c.err || !t) return;
+    if (!uidOk()) { toast("Kauf auf Rechnung braucht eine gültige UID – bitte im Profil hinterlegen", true); return; }
+    if (!s) { toast("Bitte unter „Team“ deinen Standort (Zentrale) wählen", true); return; }
+    var long = B.rows.filter(function (r) { return fieldsOf(t).some(function (f) { return fitNote(t, f.key, r.vals).cls === "bad"; }); }).map(bkName);
+    if (long.length && !confirm("Bei " + long.join(", ") + " ist ein Text zu lang für sein Feld und ragt über den Rand.\n\nBitte kürzen – oder trotzdem so bestellen?")) return;
+    var ov = document.createElement("div"); ov.className = "ps-pop bc-pop"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Sammelbestellung bestätigen");
+    ov.innerHTML = '<div class="ps-pop-c"><button type="button" class="bc-pop-x" data-x aria-label="Schließen">×</button><div class="bc-pop-b">' +
+      '<h3>Sammelbestellung bestätigen</h3><div class="bc-pop-sum"><span>' + esc(t.name) + "</span><span>" + c.people + (c.people === 1 ? " Person" : " Personen") + " · " + c.copies + " Stk.</span><b>" + C.eur(c.net) + " netto</b></div>" +
+      '<section class="bc-pop-s"><h4>Lieferung (alles gemeinsam)</h4><div class="bc-pop-inv"><b>' + esc(s.label) + "</b><br>" + esc(siteAddr(s)) + "</div></section>" +
+      '<section class="bc-pop-s"><h4>Rechnung an</h4><div class="bc-pop-inv"><b>' + esc(b.company || ST.company) + "</b>" + (ST.uid ? ' <span class="pd-muted">· UID ' + esc(ST.uid) + "</span>" : "") + "<br>" + esc([b.street, [b.zip, b.city].join(" ")].filter(function (x) { return String(x || "").trim(); }).join(" · ")) + "</div></section>" +
+      '<label class="ps-cb bc-pop-cb"><input type="checkbox" data-agb><span>Ich bestelle verbindlich auf Rechnung an ' + esc(ST.company || "die Firma") + ' – es gelten die <a href="/print/agb" target="_blank" rel="noopener">AGB</a>. Die Vorschauen aller Personen habe ich geprüft.</span></label><p class="pd-muted small" data-step></p></div>' +
+      '<div class="bc-pop-f"><button type="button" class="ps-btn" data-x>Abbrechen</button><button type="button" class="ps-btn primary" data-ok>Jetzt bestellen</button></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); }, busy = false;
+    ov.addEventListener("click", function (ev) { if (busy) return; if (ev.target === ov || ev.target.closest("[data-x]")) { close(); return; }
+      if (!ev.target.closest("[data-ok]")) return; if (!ov.querySelector("[data-agb]").checked) { toast("Bitte die Bestellung bestätigen (Häkchen)", true); return; }
+      var bt = ev.target.closest("[data-ok]"), st = ov.querySelector("[data-step]"); busy = true; bt.disabled = true; bt.innerHTML = '<span class="ps-spin"></span> Wird bestellt …';
+      bkOrder(function (i, n) { st.textContent = "Druckdatei " + i + " von " + n + " wird erstellt …"; }).then(function (j) { close();
+        B.done = { nrs: (j.orders || [{ nr: j.nr }]).map(function (x) { return x.nr; }), people: c.people, site: s.label }; ST.orders = null; toast("Sammelbestellung aufgegeben ✓"); if (C.onOrder) C.onOrder(); paint(); },
+        function () { busy = false; bt.disabled = false; bt.textContent = "Jetzt bestellen"; st.textContent = ""; }); });
+  }
+  function bkOrder(step) {
+    var B = bk(), t = B.t, c = B.calc, files = {}, i = 0;
+    var next = function () { if (i >= B.rows.length) return Promise.resolve(); var r = B.rows[i++]; step(i, B.rows.length);
+      return jfetch("/print/api/design", { product: PROD, sel: t.sel, copies: r.copies, urgency: "standard", pages: t.pages.map(function (_, k) { return cardSvg(t, k, r.vals, {}); }) }).then(function (f) {
+        if (!f.ok) throw new Error(bkName(r) + ": " + (f.error || "Druckdatei konnte nicht erstellt werden"));
+        if (f.blocked) throw new Error(bkName(r) + ": Die Druckdatei hat Fehler – bitte die Vorlage prüfen");
+        files[r.id] = f; return next(); }); };
+    return fontsReady(t).then(next).then(function () {
+      var items = c.chunks.map(function (ch) { var base = { product: PROD, sel: t.sel, urgency: "standard", pm: "auto", check: "self", expectedGross: ch.price.gross, people: ch.rows.map(function (r) { return { name: bkName(r), site: r.site || "" }; }) };
+        if (ch.rows.length === 1) { var f = files[ch.rows[0].id]; return Object.assign(base, { copies: ch.rows[0].copies, fileId: f.fileId, fileToken: f.token }); }
+        return Object.assign(base, { copies: ch.copies, motifs: ch.rows.map(function (r) { return { fileId: files[r.id].fileId, fileToken: files[r.id].token, copies: r.copies }; }) }); });
+      var body = { team: true, bulk: true, items: items, payment: "invoice", check: "self", acceptTerms: true, acceptFagg: true, acceptProof: true, origin: { land: "/print/konto/visitenkarten" } }, tries = 0;
+      /* Preis an der Kasse anders (Einkauf frisch geholt): kleine Abweichung übernehmen (wie bei der Einzelbestellung), größere → neu berechnen lassen */
+      var send = function () { return jfetch("/print/api/checkout", body).then(function (j) { var ix = +j.index || 0, it = items[ix];
+        if (!j.ok && j.price && it && tries++ <= items.length) { if (Math.abs(j.price.gross - it.expectedGross) > Math.max(0.5, it.expectedGross * 0.01)) { bkDirty(); throw new Error("Der Preis hat sich geändert – bitte neu berechnen und prüfen."); } it.expectedGross = j.price.gross; return send(); }
+        return j; }); };
+      return send(); }).then(function (j) { if (!j.ok) throw new Error(j.error || "Bestellung fehlgeschlagen"); return j; })
+      .catch(function (e) { toast(e.message || "Bestellung fehlgeschlagen", true); paint(); throw e; });
+  }
+
   /* ════════ Ereignisse ════════ */
   function after() {
     var el = C.el; if (ST.done && ST.view === "order") { el.innerHTML = vDone(); }
@@ -375,6 +503,16 @@
     if (k === "ires") { var i0 = (ST.invites || []).filter(function (x) { return x.id === v; })[0]; if (i0) teamPost("/print/api/account/bc/invite", { email: i0.email, role: i0.role, site: i0.site }, "Einladung erneut gesendet ✓"); return; }
     if (k === "idel") { teamPost("/print/api/account/bc/invite-del", { id: v }, "Einladung zurückgezogen"); return; }
     if (k === "mdel") { var p0 = (ST.team || []).filter(function (x) { return x.id === v; })[0]; if (p0 && confirm(v === ST.me ? "Das Firmen-Team wirklich verlassen? Du kannst dann nicht mehr über das Portal bestellen." : "„" + (p0.name || p0.email) + "“ aus dem Team nehmen? Das Konto der Person bleibt bestehen, sie kann aber nicht mehr über das Portal bestellen.")) teamPost("/print/api/account/bc/member-del", { id: v }, "Aus dem Team entfernt"); return; }
+    /* Sammelbestellung */
+    if (k === "bkadd") { if (bkAdd(null)) { bkDirty(); paint(); var nf = C.el.querySelector('[data-bkv^="' + bk().rows[bk().rows.length - 1].id + '|"], [data-bkl="' + bk().rows[bk().rows.length - 1].id + '"]'); if (nf) nf.focus(); } return; }
+    if (k === "bkteam" || k === "bkall") { var ids = k === "bkall" ? (ST.team || []).map(function (x) { return x.id; }) : [].map.call(C.el.querySelectorAll("[data-bkm]:checked"), function (x) { return x.getAttribute("data-bkm"); });
+      if (!ids.length) { toast("Bitte Personen anhaken", true); return; }
+      ids.some(function (id) { var p = (ST.team || []).filter(function (x) { return x.id === id; })[0]; if (!p || bk().rows.some(function (r) { return r.from === id; })) return false; return !bkAdd(p); }); bkDirty(); paint(); return; }
+    if (k === "bkopen") { var ro = bkGet(v); if (ro) { ro.open = !ro.open; paint(); } return; }
+    if (k === "bkdel") { var B0 = bk(); B0.rows = B0.rows.filter(function (r) { return r.id !== v; }); bkDirty(); paint(); return; }
+    if (k === "bkcalc") return bkCalc();
+    if (k === "bkgo") return bkPop();
+    if (k === "bkreset") { ST.bk = null; paint(); return; }
     if (k === "addback") { var eb = E(); if (eb.t.pages.length < 2) { eb.t.pages.push({ bg: "", items: [] }); eb.t.sel = Object.assign({}, eb.t.sel, { printtype: "44" }); eb.side = 1; eb.sel = null; eb.hist = []; paint(); toast("Rückseite angelegt – Hintergrund, Logo oder Felder hinzufügen"); } return; }
     if (k === "rmback") { var er = E(); if (er.t.pages.length > 1 && confirm("Rückseite samt Feldern entfernen? Die Karte wird dann einseitig gedruckt.")) { er.t.pages.length = 1; er.t.sel = Object.assign({}, er.t.sel, { printtype: "40" }); er.side = 0; er.sel = null; er.hist = []; paint(); } return; }
     if (k === "rmbg") { var eg = E(); eg.t.pages[eg.side].bg = ""; paint(); return; }
@@ -394,6 +532,12 @@
   }
   function onInput(ev) {
     var x = ev.target; if (!C.el.contains(x)) return;
+    if (x.hasAttribute("data-bkv")) {   /* Sammelbestellung: Feld einer Person → Vorschau und Hinweis dieser Zeile neu */
+      var kv = x.getAttribute("data-bkv"), rid = kv.split("|")[0], fk2 = kv.slice(rid.length + 1), rr = bkGet(rid), Bt = bk().t; if (!rr || !Bt) return; rr.vals[fk2] = x.value;
+      [].forEach.call(C.el.querySelectorAll('[data-bkpv="' + rid + '"] .bc-cv'), function (cv, i) { var sv = cv.querySelector("svg"); if (sv) sv.outerHTML = cardSvg(Bt, i, rr.vals, { cls: "bc-svg", trim: true }); });
+      var fn2 = C.el.querySelector('[data-bkfit="' + kv + '"]'); if (fn2) { var nt2 = fitNote(Bt, fk2, rr.vals); fn2.className = "bc-fit " + nt2.cls; fn2.textContent = nt2.txt; }
+      if (fk2 === "name") { var hn = C.el.querySelector('[data-bkn="' + rid + '"]'); if (hn) hn.textContent = (bk().rows.indexOf(rr) + 1) + ". " + (bkName(rr) || "Neue Person"); } return; }
+    if (x.hasAttribute("data-bkl")) { var rl = bkGet(x.getAttribute("data-bkl")); if (rl) { rl.label = x.value; var hl = C.el.querySelector('[data-bkn="' + rl.id + '"]'); if (hl) hl.textContent = (bk().rows.indexOf(rl) + 1) + ". " + (bkName(rl) || "Neue Person"); } return; }
     if (x.hasAttribute("data-v")) { ST.ord.vals[x.getAttribute("data-v")] = x.value; [].forEach.call(C.el.querySelectorAll(".bc-stage .bc-cv"), function (cv, i) { var sv = cv.querySelector("svg"); if (sv) sv.outerHTML = cardSvg(ST.ord.t, i, ST.ord.vals, { cls: "bc-svg", trim: true }); });
       var fk = x.getAttribute("data-v"), fn = C.el.querySelector('[data-fit="' + fk + '"]'); if (fn) { var nt = fitNote(ST.ord.t, fk, ST.ord.vals); fn.className = "bc-fit " + nt.cls; fn.textContent = nt.txt; } return; }
     if (x.hasAttribute("data-q") && ev.type === "change") { ST.ord.copies = +x.value; quote(); return; }
@@ -409,6 +553,14 @@
   function onChange(ev) {
     var x = ev.target; if (!C.el.contains(x)) return;
     if (x.id === "bcFont") { upFonts(x.files); return; }
+    /* Sammelbestellung: Vorlage, Menge, Standort (Info) je Person */
+    if (x.hasAttribute("data-bkt")) { var Bk = bk(), tv = x.value; if (!tv) { Bk.t = null; Bk.tid = ""; bkDirty(); paint(); return; }
+      Bk.busy = "Vorlage wird geladen …"; paint();
+      getTpl(tv).then(function (t) { return fontsReady(t).then(function () { Bk.busy = ""; Bk.t = t; Bk.tid = tv; Bk.rows.forEach(function (r) { r.vals = bkVals(t, r.vals, r.from ? { name: r.label, email: ((ST.team || []).filter(function (p) { return p.id === r.from; })[0] || {}).email } : null); }); bkDirty(); paint(); }); })
+        .catch(function (e) { Bk.busy = ""; paint(); toast(e.message || "Vorlage nicht gefunden", true); }); return; }
+    if (x.hasAttribute("data-bkq")) { var rq = bkGet(x.getAttribute("data-bkq")); if (rq) { rq.copies = +x.value || 100; bkDirty(); paint(); } return; }
+    if (x.hasAttribute("data-bks")) { var rs0 = bkGet(x.getAttribute("data-bks")); if (rs0) rs0.site = x.value; return; }
+    if (x.hasAttribute("data-bkm")) return;
     if (x.hasAttribute("data-ms") && x.value) { teamPost("/print/api/account/bc/member", { id: x.getAttribute("data-ms"), site: x.value }, "Standort zugeordnet ✓"); return; }   /* Firmen-Team: Standort / Rolle einer Person */
     if (x.hasAttribute("data-mr")) { teamPost("/print/api/account/bc/member", { id: x.getAttribute("data-mr"), role: x.value }, "Rolle geändert ✓"); return; }
     if (x.id === "bcBg" && x.files && x.files[0]) { var eb2 = E(), sd = eb2.side; toast("Design wird gelesen …");
