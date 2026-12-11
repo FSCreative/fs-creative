@@ -3574,7 +3574,9 @@ module.exports = function (D) {
     const directOf = x => x.check === "self" && !(x.fileChecks || []).some(c => c.level === "error") && !(x.clientChecks || []).some(t => /wird sichtbar unscharf/.test(t));
     // Profi-Datencheck bezahlt → nie automatisch senden, Simon prüft persönlich (Bestellung D-261104-33V2 ging trotz „pro“ direkt raus)
     // eigene Produkte (o.own) gehen nie an Print.com – Simon bestellt sie selbst beim Lieferanten
-    const autoOk = x => ((s.autoSend && x.check !== "pro" && x.check !== "graphic" && !x.cover) || (directOf(x) && !x.cover) || (isIntern(x) && !x.cover && x.check !== "pro" && x.check !== "graphic")) && x.status === "paid" && !x.own;
+    // Simon 11.12.2026 (D-261211-48XN): Textil mit mehreren Druckpositionen nie automatisch – Print.com ordnet die Seiten der Logo-PDF anders zu → immer zur Prüfung
+    const multiPos = x => (x.fileKind === "logos" && Array.isArray(x.pageMap) && x.pageMap.filter(p => p && p.pos).length > 1) || (x.textile && Array.isArray(x.textile.positions) && x.textile.positions.length > 1) || (x.sel && Array.isArray(x.sel.positionen) && x.sel.positionen.length > 1);
+    const autoOk = x => !multiPos(x) && ((s.autoSend && x.check !== "pro" && x.check !== "graphic" && !x.cover) || (directOf(x) && !x.cover) || (isIntern(x) && !x.cover && x.check !== "pro" && x.check !== "graphic")) && x.status === "paid" && !x.own;
     // Warenkorb (Simon 13.11.2026): nur gemeinsam – erst wenn alle Positionen bezahlt und automatisch freigebbar sind; sonst gibt Simon den ganzen Warenkorb im Cockpit frei
     // (eigene Produkte im Warenkorb zählen dabei nicht – sie werden nie an Print.com gesendet)
     let go = autoOk(o);

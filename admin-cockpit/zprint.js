@@ -1925,5 +1925,5 @@ function pfAuto(){ if(PFAUTO.busy) return; PFAUTO.busy=true;
           return F.api("/admin/api/print/op",{body:{confirm:true,op:"pfsend",id:x.id,auto:true,files:R.map(function(r){ return { png:r.cv.toDataURL("image/png"), threads:r.threads }; })}}).then(function(r){
             if(r&&r.ok){ F.toast("Cap "+(o.nr||"")+" automatisch an Printful gesendet (#"+r.pf.id+")"); load(true); } else F.toast("Cap "+(o.nr||"")+": "+((r&&r.error)||"Printful-Fehler")+" – bitte von Hand prüfen",true); }); }); }).catch(function(e){ F.toast("Cap "+(x.nr||"")+": "+((e&&e.message)||"Fehler"),true); }); }); },Promise.resolve());
   }).catch(function(){}).then(function(){ PFAUTO.busy=false; }); }
-setTimeout(pfAuto,8000); setInterval(pfAuto,120000);
+// Simon 11.12.2026 (später): Caps doch immer zur Prüfung – kein automatisches Senden mehr, nur über „An Printful senden“ (pfAuto bleibt ungenutzt)
 })();
