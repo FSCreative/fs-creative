@@ -3034,10 +3034,10 @@ module.exports = function (D) {
     return MAILCARD.card({ brand: "Druckshop", title, intro, rows: data, buttons, outro, steps: prog != null ? { list: MAIL_STEPS, cur: prog } : null,
       footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Österreich<br>Fragen? Einfach auf diese Mail antworten · <a href="https://www.fs-creative.at/print" style="color:#0a66d8;text-decoration:none">fs-creative.at/print</a>' });
   }
-  async function mail(to, subject, title, intro, rows, outro, replyTo, prog) {
+  async function mail(to, subject, title, intro, rows, outro, replyTo, prog, attachments) {
     if (!D.mailSend) return false;
     const text = [title, ""].concat(intro, [""], (rows || []).map(r => r[0] + ": " + r[1]), [""], outro || [], ["", "FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn"]).join("\n");
-    try { await D.mailSend({ to, subject, text, html: mailHtml(title, intro, rows, outro, prog), replyTo }); return true; } catch (e) { log("Mail an " + String(to).replace(/^[^@]+/, "…") + " fehlgeschlagen:", e.message); return false; }
+    try { await D.mailSend({ to, subject, text, html: mailHtml(title, intro, rows, outro, prog), replyTo, ...(attachments && attachments.length ? { attachments } : {}) }); return true; } catch (e) { log("Mail an " + String(to).replace(/^[^@]+/, "…") + " fehlgeschlagen:", e.message); return false; }
   }
   // „Kundenkonto anlegen“ in den Kundenmails (Wunsch Simon 05.11.2026) – nur für Gastbestellungen, solange es zur Adresse noch kein Konto gibt; führt zur Bestellseite (Passwort setzen)
   async function acctRows(o) {
@@ -6814,9 +6814,11 @@ module.exports = function (D) {
   // offer=false: ohne Angebot Grafikaufbereitung (Simon 11.12.2026, z. B. nur Auflösung zu gering)
   // greet: Anrede frei aus dem Cockpit (Simon 11.12.2026: „passt ab und an gar nicht“), leer = „Hallo Vorname,“
   const redoGreet = o => o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,";
-  const redoMail = (o, reason, offer, greet) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
+  // attNames: Anhänge aus dem Cockpit (Simon 11.12.2026), z. B. markierte Vorschau oder Vorlage
+  const redoMail = (o, reason, offer, greet, attNames) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
     intro: [String(greet || "").trim() || redoGreet(o), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
       "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist.",
+      ...(attNames && attNames.length ? ["Im Anhang findest du dazu: " + attNames.join(", ") + "."] : []),
       ...(isLogoKind(o) || offer === false ? [] : ["Du möchtest, dass wir deine Druckdaten bearbeiten? Das kostet dich nur " + eur(REDO_GRAPHIC_GROSS) + " – du kannst die Grafikaufbereitung über denselben Button anfordern."])],
     rows: [["Neue Druckdatei hochladen", redoLink(o), "button"], ["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]],
     outro: ["Fragen oder lieber gemeinsam anschauen? Antworte einfach auf diese Mail."] });
@@ -8821,12 +8823,18 @@ module.exports = function (D) {
           if (!REVIEW[o.status] && !(o.status === "problem" && !(o.printcom && o.printcom.orderNumber))) throw new Error("Schon bei Print.com bestellt");
           if (isLogoKind(o)) throw new Error("Bei Textil/Werbeartikeln bitte die Logos per Mail anfordern");
           const reason = clip(String(b.reason || "").trim(), 2000); if (reason.length < 5) throw new Error("Bitte den Grund kurz beschreiben");
-          const offer = b.graphic !== false, greet = clip(String(b.greet || "").trim(), 200), m = redoMail(o, reason, offer, greet);
+          // Anhänge: [{ name, type, data (base64) }] – höchstens 5, zusammen 15 MB; in der Vorschau reichen die Namen
+          const attIn = Array.isArray(b.att) ? b.att.slice(0, 6) : []; if (attIn.length > 5) throw new Error("Höchstens 5 Anhänge");
+          const attNames = attIn.map(a => clip(String((a && a.name) || "Anhang").replace(/[\\/:*?"<>|\r\n]+/g, "_").trim(), 120) || "Anhang");
+          const atts = b.send === true ? attIn.map((a, i) => { const buf = Buffer.from(String((a && a.data) || "").replace(/^data:[^,]*,/, ""), "base64"); if (!buf.length) throw new Error("Anhang „" + attNames[i] + "“ ist leer");
+            return { filename: attNames[i], content: buf.toString("base64"), contentType: /^[\w.+-]+\/[\w.+-]+$/.test(String(a.type || "")) ? String(a.type) : "application/octet-stream", size: buf.length }; }) : [];
+          if (atts.reduce((t, a) => t + a.size, 0) > 15e6) throw new Error("Anhänge zusammen höchstens 15 MB");
+          const offer = b.graphic !== false, greet = clip(String(b.greet || "").trim(), 200), m = redoMail(o, reason, offer, greet, attNames);
           if (b.send !== true) return J(res, 200, { ok: true, preview: { to: m.to, subject: m.subject, greet: m.intro[0], html: mailHtml(m.title, m.intro, m.rows, m.outro) } });
-          const sent = await mail(m.to, m.subject, m.title, m.intro, m.rows, m.outro, D.notifyTo);
+          const sent = await mail(m.to, m.subject, m.title, m.intro, m.rows, m.outro, D.notifyTo, null, atts.map(a => ({ filename: a.filename, content: a.content, contentType: a.contentType })));
           if (!sent) return J(res, 200, { ok: false, error: "Mail an den Kunden fehlgeschlagen" });
-          o.redo = { status: "open", reason, sentAt: nowIso(), round: ((o.redo && o.redo.round) || 0) + 1, graphic: offer };
-          hist(o, "Druckdaten abgelehnt – Kunde gebeten, neue Daten hochzuladen" + (o.redo.round > 1 ? " (Runde " + o.redo.round + ")" : "") + ": " + reason); stamp(o); await store.putOrder(o);
+          o.redo = { status: "open", reason, sentAt: nowIso(), round: ((o.redo && o.redo.round) || 0) + 1, graphic: offer, ...(attNames.length ? { att: attNames } : {}) };
+          hist(o, "Druckdaten abgelehnt – Kunde gebeten, neue Daten hochzuladen" + (o.redo.round > 1 ? " (Runde " + o.redo.round + ")" : "") + ": " + reason + (attNames.length ? " · Anhang: " + attNames.join(", ") : "")); stamp(o); await store.putOrder(o);
           return J(res, 200, { ok: true, order: o });
         }
         if (op === "proof") {   // aktuelle Druckdaten dem Kunden zur Freigabe senden (Mail mit Link zur Bestellseite: ansehen, freigeben oder Änderung wünschen)
