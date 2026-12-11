@@ -3135,7 +3135,8 @@ module.exports = function (D) {
   }
   async function bonusOf(c, all) {
     if (!c) return null;
-    const l = (all || await ordersCached()).filter(o => (o.customerId === c.id || (c.verified && o.customer && o.customer.email === c.email)) && BONUS_COUNTS[o.status]);
+    // Firmen-Team (Simon 11.12.2026): alle Mitarbeitenden bestellen in denselben Topf – Portal-Bestellungen zählen nur für das Firmenkonto (o.team.org), nie für die einzelne Person
+    const l = (all || await ordersCached()).filter(o => (o.team && o.team.org ? o.team.org === c.id : (o.customerId === c.id || (c.verified && o.customer && o.customer.email === c.email))) && BONUS_COUNTS[o.status]);
     const b = bonusCalc(l, today()), company = c.type === "company";
     const cur = b.idx > -1 ? BONUS_TIERS[b.idx] : null, nx = BONUS_TIERS[b.idx + 1] || null;
     return { company, revenue: b.revenue, r6: b.r6, since: b.since, validUntil: b.validUntil, nextCheck: b.nextCheck, tier: company && cur ? cur.key : "", name: company && cur ? cur.name : "", pct: company && cur ? cur.pct : 0,
