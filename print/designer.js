@@ -296,7 +296,7 @@
     if (D) close(true);
     return libs().then(function () {
       fontFaces(opts.fonts); patchFabric();
-      fabric.Object.prototype.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#0a84ff", borderColor: "#0a84ff", cornerStyle: "circle", cornerSize: isTouch ? 16 : 10, touchCornerSize: 34, borderScaleFactor: 1.6, padding: 1 });
+      fabric.Object.prototype.set({ transparentCorners: false, cornerColor: "#ffffff", cornerStrokeColor: "#0a84ff", borderColor: "#0a84ff", cornerStyle: "circle", cornerSize: isTouch ? 12 : 10, touchCornerSize: 40, borderScaleFactor: 1.6, padding: 1 });
       fabric.Textbox.prototype.set({ editingBorderColor: "#0a84ff", cursorColor: "#0a84ff", selectionColor: "rgba(10,132,255,.25)" });
       var tex = opts.textile || null, sz = tex ? { w: tex.pages[0].area[0], h: tex.pages[0].area[1] } : opts.size, b = tex ? 0 : opts.bleed;
       var foldName = ((opts.labels || []).filter(function (l) { return /fold|falz/i.test(l[0]); })[0] || [])[1] || "";
@@ -813,12 +813,26 @@
 
   // ── Auswahl & Eigenschaften ──
   function act() { return D.c.getActiveObject(); }
-  function onSel() { if (D.crop && act() !== D.crop.r) { cropEnd(true); return; } var o = act(); var mb = D.root.querySelector('.pd-mbar [data-tool="obj"]'); if (mb) mb.hidden = !o; var qa = D.root.querySelector(".pd-qa"); if (qa) qa.hidden = !(o && isTouch); if (o) { if (!isTouch || D.root.classList.contains("sheet-on")) setPanel("obj"); } else if (D.panel === "obj") setPanel(isTouch ? null : D.tex ? "text" : "tpl"); else renderPanel(); }
+  function onSel() { if (D.crop && act() !== D.crop.r) { cropEnd(true); return; } var o = act(); var mb = D.root.querySelector('.pd-mbar [data-tool="obj"]'); if (mb) mb.hidden = !o; var qa = D.root.querySelector(".pd-qa"); if (qa) { qa.hidden = !(o && isTouch); qaPlace(qa); } if (o) { if (!isTouch || D.root.classList.contains("sheet-on")) setPanel("obj"); } else if (D.panel === "obj") setPanel(isTouch ? null : D.tex ? "text" : "tpl"); else renderPanel(); }
   function setPanel(p) {
     D.panel = p; D.root.querySelectorAll("[data-tool]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-tool") === p)); });
-    D.root.classList.toggle("sheet-on", !!p && isTouch); if (!p && isTouch) { D.P.innerHTML = ""; return; }
-    renderPanel();
+    D.root.classList.toggle("sheet-on", !!p && isTouch); if (!p && isTouch) { D.P.innerHTML = ""; peekEnd(); return; }
+    renderPanel(); if (isTouch && p) requestAnimationFrame(peek);
   }
+  /* Handy (Simon 11.12.2026): Schnellleiste immer knapp über der Zoom-Leiste; offenes Bearbeiten-Blatt verdeckt die Seite nicht –
+     die Ansicht rückt in den freien Bereich darüber und springt beim Schließen zurück */
+  function qaPlace(qa) { if (!qa || qa.hidden) return; var z = D.root.querySelector(".pd-zoom"), r = D.root.getBoundingClientRect(); if (!z || !z.offsetHeight) return; qa.style.bottom = Math.max(8, Math.round(r.bottom - z.getBoundingClientRect().top + 10)) + "px"; }
+  function peek() {
+    var c = D.c, P = D.root.querySelector(".pd-props"); if (!c || !P || !D.root.classList.contains("sheet-on")) return;
+    var cr = D.cv.getBoundingClientRect(), sheetTop = window.innerHeight - P.offsetHeight, H = Math.min(cr.bottom, sheetTop) - cr.top - 8, cw = c.getWidth(); if (H < 110 || H >= c.getHeight() - 20) return;
+    if (!D.peekV) D.peekV = { v: c.viewportTransform.slice(), u: D.userZoom };
+    var pad = 14, B = D.tex ? garmentBox() : { x: 0, y: 0, w: D.W, h: D.H }, z = Math.max(0.05, Math.min((cw - pad * 2) / B.w, (H - pad * 2) / B.h)), o = act();
+    var v = [z, 0, 0, z, (cw - B.w * z) / 2 - B.x * z, (H - B.h * z) / 2 - B.y * z];
+    if (o) { var b = o.getBoundingRect(true, true);   // gewähltes Element zu klein (z. B. am Roll-up)? dann näher heran, Element mittig im freien Bereich
+      if (b.width * z < 70 && b.height * z < 28) { z = Math.max(0.05, Math.min(60, Math.min(cw / Math.max(1, b.width * 2.2), H / Math.max(1, b.height * 3)))); v = [z, 0, 0, z, cw / 2 - (b.left + b.width / 2) * z, H / 2 - (b.top + b.height / 2) * z]; } }
+    c.setViewportTransform(v); afterView();
+  }
+  function peekEnd() { var s = D.peekV; D.peekV = null; if (!s || !D.c) return; D.c.setViewportTransform(s.v); D.userZoom = s.u; afterView(); }
   function colorRow(key, cur, label) {
     var b = brand(), h = hexOf(cur);
     if (D.tex && D.tex.threads) return '<div class="pd-sec"><h4>' + esc(label) + ' · Garnfarbe</h4><div class="pd-col">' + D.tex.threads.map(function (t) { var c = t[0].toLowerCase(); return '<button type="button" class="pd-sw" style="background:' + c + '" data-sw="' + key + "|" + c + '" title="' + esc(t[1] + " (" + t[2] + ")") + '" aria-label="Garnfarbe ' + esc(t[1]) + '" aria-pressed="' + (c === h) + '"></button>'; }).join("") +

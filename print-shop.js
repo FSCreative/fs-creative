@@ -8837,6 +8837,13 @@ module.exports = function (D) {
           hist(o, "Druckdaten abgelehnt – Kunde gebeten, neue Daten hochzuladen" + (o.redo.round > 1 ? " (Runde " + o.redo.round + ")" : "") + ": " + reason + (attNames.length ? " · Anhang: " + attNames.join(", ") : "")); stamp(o); await store.putOrder(o);
           return J(res, 200, { ok: true, order: o });
         }
+        if (op === "redokeep") {   // Kunde antwortet „passt so“ (Simon 11.12.2026): Anforderung schließen, Bestellen wieder möglich – ohne Mail an den Kunden
+          const o = await store.getOrder(id); if (!o) throw new Error("Bestellung nicht gefunden");
+          if (!o.redo || o.redo.status !== "open") throw new Error("Keine offene Anforderung");
+          o.redo.status = "kept"; o.redo.keptAt = nowIso();
+          hist(o, "Kunde hat bestätigt: Druckdaten bleiben wie sie sind – Anforderung geschlossen"); stamp(o); await store.putOrder(o);
+          return J(res, 200, { ok: true, order: o });
+        }
         if (op === "proof") {   // aktuelle Druckdaten dem Kunden zur Freigabe senden (Mail mit Link zur Bestellseite: ansehen, freigeben oder Änderung wünschen)
           const o = await store.getOrder(id); if (!o) throw new Error("Bestellung nicht gefunden");
           if (!REVIEW[o.status] && !(o.status === "problem" && !(o.printcom && o.printcom.orderNumber))) throw new Error("Schon bei Print.com bestellt");
