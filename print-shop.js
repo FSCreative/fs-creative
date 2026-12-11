@@ -6811,7 +6811,8 @@ module.exports = function (D) {
   /* Druckdaten ablehnen (Simon 10.11.2026): Simon schreibt den Grund, sieht die Mail zuerst als Vorschau und sendet sie; der Kunde lädt auf der Bestellseite
      eine neue Datei hoch (gleiche Prüfung wie im Shop) – die ersetzt die Druckdatei der Bestellung, Simon bekommt Push + Mail und prüft erneut. */
   const redoLink = o => cfg().publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id)) + "#neu";
-  const redoMail = (o, reason, offer) => ({   // offer=false: ohne Angebot Grafikaufbereitung (Simon 11.12.2026, z. B. nur Auflösung zu gering) to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
+  // offer=false: ohne Angebot Grafikaufbereitung (Simon 11.12.2026, z. B. nur Auflösung zu gering)
+  const redoMail = (o, reason, offer) => ({ to: o.customer.email, subject: "Bitte neue Druckdaten hochladen · " + o.nr, title: "Deine Druckdaten brauchen eine Korrektur",
     intro: [(o.customer.firstName ? "Hallo " + o.customer.firstName + "," : "Hallo,"), "wir haben deine Druckdaten für " + o.product.title + " (" + o.copies + " Stk.) angesehen – so können wir sie leider noch nicht drucken lassen.", "Grund: " + reason,
       "Bitte lade über den Button eine korrigierte Datei hoch. Sobald sie da ist, prüfen wir sie und geben den Auftrag in den Druck. Der Liefertermin verschiebt sich um die Zeit, bis die neue Datei da ist.",
       ...(isLogoKind(o) || offer === false ? [] : ["Du möchtest, dass wir deine Druckdaten bearbeiten? Das kostet dich nur " + eur(REDO_GRAPHIC_GROSS) + " – du kannst die Grafikaufbereitung über denselben Button anfordern."])],
