@@ -4625,7 +4625,10 @@ module.exports = function (D) {
         const prod = await findProduct(k).catch(() => null); if (!prod) continue;
         const opts = (prod.props || []).map(pr => pr.title + ": " + pr.options.slice(0, 10).map(o => o.name).join(", ") + (pr.options.length > 10 ? " … (" + pr.options.length + " Optionen)" : "")).join("; ");
         const fix = (prod.specs || []).map(x => x[0] + " " + x[1]).join(", ");
-        lines.push("- " + prod.title + " – " + prodUrl(k, true) + "\n  Optionen: " + clip(opts, 1100) + (fix ? "\n  Immer dabei: " + clip(fix, 300) : ""));
+        // Herstellervorgaben zu den Druckdaten (Print.com-Spezifikationen: Bohrloch, Wire-O, Farbdeckung …) + Beschnitt/Auflösung – Simon 12.12.2026
+        const qg = CMS && CMS.qa && CMS.qa[prod.sku], spec = qg ? qg.ids.map(id => CMS.qaTxt[id]).filter(x => x && !/^Beschnittzugabe, Format/i.test(x.q)).map(x => x.q + ": " + String(x.a).replace(/\s+/g, " ")).join(" · ") : "";
+        const dd = prod.imprint ? "Druckfläche laut Produkt, kein Beschnitt" : "Beschnitt " + (prod.bleed || 0) + " mm rundum, Sicherheitsabstand " + (prod.safe || 3) + " mm, Bilder " + (prod.dpi || 300) + " dpi";
+        lines.push("- " + prod.title + " – " + prodUrl(k, true) + "\n  Optionen: " + clip(opts, 1100) + (fix ? "\n  Immer dabei: " + clip(fix, 300) : "") + "\n  Druckdaten: " + dd + (spec ? "\n  Herstellervorgaben: " + clip(spec, 1200) : ""));
       }
       return lines.length ? "\n\nPassende Druckshop-Produkte zur Frage (live aus dem Konfigurator – genau diese Optionen sind bestellbar)" + (r.hint ? "; Tipp der Produktsuche: " + r.hint : "") + ":\n" + lines.join("\n") : "";
     } catch (e) { return ""; }
@@ -4665,7 +4668,23 @@ module.exports = function (D) {
       "- Muster zum Anfassen: Papier-/Materialmuster als Lookbooks im Shop: " + prodUrl("set-lookbooks", true),
       "- Rechnung: kommt automatisch per E-Mail nach der Bestellung (Firmen mit UID-Nummer auf der Rechnung).",
       "- Nicht im System geregelt (nie zusagen, sondern „kläre ich gerne“): Abholung, Sonderanfertigungen außerhalb des Konfigurators, fixe Termine."].join("\n");
-    SHOP_KN = sys + (faq ? "\n\nSeite „So geht’s & FAQ“ des Druckshops:\n" + faq.slice(0, 9000) : "");
+    // Druckdaten-Fachwissen für Pixi (Simon 12.12.2026: „Farbwahl, Profile, Sonderfarben – ganz wichtig“) – deckt sich mit „Für Profis“ in den Druckdaten-Anforderungen,
+    // dem automatischen Datencheck und den Herstellervorgaben; produktspezifische Vorgaben kommen je Produkt dazu (chatProducts)
+    const druck = ["Druckdaten-Wissen (für Fachfragen – konkret und richtig beantworten; bei Abweichungen gelten die Herstellervorgaben des jeweiligen Produkts):",
+      "- Dateiformat: am besten PDF (PDF/X-4 ideal), eine Seite je Druckseite in der richtigen Reihenfolge, keine Doppelseiten/Spreads. Schriften einbetten oder in Pfade umwandeln. JPG/PNG gehen auch.",
+      "- Farbmodus: CMYK. Profil ISO Coated v2 (FOGRA39) bzw. PSO Coated v3 für gestrichenes Papier. RGB-Dateien werden angenommen und beim Druck in CMYK umgerechnet – leuchtende RGB-Farben (Neon, sattes Blau/Grün) wirken dann etwas ruhiger. Bildschirmfarben sind nie farbverbindlich.",
+      "- Gesamtfarbauftrag: max. 300 % (manche Produkte weniger, z. B. Wire-O-Kalender 280 %), sonst Flecken/Abfärben. Unter ca. 8 % wirkt Farbe sehr blass.",
+      "- Schwarz: Text und feine Linien in reinem Schwarz 0/0/0/100; große schwarze Flächen als Tiefschwarz, z. B. 40/30/30/100. Kein 4×100 %-Schwarz.",
+      "- Pantone/HKS: im normalen Digital- und Offsetdruck werden Pantone-/HKS-Farben in CMYK umgerechnet (nicht 1:1). Echte Pantone-Volltonfarben nur bei Produkten mit eigener Option dafür (z. B. Textil-Siebdruck „1–2 Pantone Farben“). Firmenfarben am besten als CMYK-Wert aus dem Corporate Design angeben.",
+      "- Technische Sonderfarben (sehr wichtig – exakt so benennen, 100 % Tonwert, auf „Überdrucken“ gestellt, als Vektor auf einer eigenen obersten Ebene, nicht im Motiv selbst): White = Weißdruck (bei transparenten Folien/Acryl/farbigem Material, nur wo Weiß hin soll), Thrucut = Konturschnitt/Stanzkontur (genau eine geschlossene Kontur je Datei, glatte Kurven), Kisscut = Anschnitt bei Aufklebern (Trägerpapier bleibt ganz), Creasing = Rilllinie, Perforation = Perforationslinie, Drilling = Bohrloch (als Kreis in Originalgröße bzw. laut Produktvorgabe, z. B. Wire-O-Wandkalender: 2-mm-Punkt auf dem Deckblatt, mind. 10 mm vom Rand). Farbpalette zum Download: " + SITE + "/print/sonderfarben.ase, Übersicht: " + SITE + "/print/hilfe#sonderfarben.",
+      "- Veredelung mit Relieffolie/Scodix: eigene Sonderfarbe, Linien mind. 0,35 mm, Abstand mind. 0,5 mm, 1 mm zum Schnitt, max. 25 % der Fläche, Text ab 15 pt.",
+      "- Beschnitt: Hintergründe und randabfallende Bilder rundum bis in den Beschnitt ziehen – meist 3 mm (große Formate/Banner laut Produkt, steht in den Druckdaten-Anforderungen). Sicherheitsabstand: wichtige Texte/Logos ca. 3–5 mm (Banner mehr) vom Endformat weg.",
+      "- Auflösung: Bilder in Endgröße ca. 300 dpi, große Formate (Banner, Plakate ab A1) 100–150 dpi reichen. Hochskalierte Webbilder werden unscharf.",
+      "- Vorder-/Rückseite gleich ausgerichtet (Kopf an Kopf). Ausnahme oben gebundener Wire-O-Wandkalender: gerade Seiten außer der letzten 180° gedreht – im Shop wählt man beim Hochladen „bitte für mich drehen“, dann erledigen wir das.",
+      "- Textil: Logo-PDF mit einer Seite je Druckposition in der Reihenfolge der Positionen im Shop; Stick nur mit wenigen Garnfarben und nicht zu feinen Details.",
+      "- Druckvorlagen: Auf jeder Produktseite unter „Druckdaten-Anforderungen“ gibt es passende Vorlagen (PDF/IDML) und das Datenblatt des Herstellers zum Download; alternativ der kostenlose Online-Designer.",
+      "- Unsicher? Profi-Datencheck (" + PRO_CHECK_GROSS + " €) wählen – dann prüft Simon persönlich und richtet Kleinigkeiten."].join("\n");
+    SHOP_KN = sys + "\n\n" + druck + (faq ? "\n\nSeite „So geht’s & FAQ“ des Druckshops:\n" + faq.slice(0, 9000) : "");
     return SHOP_KN;
   }
   const MO_FACTS = "Regeln: " +
