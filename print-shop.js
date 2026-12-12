@@ -1924,7 +1924,8 @@ module.exports = function (D) {
           const prod = await findProduct(p.key, s, true); if (!prod) { row.err = "nicht ladbar"; continue; }
           Object.assign(row, { kind: prod.kind, imprint: !!prod.imprint, bleed: prod.bleed, safe: prod.safe, dims: prod.dims, dimsArea: !!prod.dimsArea, sizeLabel: prod.sizeLabel || "" });
           let n = null; try { n = normalizeSel(prod, stdInput(prod) || {}); } catch (e) { row.selErr = String(e.message || e).slice(0, 120); }
-          row.official = (await workfileList(prod, n).catch(e => { row.wfErr = String(e.message || e).slice(0, 120); if (e.status === 429 || /429/.test(row.wfErr)) TPL_AUDIT.stop = true; return []; })).map(f => f.name);
+          const wfl = await workfileList(prod, n).catch(e => { row.wfErr = String(e.message || e).slice(0, 120); if (e.status === 429 || /429/.test(row.wfErr)) TPL_AUDIT.stop = true; return []; });
+          row.official = wfl.map(f => f.name); row.sku = prod.sku || ""; row.wf = wfl.map(f => f.url);   // Adressen der Dateien (für den Datenblatt-Import, Simon 12.12.2026)
           if (n && prod.kind !== "textile" && prod.kind !== "promo") { try { const t = await templatePdf(prod, n); row.own = t.sheets.map(x => Math.round(x.w) + "×" + Math.round(x.h) + (x.b ? "+" + x.b : "") + (x.area ? " Fläche" : "")).join(", "); row.folds = n.folds ? n.folds.slug : ""; } catch (e) { row.ownErr = String(e.message || e).slice(0, 120); } }
         } catch (e) { row.err = String(e.message || e).slice(0, 120); }
         finally { TPL_AUDIT.rows.push(row); TPL_AUDIT.done++; if (TPL_AUDIT.done % 25 === 0) await tplAuditSave(); await new Promise(r => setTimeout(r, 3000)); }   // langsam: Kundenanfragen haben Vorrang
@@ -8581,10 +8582,7 @@ module.exports = function (D) {
           if (b.op === "accsync") { accSync(true).catch(() => {}); return J(res, 200, { ok: true, started: true }); }
           if (b.op === "accstate") { await accLoad(); return J(res, 200, { ok: true, at: ACC_MAP.at, products: Object.keys(ACC_MAP.map || {}).length, withAcc: Object.values(ACC_MAP.map || {}).filter(l => l.length).length, accSkus: ACC_ON.size, busy: accBusy }); }
           if (b.op === "prod") return J(res, 200, { ok: true, raw: await pcApi("GET", "/products/" + encodeURIComponent(sku) + "?view=reseller") });   // Rohdaten eines Produkts (Optionen prüfen)
-          if (b.op === "acc") return J(res, 200, { ok: true, raw: await pcApi("GET", "/accessories/" + encodeURIComponent(sku)) });
-          // Druckdaten-Spezifikationen des Partners (Panel „Druckdatenanforderungen“: Wire-O-Platzierung, Bohrloch, Farbdeckung …) – Simon 12.12.2026, Datenblätter prüfen
-          if (b.op === "specs") return J(res, 200, { ok: true, raw: await pcApi("POST", "/products/" + encodeURIComponent(sku) + "/filespecs", { options: b.options || {} }) });
-          // Gemeinsamer Versand (Simon 10.11.2026): Rohdaten ansehen – Versandmöglichkeiten, Rabatt-Berechnung, bestehende Print.com-Bestellung (nur lesen)
+          if (b.op === "acc") return J(res, 200, { ok: true, raw: await pcApi("GET", "/accessories/" + encodeURIComponent(sku)) });          // Gemeinsamer Versand (Simon 10.11.2026): Rohdaten ansehen – Versandmöglichkeiten, Rabatt-Berechnung, bestehende Print.com-Bestellung (nur lesen)
           if (b.op === "ship") return J(res, 200, { ok: true, raw: await pcApi("POST", "/shipping/shipping-possibilities", { item: { sku, options: b.options || {}, deliveryPromise: 0 }, address: { country: b.country || "AT", postcode: b.postcode || "6793" }, numberOfDays: 21 }) });
           if (b.op === "combo") return J(res, 200, { ok: true, raw: await pcApi("POST", "/shipping/combined-shipment", { requestItems: Array.isArray(b.requestItems) ? b.requestItems.slice(0, 20) : [] }) });
           // Datei mit der Print.com-Prüfung (GWG-Profil) testen, auch wenn die automatische Prüfung aus ist: { op:"preflight", fid } – wartet bis ca. 50 s auf das Ergebnis
