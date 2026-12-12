@@ -254,6 +254,7 @@
     if (offerOn() && S.offer.fee && S.offer.fee.net > 0) { var fe = S.offer.fee; it.designFee = { net: fe.net, gross: fe.gross, vat: Math.round((fe.gross - fe.net) * 100) / 100 }; }
     // Gestaltung im Warenkorb änderbar (Wunsch Simon 06.11.2026): Designer-Stand als Entwurf auf dem Server (nicht in der Merkliste), Position merkt sich den Link;
     // kommt der Kunde über „Gestaltung ändern“, ersetzt die neue Fassung die alte Position statt eine zweite anzulegen
+    if (flipNeed()) it.flip = S.file && S.file.flip === "done" && S.file.kind !== "design" ? "done" : "auto";
     if (coverNeed() && S.cover) { it.coverId = S.cover.fileId; it.coverToken = S.cover.token; it.coverName = S.cover.name; }
     if (!it.motifs && S.file && !S.file.noFile && !S.file.needFile) { var F0 = S.file; it.fm = { kind: F0.kind, name: F0.name, pages: F0.pages, bytes: F0.bytes, size: F0.size, bleed: F0.bleed, blocked: !!F0.blocked, needBack: !!F0.needBack, bleedOk: !!F0.bleedOk, checks: (F0.checks || []).slice(0, 30), adj: !!F0.adj, place: F0.place || null, pvk: F0.pvk || "" }; }   // adj/place: „Anpassen“ auch beim erneuten Öffnen aus dem Warenkorb
     if (S.fixByUs && S.file && S.file.blocked) { it.fixByUs = true; it.check = S.check === "graphic" ? "graphic" : "pro"; }   // „Für mich richten lassen“: Position bleibt beim Profi-Datencheck
@@ -2857,8 +2858,18 @@
         onClose: function (design) { if (design) { design.key = (design.slugs || pos.map(function (x) { return x.slug; })).join(","); S.texDesign = design; } render(); } });
     }).catch(function (e) { toast(e.message || "Designer konnte nicht geladen werden", true); });
   }
+  /* Oben gebundener Wire-O-Wandkalender, beidseitig (Simon 12.12.2026, Print.com-Datenblatt): gerade Seiten außer der letzten müssen 180° gedreht sein.
+     Kunde wählt: aufrecht angelegt → wir drehen automatisch (Standard) · schon gedreht → bleibt so. Eigene Gestaltung im Designer ist immer aufrecht. */
+  function flipNeed() { return !!(S.prod && S.prod.flipEven) && !/^\s*(4\/0|einseitig)/i.test(labelOf("printtype") || ""); }
+  function flipHtml(f) {
+    if (!flipNeed() || !f || f.kind === "design" || f.noFile || f.needFile) return "";
+    var v = f.flip === "done" ? "done" : "auto", b = function (k, t) { return '<button type="button" class="ps-btn' + (v === k ? " primary" : "") + '" data-act="flip:' + k + '" aria-pressed="' + (v === k) + '" style="margin:4px 6px 0 0">' + t + "</button>"; };
+    return '<div class="ps-qual ok" style="margin-top:10px"><i aria-hidden="true"></i><div><b>Rückseiten deines Kalenders</b><span>Der Kalender wird nach oben umgeblättert. Damit die Rückseiten (gerade Seiten) beim Aufhängen nicht auf dem Kopf stehen, müssen sie in der Druckdatei um 180° gedreht sein – außer der letzten Seite. Wie hast du deine PDF angelegt?</span><div>' +
+      b("auto", "Alle Seiten aufrecht – bitte für mich drehen") + b("done", "Rückseiten sind schon gedreht") + "</div></div></div>";
+  }
   // Qualitäts-Ampel aus den Prüfergebnissen
-  function qualHtml(f) {
+  function qualHtml(f) { return qualHtml0(f) + flipHtml(f); }
+  function qualHtml0(f) {
     var c = f.checks || [], e = c.filter(function (x) { return x.level === "error"; }).length, w = c.filter(function (x) { return x.level === "warn"; }).length + ((f.edgeWarn || []).length); if (f.edgeErr) e++;
     var st = e ? ["bad", "Bitte korrigieren", "Die Datei kann so nicht gedruckt werden – siehe rote Punkte."] : w ? ["warn", "Druckbar – mit Hinweisen", "Bitte die gelben Hinweise prüfen. Unsicher? Wähle beim Hochladen oder an der Kasse den Profi-Datencheck."] : ["ok", "Druckfertig", "Format, Beschnitt und Auflösung passen."];
     // Fehler in der Datei → mit einem Klick „für mich richten lassen“ (Profi-Datencheck): Simon richtet die Datei vor dem Druck (Simon 17.11.2026, Kundin am Handy gescheitert)
@@ -3891,6 +3902,7 @@
     if (k === "editdesign") return openDesigner();
     if (k === "adjopen") { S.adjOpen = true; render(); return; }
     if (k === "upwho") { S.upWho = v; if (v === "graphic") S.capDesign = null; render(); if (v === "graphic") toast("Datenaufbereitung gewählt – lade dein Logo, eine Skizze oder ein Foto hoch ✓"); if (v === "pro") toast("Profi-Datencheck gewählt – wir prüfen deine Datei persönlich vor dem Druck ✓"); return; }   /* gilt nur für diese Position (cartAdd setzt it.check), nicht für den ganzen Warenkorb */
+    if (k === "flip") { if (S.file) S.file.flip = v === "done" ? "done" : "auto"; render(); toast(v === "done" ? "Ok – deine Rückseiten bleiben so, wie sie sind" : "Wir drehen die Rückseiten für den Druck automatisch ✓"); return; }
     if (k === "fixbyus") { S.fixByUs = v === "1"; if (S.fixByUs && S.check !== "graphic") S.check = "pro"; render(); toast(S.fixByUs ? "Profi-Datencheck gewählt – wir richten deine Datei vor dem Druck ✓" : "Ok – bitte die rot markierten Punkte selbst korrigieren"); return; }
     if (k === "next3" && S.capMerge) { toast("Einen Moment – die Logo-Position wird gespeichert …"); S.capMerge.then(function () { t.click(); }); return; }
     if (k === "next3") { if (S.file && S.file.rebinding) { toast("Einen Moment – deine Datei wird für die neue Ausführung geprüft …"); return; } if (!S.file || blk(S.file)) return; if (coverNeed() && !(S.cover && !S.cover.blocked)) { toast("Bitte noch die Umschlag-Datei hochladen", true); return; } if (!S.price || S.priceBusy) { toast(S.priceBusy ? "Einen Moment – der Preis wird noch berechnet" : "Diese Ausführung ist so nicht bestellbar", true); return; }
@@ -4412,7 +4424,7 @@
     if (!S.me && S.newAcct && pwIssue(S.newPw, S.customer.email)) { er.textContent = "Passwort für das Kundenkonto: " + pwIssue(S.newPw, S.customer.email) + " – bitte unter Lieferung anpassen."; return; }
     if (S.nlOpt && !S.nlSent) { S.nlSent = true; api("/print/api/newsletter", { email: S.customer.email, consent: true, source: "Kasse" }).catch(function () {}); }
     S.busy = true; S.err = ""; render();
-    var body = { items: S.cart.map(function (x) { return { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, wish: x.wish, pm: x.pm, custom: x.custom, textile: x.textile, fileId: x.fileId, fileToken: x.fileToken, coverId: x.coverId || undefined, coverToken: x.coverToken || undefined, expectedGross: x.price.gross, linkFee: x.linkFee || undefined, check: itemCheck(x), brief: itemCheck(x) === "graphic" && x.brief ? x.brief : undefined, clientWarn: x.clientWarn || undefined, bleedOk: x.bleedOk || undefined, motifs: x.motifs ? x.motifs.map(function (m) { return { copies: m.copies, fileId: m.fileId, fileToken: m.fileToken }; }) : undefined }; }),
+    var body = { items: S.cart.map(function (x) { return { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, wish: x.wish, pm: x.pm, custom: x.custom, textile: x.textile, fileId: x.fileId, fileToken: x.fileToken, coverId: x.coverId || undefined, coverToken: x.coverToken || undefined, expectedGross: x.price.gross, linkFee: x.linkFee || undefined, check: itemCheck(x), brief: itemCheck(x) === "graphic" && x.brief ? x.brief : undefined, clientWarn: x.clientWarn || undefined, bleedOk: x.bleedOk || undefined, flip: x.flip || undefined, motifs: x.motifs ? x.motifs.map(function (m) { return { copies: m.copies, fileId: m.fileId, fileToken: m.fileToken }; }) : undefined }; }),
       customer: Object.assign({ type: S.ctype, uid: S.ctype === "company" ? S.uid : "" }, S.customer, FRS ? { lang: "fr" } : {}), shipTo: shipOf() || undefined, neutral: S.ctype === "company" && !!S.neutral, payment: S.payment, protect: protOn(), acceptTerms: true, acceptFagg: true, acceptProof: true,
       check: S.check === "pro" || S.check === "graphic" ? S.check : "self", voucher: S.voucher && !S.voucherErr ? S.voucher : "", feedbackOk: !!S.fbOpt, origin: ORIGIN, createAccount: !S.me && !!S.newAcct, accountPassword: !S.me && S.newAcct ? S.newPw : undefined };
     api("/print/api/checkout", body).then(function (j) {

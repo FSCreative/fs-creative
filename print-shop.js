@@ -227,6 +227,8 @@ const STATUS_DE = { pending_payment: "Wartet auf Zahlung", payment_failed: "Zahl
 const supName = o => (o && o.own) ? String(o.own.supplier || "Lieferant") : "Print.com";
 const stDe = o => (["ordered", "problem"].indexOf(o.status) > -1 && o.own) ? STATUS_DE[o.status].replace("Print.com", supName(o)) : (STATUS_DE[o.status] || o.status);
 const REVIEW = { paid: 1, invoice_requested: 1 };
+// Oben gebundene Kalender (Print.com-Datenblatt „Wire-O Kalender – Oben gebunden“): beidseitig gedruckt → alle geraden Seiten außer der letzten um 180° gedreht
+const FLIP_EVEN = new Set(["wire-o-wall-calendar"]);
 // „Zur Prüfung“ (Liste, Zähler, Vorschlag): nicht solange Druckdaten abgelehnt sind und die neue Datei des Kunden fehlt (Simon 10.11.2026)
 // Daten angefordert und noch offen – erledigt, sobald die Druckdatei danach ersetzt wurde (Kunde ODER Simon im Cockpit, Simon 20.11.2026 D-261119-RPNM)
 const redoOpen = o => !!(o && o.redo && o.redo.status === "open" && !(o.fileHistory || []).some(h => h.at >= (o.redo.sentAt || "")));
@@ -775,6 +777,7 @@ module.exports = function (D) {
     const prod = { key: c.key, title: c.title, icon: c.icon, desc: c.desc, aboutFix: c.about || undefined, summaryFix: c.summary || undefined, imgsFix: c.imgs || undefined, group: c.group || OTHER, kind, generic: !!c.generic, designer: c.designer !== undefined ? c.designer : (kind === "flat" || kind === "banner") && !huge && !exposed.some(x => x.slug === "pages") && fixed.pages == null && fixed.number_of_pages == null && !/shape|complex|simple|die_?cut|thru_?cut|contour/i.test(String(fixed.custom_shape || "").replace(/^clean_cut$/, "")), safe: c.safe || 3, sku: String(sku),
       // Beschnitt immer mindestens 3 mm (Simon 24.11.2026: Print.com-Vorlagen verlangen 3 mm, die Produktdaten nannten teils 1,5 mm → leerer Streifen bei Print.com)
       bleed: kind === "textile" || kind === "promo" ? 0 : Math.max(3, +pd.bleed > 0 && +pd.bleed <= 100 ? +pd.bleed : c.bleed != null ? c.bleed : 3), dpi: c.dpi || (kind === "banner" || large ? 100 : 300), specs,
+      flipEven: FLIP_EVEN.has(c.key) || undefined,
       props: exposed, tiers, qty, urgency, fixed, auto, omitAlt, excludes: [], dims, dimsArea, sizeLabel, custom, sizes, positions, methods, maxCopies, maxDesigns: +pd.maxDesigns > 0 ? Math.round(+pd.maxDesigns) : null, areaProp, areas, printArea: c.printArea ? c.printArea.slice() : null, defaults: {},
       // Weißdruck (Print.com blendet „white_print“ aus): bei Druck „Farbe + Weiß“ (5/…) muss er mit, sonst gibt es keinen Preis (Acrylglas, Fotokacheln …)
       white: by.white_print && !exposed.some(x => x.slug === "white_print") && fixed.white_print == null ? (wo => ({ yes: wo.find(v => !NONE_SLUG.test(v)) || "", no: wo.find(v => NONE_SLUG.test(v)) || "" }))((by.white_print.options || []).map(o => String(o.slug))) : null,
@@ -3371,6 +3374,8 @@ module.exports = function (D) {
       } else if (input[TEAM_ORDER]) { o.team = Object.assign({}, input[TEAM_ORDER], { at: nowIso() }); hist(o, "Firmen-Portal: bestellt von " + o.team.name + " (" + o.team.email + ") · Standort „" + o.team.site + "“ · Rechnung an " + o.team.company); }
       if (Array.isArray(x.clientWarn) && x.clientWarn.length) { o.clientChecks = x.clientWarn.slice(0, 10).map(t => clip(t, 300)); }
       if (x.bleedOk === true) { o.bleedOk = true; o.fileChecks = bleedOkChecks(o.fileChecks); }   // Vorschau: Motiv endet vor dem Rand → Beschnitt-Hinweis entfällt
+      // Wire-O-Wandkalender oben gebunden: Kunde hat gewählt, ob wir die geraden Seiten drehen („auto“) oder sie schon gedreht sind („done“) – Simon 12.12.2026, D-261212-RYSK
+      if (FLIP_EVEN.has(o.product.key)) { o.flip = x.flip === "done" ? "done" : "auto"; hist(o, o.flip === "done" ? "Kalender: Rückseiten laut Kunde bereits um 180° gedreht – Datei bleibt so" : "Kalender: Rückseiten (gerade Seiten außer der letzten) drehen wir für Print.com automatisch um 180°"); }
       hist(o, "Bestellung eingegangen (" + (method === "invoice" ? "Rechnung" : method === "intern" ? "intern ohne Bezahlung, im Shop als Admin bestellt" : "Mollie") + ", " + (check === "pro" ? "Profi-Datencheck gewünscht" : check === "graphic" ? "Datencheck mit Grafikaufbereitung gewünscht – Grafik druckfertig machen und dem Kunden zur Freigabe senden" : check === "self" ? "Daten vom Kunden direkt freigegeben" : "Prüfung durch FS Creative") + ")" + (groupId ? " · Warenkorb " + groupId + " mit " + prepared.length + " Positionen" : ""));
       if (o.clientChecks) hist(o, "Hinweise der automatischen Prüfung im Browser: " + o.clientChecks.join(" | "));
       if (o.brief) hist(o, "Vorgaben des Kunden für die Datenaufbereitung: " + o.brief);
@@ -3717,6 +3722,7 @@ module.exports = function (D) {
     if (o.cover && o.cover.fileId && fm.id === o.fileId) buf = await withCover(buf, o).catch(e => { log("Umschlag zusammenführen", o.nr, e.message); return buf; });
     buf = await padForPrint(buf, fm, o).catch(e => { log("Rückseite ergänzen", o.nr, e.message); return buf; });
     buf = await rotateForPrint(buf, fm, o).catch(e => { log("Seiten drehen", o.nr, e.message); return buf; });
+    buf = await flipEvenForPrint(buf, fm, o).catch(e => { log("Kalender-Rückseiten drehen", o.nr, e.message); return buf; });
     if (o.pcSheet && o.pcSheet.spreads && fm.id === o.fileId && o.size) buf = await coverSpread(buf, { w: o.size.w, h: o.size.h, bleed: o.bleed == null ? 3 : +o.bleed, spine: o.pcSheet.spine, spreads: o.pcSheet.spreads }).then(r => r.all).catch(e => { log("Umschlag-Bogen", o.nr, e.message); return buf; });
     buf = await FONTFIX.embedStdFonts(buf, { allowNear: (o.fontOk || {})[fm.id] || null }).then(r => { if (r.replaced.length) log("Schriften eingebettet", o.nr, r.replaced.map(x => x.name + " → " + x.with).join(", ")); return r.buf; }).catch(e => { log("Schriften einbetten", o.nr, e.message); return buf; });
     buf = await dropUnusedFonts(buf).catch(e => { log("Schriften bereinigen", o.nr, e.message); return buf; });
@@ -3779,6 +3785,19 @@ module.exports = function (D) {
     });
     const out = changed ? await pdfSave(d) : buf;
     if (out !== buf) memo(ROTATED, k, out);
+    return out;
+  }
+  /* Oben gebundener Wire-O-Wandkalender (Simon 12.12.2026, D-261212-RYSK; Print.com-Datenblatt): Print.com druckt die Rückseite wie beim Buch-Umblättern →
+     beim Hochklappen stünde sie auf dem Kopf. Daher alle geraden Seiten außer der letzten um 180° drehen – nur wenn beidseitig gedruckt und der Kunde
+     nicht „schon gedreht“ gewählt hat (o.flip === "done"). Ältere Bestellungen ohne o.flip bleiben unverändert. */
+  const FLIPPED = pdfLruNs("flp:");
+  async function flipEvenForPrint(buf, fm, o) {
+    if (!o || o.flip !== "auto" || !o.product || !FLIP_EVEN.has(o.product.key) || fm.id !== o.fileId) return buf;
+    const one = (() => { try { return sidesOf(o.pcOptions || {}) === 1; } catch (e) { return false; } })(); if (one) return buf;
+    const k = fm.id + ":" + buf.length; if (FLIPPED.has(k)) return FLIPPED.get(k);
+    const { PDFDocument, degrees } = require("pdf-lib"), d = await PDFDocument.load(buf, { updateMetadata: false, ignoreEncryption: true }), pages = d.getPages();
+    pages.forEach((pg, i) => { if (i % 2 === 1 && i < pages.length - 1) pg.setRotation(degrees(((pg.getRotation().angle || 0) + 180) % 360)); });
+    const out = pages.length > 2 ? await pdfSave(d) : buf; if (out !== buf) memo(FLIPPED, k, out);
     return out;
   }
   // Absender-Aufkleber mit unserem Logo (Glühbirne) – wie die Absenderadresse „mit Logo“ im Print.com-Konto; ohne Bild nimmt Print.com die Adresse ohne Logo
