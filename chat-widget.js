@@ -73,7 +73,7 @@ var CSS='.fscc-print{position:fixed;right:90px;bottom:calc(29px + var(--fscc-tb,
 '.fscc-p.ended .fscc-row,.fscc-p.ended .fscc-nm{opacity:.45;pointer-events:none;filter:grayscale(1)}.fscc-cl{display:none;text-align:center;font-size:13px;color:var(--text-dim,#a1a1aa);padding:2px 4px 4px}.fscc-p.ended .fscc-cl{display:grid;gap:8px}.fscc-cl .fscc-new{padding:11px}'+
 '@media(prefers-reduced-motion:reduce){.fscc-b,.fscc-p{transition:none}}.fscc-m a{color:inherit;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all}'+
 /* Pixi, die KI-Figur im Druckshop (/print…): freigestellte Clips statt rundem Symbol */
-'.fscc-px{position:relative;display:block;pointer-events:none}.fscc-px video,.fscc-px img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;transition:opacity .16s ease-out;background:transparent}.fscc-px img{position:relative}'+
+'.fscc-px{position:relative;display:block;pointer-events:none}.fscc-px video,.fscc-px img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;transition:opacity .32s ease-in-out;background:transparent}.fscc-px img{position:relative}'+
 '.fscc-b.pixi{background:transparent;box-shadow:none;width:112px;height:112px;right:2px;bottom:calc(0px + var(--fscc-tb,0px));border-radius:0}.fscc-b.pixi:hover{transform:none}.fscc-b.pixi .fscc-px{width:100%;height:100%}.fscc-b.pixi .fscc-dot{right:22px;top:18px}.fscc-b.pixi .fscc-n{left:auto;right:16px;top:10px}html.light .fscc-b.pixi{box-shadow:none}'+
 '.fscc-av.pixi{background:transparent;box-shadow:none;width:54px;height:54px;margin:-6px -2px -6px -6px;border-radius:0}.fscc-av.pixi .fscc-px{width:100%;height:100%}.fscc-av.pixi .fscc-dot{right:6px;bottom:6px}'+
 '.fscc-hero .fscc-px{position:absolute;right:0;bottom:62px;width:132px;height:132px;z-index:1}.fscc-hero.pixi h2,.fscc-hero.pixi p{max-width:calc(100% - 118px);position:relative;z-index:2}'+
@@ -91,7 +91,7 @@ function tabbar(){ var t=d.querySelector(".tabbar"), hgt=0; if(t){ var cs=W.getC
 
 /* ── Pixi (Simon 12.12.2026): animierte KI-Figur, nur auf Druckshop-Seiten (/print…). Pixi bewegt sich immer:
    ruhe = Dauer-Loop (atmen, blinzeln) · winken = ab und zu + beim Öffnen · aufgeregt = Besucher tippt · denken = KI schreibt ·
-   hover = Maus über Pixi (kichert) · jubeln = Warenkorb-Link/Bestellung. Dez.–Feb. Winter-Pixi mit Haube (Dateien pixi-w-…).
+   Maus über Pixi = freut sich (aufgeregt) · jubeln = Warenkorb-Link/Bestellung. Dez.–Feb. Winter-Pixi mit Haube (Dateien pixi-w-…).
    Zwei übereinanderliegende Videos je Figur → weiche Übergänge ohne Flackern.
    WebM mit Alpha (Chrome/Firefox/Android), HEVC mit Alpha (.mov) für Safari/iOS; bei „weniger Bewegung“ nur Standbilder. ── */
 var PX=/^\/print(\/|$)/.test(location.pathname), PXM=new Date().getMonth(), PXD="/chat/pixi/pixi-"+((PXM===11||PXM<2)?"w-":""), PXS=[], pxLastKi=-1, pxBusy="", pxTypT=null;
@@ -116,7 +116,7 @@ function pxSet(o,st,opt){ opt=opt||{};
   try{ nx.pause(); }catch(e){} nx.style.transition="none"; nx.style.opacity="0"; nx.style.zIndex="1"; old.style.zIndex="2";
   nx.loop=!opt.once; if(nx.getAttribute("data-s")!==st){ nx.setAttribute("data-s",st); nx.src=pxSrc(st); } else { try{ nx.currentTime=0; }catch(e){} }
   var shown=false, show=function(){ if(shown||t!==o.tok) return; shown=true; nx.style.zIndex="3"; nx.style.transition=""; void nx.offsetWidth; nx.style.opacity="1";
-    setTimeout(function(){ if(t!==o.tok) return; o.vis=ni; old.style.transition="none"; old.style.opacity="0"; old.style.zIndex="1"; nx.style.zIndex="2"; try{ old.pause(); }catch(e){} },200); };
+    setTimeout(function(){ if(t!==o.tok) return; o.vis=ni; old.style.transition="none"; old.style.opacity="0"; old.style.zIndex="1"; nx.style.zIndex="2"; try{ old.pause(); }catch(e){} },360); };
   var go=function(){ nx.removeEventListener("playing",go); if(t!==o.tok) return; if(nx.requestVideoFrameCallback) nx.requestVideoFrameCallback(function(){ show(); }); else setTimeout(show,60); };
   nx.addEventListener("playing",go); var pr=nx.play(); if(pr&&pr.catch) pr.catch(function(){ nx.removeEventListener("playing",go); show(); });
 }
@@ -139,9 +139,9 @@ function pxInit(){
   var o=pxMake(); btn.insertBefore(o.box,btn.firstChild); pxSet(o,"ruhe");
   setTimeout(function(){ if(!isOpen&&pxFree(o)) pxSet(o,"winken",{once:true}); },1500);   // kurz nach dem Laden einmal winken …
   (function nxt(){ setTimeout(function(){ if(!isOpen&&!d.hidden&&pxFree(o)) pxSet(o,"winken",{once:true}); nxt(); },20000+Math.random()*20000); })();   // … und dann ab und zu
-  btn.addEventListener("pointerenter",function(e){ if(e.pointerType==="mouse"&&!isOpen&&pxFree(o)) pxSet(o,"hover",{once:true}); });   // Maus drüber → kichern
+  btn.addEventListener("pointerenter",function(e){ if(e.pointerType==="mouse"&&!isOpen&&pxFree(o)) pxSet(o,"aufgeregt",{once:true}); });   // Maus drüber → freut sich (Hände an die Wangen)
   d.addEventListener("input",function(e){ if(el&&e.target===el.in) pxTyping(); },true);
-  if(!PXCALM) setTimeout(function(){ ["winken","hover","aufgeregt","denken","jubeln"].forEach(function(st,i){ setTimeout(function(){ try{ fetch(pxSrc(st),{priority:"low"}).catch(function(){}); }catch(e){} },i*700); }); },4000);   // Clips vorladen → Wechsel ohne Ladepause
+  if(!PXCALM) setTimeout(function(){ ["winken","aufgeregt","denken","jubeln"].forEach(function(st,i){ setTimeout(function(){ try{ fetch(pxSrc(st),{priority:"low"}).catch(function(){}); }catch(e){} },i*700); }); },4000);   // Clips vorladen → Wechsel ohne Ladepause
   /* „Frag mich einfach“ (Shop-Hinweis) kommt als Sprechblase von Pixi – dazu winkt er */
   try{ new MutationObserver(function(){ var n=d.querySelector(".ps-chatnudge:not([data-px])"); if(n){ n.setAttribute("data-px","1"); if(pxFree(o)) pxSet(o,"winken",{once:true}); } }).observe(d.body,{childList:true}); }catch(e){}
   d.addEventListener("visibilitychange",function(){ PXS.forEach(function(x){ if(!x.vs) return; var v=x.vs[x.tgt]; if(d.hidden) v.pause(); else if(x.box.isConnected){ var p=v.play(); if(p&&p.catch) p.catch(function(){}); } }); });
