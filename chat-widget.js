@@ -71,10 +71,62 @@ var CSS='.fscc-print{position:fixed;right:90px;bottom:calc(29px + var(--fscc-tb,
 '.fscc-endr{display:flex;justify-content:center}.fscc-end{border:0;background:none;color:var(--text-dim,#a1a1aa);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer;padding:2px 6px}.fscc-end.sure{color:#ff6961;font-weight:700;text-decoration:none}'+
 '.fscc-cv .bd{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff453a;color:#fff;font:700 12px/20px system-ui,-apple-system,sans-serif;text-align:center;align-self:center}.fscc-cv.ended span{opacity:.75}.fscc-all .bd{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#ff453a;color:#fff;font:700 12px/20px system-ui,sans-serif}'+
 '.fscc-p.ended .fscc-row,.fscc-p.ended .fscc-nm{opacity:.45;pointer-events:none;filter:grayscale(1)}.fscc-cl{display:none;text-align:center;font-size:13px;color:var(--text-dim,#a1a1aa);padding:2px 4px 4px}.fscc-p.ended .fscc-cl{display:grid;gap:8px}.fscc-cl .fscc-new{padding:11px}'+
-'@media(prefers-reduced-motion:reduce){.fscc-b,.fscc-p{transition:none}}.fscc-m a{color:inherit;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all}';
+'@media(prefers-reduced-motion:reduce){.fscc-b,.fscc-p{transition:none}}.fscc-m a{color:inherit;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all}'+
+/* Pixi, die KI-Figur im Druckshop (/print…): freigestellte Clips statt rundem Symbol */
+'.fscc-px{position:relative;display:block;pointer-events:none}.fscc-px video,.fscc-px img{width:100%;height:100%;display:block;object-fit:contain}'+
+'.fscc-b.pixi{background:transparent;box-shadow:none;width:92px;height:92px;right:6px;bottom:calc(4px + var(--fscc-tb,0px));border-radius:0;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}.fscc-b.pixi:hover{transform:translateY(-3px) scale(1.04)}.fscc-b.pixi .fscc-px{width:100%;height:100%}.fscc-b.pixi .fscc-dot{right:18px;top:14px}.fscc-b.pixi .fscc-n{right:12px;top:6px}'+
+'.fscc-av.pixi{background:transparent;box-shadow:none;width:54px;height:54px;margin:-6px -2px -6px -6px;border-radius:0}.fscc-av.pixi .fscc-px{width:100%;height:100%}.fscc-av.pixi .fscc-dot{right:6px;bottom:6px}'+
+'.fscc-hero .fscc-px{position:absolute;right:0;bottom:62px;width:132px;height:132px;z-index:1}.fscc-hero.pixi h2,.fscc-hero.pixi p{max-width:calc(100% - 118px);position:relative;z-index:2}'+
+'.fscc-r .ava.pixi{background:transparent;border-radius:0;transform:scale(1.25)}'+
+'body .ps-chatnudge{right:98px;bottom:44px}'+   /* Shop-Hinweis „Frag mich einfach“ als Sprechblase links neben Pixi */
+'@media(max-width:640px){.fscc-b.pixi{width:82px;height:82px}body .ps-chatnudge{right:86px;bottom:calc(40px + var(--fscc-tb,0px));max-width:min(240px,calc(100vw - 110px))}}';
 
 /* Abstand zur mobilen Tab-Leiste (index.html und Landingpages haben unten .tabbar) */
 function tabbar(){ var t=d.querySelector(".tabbar"), hgt=0; if(t){ var cs=W.getComputedStyle(t); if(cs.display!=="none"&&cs.position==="fixed") hgt=t.getBoundingClientRect().height; } d.documentElement.style.setProperty("--fscc-tb",hgt?Math.round(hgt+4)+"px":"0px"); }
+
+/* ── Pixi (Simon 12.12.2026): animierte KI-Figur, nur auf Druckshop-Seiten (/print…). Clips je Lage:
+   winken = Begrüßung · denken = KI schreibt · erklaeren = neue KI-Antwort · jubeln = Warenkorb-Link/Bestellung · schlafen = länger nichts los.
+   WebM mit Alpha (Chrome/Firefox/Android), HEVC mit Alpha (.mov) für Safari/iOS; bei „weniger Bewegung“ nur Standbilder. ── */
+var PX=/^\/print(\/|$)/.test(location.pathname), PXD="/chat/pixi/pixi-", PXS=[], pxSleepT=null, pxLastKi=-1, pxBusy="";
+var PXMOV=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)||(/Safari\//.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/.test(navigator.userAgent));
+var PXCALM=false; try{ PXCALM=W.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+function pxSrc(s){ return PXD+s+(PXMOV?".mov":".webm"); }
+function pxMake(){   /* ein Figur-Element (Knopf, Kopfzeile, Startseite) */
+  var box=h("span","fscc-px"), o={box:box,st:"",once:false};
+  if(PXCALM||!d.createElement("video").canPlayType){ var im=h("img"); im.src=PXD+"winken.png"; im.alt=""; box.appendChild(im); o.img=im; PXS.push(o); return o; }
+  var v=o.v=d.createElement("video"); v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute("playsinline",""); v.setAttribute("muted",""); v.setAttribute("aria-hidden","true"); v.preload="metadata"; v.poster=PXD+"winken.png";
+  v.addEventListener("ended",function(){ if(o.once){ o.once=false; pxSet(o,o.rest||"winken",{still:true}); } });
+  box.appendChild(v); PXS.push(o); return o;
+}
+/* opt: once = einmal abspielen, dann zurück zu rest; still = nur erstes Bild zeigen (pausiert) */
+function pxSet(o,st,opt){ opt=opt||{};
+  if(o.img){ o.img.src=PXD+st+".png"; return; }
+  var v=o.v; if(o.st!==st){ o.st=st; v.poster=PXD+st+".png"; v.src=pxSrc(st); }
+  o.once=!!opt.once; if(opt.rest) o.rest=opt.rest; v.loop=!opt.once&&!opt.still;
+  if(opt.still){ try{ v.pause(); v.currentTime=0; }catch(e){} return; }
+  try{ v.currentTime=0; }catch(e){} var pr=v.play(); if(pr&&pr.catch) pr.catch(function(){});
+}
+function pxAll(st,opt){ PXS.forEach(function(o){ if(o.box.isConnected) pxSet(o,st,opt); }); }
+/* nach 2 Min. ohne Bewegung (Seite + Chat) schläft Pixi ein, jede Bewegung weckt ihn mit einem Winken */
+function pxWake(){ if(!PX) return; clearTimeout(pxSleepT); if(pxBusy==="schlafen"){ pxBusy=""; pxAll("winken",{once:true,rest:"winken"}); } pxSleepT=setTimeout(function(){ if(pxBusy) return; pxBusy="schlafen"; pxAll("schlafen"); },120000); }
+/* Zustand aus dem Chat ableiten: KI tippt → denken, neue KI-Antwort → erklären (einmal), Warenkorb-Link → jubeln (einmal) */
+function pxSync(){ if(!PX) return;
+  var ki=0, kiTxt=""; msgs.forEach(function(m){ if(m.from==="ki"&&m.id>ki){ ki=m.id; kiTxt=String(m.text||""); } });
+  if(typing&&tyWho!=="me"){ if(pxBusy!=="denken"){ pxBusy="denken"; pxAll("denken"); } pxLastKi=ki; return; }
+  var was=pxBusy==="denken"; if(was) pxBusy="";
+  if(pxLastKi<0){ pxLastKi=ki; return; }   // erster Aufbau: alte Nachrichten lösen nichts aus
+  if(was&&ki<=pxLastKi) pxAll("winken",{still:true});   // Simon hat übernommen o. Ä. – ruhig stehen
+  if(ki>pxLastKi){ pxLastKi=ki; pxAll(/\/print\/l\/|bestellt|Bestellung (ist )?eingegangen|gratuliere/i.test(kiTxt)?"jubeln":"erklaeren",{once:true,rest:"winken"}); }
+  else if(!pxBusy) PXS.forEach(function(o){ if(o.box.isConnected&&o.v&&!o.st) pxSet(o,"winken",{still:true}); });
+}
+function pxInit(){
+  btn.classList.add("pixi"); var ic=btn.querySelector("svg"); if(ic) ic.remove();
+  var o=pxMake(); btn.insertBefore(o.box,btn.firstChild); pxSet(o,"winken",{still:true});
+  setTimeout(function(){ if(!isOpen) pxSet(o,"winken",{once:true,rest:"winken"}); },1800);   // kurz nach dem Laden einmal winken …
+  setInterval(function(){ if(!isOpen&&!pxBusy&&!d.hidden) pxSet(o,"winken",{once:true,rest:"winken"}); },45000);   // … und dann ab und zu
+  ["pointermove","keydown","scroll","touchstart"].forEach(function(ev){ var t=0; W.addEventListener(ev,function(){ var n=Date.now(); if(n-t>3000){ t=n; pxWake(); } },{passive:true}); });
+  pxWake();
+}
 
 var btn, dot, badge;
 function init(){
@@ -82,7 +134,7 @@ function init(){
   btn=h("button","fscc-b"); btn.type="button"; btn.setAttribute("aria-haspopup","dialog"); btn.setAttribute("aria-expanded","false"); btn.setAttribute("aria-controls","fscc-panel"); btn.innerHTML=IC;
   dot=h("span","fscc-dot"); dot.setAttribute("aria-hidden","true"); btn.appendChild(dot); label();
   btn.addEventListener("click",function(){ toggle(true); });
-  d.body.appendChild(btn);
+  d.body.appendChild(btn); if(PX) pxInit();
   // Knopf „PRINT“ links neben dem Chat → Online-Druckshop (nicht im Shop selbst)
   if(!/^\/print/.test(location.pathname)){ var pr=h("a","fscc-print"); pr.href="/print"; pr.setAttribute("aria-label","Druckshop – Drucksachen online bestellen"); pr.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>PRINT'; d.body.appendChild(pr); }
   tabbar(); W.addEventListener("resize",tabbar);
@@ -102,6 +154,7 @@ function build(){
   built=true;
   var p=el.p=h("div","fscc-p"); p.id="fscc-panel"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","Chat mit FS Creative"); p.setAttribute("aria-hidden","true");
   var hd=h("div","fscc-h"), av=h("div","fscc-av"), img=el.aimg=h("img"); img.src=KI_AV; img.alt=""; img.width=46; img.height=46; av.appendChild(img); el.adot=h("span","fscc-dot"); av.appendChild(el.adot);
+  if(PX){ el.apx=pxMake(); av.insertBefore(el.apx.box,img); }
   var t=h("div","fscc-t"); el.title=h("b"); el.sub=h("span"); t.appendChild(el.title); t.appendChild(el.sub);
   var bg=el.big=h("button","fscc-x"); bg.type="button"; bg.setAttribute("aria-label","Chat vergrößern"); bg.innerHTML=SV_BIG; bg.addEventListener("click",function(){ var on=!p.classList.contains("big"); p.classList.toggle("big",on); bg.innerHTML=on?SV_SMALL:SV_BIG; bg.setAttribute("aria-label",on?"Chat verkleinern":"Chat vergrößern"); st.big=on?1:0; save(); });
   var x=h("button","fscc-x"); x.type="button"; x.setAttribute("aria-label","Chat minimieren"); x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'; x.addEventListener("click",function(){ toggle(false); });
@@ -142,12 +195,13 @@ function build(){
 }
 function grow(){ el.in.style.height="auto"; el.in.style.height=Math.min(130,el.in.scrollHeight+2)+"px"; }
 function head(){ if(!built) return; var me=msgs.some(function(m){ return m.from==="me"; });   /* Simon schreibt → sein Bild + Name oben (Simon 18.11.2026) */
-  el.aimg.src=me?"/logos/simon-avatar.jpg":KI_AV; el.title.textContent=me?"Simon Felder":"FS Creative · Assistent"; el.sub.textContent=me?(online?"Online · FS Creative":"FS Creative · antwortet persönlich"):online?"Online · Simon ist auch da":"Online · antwortet sofort"; el.off.style.display=online?"none":""; label(); }
+  el.aimg.src=me?"/logos/simon-avatar.jpg":KI_AV; el.title.textContent=me?"Simon Felder":PX?"Pixi · KI-Assistent":"FS Creative · Assistent";
+  if(el.apx){ var pxOn=!me; el.aimg.parentNode.classList.toggle("pixi",pxOn); el.aimg.style.display=pxOn?"none":""; el.apx.box.style.display=pxOn?"":"none"; } el.sub.textContent=me?(online?"Online · FS Creative":"FS Creative · antwortet persönlich"):online?"Online · Simon ist auch da":"Online · antwortet sofort"; el.off.style.display=online?"none":""; label(); }
 function toggle(on,auto){
   if(on===isOpen) return; isOpen=on;
   if(on&&!built) build();
   btn.setAttribute("aria-expanded",String(on)); el.p.setAttribute("aria-hidden",String(!on)); el.p.classList.toggle("on",on);
-  if(on){ setBadge(0); view(auto?"chat":"home",auto); }   // Startseite mit Verlauf + „Neue Unterhaltung“; automatisch geöffnet (Simon hat geschrieben) → direkt in den Chat, ohne Fokus
+  if(on){ setBadge(0); view(auto?"chat":"home",auto); if(PX){ pxWake(); if(!pxBusy) pxAll("winken",{once:true,rest:"winken"}); } }   // Startseite mit Verlauf + „Neue Unterhaltung“; automatisch geöffnet (Simon hat geschrieben) → direkt in den Chat, ohne Fokus
   else { clearTimeout(pollT); btn.focus(); checkStatus(); }
 }
 function start(){
@@ -182,7 +236,8 @@ function buildHome(p){
   var hm=el.hm=h("div","fscc-hm"), main=h("div","main"), hero=h("div","fscc-hero"), top=h("div","top"), x=h("button","fscc-x");
   hero.insertAdjacentHTML("afterbegin",'<svg class="wv" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C90 0 170 70 260 35 S380 10 400 30 V0 H0Z" fill="rgba(255,255,255,.10)"/><path d="M0 110 C110 60 210 140 300 95 S390 70 400 85 V0 H0Z" fill="rgba(255,255,255,.07)"/><path d="M0 190 C120 140 230 220 320 170 S390 150 400 160 V0 H0Z" fill="rgba(255,255,255,.05)"/></svg>');
   x.type="button"; x.setAttribute("aria-label","Chat minimieren"); x.innerHTML=SV_DOWN; x.addEventListener("click",function(){ toggle(false); }); top.appendChild(x); hero.appendChild(top);
-  hero.appendChild(h("h2",null,"Hallo! 👋")); hero.appendChild(h("p",null,"Wir sind für dich da – Website, Grafik und Druck."));
+  if(PX){ hero.classList.add("pixi"); el.hpx=pxMake(); hero.appendChild(el.hpx.box); }
+  hero.appendChild(h("h2",null,PX?"Hallo, ich bin Pixi! 👋":"Hallo! 👋")); hero.appendChild(h("p",null,"Wir sind für dich da – Website, Grafik und Druck."));
   var ds=h("a","ds","Datenschutzhinweise"); ds.href="/datenschutz"; ds.target="_blank"; ds.rel="noopener"; hero.appendChild(ds); main.appendChild(hero);
   var cards=h("div","fscc-cards"); el.hmLast=h("div","fscc-card"); cards.appendChild(el.hmLast);
   var nc=h("div","fscc-card"), nb=el.hmNew=h("button","fscc-new","Neue Unterhaltung starten"); nb.type="button"; nb.addEventListener("click",newConv); nc.appendChild(nb); el.hmHint=h("div","fscc-hint"); nc.appendChild(el.hmHint); cards.appendChild(nc); main.appendChild(cards);
@@ -212,12 +267,12 @@ function fmt(iso){ var t=new Date(iso); return isNaN(t)?"":t.toLocaleTimeString(
 var painted={};
 function row(cls,node,time,isNew){   /* Nachricht mit kleinem Bild links (KI-Assistent bzw. Simon), Uhrzeit darunter */
   var r=h("div","fscc-r "+cls+(isNew?" new":"")), ln=h("div","row");
-  if(cls==="ki"||cls==="me"){ var av=h("img","ava"); av.src=cls==="me"?"/logos/simon-avatar.jpg":KI_AV; av.alt=""; av.width=30; av.height=30; ln.appendChild(av); }
+  if(cls==="ki"||cls==="me"){ var av=h("img","ava"); av.src=cls==="me"?"/logos/simon-avatar.jpg":PX?PXD+"winken.png":KI_AV; if(PX&&cls==="ki") av.classList.add("pixi"); av.alt=""; av.width=30; av.height=30; ln.appendChild(av); }
   ln.appendChild(node); r.appendChild(ln); if(time) r.appendChild(h("small",null,time)); return r;
 }
 function paint(){
   if(!built) return; var L=el.list, atEnd=L.scrollHeight-L.scrollTop-L.clientHeight<60, first=!L.childNodes.length; L.textContent="";
-  var hi=h("div","fscc-m ki"); hi.appendChild(d.createTextNode("Hallo! 👋 Ich bin der digitale Assistent von FS Creative und helfe dir bei Fragen zu Website, Grafik und Druck."+(online?" Lieber mit Simon sprechen? Schreib es einfach – er ist gerade online.":" Simon meldet sich bei Bedarf persönlich.")+" Wie kann ich dir helfen?"));
+  var hi=h("div","fscc-m ki"); hi.appendChild(d.createTextNode((PX?"Hallo! 👋 Ich bin Pixi, der digitale Assistent von FS Creative":"Hallo! 👋 Ich bin der digitale Assistent von FS Creative")+" und helfe dir bei Fragen zu Website, Grafik und Druck."+(online?" Lieber mit Simon sprechen? Schreib es einfach – er ist gerade online.":" Simon meldet sich bei Bedarf persönlich.")+" Wie kann ich dir helfen?"));
   L.appendChild(row("ki",hi,"",first));
   var lastV=0; msgs.forEach(function(m){ if(m.from==="v") lastV=m.id; });   // „Gelesen“ unter der letzten eigenen Nachricht, sobald Simon die Unterhaltung geöffnet hat
   msgs.forEach(function(m){ var who=m.from==="v"||m.from==="me"||m.from==="ki"?m.from:"sys", b=h("div","fscc-m "+who), isNew=!painted[m.id]&&!first; painted[m.id]=1;
@@ -229,7 +284,7 @@ function paint(){
   if(typing){ var ty=h("div","fscc-ty"); ty.setAttribute("aria-label",(tyWho==="me"?"Simon":"Der Assistent")+" schreibt"); ty.appendChild(h("i")); ty.appendChild(h("i")); ty.appendChild(h("i")); var tr=row(tyWho==="me"?"me":"ki",ty,""); L.appendChild(tr); }
   el.p.classList.toggle("ended",!!(closed&&st.started)); el.in.disabled=el.clip.disabled=!!(closed&&st.started); el.endr.style.display=st.started&&!closed?"":"none"; el.pv.style.display=st.started?"none":""; el.nm.style.display=st.started&&st.name?"none":"";
   if(atEnd||sending||first) L.scrollTop=L.scrollHeight;
-  note();
+  note(); pxSync();
 }
 /* ── Anhänge ── */
 function furl(f,dl){ return "/chat/api/file?c="+cid()+"&f="+encodeURIComponent(f.id)+(dl?"&dl=1":""); }

@@ -242,7 +242,7 @@ module.exports = function (D) {
       if (D.printOffer) { const vt = msgs.filter(m => m.from === "v" && !m.file).slice(-6).map(m => m.text).join("\n").slice(-1500);
         const of = await Promise.race([D.printOffer(vt).catch(() => ""), new Promise(r => setTimeout(() => r(""), 20000))]);
         if (of) prodCtx += of + "\nRegel dazu: Steht oben ein FERTIG KONFIGURIERT-Block, antworte direkt mit Produkt, Preis, voraussichtlichem Liefertermin und dem Link daraus (Link genau übernehmen; bei einer Empfehlung wie kratzfest kurz begründen und die Alternative „wie angefragt“ mit Link nennen) – das darf 3–6 Sätze lang sein. Fehlt eine wesentliche Angabe (z. B. Menge), frag kurz nach. Nichts zusagen, was nicht dort oder im Druckshop-Wissen steht."; } } }
-    const state = (isOnline() ? "Simon ist gerade ONLINE und kann bei handoff sofort übernehmen. " : "Simon ist gerade NICHT online. ") + (weekend() ? "Es ist Wochenende (Freitag ab 16 Uhr bis Montag früh): Simon ist nur sporadisch erreichbar – persönliche Antworten und der Profi-Datencheck können bis Montag dauern; sag das ehrlich, statt „1–2 Werktage“ zu versprechen. " : "") + "Stand dieser Unterhaltung: Seite " + (c.page || "unbekannt") + ". Bisher erfasst – Name: " + (c.name || "–") + ", E-Mail: " + (c.email || "–") + ", Telefon: " + (c.phone || "–") + ", Anliegen: " + (c.request || "–") + ". " +
+    const state = (/^\/print(\/|$)/.test(c.page || "") ? "Im Druckshop heißt du „Pixi“ (kleine flauschige Figur in den Druckfarben Cyan, Magenta, Gelb, Schwarz) – wenn du dich vorstellst oder jemand fragt, wer du bist, nenn dich Pixi, den KI-Assistenten von FS Creative. " : "") + (isOnline() ? "Simon ist gerade ONLINE und kann bei handoff sofort übernehmen. " : "Simon ist gerade NICHT online. ") + (weekend() ? "Es ist Wochenende (Freitag ab 16 Uhr bis Montag früh): Simon ist nur sporadisch erreichbar – persönliche Antworten und der Profi-Datencheck können bis Montag dauern; sag das ehrlich, statt „1–2 Werktage“ zu versprechen. " : "") + "Stand dieser Unterhaltung: Seite " + (c.page || "unbekannt") + ". Bisher erfasst – Name: " + (c.name || "–") + ", E-Mail: " + (c.email || "–") + ", Telefon: " + (c.phone || "–") + ", Anliegen: " + (c.request || "–") + ". " +
       ((c.leadId || c.taskId) ? "Die Anfrage wurde bereits an Simon übermittelt – nicht erneut nach Kontaktdaten fragen, nur noch Ergänzungen aufnehmen." : "Die Anfrage wurde noch nicht übermittelt.") + " Heute: " + today() + "." + cartText(c) + (D.printPrices ? D.printPrices() : "") + prodCtx;
     day.n++; c.aiCount = (c.aiCount || 0) + 1; store.setMeta("chat_ai_day", day).catch(() => {});
     let x;
@@ -345,12 +345,27 @@ module.exports = function (D) {
   const pageOf = v => { const s = line(v, 200); return /^\/[^\s]*$/.test(s) && !/^\/admin/.test(s) ? s : ""; };
 
   // ───────────────────────── Öffentlich ─────────────────────────
-  let WIDGET = null;
+  let WIDGET = null; const PIXI = {};
   async function handlePublic(req, res, u, p) {
     try {
       if (p === "/chat/w.js" && (req.method === "GET" || req.method === "HEAD")) {
         if (!WIDGET || !process.env.RAILWAY_GIT_COMMIT_SHA) { try { WIDGET = fs.readFileSync(path.join(__dirname, "chat-widget.js")); } catch (e) { return D.send(res, 404, "Not found"); } }
         return D.sendGz(req, res, 200, WIDGET, "text/javascript; charset=utf-8", { "Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff" });
+      }
+      // Pixi, die KI-Figur im Druckshop-Chat (Simon 12.12.2026): freigestellte Clips aus chat-pixi/ – WebM mit Alpha (Chrome/Firefox/Android),
+      // HEVC mit Alpha (.mov, Safari/iOS) und PNG-Standbild. Safari spielt Videos nur mit Byte-Range-Antworten ab.
+      const px = p.match(/^\/chat\/pixi\/(pixi-[a-z]{3,12})\.(webm|mov|png)$/);
+      if (px && (req.method === "GET" || req.method === "HEAD")) {
+        let b; try { b = PIXI[px[0]] || (PIXI[px[0]] = fs.readFileSync(path.join(__dirname, "chat-pixi", px[1] + "." + px[2]))); } catch (e) { return D.send(res, 404, "Not found"); }
+        const ct = { webm: "video/webm", mov: "video/quicktime", png: "image/png" }[px[2]], H = { "Content-Type": ct, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" };
+        const rg = String(req.headers.range || "").match(/^bytes=(\d*)-(\d*)$/);
+        if (rg && (rg[1] || rg[2])) {
+          let s = rg[1] ? parseInt(rg[1], 10) : Math.max(0, b.length - parseInt(rg[2], 10)), e = rg[1] && rg[2] ? Math.min(parseInt(rg[2], 10), b.length - 1) : b.length - 1;
+          if (s >= b.length || s > e) { res.writeHead(416, { "Content-Range": "bytes */" + b.length }); return res.end(); }
+          res.writeHead(206, Object.assign(H, { "Content-Range": "bytes " + s + "-" + e + "/" + b.length, "Content-Length": e - s + 1 }));
+          return res.end(req.method === "HEAD" ? undefined : b.subarray(s, e + 1));
+        }
+        res.writeHead(200, Object.assign(H, { "Content-Length": b.length })); return res.end(req.method === "HEAD" ? undefined : b);
       }
       if (p.indexOf("/chat/api/") !== 0) return D.send(res, 404, "Not found");
       if (!sameOrigin(req)) return J(res, 403, { ok: false, error: "forbidden" });

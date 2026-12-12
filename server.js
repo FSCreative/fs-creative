@@ -5690,7 +5690,7 @@ const server = http.createServer((req, res) => {
     // WhatsApp-Webhook von Meta (whatsapp.js): GET = Prüfung (hub.verify_token), POST = Nachrichten – Signatur über die Rohdaten, liest den Body selbst
     if (p === "/api/whatsapp/webhook") return void guard(res, WA.handleWebhook(req, res, u));
     // Website-Chat (chat.js): Overlay-Skript /chat/w.js und öffentliche API /chat/api/…
-    if (p === "/chat/w.js" || p.indexOf("/chat/api/") === 0) return void guard(res, CHAT.handlePublic(req, res, u, p));
+    if (p === "/chat/w.js" || p.indexOf("/chat/api/") === 0 || p.indexOf("/chat/pixi/") === 0) return void guard(res, CHAT.handlePublic(req, res, u, p));
     if (p === "/api/anfrage") {
       if (req.method !== "POST") return send(res, 405, JSON.stringify({ error: "method_not_allowed" }), TYPES[".json"], { "Allow": "POST" });
       return void handleAnfrage(req, res);
