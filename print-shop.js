@@ -223,6 +223,9 @@ const fmtMm = v => String(Math.round(+v * 10) / 10).replace(".", ",");   // Mill
 function bleedOkChecks(l) { l = Array.isArray(l) ? l : []; return l.some(c => BLEED_RX.test(c.text || "")) ? l.filter(c => !BLEED_RX.test(c.text || "")).concat([{ level: "ok", text: "Kein Beschnitt nötig – laut Vorschau rundum weißer Rand." }]) : l; }
 const STATUS_DE = { pending_payment: "Wartet auf Zahlung", payment_failed: "Zahlung fehlgeschlagen", paid: "Bezahlt – zur Prüfung", invoice_requested: "Rechnung – Freigabe nötig",
   ordered: "Bei Print.com bestellt", in_production: "In Produktion", shipped: "Versendet", delivered: "Zugestellt", rejected: "Abgelehnt", problem: "Problem bei Print.com" };
+// Simon 12.12.2026 (D-261211-U5UU): eigene Produkte (Caps über Printful, Feuerzeuge über Gaschnitz) zeigten „Problem bei Print.com“ → Lieferant aus o.own
+const supName = o => (o && o.own) ? String(o.own.supplier || "Lieferant") : "Print.com";
+const stDe = o => (["ordered", "problem"].indexOf(o.status) > -1 && o.own) ? STATUS_DE[o.status].replace("Print.com", supName(o)) : (STATUS_DE[o.status] || o.status);
 const REVIEW = { paid: 1, invoice_requested: 1 };
 // „Zur Prüfung“ (Liste, Zähler, Vorschlag): nicht solange Druckdaten abgelehnt sind und die neue Datei des Kunden fehlt (Simon 10.11.2026)
 // Daten angefordert und noch offen – erledigt, sobald die Druckdatei danach ersetzt wurde (Kunde ODER Simon im Cockpit, Simon 20.11.2026 D-261119-RPNM)
@@ -345,7 +348,7 @@ module.exports = function (D) {
   const okId = id => /^[A-Za-z0-9_-]{6,60}$/.test(String(id || ""));
   // Aufträge im Cockpit (server.js): jede gespeicherte Bestellung meldet ihren Stand – daraus wird die Aufgabe im Auftrag „Druckshop“
   function taskInfo(o) { const c = o.customer || {}, p = o.price || {};
-    return { id: o.id, nr: o.nr, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : STATUS_DE[o.status] || o.status, createdAt: o.createdAt, product: (o.product && o.product.title) || "", copies: o.copies, customer: c.company || ((c.firstName || "") + " " + (c.lastName || "")).trim(),
+    return { id: o.id, nr: o.nr, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : stDe(o), createdAt: o.createdAt, product: (o.product && o.product.title) || "", copies: o.copies, customer: c.company || ((c.firstName || "") + " " + (c.lastName || "")).trim(),
       gross: isIntern(o) ? internRev(o).gross : p.gross, purchase: p.purchase && p.purchase.total, margin: isIntern(o) ? internRev(o).margin : p.margin, delivery: p.deliveryDate || "", payment: o.payment && o.payment.method, paymentStatus: o.payment && o.payment.status, pcOrder: (o.printcom && o.printcom.orderNumber) || "", reason: o.rejectReason || "",
       invoiceId: (o.invoice && o.invoice.id && !o.invoice.deleted && String(o.invoice.id)) || "", invoiceNr: (o.invoice && !o.invoice.deleted && o.invoice.nr) || "", email: c.email || "" }; }
   function toTask(o) { if (D.onOrder && o && o.id) { try { D.onOrder(taskInfo(o)); } catch (e) { console.log("Druckshop: Aufträge", e.message); } } }
@@ -722,7 +725,10 @@ module.exports = function (D) {
     let sizes = null, positions = null, methods = null, maxCopies = null;
     if (kind === "textile") {
       sizes = ((by.textile_sizes && by.textile_sizes.options) || []).filter(o => o && o.slug != null).map(o => ({ slug: String(o.slug), name: (L.textile_sizes && L.textile_sizes[o.slug]) || (o.name != null && String(o.name) !== String(o.slug) ? String(o.name) : String(o.slug).replace(/^unisex_/, "").toUpperCase()).replace(/^Unisexe\b/i, "Unisex") }));
-      positions = TEX_POS.filter(x => by[x[0]] && Array.isArray(by[x[0]].options) && by[x[0]].options.length).map(x => ({ slug: x[0], title: x[1], area: texArea(x[0], sku + " " + (c.title || "") + " " + ((pd && pd.titleSingle) || ""), c.key), opts: by[x[0]].options.map(o => String(o.slug)) }));
+      // Simon 12.12.2026 (D-261211-48XN, D-261211-KEU7): Print.com ordnet die Seiten der Logo-PDF in SEINER Reihenfolge der Positionen zu
+      // (Vorderseite, Rückseite, Brust links, Brust rechts, Ärmel links, Ärmel rechts) → unsere Positionen (= Seitenreihenfolge) genau so sortieren, sonst Brust/Rücken vertauscht
+      const pcIdx = s => { const i = props.findIndex(p => p && p.slug === s); return i < 0 ? 999 : i; };
+      positions = TEX_POS.filter(x => by[x[0]] && Array.isArray(by[x[0]].options) && by[x[0]].options.length).sort((a, b) => pcIdx(a[0]) - pcIdx(b[0])).map(x => ({ slug: x[0], title: x[1], area: texArea(x[0], sku + " " + (c.title || "") + " " + ((pd && pd.titleSingle) || ""), c.key), opts: by[x[0]].options.map(o => String(o.slug)) }));
       const pm = by.printingmethod && Array.isArray(by.printingmethod.options) ? by.printingmethod.options.map(o => String(o.slug)) : null;
       methods = TEX_METHODS.filter(m => !pm || pm.indexOf(m.pm) > -1).map(m => ({ key: m.key, label: m.label, pm: pm ? m.pm : null, val: m.val, min: m.min, positions: positions.filter(p => p.opts.indexOf(m.val) > -1).map(p => p.slug) })).filter(m => m.positions.length);
       methods.forEach(m => { if (m.key === "embroidery") { const g = [];   // Stick nur dort, wo Print.com ihn je Position anbietet (Brust, je nach Modell Ärmel – nie Rücken)
@@ -7754,7 +7760,7 @@ module.exports = function (D) {
     return hit.map(o => { try { return Object.assign(orderSummary(o), { progress: progressOf(o) }); } catch (e) { return { id: o.id, nr: o.nr, status: o.status }; } });
   }
   function orderSummary(o) {
-    return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : STATUS_DE[o.status] || o.status, review: needsReview(o), product: o.product.title, copies: o.copies,
+    return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : stDe(o), review: needsReview(o), product: o.product.title, copies: o.copies,
       // Intern (ohne Bezahlung): kein Umsatz, keine Marge in Kennzahlen/Listen (Simon 17.11.2026) – Einkauf bleibt sichtbar
       customer: o.customer.company || (o.customer.firstName + " " + o.customer.lastName), country: o.customer.country, gross: isIntern(o) ? internRev(o).gross : o.price.gross, net: isIntern(o) ? internRev(o).net : o.price.net, margin: isIntern(o) ? internRev(o).margin : o.price.margin, intern: isIntern(o), internRevenue: isIntern(o) && o.internRevenue ? o.internRevenue : undefined, purchase: o.price.purchase && o.price.purchase.total,
       protect: !!o.protect, payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), own: !!o.own, pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
@@ -8629,8 +8635,15 @@ module.exports = function (D) {
             if (pl === "front_large") { if (puff && i === 0) options.push({ id: "embroidery_type", value: "3d" }, { id: "thread_colors_3d_front_large", value: thr }); else options.push({ id: "thread_colors_front_large", value: thr }); }
             else options.push({ id: "thread_colors_" + pl, value: thr });
           }
-          const a = o.shipTo || o.customer || {}, cu = o.customer || {}, name = ((a.firstName || cu.firstName || "") + " " + (a.lastName || cu.lastName || "")).trim() || a.company || cu.company || "Kunde";
-          const recipient = { name: clip(name, 60), company: clip(a.company || (o.shipTo ? "" : cu.company) || "", 60) || undefined, address1: clip(a.street || "", 100), city: clip(a.city || "", 60), zip: clip(a.zip || "", 12), country_code: String(a.country || "AT").toUpperCase().slice(0, 2) };
+          const a = o.shipTo || o.customer || {}, cu = o.customer || {}; let name = ((a.firstName || cu.firstName || "") + " " + (a.lastName || cu.lastName || "")).trim() || a.company || cu.company || "Kunde";
+          let company = String(a.company || (o.shipTo ? "" : cu.company) || "").trim();
+          // Simon 12.12.2026 (D-261211-U5UU, Printful „onhold – incomplete or incorrect shipping information“): Name mit 58 Zeichen, ohne Telefon/E-Mail.
+          // Paketdienste nehmen nur ~35 Zeichen je Namenszeile → „Verein XY z.H. Max Muster“ in Firma/Verein + Person teilen; Telefon und E-Mail für die Zustellung mitgeben
+          const zh = name.match(/^(.*?)[\s,]*(?:z\.?\s*H\.?|zu Handen|c\/o|attn\.?)\s+(.+)$/i);
+          if (zh && zh[1].trim() && zh[2].trim()) { if (!company) company = zh[1].trim(); name = zh[2].trim(); }
+          if (name.length > 35 && !company) { company = name; name = name.split(/\s+/).slice(-2).join(" "); }
+          const phone = String(a.phone || cu.phone || "").trim(), mail = String(cu.email || a.email || "").trim();
+          const recipient = { name: clip(name, 35), company: clip(company, 60) || undefined, address1: clip(a.street || "", 100), city: clip(a.city || "", 60), zip: clip(a.zip || "", 12), country_code: String(a.country || "AT").toUpperCase().slice(0, 2), phone: phone ? clip(phone, 30) : undefined, email: /@/.test(mail) ? clip(mail, 120) : undefined };
           if (!recipient.address1 || !recipient.city || !recipient.zip) return J(res, 400, { ok: false, error: "Lieferadresse unvollständig" });
           const body = { external_id: String(o.id).slice(0, 32), shipping: "STANDARD", recipient, items: [{ variant_id: +w.variantId, quantity: +o.copies, name: clip(o.product.title, 80), files: outFiles, options }] };
           let r;

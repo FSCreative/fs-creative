@@ -354,7 +354,7 @@ module.exports = function (D) {
       }
       // Pixi, die KI-Figur im Druckshop-Chat (Simon 12.12.2026): freigestellte Clips aus chat-pixi/ – WebM mit Alpha (Chrome/Firefox/Android),
       // HEVC mit Alpha (.mov, Safari/iOS) und PNG-Standbild. Safari spielt Videos nur mit Byte-Range-Antworten ab.
-      const px = p.match(/^\/chat\/pixi\/(pixi-[a-z]{3,12})\.(webm|mov|png)$/);
+      const px = p.match(/^\/chat\/pixi\/(pixi-(?:w-)?[a-z]{3,12})\.(webm|mov|png)$/);
       if (px && (req.method === "GET" || req.method === "HEAD")) {
         let b; try { b = PIXI[px[0]] || (PIXI[px[0]] = fs.readFileSync(path.join(__dirname, "chat-pixi", px[1] + "." + px[2]))); } catch (e) { return D.send(res, 404, "Not found"); }
         const ct = { webm: "video/webm", mov: "video/quicktime", png: "image/png" }[px[2]], H = { "Content-Type": ct, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" };

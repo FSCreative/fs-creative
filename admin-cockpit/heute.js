@@ -277,7 +277,7 @@ function druckCard(){ var L=null; try{ L=F.prLive?F.prLive():null; }catch(e){ L=
   if(!act.length&&!rv) return "";
   var rows=act.slice(0,2).map(function(o){ var pr=o.progress||{}, bad=o.status==="problem", on=Math.min(5,bad?(o.pcOrder?2:1):(PR_RANK[o.status]||0));
     var dl=pr.delivery?new Date(pr.delivery+"T12:00:00"):null, dTxt=dl&&!isNaN(dl)?dl.toLocaleDateString("de-AT",{weekday:"short",day:"numeric",month:"numeric"}):"";
-    var line=bad?'<span class="bad-t">Problem bei Print.com</span>':esc((o.statusText||PR_STEPS[Math.max(0,on-1)])+(dTxt?" · "+(o.status==="shipped"?"Zustellung":"Lieferung")+" voraussichtlich "+dTxt:""));
+    var line=bad?'<span class="bad-t">Problem bei '+esc((o.own&&o.own.supplier)||"Print.com")+'</span>':esc((o.statusText||PR_STEPS[Math.max(0,on-1)])+(dTxt?" · "+(o.status==="shipped"?"Zustellung":"Lieferung")+" voraussichtlich "+dTxt:""));
     var bars=""; for(var i=0;i<5;i++) bars+='<i class="'+(i<on?(bad&&i===on-1?"bad":"on"):"")+(i===on-1&&!bad?" cur":"")+'"></i>';
     var name=[o.customer,o.product].filter(Boolean).join(" · ")||o.nr||"Druckauftrag";
     return '<button type="button" class="ag-pr" data-act="prord:'+esc(o.id)+'" title="'+esc(name+(o.nr?" · "+o.nr:""))+'"><b>'+esc(name)+'</b><span class="ag-stp" role="img" aria-label="'+esc("Schritt "+on+" von 5: "+(PR_STEPS[Math.max(0,on-1)]||""))+'">'+bars+'</span><small>'+(o.nr?esc(o.nr)+' · ':'')+line+'</small></button>'; }).join("");

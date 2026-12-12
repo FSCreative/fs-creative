@@ -73,59 +73,78 @@ var CSS='.fscc-print{position:fixed;right:90px;bottom:calc(29px + var(--fscc-tb,
 '.fscc-p.ended .fscc-row,.fscc-p.ended .fscc-nm{opacity:.45;pointer-events:none;filter:grayscale(1)}.fscc-cl{display:none;text-align:center;font-size:13px;color:var(--text-dim,#a1a1aa);padding:2px 4px 4px}.fscc-p.ended .fscc-cl{display:grid;gap:8px}.fscc-cl .fscc-new{padding:11px}'+
 '@media(prefers-reduced-motion:reduce){.fscc-b,.fscc-p{transition:none}}.fscc-m a{color:inherit;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all}'+
 /* Pixi, die KI-Figur im Druckshop (/print…): freigestellte Clips statt rundem Symbol */
-'.fscc-px{position:relative;display:block;pointer-events:none}.fscc-px video,.fscc-px img{width:100%;height:100%;display:block;object-fit:contain}'+
-'.fscc-b.pixi{background:transparent;box-shadow:none;width:92px;height:92px;right:6px;bottom:calc(4px + var(--fscc-tb,0px));border-radius:0;filter:drop-shadow(0 8px 14px rgba(0,0,0,.35))}.fscc-b.pixi:hover{transform:translateY(-3px) scale(1.04)}.fscc-b.pixi .fscc-px{width:100%;height:100%}.fscc-b.pixi .fscc-dot{right:18px;top:14px}.fscc-b.pixi .fscc-n{right:12px;top:6px}'+
+'.fscc-px{position:relative;display:block;pointer-events:none}.fscc-px video,.fscc-px img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain;transition:opacity .16s ease-out;background:transparent}.fscc-px img{position:relative}'+
+'.fscc-b.pixi{background:transparent;box-shadow:none;width:112px;height:112px;right:2px;bottom:calc(0px + var(--fscc-tb,0px));border-radius:0}.fscc-b.pixi:hover{transform:none}.fscc-b.pixi .fscc-px{width:100%;height:100%}.fscc-b.pixi .fscc-dot{right:22px;top:18px}.fscc-b.pixi .fscc-n{left:auto;right:16px;top:10px}html.light .fscc-b.pixi{box-shadow:none}'+
 '.fscc-av.pixi{background:transparent;box-shadow:none;width:54px;height:54px;margin:-6px -2px -6px -6px;border-radius:0}.fscc-av.pixi .fscc-px{width:100%;height:100%}.fscc-av.pixi .fscc-dot{right:6px;bottom:6px}'+
 '.fscc-hero .fscc-px{position:absolute;right:0;bottom:62px;width:132px;height:132px;z-index:1}.fscc-hero.pixi h2,.fscc-hero.pixi p{max-width:calc(100% - 118px);position:relative;z-index:2}'+
-'.fscc-r .ava.pixi{background:transparent;border-radius:0;transform:scale(1.25)}'+
-'body .ps-chatnudge{right:98px;bottom:44px}'+   /* Shop-Hinweis „Frag mich einfach“ als Sprechblase links neben Pixi */
-'@media(max-width:640px){.fscc-b.pixi{width:82px;height:82px}body .ps-chatnudge{right:86px;bottom:calc(40px + var(--fscc-tb,0px));max-width:min(240px,calc(100vw - 110px))}}';
+'.fscc-r .ava.pixi{background:transparent;border-radius:0;box-shadow:none;transform:scale(1.25)}'+
+/* Shop-Hinweis „Frag mich einfach“ als Comic-Sprechblase direkt über Pixi, Spitze zeigt auf ihn */
+'body .ps-chatnudge{right:28px;bottom:calc(108px + var(--fscc-tb,0px));border-radius:18px;transform-origin:88% 100%;animation:fsccPop .5s cubic-bezier(.2,1.5,.4,1) both;overflow:visible}'+
+'body .ps-chatnudge::after{content:"";position:absolute;right:22px;bottom:-8px;width:16px;height:16px;background:var(--ps-card,#fff);border-right:1px solid var(--ps-line,#ddd);border-bottom:1px solid var(--ps-line,#ddd);border-bottom-right-radius:4px;transform:rotate(45deg)}'+
+'@keyframes fsccPop{0%{opacity:0;transform:translateY(18px) scale(.3)}100%{opacity:1;transform:none}}'+
+'@media(max-width:640px){.fscc-b.pixi{width:94px;height:94px}body .ps-chatnudge{right:16px;bottom:calc(92px + var(--fscc-tb,0px));max-width:min(250px,calc(100vw - 40px))}body .ps-chatnudge::after{right:24px}}'+
+'@media(prefers-reduced-motion:reduce){body .ps-chatnudge{animation:none}}';
+
 
 /* Abstand zur mobilen Tab-Leiste (index.html und Landingpages haben unten .tabbar) */
 function tabbar(){ var t=d.querySelector(".tabbar"), hgt=0; if(t){ var cs=W.getComputedStyle(t); if(cs.display!=="none"&&cs.position==="fixed") hgt=t.getBoundingClientRect().height; } d.documentElement.style.setProperty("--fscc-tb",hgt?Math.round(hgt+4)+"px":"0px"); }
 
-/* ── Pixi (Simon 12.12.2026): animierte KI-Figur, nur auf Druckshop-Seiten (/print…). Clips je Lage:
-   winken = Begrüßung · denken = KI schreibt · erklaeren = neue KI-Antwort · jubeln = Warenkorb-Link/Bestellung · schlafen = länger nichts los.
+/* ── Pixi (Simon 12.12.2026): animierte KI-Figur, nur auf Druckshop-Seiten (/print…). Pixi bewegt sich immer:
+   ruhe = Dauer-Loop (atmen, blinzeln) · winken = ab und zu + beim Öffnen · aufgeregt = Besucher tippt · denken = KI schreibt ·
+   hover = Maus über Pixi (kichert) · jubeln = Warenkorb-Link/Bestellung. Dez.–Feb. Winter-Pixi mit Haube (Dateien pixi-w-…).
+   Zwei übereinanderliegende Videos je Figur → weiche Übergänge ohne Flackern.
    WebM mit Alpha (Chrome/Firefox/Android), HEVC mit Alpha (.mov) für Safari/iOS; bei „weniger Bewegung“ nur Standbilder. ── */
-var PX=/^\/print(\/|$)/.test(location.pathname), PXD="/chat/pixi/pixi-", PXS=[], pxSleepT=null, pxLastKi=-1, pxBusy="";
+var PX=/^\/print(\/|$)/.test(location.pathname), PXM=new Date().getMonth(), PXD="/chat/pixi/pixi-"+((PXM===11||PXM<2)?"w-":""), PXS=[], pxLastKi=-1, pxBusy="", pxTypT=null;
 var PXMOV=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)||(/Safari\//.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/.test(navigator.userAgent));
 var PXCALM=false; try{ PXCALM=W.matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
 function pxSrc(s){ return PXD+s+(PXMOV?".mov":".webm"); }
 function pxMake(){   /* ein Figur-Element (Knopf, Kopfzeile, Startseite) */
-  var box=h("span","fscc-px"), o={box:box,st:"",once:false};
-  if(PXCALM||!d.createElement("video").canPlayType){ var im=h("img"); im.src=PXD+"winken.png"; im.alt=""; box.appendChild(im); o.img=im; PXS.push(o); return o; }
-  var v=o.v=d.createElement("video"); v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute("playsinline",""); v.setAttribute("muted",""); v.setAttribute("aria-hidden","true"); v.preload="metadata"; v.poster=PXD+"winken.png";
-  v.addEventListener("ended",function(){ if(o.once){ o.once=false; pxSet(o,o.rest||"winken",{still:true}); } });
-  box.appendChild(v); PXS.push(o); return o;
+  var box=h("span","fscc-px"), o={box:box,st:"",once:false,vis:0,tgt:0,tok:0};
+  if(PXCALM||!d.createElement("video").canPlayType){ var im=h("img"); im.src=PXD+"ruhe.png"; im.alt=""; box.appendChild(im); o.img=im; PXS.push(o); return o; }
+  o.vs=[0,1].map(function(i){ var v=d.createElement("video"); v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute("playsinline",""); v.setAttribute("muted",""); v.setAttribute("aria-hidden","true"); v.preload="auto"; v.style.opacity=i?"0":"1"; v.style.zIndex=i?"1":"2"; if(!i) v.poster=PXD+"ruhe.png";
+    v.addEventListener("ended",function(){ if(v===o.vs[o.tgt]&&o.once){ o.once=false; pxSet(o,o.rest||"ruhe"); } }); box.appendChild(v); return v; });
+  PXS.push(o); return o;
 }
-/* opt: once = einmal abspielen, dann zurück zu rest; still = nur erstes Bild zeigen (pausiert) */
+/* opt.once = einmal abspielen, danach weiter mit opt.rest (Standard: ruhe-Loop).
+   Blitzfrei: geladen wird immer nur das gerade UNSICHTBARE Video; es wird erst gezeigt, wenn sein erstes Bild gemalt ist, und blendet ÜBER dem
+   sichtbaren ein (das bleibt voll deckend darunter). Erst danach verschwindet das alte – Pixi ist also in jedem Moment ganz zu sehen. */
 function pxSet(o,st,opt){ opt=opt||{};
-  if(o.img){ o.img.src=PXD+st+".png"; return; }
-  var v=o.v; if(o.st!==st){ o.st=st; v.poster=PXD+st+".png"; v.src=pxSrc(st); }
-  o.once=!!opt.once; if(opt.rest) o.rest=opt.rest; v.loop=!opt.once&&!opt.still;
-  if(opt.still){ try{ v.pause(); v.currentTime=0; }catch(e){} return; }
-  try{ v.currentTime=0; }catch(e){} var pr=v.play(); if(pr&&pr.catch) pr.catch(function(){});
+  if(o.img){ o.img.src=PXD+(st==="denken"?"denken":"ruhe")+".png"; return; }
+  if(o.st===st&&!opt.once){ var c=o.vs[o.tgt]; if(c.paused&&!c.ended){ var p0=c.play(); if(p0&&p0.catch) p0.catch(function(){}); } return; }
+  o.st=st; o.once=!!opt.once; o.rest=opt.rest||"ruhe";
+  var vi=o.vis, old=o.vs[vi], ni=1-vi, nx=o.vs[ni], t=++o.tok; o.tgt=ni;
+  try{ nx.pause(); }catch(e){} nx.style.transition="none"; nx.style.opacity="0"; nx.style.zIndex="1"; old.style.zIndex="2";
+  nx.loop=!opt.once; if(nx.getAttribute("data-s")!==st){ nx.setAttribute("data-s",st); nx.src=pxSrc(st); } else { try{ nx.currentTime=0; }catch(e){} }
+  var shown=false, show=function(){ if(shown||t!==o.tok) return; shown=true; nx.style.zIndex="3"; nx.style.transition=""; void nx.offsetWidth; nx.style.opacity="1";
+    setTimeout(function(){ if(t!==o.tok) return; o.vis=ni; old.style.transition="none"; old.style.opacity="0"; old.style.zIndex="1"; nx.style.zIndex="2"; try{ old.pause(); }catch(e){} },200); };
+  var go=function(){ nx.removeEventListener("playing",go); if(t!==o.tok) return; if(nx.requestVideoFrameCallback) nx.requestVideoFrameCallback(function(){ show(); }); else setTimeout(show,60); };
+  nx.addEventListener("playing",go); var pr=nx.play(); if(pr&&pr.catch) pr.catch(function(){ nx.removeEventListener("playing",go); show(); });
 }
 function pxAll(st,opt){ PXS.forEach(function(o){ if(o.box.isConnected) pxSet(o,st,opt); }); }
-/* nach 2 Min. ohne Bewegung (Seite + Chat) schläft Pixi ein, jede Bewegung weckt ihn mit einem Winken */
-function pxWake(){ if(!PX) return; clearTimeout(pxSleepT); if(pxBusy==="schlafen"){ pxBusy=""; pxAll("winken",{once:true,rest:"winken"}); } pxSleepT=setTimeout(function(){ if(pxBusy) return; pxBusy="schlafen"; pxAll("schlafen"); },120000); }
-/* Zustand aus dem Chat ableiten: KI tippt → denken, neue KI-Antwort → erklären (einmal), Warenkorb-Link → jubeln (einmal) */
+function pxFree(o){ return !pxBusy&&(o.st==="ruhe"||!o.st); }
+/* Besucher tippt → aufgeregt (solange getippt wird), KI schreibt → denken */
+function pxTyping(){ if(!PX||pxBusy==="denken") return; clearTimeout(pxTypT); if(pxBusy!=="aufgeregt"){ pxBusy="aufgeregt"; pxAll("aufgeregt"); } pxTypT=setTimeout(function(){ if(pxBusy==="aufgeregt"){ pxBusy=""; pxAll("ruhe"); } },1800); }
+/* Zustand aus dem Chat ableiten: KI tippt → denken, Warenkorb-Link/Bestellung → jubeln (einmal), sonst zurück in den Ruhe-Loop */
 function pxSync(){ if(!PX) return;
   var ki=0, kiTxt=""; msgs.forEach(function(m){ if(m.from==="ki"&&m.id>ki){ ki=m.id; kiTxt=String(m.text||""); } });
-  if(typing&&tyWho!=="me"){ if(pxBusy!=="denken"){ pxBusy="denken"; pxAll("denken"); } pxLastKi=ki; return; }
+  if(typing&&tyWho!=="me"){ if(pxBusy!=="denken"){ clearTimeout(pxTypT); pxBusy="denken"; pxAll("denken"); } pxLastKi=ki; return; }
   var was=pxBusy==="denken"; if(was) pxBusy="";
   if(pxLastKi<0){ pxLastKi=ki; return; }   // erster Aufbau: alte Nachrichten lösen nichts aus
-  if(was&&ki<=pxLastKi) pxAll("winken",{still:true});   // Simon hat übernommen o. Ä. – ruhig stehen
-  if(ki>pxLastKi){ pxLastKi=ki; pxAll(/\/print\/l\/|bestellt|Bestellung (ist )?eingegangen|gratuliere/i.test(kiTxt)?"jubeln":"erklaeren",{once:true,rest:"winken"}); }
-  else if(!pxBusy) PXS.forEach(function(o){ if(o.box.isConnected&&o.v&&!o.st) pxSet(o,"winken",{still:true}); });
+  if(ki>pxLastKi){ pxLastKi=ki; if(/\/print\/l\/|bestellt|Bestellung (ist )?eingegangen|gratuliere/i.test(kiTxt)){ pxAll("jubeln",{once:true}); return; } }
+  if(was) pxAll("ruhe");
+  PXS.forEach(function(o){ if(o.box.isConnected&&o.vs&&!o.st) pxSet(o,"ruhe"); });
 }
 function pxInit(){
   btn.classList.add("pixi"); var ic=btn.querySelector("svg"); if(ic) ic.remove();
-  var o=pxMake(); btn.insertBefore(o.box,btn.firstChild); pxSet(o,"winken",{still:true});
-  setTimeout(function(){ if(!isOpen) pxSet(o,"winken",{once:true,rest:"winken"}); },1800);   // kurz nach dem Laden einmal winken …
-  setInterval(function(){ if(!isOpen&&!pxBusy&&!d.hidden) pxSet(o,"winken",{once:true,rest:"winken"}); },45000);   // … und dann ab und zu
-  ["pointermove","keydown","scroll","touchstart"].forEach(function(ev){ var t=0; W.addEventListener(ev,function(){ var n=Date.now(); if(n-t>3000){ t=n; pxWake(); } },{passive:true}); });
-  pxWake();
+  var o=pxMake(); btn.insertBefore(o.box,btn.firstChild); pxSet(o,"ruhe");
+  setTimeout(function(){ if(!isOpen&&pxFree(o)) pxSet(o,"winken",{once:true}); },1500);   // kurz nach dem Laden einmal winken …
+  (function nxt(){ setTimeout(function(){ if(!isOpen&&!d.hidden&&pxFree(o)) pxSet(o,"winken",{once:true}); nxt(); },20000+Math.random()*20000); })();   // … und dann ab und zu
+  btn.addEventListener("pointerenter",function(e){ if(e.pointerType==="mouse"&&!isOpen&&pxFree(o)) pxSet(o,"hover",{once:true}); });   // Maus drüber → kichern
+  d.addEventListener("input",function(e){ if(el&&e.target===el.in) pxTyping(); },true);
+  if(!PXCALM) setTimeout(function(){ ["winken","hover","aufgeregt","denken","jubeln"].forEach(function(st,i){ setTimeout(function(){ try{ fetch(pxSrc(st),{priority:"low"}).catch(function(){}); }catch(e){} },i*700); }); },4000);   // Clips vorladen → Wechsel ohne Ladepause
+  /* „Frag mich einfach“ (Shop-Hinweis) kommt als Sprechblase von Pixi – dazu winkt er */
+  try{ new MutationObserver(function(){ var n=d.querySelector(".ps-chatnudge:not([data-px])"); if(n){ n.setAttribute("data-px","1"); if(pxFree(o)) pxSet(o,"winken",{once:true}); } }).observe(d.body,{childList:true}); }catch(e){}
+  d.addEventListener("visibilitychange",function(){ PXS.forEach(function(x){ if(!x.vs) return; var v=x.vs[x.tgt]; if(d.hidden) v.pause(); else if(x.box.isConnected){ var p=v.play(); if(p&&p.catch) p.catch(function(){}); } }); });
 }
 
 var btn, dot, badge;
@@ -201,7 +220,7 @@ function toggle(on,auto){
   if(on===isOpen) return; isOpen=on;
   if(on&&!built) build();
   btn.setAttribute("aria-expanded",String(on)); el.p.setAttribute("aria-hidden",String(!on)); el.p.classList.toggle("on",on);
-  if(on){ setBadge(0); view(auto?"chat":"home",auto); if(PX){ pxWake(); if(!pxBusy) pxAll("winken",{once:true,rest:"winken"}); } }   // Startseite mit Verlauf + „Neue Unterhaltung“; automatisch geöffnet (Simon hat geschrieben) → direkt in den Chat, ohne Fokus
+  if(on){ setBadge(0); view(auto?"chat":"home",auto); if(PX&&!pxBusy) pxAll("winken",{once:true}); }   // Startseite mit Verlauf + „Neue Unterhaltung“; automatisch geöffnet (Simon hat geschrieben) → direkt in den Chat, ohne Fokus
   else { clearTimeout(pollT); btn.focus(); checkStatus(); }
 }
 function start(){
@@ -267,7 +286,7 @@ function fmt(iso){ var t=new Date(iso); return isNaN(t)?"":t.toLocaleTimeString(
 var painted={};
 function row(cls,node,time,isNew){   /* Nachricht mit kleinem Bild links (KI-Assistent bzw. Simon), Uhrzeit darunter */
   var r=h("div","fscc-r "+cls+(isNew?" new":"")), ln=h("div","row");
-  if(cls==="ki"||cls==="me"){ var av=h("img","ava"); av.src=cls==="me"?"/logos/simon-avatar.jpg":PX?PXD+"winken.png":KI_AV; if(PX&&cls==="ki") av.classList.add("pixi"); av.alt=""; av.width=30; av.height=30; ln.appendChild(av); }
+  if(cls==="ki"||cls==="me"){ var av=h("img","ava"); av.src=cls==="me"?"/logos/simon-avatar.jpg":PX?PXD+"ruhe.png":KI_AV; if(PX&&cls==="ki") av.classList.add("pixi"); av.alt=""; av.width=30; av.height=30; ln.appendChild(av); }
   ln.appendChild(node); r.appendChild(ln); if(time) r.appendChild(h("small",null,time)); return r;
 }
 function paint(){
