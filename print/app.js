@@ -3388,7 +3388,7 @@
   // PDF-Seiten als Bild (Beschnitt abgeschnitten); transparent für Logos
   /* Seitenansicht im Warenkorb (Simon 09.11.2026): alle Seiten der Druckdatei groß zum Durchklicken – Pfeile, Wischen, Tastatur, Miniaturen; mehrere Motive nacheinander */
   /* Warenkorb: „3D-Ansicht“ statt „Alle Seiten ansehen“ + „PDF“ für Flyer und Visitenkarten (Simon 14.12.2026) – Karte drehen, Licht je Veredelung */
-  function is3dItem(x) { return !!(x && x.fileId && !x.textile && !x.cap && !x.needFile && /^(flyer|visitenkarten)$/.test(String(x.product || "")) && window.WebGLRenderingContext); }
+  function is3dItem(x) { return !!(x && x.fileId && !x.textile && !x.cap && !x.needFile && /^(flyer|visitenkarten|folder)$/.test(String(x.product || "")) && window.WebGLRenderingContext); }
   function cartLook(x) { var s = x.sel || {}, fin = String(s.finish || ""), mat = String(s.material || ""), g = /(\d{2,3})gr/.exec(mat), rc = /^(\d+(?:[.,]\d+)?)_?mm/.exec(String(s.rounded_corners || ""));
     return { finish: /soft_?touch/.test(fin) ? "soft" : /gloss/.test(fin) ? "gloss" : /matt|scratch/.test(fin) ? "matt" : /gesatineerd|gloss/.test(mat) ? "coated" : /silk/.test(mat) ? "matt" : "none", gsm: g ? +g[1] : 0, radius: rc ? parseFloat(rc[1].replace(",", ".")) : 0 }; }
   function cart3d(id) {
@@ -3403,13 +3403,16 @@
     document.addEventListener("keydown", key);
     ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".ps-pv-x")) close(); else if (e.target.closest("[data-c3dpages]")) { close(); pagesView(id); } });
     var fail = function () { if (!ov.isConnected) return; close(); pagesView(id); };
-    Promise.all([pdfImgs(url, { pages: 2, px: 1400, trim: sz, bleed: 3 }), need3d()]).then(function (r) {
-      var pv = r[0], P3 = r[1]; if (!ov.isConnected) return; if (!pv || !pv[0] || !P3 || !sz) return fail();
+    /* Folder: Falzgeometrie und offenes Format wie im Shop vom Server (Preis-Abfrage liefert folds/size) – dann klappt die 3D-Ansicht auf und zu */
+    var prP = x.product === "folder" ? api("/print/api/price", { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, pm: x.pm, custom: x.custom }).catch(function () { return null; }) : Promise.resolve(null);
+    prP.then(function (pr) { var fo = pr && pr.folds && ((pr.folds.x && pr.folds.x.length) || (pr.folds.y && pr.folds.y.length)) ? pr.folds : null; if (fo && pr.size) sz = pr.size;
+      return Promise.all([pdfImgs(url, { pages: 2, px: fo ? 1800 : 1400, trim: sz, bleed: 3 }), need3d(), fo]); }).then(function (r) {
+      var pv = r[0], P3 = r[1], fo = r[2]; if (!ov.isConnected) return; if (!pv || !pv[0] || !P3 || !sz) return fail();
       var im = new Image(); im.onload = function () { if (!ov.isConnected) return;
-        var land = im.naturalWidth > im.naturalHeight, s2 = (sz.w > sz.h) === land ? sz : { w: sz.h, h: sz.w }, lk = cartLook(x);   /* Datei quer/hoch wie das Format */
-        var st = ov.querySelector(".ps-pv-st"); st.outerHTML = '<div class="ps-pv3d-b"><div class="ps-3dhost"></div><p class="ps-pv-note">Ziehen zum Drehen · Doppelklick wendet die Karte' + (x.motifs && x.motifs.length > 1 ? " · gezeigt: Motiv 1 von " + x.motifs.length : "") + ' · <button type="button" class="ps-link" data-c3dpages="1">Alle Seiten flach ansehen</button></p></div>';
+        var land = im.naturalWidth > im.naturalHeight, s2 = fo || (sz.w > sz.h) === land ? sz : { w: sz.h, h: sz.w }, lk = cartLook(x);   /* Datei quer/hoch wie das Format */
+        var st = ov.querySelector(".ps-pv-st"); st.outerHTML = '<div class="ps-pv3d-b"><div class="ps-3dhost"></div><p class="ps-pv-note">Ziehen zum Drehen' + (fo ? "" : " · Doppelklick wendet die Karte") + (x.motifs && x.motifs.length > 1 ? " · gezeigt: Motiv 1 von " + x.motifs.length : "") + ' · <button type="button" class="ps-link" data-c3dpages="1">Alle Seiten flach ansehen</button></p></div>';
         var host = ov.querySelector(".ps-3dhost");
-        inst = P3.mount(host, { pages: pv.slice(0, 2), mm: s2, shape: "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, height: Math.max(300, Math.round((window.innerHeight || 800) - 190)), caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" });
+        inst = P3.mount(host, { pages: pv.slice(0, 2), mm: s2, folds: fo, shape: "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, height: Math.max(300, Math.round((window.innerHeight || 800) - 190)), caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" });
         if (!inst) fail(); };
       im.onerror = fail; im.src = pv[0];
     }).catch(fail);
