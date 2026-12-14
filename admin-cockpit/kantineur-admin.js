@@ -17,7 +17,10 @@ function load(force){
     .catch(function(){ S.busy=false; S.err="Keine Verbindung zum Server"; F.render(); });
 }
 function loadSys(){ api({aktion:"system"}).then(function(j){ S.sys=j&&j.ok!==false?j:{fehler:(j&&j.error)||"Fehler"}; F.render(); }); }
-function loadLog(){ api({aktion:"protokoll",anzahl:200}).then(function(j){ S.log=j&&j.ok!==false?(j.eintraege||[]):[]; F.render(); }); }
+/* Protokoll: ohne Datum nur die letzten 10 (Simon 14.12.2026), ältere über die Datumssuche (von/bis, max. 500) */
+S.logQ={von:"",bis:"",kantineId:"",kantineName:""}; S.logMeta=null;
+function loadLog(){ var q=S.logQ, b={aktion:"protokoll",anzahl:10}; if(q.von) b.von=q.von; if(q.bis) b.bis=q.bis; if(q.kantineId) b.kantineId=q.kantineId;
+  api(b).then(function(j){ if(!j||j.ok===false){ S.log=[]; S.logMeta=null; fail(j); } else { S.log=j.eintraege||[]; S.logMeta={gesamt:+j.gesamt||0,abgeschnitten:!!j.abgeschnitten}; } F.render(); }); }
 /* nach jeder Änderung: Liste neu, Statistik im Cockpit neu */
 function done(msg){ F.toast(msg); S.log=null; load(true); if(S.tab==="protokoll") loadLog(); F.load(true); }
 function fail(j){ F.toast((j&&j.error)||"Hat nicht geklappt",true); }
@@ -146,9 +149,15 @@ function details(s){
 function logView(){
   if(!S.log){ loadLog(); return '<div class="empty">Lädt …</div>'; }
   var N={oeffnen:"geöffnet",bearbeiten:"bearbeitet",testzeit:"Testzeit verlängert",leeren:"geleert",loeschen:"gelöscht",export:"exportiert",aboEinrichten:"Monatsabo eingerichtet",zugangEmail:"Zugang: E-Mail geändert",zugangPasswortLink:"Zugang: Passwort-Link",zugangGesperrt:"Zugang gesperrt",zugangEntsperrt:"Zugang entsperrt",gutscheinAnlegen:"Gutschein angelegt",gutscheinStillgelegt:"Gutschein stillgelegt",gutscheinAktiviert:"Gutschein aktiviert",gutscheinGeloescht:"Gutschein gelöscht",testmail:"Testmail",aboPreiseAngleichen:"Abo-Preise angeglichen",demoAnlegen:"Demo angelegt",zurDemo:"Vorführ-Kantine"};
-  return '<div class="scroll"><table class="pl-tbl"><thead><tr><th>Wann</th><th>Was</th><th>Kantine</th><th>Details</th></tr></thead><tbody>'+
-    (S.log.length?S.log.map(function(e){ return '<tr><td class="nowrap" data-l="Wann">'+esc(new Date(e.at).toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"}))+'</td><td data-l="Was">'+esc(N[e.aktion]||e.aktion)+'<div class="sub">'+esc(e.wer)+'</div></td><td data-l="Kantine">'+esc(e.kantineName||"—")+'</td><td data-l="Details" class="sub" style="max-width:420px;word-break:break-word">'+esc(details(e.details))+'</td></tr>'; }).join(""):'<tr><td colspan="4" class="muted">Noch nichts protokolliert.</td></tr>')+
-    '</tbody></table></div>';
+  var q=S.logQ, m=S.logMeta, zr=!!(q.von||q.bis);
+  var note=!m?"":zr?(m.abgeschnitten?"Die neuesten "+S.log.length+" von "+m.gesamt+" Einträgen im Zeitraum – bitte enger eingrenzen.":m.gesamt+(m.gesamt===1?" Eintrag":" Einträge")+" im Zeitraum."):
+    (m.gesamt>S.log.length?"Die letzten "+S.log.length+" von "+m.gesamt+" Einträgen – ältere über die Datumssuche.":"");
+  var form='<form data-form="kaaLog" class="row kaa-logf"><label class="fl">Von<input class="f" type="date" name="von" value="'+esc(q.von)+'"></label><label class="fl">Bis<input class="f" type="date" name="bis" value="'+esc(q.bis)+'"></label>'+
+    '<button class="btn primary">'+F.svg("search")+'Suchen</button>'+(zr||q.kantineId?'<button type="button" class="btn" data-act="kaa:logreset">Zurücksetzen</button>':"")+'</form>'+
+    (q.kantineId?'<p class="muted">Nur Kantine „'+esc(q.kantineName)+'“</p>':"");
+  return form+'<div class="scroll"><table class="pl-tbl"><thead><tr><th>Wann</th><th>Was</th><th>Kantine</th><th>Details</th></tr></thead><tbody>'+
+    (S.log.length?S.log.map(function(e){ return '<tr><td class="nowrap" data-l="Wann">'+esc(new Date(e.at).toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"}))+'</td><td data-l="Was">'+esc(N[e.aktion]||e.aktion)+'<div class="sub">'+esc(e.wer)+'</div></td><td data-l="Kantine">'+esc(e.kantineName||"—")+'</td><td data-l="Details" class="sub" style="max-width:420px;word-break:break-word">'+esc(details(e.details))+'</td></tr>'; }).join(""):'<tr><td colspan="4" class="muted">'+(zr?"Keine Einträge in diesem Zeitraum.":"Noch nichts protokolliert.")+'</td></tr>')+
+    '</tbody></table></div>'+(note?'<p class="pl-note">'+esc(note)+'</p>':"");
 }
 
 F.kaAdmin={
@@ -167,7 +176,7 @@ F.kaAdmin={
 F.css('.kaa .panel-h{flex-wrap:wrap;gap:8px}.kaa-body{padding:12px 16px}.kaa-chips{flex-wrap:wrap;gap:6px;margin:10px 0}.kaa-row.on td{background:var(--glass-2,rgba(127,127,127,.08))}'+
   '.kaa-det td{padding:0!important}.kaa-detail{padding:14px 16px;border-top:1px solid var(--line,rgba(127,127,127,.2))}.kaa-actions{flex-wrap:wrap;gap:6px;margin-bottom:12px}'+
   '.kaa-detail h4{margin:10px 0 6px;font-size:13px;opacity:.75;text-transform:uppercase;letter-spacing:.05em}.kaa-info p{margin:0 0 6px;line-height:1.5}'+
-  '.kaa-z{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.15))}.kaa-z .row{flex-wrap:wrap;gap:6px}.kaa .panel-h>.row{flex-wrap:wrap;gap:6px}'+
+  '.kaa-z{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.15))}.kaa-z .row{flex-wrap:wrap;gap:6px}.kaa .panel-h>.row{flex-wrap:wrap;gap:6px}.kaa-logf{flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px}.kaa-logf .fl{min-width:150px}'+
   '@media (max-width:900px){.kaa .pl-tbl tr.kaa-det td{display:block;padding:0 0 4px;text-align:left}.kaa-detail{padding:12px 4px}.kaa-body{padding:12px}.kaa .pl-tbl td.r.nowrap{justify-content:flex-end}}');
 
 /* Suche: tippen ohne die ganze Ansicht bei jedem Buchstaben zu verlieren */
@@ -185,7 +194,8 @@ F.action("kaa",function(arg,el,ev){
   if(cmd==="filter"){ S.filter=x; keep(); F.render(); return; }
   if(cmd==="neu"){ S.data=null; S.sys=null; S.log=null; S.err=""; load(true); F.render(); return; }
   if(cmd==="find"){ S.tab="kantinen"; S.filter=x?"alle":"problem"; S.q=x; var k=((S.data&&S.data.kantinen)||[]).find(function(y){ return y.name===x; }); if(k) S.open[k.id]=true; F.render(); setTimeout(function(){ var t=document.querySelector(".kaa"); if(t) t.scrollIntoView({behavior:"smooth"}); },50); return; }
-  if(cmd==="logk"){ S.tab="protokoll"; api({aktion:"protokoll",kantineId:x}).then(function(j){ S.log=(j&&j.eintraege)||[]; F.render(); }); S.log=[]; F.render(); return; }
+  if(cmd==="logk"){ var lk=kById(x); S.tab="protokoll"; keep(); S.logQ={von:"",bis:"",kantineId:x,kantineName:lk?lk.name:""}; S.log=null; F.render(); return; }
+  if(cmd==="logreset"){ S.logQ={von:"",bis:"",kantineId:"",kantineName:""}; S.log=null; F.render(); return; }
   if(cmd==="oeffnen"){
     /* Fenster sofort öffnen (sonst blockt der Browser das Popup), dann den Einmal-Link hineinladen */
     var w=window.open("about:blank","_blank");
@@ -245,6 +255,7 @@ F.form("kaaEdit",function(f){
   var k=kById(S.editId); if(k&&b.gutscheinId===(k.gutschein?k.gutschein.id:"")) delete b.gutscheinId;
   F.closeModal(); run(b,"Gespeichert");
 });
+F.form("kaaLog",function(f){ S.logQ.von=fv(f,"von"); S.logQ.bis=fv(f,"bis"); if(S.logQ.von&&S.logQ.bis&&S.logQ.von>S.logQ.bis) return F.toast("„Von“ muss vor „Bis“ liegen.",true); S.log=null; F.render(); });
 F.form("kaaTest",function(f){ F.closeModal(); run({aktion:"testzeit",id:S.editId,tage:+fv(f,"tage")},"Testzeit verlängert"); });
 F.form("kaaGefahr",function(f){ var c=S.editCmd; F.closeModal(); run({aktion:c,id:S.editId,bestaetigung:fv(f,"bestaetigung")},c==="leeren"?"Kantine geleert":"Kantine gelöscht",function(){ delete S.open[S.editId]; }); });
 F.form("kaaMail",function(f){ F.closeModal(); run({aktion:"zugangEmail",userId:S.editId,email:fv(f,"email")},"E-Mail geändert"); });
