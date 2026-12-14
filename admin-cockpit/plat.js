@@ -456,19 +456,20 @@ F.action("plkundo",function(id){
 /* ---------- Kantineur ---------- */
 var KA_PLANS={KANTINEUR:{label:"Kantineur",price:9},MAGAZINEUR:{label:"Magazineur",price:14.9}};
 var KA_STATUS={ACTIVE:["aktiv","ok"],TRIAL:["Testphase","info"],PAUSED:["pausiert","warn"],INACTIVE:["inaktiv","grey"],CANCELLED:["gekündigt","bad"],CANCELED:["gekündigt","bad"],EXPIRED:["abgelaufen","grey"],PENDING:["ausstehend","warn"],PAST_DUE:["Zahlung offen","bad"]};
-var KA_ADMIN="https://kantineur.at/betreiber/kantinen";
+/* Betreiber ist ins Cockpit umgezogen (kantineur-admin.js): „Ansehen“ springt zur Kantine im Betreiber-Panel unten */
+function kaGo(name){ return F.kaAdmin?F.kaAdmin.btn(name||""):""; }
 function kaPlan(p){ return (KA_PLANS[p]||{}).label||p||"—"; }
 /* Prüfpunkte Kantineur (KA-7/KA-10, Abo-Fehler, Rechnungen aus dem Abgleich): Doppelabbuchung und „Zahlung offen“ rot */
 function kaChecks(k){
   var a=k.attention||{}, rows=[], it=item("kantineur"), dd=function(v){ return v?de(String(v).slice(0,10)):""; };
   (a.subscriptionErrors||[]).forEach(function(x){ var dbl=/zweites mollie-abo|doppelt abgebucht/i.test(x.error||"");
-    rows.push({lvl:dbl?"bad":"warn",tag:dbl?"Doppelabbuchung":"Abo-Fehler",text:(x.name||"Kantine")+": "+(x.error||"Monatsabo bei Mollie nicht in Ordnung")+(dbl?" – zweites Abo im Kantineur-Betreiberbereich bzw. bei Mollie beenden und doppelt Eingezogenes erstatten.":""),acts:ext(KA_ADMIN,"Kantineur")}); });
-  (a.pastDue||[]).forEach(function(x){ rows.push({lvl:"bad",tag:"Zahlung offen",text:(x.name||"Kantine")+": Monatseinzug geplatzt oder zurückgebucht"+(x.paidUntil?" · bezahlt bis "+dd(x.paidUntil):"")+".",acts:ext(KA_ADMIN,"Kantineur")}); });
-  (a.activeWithoutMollie||[]).forEach(function(x){ rows.push({lvl:"warn",tag:"Kein Monatsabo",text:(x.name||"Kantine")+": bezahlt, aber kein Monatsabo bei Mollie – es wird nicht mehr abgebucht"+(x.paidUntil?" (bezahlt bis "+dd(x.paidUntil)+")":"")+". Nachholen mit „Abo bei Mollie einrichten“.",acts:ext(KA_ADMIN,"Kantineur")}); });
+    rows.push({lvl:dbl?"bad":"warn",tag:dbl?"Doppelabbuchung":"Abo-Fehler",text:(x.name||"Kantine")+": "+(x.error||"Monatsabo bei Mollie nicht in Ordnung")+(dbl?" – zweites Abo bei Mollie beenden und doppelt Eingezogenes erstatten.":""),acts:kaGo(x.name)}); });
+  (a.pastDue||[]).forEach(function(x){ rows.push({lvl:"bad",tag:"Zahlung offen",text:(x.name||"Kantine")+": Monatseinzug geplatzt oder zurückgebucht"+(x.paidUntil?" · bezahlt bis "+dd(x.paidUntil):"")+".",acts:kaGo(x.name)}); });
+  (a.activeWithoutMollie||[]).forEach(function(x){ rows.push({lvl:"warn",tag:"Kein Monatsabo",text:(x.name||"Kantine")+": bezahlt, aber kein Monatsabo bei Mollie – es wird nicht mehr abgebucht"+(x.paidUntil?" (bezahlt bis "+dd(x.paidUntil)+")":"")+". Nachholen mit „Monatsabo einrichten“ bei der Kantine.",acts:kaGo(x.name)}); });
   (a.planChanges||[]).forEach(function(x){ rows.push({lvl:"info",tag:"Tarifwechsel",text:(x.name||"Kantine")+": "+kaPlan(x.plan)+" → "+kaPlan(x.nextPlan)+" ab dem nächsten Einzug."}); });
   /* ältere Kantineur-Version ohne attention: Status-Zähler */
   var cs=(k.canteens||{}).byStatus||{};
-  if(!a.pastDue&&+cs.PAST_DUE>0) rows.push({lvl:"bad",tag:"Zahlung offen",text:num(cs.PAST_DUE)+(+cs.PAST_DUE===1?" Kantine":" Kantinen")+" mit geplatztem Monatseinzug – im Kantineur-Betreiberbereich ansehen.",acts:ext(KA_ADMIN,"Kantineur")});
+  if(!a.pastDue&&+cs.PAST_DUE>0) rows.push({lvl:"bad",tag:"Zahlung offen",text:num(cs.PAST_DUE)+(+cs.PAST_DUE===1?" Kantine":" Kantinen")+" mit geplatztem Monatseinzug – unten unter Betreiber → Probleme ansehen.",acts:kaGo("")});
   ((it&&it.notes)||[]).forEach(function(n){ rows.push(n); });
   return rows;
 }
@@ -483,7 +484,7 @@ function kaPaySec(k){
       return '<tr><td class="nowrap" data-l="Bezahlt">'+(p.paidAt?deShort(String(p.paidAt).slice(0,10)):"—")+'</td><td data-l="Kantine"><b>'+esc(p.canteenName||"—")+'</b><div class="sub">'+esc(kaPlan(p.plan))+(p.periodStart?" · "+deShort(p.periodStart)+"–"+deShort(p.periodEnd):"")+'</div></td>'+
         '<td class="r" data-l="Betrag">'+money(c2e(p.grossCents))+(back>0?'<div class="sub bad-t">'+(+p.chargedBackCents>0?"zurückgebucht ":"erstattet ")+'<span class="money">'+eur(c2e(back))+'</span></div>':'')+'</td>'+
         '<td data-l="Rechnung"><span class="invs">'+nr+' <span class="tag '+(i&&i.status===100?"warn":st[1])+'">'+esc(i&&i.status===100?"Entwurf":i&&i.cancelled?"storniert":st[0])+'</span>'+(i&&Math.abs((+i.gross||0)-c2e(p.grossCents))>0.005?' <span class="tag bad">Betrag weicht ab</span>':'')+'</span>'+(p.invoiceError?'<div class="sub warn-t">'+esc(p.invoiceError)+'</div>':'')+'</td></tr>'; }).join("")+
-    '</tbody></table></div>'+(k.paymentsTruncated||(k.payments||[]).length>12?'<p class="pl-note" style="padding:0 18px 12px">Die letzten 12 Einzüge – alle im Kantineur-Betreiberbereich.</p>':''));
+    '</tbody></table></div>'+(k.paymentsTruncated||(k.payments||[]).length>12?'<p class="pl-note" style="padding:0 18px 12px">Die letzten 12 Einzüge.</p>':''));
 }
 function vKantineur(){
   var k=P().kantineur;
@@ -506,6 +507,7 @@ function vKantineur(){
       (k.trial?kpi("In Testzeit (Demo)",num(k.trial.running),[k.trial.endingSoon?num(k.trial.endingSoon)+" enden in 3 Tagen":"keine endet in den nächsten 3 Tagen",k.trial.expired?num(k.trial.expired)+" abgelaufen ohne Abo":""].filter(Boolean).join(" · ")+(k.trial.showcase?' <span class="muted">· ohne '+num(k.trial.showcase)+' Vorführ-Kantine'+(k.trial.showcase===1?'':'n')+'</span>':''),{vcls:k.trial.endingSoon?"warn-t":""}):'')+
     '</div>'+
     checkSec("Zur Prüfung",cks)+
+    (F.kaAdmin?F.kaAdmin.render():"")+
     '<div class="two">'+
       sec("Abo-Varianten",'<span class="muted">Umsatz effektiv, Gutscheine eingerechnet</span>',
         '<table class="pl-tbl"><thead><tr><th>Variante</th><th class="r">Listenpreis</th><th class="r">Aktiv</th><th class="r">Zahlend</th><th class="r">Umsatz / Monat</th></tr></thead><tbody>'+
@@ -769,7 +771,7 @@ F.action("plvundo",function(key){
 });
 
 /* ---------- Ansicht ---------- */
-var LINKS={kochdu:["https://www.kochdu.at/admin","kochdu-Admin"],kantineur:["https://www.kantineur.at/betreiber","Betreiber-Bereich"],blitz:["https://www.blitzdings.co.at/admin","Blitzdings-Admin"]};
+var LINKS={kochdu:["https://www.kochdu.at/admin","kochdu-Admin"],kantineur:["https://www.kantineur.at","kantineur.at"],blitz:["https://www.blitzdings.co.at/admin","Blitzdings-Admin"]};
 F.action("pltab",function(t){ var x=String(t).split("~"); t=x[0]; if(!TABS.some(function(y){return y[0]===t;})) t="ueb"; if(t==="valuero"&&x[1]) F.UI.platOpen[x[1]]=true; F.UI.plat=t; F.ls("fsc_plat_tab",t); if(F.current!=="plat") F.go("plat"); else { F.render(); window.scrollTo(0,0); }
   if(t==="blitz"&&x[1]&&F.actions.bkshow) F.actions.bkshow(x[1]); });   /* blitz~<id>: Buchung gleich öffnen */
 function vPlat(){

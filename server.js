@@ -392,6 +392,8 @@ const ADMIN_PW = process.env.ADMIN_PASSWORD || "";
 const ADMIN_SECRET = process.env.ADMIN_AUTH_SECRET || "bitte-ADMIN_AUTH_SECRET-setzen";
 if (!process.env.ADMIN_AUTH_SECRET && process.env.RAILWAY_ENVIRONMENT) console.error("SICHERHEIT: ADMIN_AUTH_SECRET fehlt – Cockpit-Cookies und Shop-Signaturen wären fälschbar. Bitte in Railway setzen.");
 const KANTINEUR = { url: process.env.KANTINEUR_STATS_URL || "https://kantineur.at/api/stats", token: process.env.KANTINEUR_STATS_TOKEN || "" };
+// Betreiber-Schnittstelle des Kantineurs (Kantinen bearbeiten/öffnen): eigener Schlüssel, Adresse aus der Statistik-Adresse
+const KANTINEUR_ADMIN = { base: (process.env.KANTINEUR_ADMIN_URL || (() => { try { return new URL(KANTINEUR.url).origin; } catch (e) { return "https://www.kantineur.at"; } })()).replace(/\/+$/, ""), token: process.env.KANTINEUR_ADMIN_TOKEN || "" };
 const MAIL = { url: process.env.MAIL_API_URL || "", token: process.env.MAIL_API_TOKEN || "" };
 const BLITZ = { url: process.env.BLITZDINGS_STATS_URL || "https://blitzdings.co.at/api/stats", token: process.env.BLITZDINGS_STATS_TOKEN || "" };
 const KOCHDU = { url: process.env.KOCHDU_STATS_URL || "https://kochdu.at/api/stats", token: process.env.KOCHDU_STATS_TOKEN || "" };
@@ -5027,6 +5029,29 @@ async function handleAdmin(req, res, u, p) {
     const q = {}; u.searchParams.forEach((v, k) => { if (k !== "path") q[k] = v; });
     try { const j = await sev("GET", path, { query: q }); return send(res, 200, JSON.stringify(j), TYPES[".json"], { "Cache-Control": "no-store" }); }
     catch (e) { return send(res, e.status || 500, JSON.stringify({ error: String(e.message || e).slice(0, 300) }), TYPES[".json"]); }
+  }
+  // Kantineur-Betreiber (Simon 14.12.2026: Betreiberbereich ins Cockpit): Kantinen ansehen, bearbeiten, öffnen,
+  // Zugänge, Gutscheine, System, Protokoll. Der Schlüssel (KANTINEUR_ADMIN_TOKEN) bleibt auf dem Server.
+  if (p === "/admin/api/kantineur-admin" && req.method === "POST") {
+    const J = (code, o) => send(res, code, typeof o === "string" ? o : JSON.stringify(o), TYPES[".json"], { "Cache-Control": "no-store" });
+    if (!KANTINEUR_ADMIN.token) return J(503, { ok: false, error: "Nicht eingerichtet – Railway-Variable KANTINEUR_ADMIN_TOKEN fehlt." });
+    let payload; try { payload = await sevBody(req, 50000); } catch (e) { return J(400, { ok: false, error: "bad_json" }); }
+    try {
+      const r = await fetch(KANTINEUR_ADMIN.base + "/api/betreiber/v1", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + KANTINEUR_ADMIN.token, "X-Betreiber": "FS-Cockpit" }, body: JSON.stringify(payload || {}), signal: AbortSignal.timeout(30000) });
+      const txt = await r.text();
+      if (r.ok && payload && !/^(uebersicht|system|protokoll)$/.test(String(payload.aktion || ""))) forgetStats(KANTINEUR.url);
+      return J(r.status, txt || "{}");
+    } catch (e) { return J(502, { ok: false, error: "Kantineur nicht erreichbar" }); }
+  }
+  if (p === "/admin/api/kantineur-export" && req.method === "GET") {
+    const id = String(u.searchParams.get("id") || "");
+    if (!KANTINEUR_ADMIN.token || !/^[a-z0-9]{10,40}$/i.test(id)) return send(res, 400, "Ungültig", "text/plain");
+    try {
+      const r = await fetch(KANTINEUR_ADMIN.base + "/api/betreiber/export/" + id, { headers: { "Authorization": "Bearer " + KANTINEUR_ADMIN.token, "X-Betreiber": "FS-Cockpit" }, signal: AbortSignal.timeout(60000) });
+      if (!r.ok) return send(res, r.status, await r.text(), "text/plain; charset=utf-8");
+      const buf = Buffer.from(await r.arrayBuffer());
+      return send(res, 200, buf, "application/zip", { "Content-Disposition": r.headers.get("content-disposition") || 'attachment; filename="kantine.zip"', "Cache-Control": "no-store" });
+    } catch (e) { return send(res, 502, "Kantineur nicht erreichbar", "text/plain; charset=utf-8"); }
   }
   if (p === "/admin/api/kochdu-settle" && req.method === "POST") {
     if (!KOCHDU.token) return send(res, 503, JSON.stringify({ error: "kochdu_not_configured" }), TYPES[".json"]);
