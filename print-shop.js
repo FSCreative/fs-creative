@@ -4348,7 +4348,8 @@ module.exports = function (D) {
     if (st === "fulfilled" || st === "partial" || shipped.length) { if (["delivered"].indexOf(o.status) < 0) o.status = "shipped"; }
     else if (/failed|canceled|onhold/.test(st)) o.status = "problem";
     else if (o.status === "shipped") { o.status = "in_production"; delete o.extern.pf.tracks; delete o.extern.pf.trackInfo; }   // fälschlich „Versendet“ (Sendung ohne Versand, s. o.) → zurück
-    if (o.status !== before) { stamp(o); hist(o, ({ shipped: "Versendet", problem: "Problem", in_production: "Zurück auf In Produktion (noch nicht verschickt)" }[o.status] || o.status) + " – Printful-Status: " + st);
+    else if (o.status === "problem" && /^(draft|pending|inprocess)$/.test(st)) o.status = "in_production";   // Simon 14.12.2026: Sperre aufgehoben (order_remove_hold) → Problem war sonst dauerhaft
+    if (o.status !== before) { stamp(o); hist(o, ({ shipped: "Versendet", problem: "Problem", in_production: before === "problem" ? "Wieder in Produktion (Printful hat die Sperre aufgehoben)" : "Zurück auf In Produktion (noch nicht verschickt)" }[o.status] || o.status) + " – Printful-Status: " + st);
       if (o.status === "problem" && D.push) D.push("lead", { title: "Printful-Problem: " + o.nr, body: "Printful-Status " + st + " – bitte im Printful-Dashboard prüfen.", url: "/admin#print", tag: "pfproblem-" + o.id }).catch(() => {}); }
     await shipMails(o, tracks, info); await store.putOrder(o); return o;
   }
