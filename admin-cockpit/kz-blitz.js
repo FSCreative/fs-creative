@@ -447,7 +447,7 @@ function vBlitz(){
   return F.head("Blitzdings"+(S.edit?' <span class="kdx-ht">· Buchung</span>':' <span class="kdx-ht">· '+esc(t[1])+'</span>'),esc(S.edit?"Buchung anlegen oder bearbeiten":t[3]),right)+'<div class="kdx-wrap">'+nav+'<div class="kdx-main">'+body+'</div></div>';
 }
 F.action("bzreload",function(){ BZ.drop(); F.toast("Lädt neu …"); F.render(); });
-F.view({id:"blitzdings",label:"Blitzdings",short:"Blitz",icon:"zap",order:72,render:vBlitz,count:function(){ var o=BZ.cache["view=overview"]&&BZ.cache["view=overview"].data; return o&&!o.__err?o.stats.offers||0:0; }});
+F.view({id:"blitzdings",label:"Blitzdings",short:"Blitzdings",icon:"zap",order:72,render:vBlitz,count:function(){ var o=BZ.cache["view=overview"]&&BZ.cache["view=overview"].data; return o&&!o.__err?o.stats.offers||0:0; }});
 /* Schnellsuche */
 F.searcher&&F.searcher(function(q){ q=String(q||"").toLowerCase(); var d=BZ.lastB; if(!q||!d||!d.bookings) return [];
   return d.bookings.filter(function(b){ return (b.customerName+" "+b.customerEmail+" "+b.reference).toLowerCase().indexOf(q)>-1; }).slice(0,5).map(function(b){ return {group:"Blitzdings",label:b.customerName+" · "+b.package.name,sub:dRange(b),act:"bzedit:"+b.id}; }); });
