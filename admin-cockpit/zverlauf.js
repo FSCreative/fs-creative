@@ -47,6 +47,9 @@ function dayLbl(t){ var d=new Date(t), n=new Date(); n.setHours(0,0,0,0); var x=
 function hm(t){ return new Date(t).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}); }
 function ic(n){ return M.ic?M.ic(n):""; }
 
+/* ---------- Erledigt: alles vor November 2026 (Simon 14.12.2026) und von Hand markierte Gespräche (bis eine neue Mail kommt) ---------- */
+var DONE_BEFORE=Date.parse("2026-11-01T00:00:00+01:00"), DKEY="fsc_vdone";
+function doneMap(){ var o=F.ls(DKEY); return o&&typeof o==="object"?o:{}; }
 /* ---------- Gespräche ---------- */
 var CV={v:-1,list:[],by:{}};
 function convs(){
@@ -72,7 +75,9 @@ function convs(){
     var ins=c.msgs.filter(function(m){ return !M.isSent(m); });
     c.auto=AUTO.test(c.key)||(ins.length>0&&ins.every(function(m){ return AUTO_SUBJ.test(m.subject||""); }));
     c.name=c.name||nice(c.key);
-    c.state=c.auto?"auto":(!c.answered?"offen":"wartet");
+    var dn=doneMap()[c.key];
+    c.done=!c.auto&&(c.at<DONE_BEFORE||(!!dn&&!c.msgs.some(function(m){ return !M.isSent(m)&&ts(m)>dn; })));
+    c.state=c.auto?"auto":c.done?"erledigt":(!c.answered?"offen":"wartet");
     delete c.seen;
   });
   list.sort(function(a,b){ return b.at-a.at; });
@@ -88,6 +93,7 @@ function filtered(){
     if(c.auto) return false;
     if(f==="offen") return c.state==="offen";
     if(f==="wartet") return c.state==="wartet";
+    if(f==="erledigt") return c.state==="erledigt";
     return true;
   });
 }
@@ -112,7 +118,7 @@ function loadBodies(c){
 }
 
 /* ---------- Darstellung ---------- */
-function stPill(c){ if(c.unread) return '<span class="vl-p glow">'+c.unread+' neu</span>'; if(c.state==="offen") return '<span class="vl-p warn">offen</span>'; if(c.state==="wartet") return '<span class="vl-p ok">beantwortet</span>'; return ''; }
+function stPill(c){ if(c.unread) return '<span class="vl-p glow">'+c.unread+' neu</span>'; if(c.state==="offen") return '<span class="vl-p warn">offen</span>'; if(c.state==="wartet") return '<span class="vl-p ok">beantwortet</span>'; if(c.state==="erledigt") return '<span class="vl-p done">erledigt</span>'; return ''; }
 function convRow(c,sel){
   var last=c.last, prev=(c.mine?"Du: ":"")+(last.subject?last.subject:"")+(last.preview?" · "+String(last.preview).slice(0,80):"");
   return '<button type="button" class="vl-c'+(sel?" on":"")+(c.unread?" un":"")+'" data-act="vsel:'+esc(c.key)+'"'+(sel?' aria-current="true"':'')+'>'+M.av(c.name,c.key)+
@@ -249,7 +255,7 @@ function vVerlauf(){
     var lin=sel.lastIn;
     mid='<div class="vl-t"><div class="vl-th"><button type="button" class="btn icon vl-back" data-act="vback" aria-label="Zurück">'+ic("back")+'</button>'+M.av(sel.name,sel.key,"lg")+
       '<div class="vl-tw"><b>'+esc(sel.name)+'</b><span>'+esc(sel.key)+' · '+sel.msgs.length+(sel.msgs.length===1?" Mail":" Mails")+'</span></div>'+
-      '<button type="button" class="btn sm" data-act="vall">Alle Mails</button>'+(F.actions.kimsum&&lin?'<button type="button" class="btn sm" data-act="mxki" title="KI: zusammenfassen oder Antwort vorschlagen">'+ic("spark")+' KI</button>':'')+
+      '<button type="button" class="btn sm vl-done'+(sel.done?" on":"")+'" data-act="vdone:'+esc(sel.key)+'" title="'+(sel.done?"Wieder öffnen":"Als erledigt markieren – neue Mails öffnen das Gespräch wieder")+'">'+ic("check")+' '+(sel.done?"Erledigt":"Erledigen")+'</button><button type="button" class="btn sm" data-act="vall">Alle Mails</button>'+(F.actions.kimsum&&lin?'<button type="button" class="btn sm" data-act="mxki" title="KI: zusammenfassen oder Antwort vorschlagen">'+ic("spark")+' KI</button>':'')+
       '<button type="button" class="rb rmore mk" data-act="mxmore" title="Weitere Aktionen" aria-label="Weitere Aktionen" aria-haspopup="menu">'+F.svg("more")+'</button></div>'+
       '<div class="vl-ts" id="vlS">'+threadHtml(sel)+'</div>'+
       (lin&&M.kiBar?'<div class="vl-ki">'+M.kiBar(lin)+'</div>':'')+
@@ -259,7 +265,7 @@ function vVerlauf(){
       '</div>';
     right='<aside class="vl-r">'+sideHtml(sel)+'</aside>';
   } else mid='<div class="vl-t vl-none"><div class="vl-empty">'+ic("people")+'<b>Wähle links ein Gespräch</b><span>Alle Mails eines Kunden als Verlauf – mit Druckaufträgen und offenen Rechnungen.</span></div></div>';
-  return head+'<div class="vl-top">'+modeSwitch()+'<div class="mchips" role="group" aria-label="Filter">'+chip("offen","Offen",n("offen"))+chip("wartet","Beantwortet",n("wartet"))+chip("alle","Alle",0)+chip("auto","Automatisch",n("auto"))+'</div></div>'+
+  return head+'<div class="vl-top">'+modeSwitch()+'<div class="mchips" role="group" aria-label="Filter">'+chip("offen","Offen",n("offen"))+chip("wartet","Beantwortet",n("wartet"))+chip("erledigt","Erledigt",0)+chip("alle","Alle",0)+chip("auto","Automatisch",n("auto"))+'</div></div>'+
     '<div class="vl'+(sel?" sel":"")+'">'+left+mid+right+'</div>';
 }
 var READ={};
@@ -291,6 +297,12 @@ document.addEventListener("scroll",function(e){ var s=e.target; if(s&&s.id==="vl
 
 F.action("vmode",function(v){ UI.mview=v==="klassisch"?"klassisch":"verlauf"; F.ls(LSK,UI.mview); if(UI.mview==="verlauf") UI.msel=null; F._forceRender=true; F.render(); });
 F.action("vsel",function(k){ UI.vsel=k; UI.vscrollTop=null; F._forceRender=true; F.render(); });
+F.action("vdone",function(k){ var o=doneMap(), c=convs().by[k];
+  if(c&&c.done&&c.at>=DONE_BEFORE){ delete o[k]; F.ls(DKEY,o); CV.v=-1; F.toast("Wieder offen"); F.render(); return; }
+  if(c&&c.done){ F.toast("Gespräche vor November gelten automatisch als erledigt"); return; }
+  o[k]=Date.now(); F.ls(DKEY,o); CV.v=-1;
+  var nx=filtered().filter(function(x){ return x.key!==k; })[0]; if(UI.vfilt==="offen"||UI.vfilt==="wartet") UI.vsel=nx?nx.key:null;
+  F.toast("Erledigt",false,"Rückgängig",function(){ var p=doneMap(); delete p[k]; F.ls(DKEY,p); CV.v=-1; UI.vsel=k; F.render(); }); F._forceRender=true; F.render(); });
 F.action("vback",function(){ UI.vsel=null; UI.msel=null; F.render(); });
 F.action("vfilt",function(k){ UI.vfilt=k; UI.vq=""; UI.vshow=80; F.render(); });
 F.action("vmore",function(){ UI.vshow=(UI.vshow||80)+80; F.render(); });
@@ -358,6 +370,7 @@ F.css([
 '.vl-cl{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
 '.vl-cr{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:11.5px;color:var(--ink-3);flex:none}',
 '.vl-p{font-size:10.5px;font-weight:700;border-radius:999px;padding:1px 7px;white-space:nowrap}',
+'.vl-p.done{background:var(--sunk);color:var(--ink-3)}.vl-done.on{background:var(--ok-soft);color:var(--ok)}.vl-done svg{width:14px;height:14px}',
 '.vl-p.glow{background:var(--glow);color:var(--on-glow,#fff)}.vl-p.warn{background:var(--warn-soft);color:var(--warn)}.vl-p.ok{background:var(--ok-soft);color:var(--ok)}.vl-p.bad{background:var(--bad-soft);color:var(--bad)}.vl-p.info{background:var(--glow-soft);color:var(--glow)}',
 '.vl-more{margin:6px auto}',
 '.vl-t{background:var(--panel);border-radius:var(--r-card,22px);box-shadow:var(--card-sh);display:flex;flex-direction:column;overflow:hidden}',
