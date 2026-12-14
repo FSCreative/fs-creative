@@ -87,8 +87,9 @@ function cmsTrim(j, keepSkus) {
 const KONF_DE = { trimmed: "Zuschnitt (ohne Saum)", hemmed: "Gesäumt", hem_eyelet_corner: "Gesäumt, Ösen an den Ecken", hem_eyelets_50: "Gesäumt, Ösen alle 50 cm", hem_eyelets_30: "Gesäumt, Ösen alle 30 cm", sleeve_5cm: "Tunnelsaum 5 cm" };
 const TEX_OPTS = { group: TEX, kind: "textile", expose: ["color_textile"], titles: { color_textile: "Farbe" }, fixedOpts: { printtype: "variable", individually_sealed: "no" }, designer: false };
 const CURATED = [
-  { key: "visitenkarten", group: PAPER, title: "Visitenkarten", icon: "💼", desc: "Der erste Eindruck zum Mitnehmen – ein- oder beidseitig.", skus: ["businesscards", "business-cards", "visitekaartjes"], rx: /business ?cards?|visitenkart|visitekaart/i,
-    expose: "auto", tiers: [100, 250, 500, 1000, 2500], designer: true, safe: 3, prefer: { size: ["85x55", "85_x_55", "85_x_55_mm"] } },
+  { key: "visitenkarten", group: PAPER, title: "Visitenkarten", icon: "💼", desc: "Der erste Eindruck zum Mitnehmen – ein- oder beidseitig. Im Digitaldruck geschützt in der Visitenkartenbox geliefert.", skus: ["businesscards", "business-cards", "visitekaartjes"], rx: /business ?cards?|visitenkart|visitekaart/i,
+    expose: "auto", tiers: [100, 250, 500, 1000, 2500], designer: true, safe: 3, prefer: { size: ["85x55", "85_x_55", "85_x_55_mm"] },
+    autoOpts: { delivery: ["businesscard_box", "default_businesscard"] } },   // Simon 14.12.2026: immer in der Visitenkartenbox (nicht abwählbar); nur wo die Box technisch nicht geht (Offset, Sonderformat …) Standardverpackung
   { key: "flyer", group: PAPER, title: "Flyer", icon: "📄", desc: "Angebote, Events und Infos – von A6 bis A4.", skus: ["flyers", "flyer"], rx: /^flyers?$|^flyer/i,
     expose: "auto", tiers: [50, 100, 250, 500, 1000, 2500, 5000], designer: true, safe: 3, prefer: { size: ["a5", "a6", "dl", "din_lang"] },
     feedFormats: ["a6", "a4", "din_large"] },   // zusätzliche Google-Shopping-Einträge je Format (Link ?format=…)
@@ -179,6 +180,8 @@ const PUB_MORE = [
   { key: "lifesizers" },
 ];
 // Prüfsumme der kuratierten Auswahl (+ Version der Zuordnungslogik): ändert sie sich (Deploy), wird der Katalog sofort neu eingelesen statt erst nach 24 h
+// Inhalt der offiziellen Datenblätter/Vorlagen je SKU (OCR, ohne Partnernamen) – Wissen für Pixi; Simon 14.12.2026
+const DATASHEETS = (() => { try { return JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "print-datasheets.json"), "utf8")); } catch (e) { return {}; } })();
 const TEX_AREAS = (() => { try { return JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "print-tex-areas.json"), "utf8")); } catch (e) { return {}; } })();
 const CUR_V = require("crypto").createHash("sha1").update("29" + JSON.stringify(TEX_AREAS) + JSON.stringify(CURATED, (k, v) => v instanceof RegExp ? String(v) : v)).digest("hex").slice(0, 10);
 // Ab OFF_MIN Stück nur Offsetdruck, wenn das Produkt Offset kann; OFF_QTY = übliche Print.com-Offset-Auflagen (Flyer geprüft 10.12.2026: 500–4 000 in 500ern/1 000ern, 5 000, 7 500, 10 000, 15 000 …)
@@ -711,6 +714,9 @@ module.exports = function (D) {
     });
     if (!autoExp) { const ix = x => { const i = expose.indexOf(x.slug); return i < 0 ? 999 : i; }; exposed.sort((a, b) => ix(a) - ix(b)); }
     else if (pOrder.length) { const ix = x => { const i = pOrder.indexOf(x.slug); return i < 0 ? 999 : i; }; exposed.sort((a, b) => ix(a) - ix(b)); }
+    // autoOpts: feste Wunsch-Reihenfolge ohne Auswahl im Shop (z. B. Visitenkartenbox) – erste Option, die keine Ausschlussregel verletzt; als letzte Auto-Angabe, damit Druckverfahren/Material Vorrang haben
+    Object.keys(c.autoOpts || {}).forEach(sl => { const pr = by[sl]; if (!pr) return; const l = c.autoOpts[sl].filter(s => (pr.options || []).some(o => o && String(o.slug) === s)); if (!l.length) return;
+      exposed.splice(0, exposed.length, ...exposed.filter(x => x.slug !== sl)); delete fixed[sl]; delete auto[sl]; fixed[sl] = l[0]; if (l.length > 1) auto[sl] = l; });
     if (by.stock_item && by.size && (by.stock_item.options || []).some(o => o && /^e\d{4}[a-z]{2}$/.test(String(o.slug))))   // Karten mit Umschlägen: Farbe wählbar (siehe ENV_COLORS)
       exposed.push({ slug: "umschlag", title: "Umschläge", options: ENV_COLORS.map(x => ({ slug: x[0], name: x[1], w: null, h: null })).concat([{ slug: ENV_NONE, name: "Ohne Umschläge", w: null, h: null }]), sets: [] });   // Simon 03.12.2026 (2. Entscheidung): immer mit Umschlägen – Weiß ist Voreinstellung, „ohne“ wählbar
     if (kind === "banner") {
@@ -4628,7 +4634,7 @@ module.exports = function (D) {
         // Herstellervorgaben zu den Druckdaten (Print.com-Spezifikationen: Bohrloch, Wire-O, Farbdeckung …) + Beschnitt/Auflösung – Simon 12.12.2026
         const qg = CMS && CMS.qa && CMS.qa[prod.sku], spec = qg ? qg.ids.map(id => CMS.qaTxt[id]).filter(x => x && !/^Beschnittzugabe, Format/i.test(x.q)).map(x => x.q + ": " + String(x.a).replace(/\s+/g, " ")).join(" · ") : "";
         const dd = prod.imprint ? "Druckfläche laut Produkt, kein Beschnitt" : "Beschnitt " + (prod.bleed || 0) + " mm rundum, Sicherheitsabstand " + (prod.safe || 3) + " mm, Bilder " + (prod.dpi || 300) + " dpi";
-        lines.push("- " + prod.title + " – " + prodUrl(k, true) + "\n  Optionen: " + clip(opts, 1100) + (fix ? "\n  Immer dabei: " + clip(fix, 300) : "") + "\n  Druckdaten: " + dd + (spec ? "\n  Herstellervorgaben: " + clip(spec, 1200) : ""));
+        lines.push("- " + prod.title + " – " + prodUrl(k, true) + "\n  Optionen: " + clip(opts, 1100) + (fix ? "\n  Immer dabei: " + clip(fix, 300) : "") + "\n  Druckdaten: " + dd + (spec ? "\n  Herstellervorgaben: " + clip(spec, 1200) : "") + (DATASHEETS[prod.sku] ? "\n  Offizielles Datenblatt (Texterkennung, Maße in mm): " + clip(DATASHEETS[prod.sku], 1500) : ""));
       }
       return lines.length ? "\n\nPassende Druckshop-Produkte zur Frage (live aus dem Konfigurator – genau diese Optionen sind bestellbar)" + (r.hint ? "; Tipp der Produktsuche: " + r.hint : "") + ":\n" + lines.join("\n") : "";
     } catch (e) { return ""; }

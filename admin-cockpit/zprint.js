@@ -1385,7 +1385,7 @@ function liveHtml(L){
 }
 /* Simon 01.12.2026: Besucher-Verlauf (echte Browser, je Tag einmal gezählt) mit Herkunft – statt hochgerechneter Cloudflare-Zahlen */
 function visHtml(L,chips){
-  var vh=L.vh||[]; if(!vh.length) return '';
+  var vh=(L.vh||[]).slice(-14); if(!vh.length) return '';
   var mx=Math.max.apply(null,vh.map(function(x){ return x[1]||0; }).concat([1])), wd=["So","Mo","Di","Mi","Do","Fr","Sa"];
   var bars='<div class="prvh-b">'+vh.map(function(x,i){ var d=new Date(x[0]+"T12:00:00"); return '<div class="prvh-c'+(i===vh.length-1?" now":"")+'" title="'+d.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+': '+(x[1]||0)+' Besucher"><b class="num">'+(x[1]||0)+'</b><i><em style="height:'+Math.round((x[1]||0)/mx*100)+'%"></em></i><span>'+wd[d.getDay()]+' '+d.getDate()+'.</span></div>'; }).join("")+'</div>';
   return '<div class="prlv-d prvh"><div class="prlv-col"><div class="prlv-h">Besucher je Tag <span class="muted small">(echte Browser, je Gerät einmal pro Tag)</span></div>'+bars+monHtml()+'</div>'+
