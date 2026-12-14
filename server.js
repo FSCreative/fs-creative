@@ -3528,7 +3528,9 @@ function printIncomeCached() {
 // Mail-Teil der Cockpit-Daten (auch für den frischen Stand aus MAIL_SNAP zwischen zwei Aufbauten)
 function cockpitMail(mail) {
   const msgs = mail && Array.isArray(mail.messages) ? mail.messages : [];
-  return Object.assign({ accounts: (mail && mail.accounts) || [], fetchedAt: mail && mail.fetchedAt, messages: msgs.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 200) }, mailFlags());
+  // Leistung (Simon 14.12.2026): Inhalt nur für die neuesten 30 Mails mitschicken (vorher 200 × ~20 KB = 4 MB bei jedem Laden) – ältere als „lite“, das Postfach lädt sie beim Öffnen nach
+  const list = msgs.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 200).map((m, i) => { if (i < 30 || !m || !m.uid) return m; const x = Object.assign({}, m, { lite: true }); delete x.body; return x; });
+  return Object.assign({ accounts: (mail && mail.accounts) || [], fetchedAt: mail && mail.fetchedAt, messages: list }, mailFlags());
 }
 async function cockpitBuild(year, forceForecast) {
   const today = viennaToday();
@@ -4511,6 +4513,8 @@ async function handleAdmin(req, res, u, p) {
   }
   if (p === "/admin/api/all") {
     const yr = (u.searchParams.get("year") || "").replace(/[^0-9]/g, "") || String(new Date().getFullYear());
+    // Kalender braucht nur Termine (Simon 14.12.2026: vorher 9 MB inkl. aller Mails bei jedem Kalender-Abruf)
+    if (u.searchParams.get("parts") === "cal") { const [cal1, pc1] = await Promise.all([calendarEvents(), privateCalQuick().catch(() => null)]); return sendGz(req, res, 200, JSON.stringify({ calendar: cal1, manualEvents: readEvents(), privateCal: pc1 }), TYPES[".json"], { "Cache-Control": "no-store" }); }
     const [k, m, b, cal, ko, va, pc] = await Promise.all([kantineurStats(yr), mailSnapshot(), blitzdingsStats(yr), calendarEvents(), kochduStats(yr), valueroStats(yr), privateCalQuick().catch(() => null)]);
     return sendGz(req, res, 200, JSON.stringify({ kantineur: k, mail: m, blitzdings: b, calendar: cal, kochdu: ko, valuero: va, todos: readTodos(), manualEvents: readEvents(), privateCal: pc }), TYPES[".json"], { "Cache-Control": "no-store" });
   }

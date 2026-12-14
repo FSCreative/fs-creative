@@ -166,7 +166,7 @@ function loadCal(force){
   if(CAL.loading) return CAL.p;
   if(!force&&CAL.ready&&Date.now()-CAL.at<20000) return Promise.resolve();
   CAL.loading=true;
-  CAL.p=F.api("/admin/api/all?year="+encodeURIComponent(F.year)).then(function(d){
+  CAL.p=F.api("/admin/api/all?parts=cal&year="+encodeURIComponent(F.year)).then(function(d){
     CAL.loading=false;
     if(!d||d.ok===false||d.error) CAL.err=(d&&d.error)||"Fehler"; else applyAll(d);
     rerender(); if(F.renderNav) F.renderNav();
