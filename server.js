@@ -397,6 +397,20 @@ const KANTINEUR_ADMIN = { base: (process.env.KANTINEUR_ADMIN_URL || (() => { try
 const MAIL = { url: process.env.MAIL_API_URL || "", token: process.env.MAIL_API_TOKEN || "" };
 const BLITZ = { url: process.env.BLITZDINGS_STATS_URL || "https://blitzdings.co.at/api/stats", token: process.env.BLITZDINGS_STATS_TOKEN || "" };
 const KOCHDU = { url: process.env.KOCHDU_STATS_URL || "https://kochdu.at/api/stats", token: process.env.KOCHDU_STATS_TOKEN || "" };
+// kochdu-Admin im Cockpit (Simon 14.12.2026): Der Server holt mit KOCHDU_ADMIN_TOKEN eine kurzlebige Global-Admin-Sitzung
+// (kochdu /api/cockpit/session) und leitet /admin/api/kochdu/<pfad> an kochdu /api/<pfad> weiter. Sitzung bleibt auf dem Server.
+const KOCHDU_ADMIN = { base: (process.env.KOCHDU_ADMIN_URL || (() => { try { return new URL(KOCHDU.url).origin; } catch (e) { return "https://kochdu.at"; } })()).replace(/\/+$/, ""), token: process.env.KOCHDU_ADMIN_TOKEN || "" };
+let KD_SESS = null;
+async function kochduSession(force) {
+  if (!force && KD_SESS && KD_SESS.exp - Date.now() > 10 * 60e3) return KD_SESS.token;
+  const r = await fetch(KOCHDU_ADMIN.base + "/api/cockpit/session", { method: "POST", headers: { "Authorization": "Bearer " + KOCHDU_ADMIN.token, "X-Betreiber": "FS-Cockpit" }, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.token) { KD_SESS = null; throw Object.assign(new Error(j.error || ("kochdu-Anmeldung fehlgeschlagen (" + r.status + ")")), { status: r.status === 401 ? 502 : (r.status || 502) }); }
+  KD_SESS = { token: j.token, exp: Date.parse(j.expiresAt) || (Date.now() + 3600e3), user: j.user || null };
+  return KD_SESS.token;
+}
+// Nur diese kochdu-Schnittstellen sind übers Cockpit erreichbar (alles, was der kochdu-Admin selbst benutzt)
+const KD_ALLOW = /^(admin\/[a-z0-9\/_\-\[\]]+|restaurants?(\/[a-z0-9\-_]+)*|auth\/me|newsletter(\/[a-z0-9\-]+)*|game(\/[a-z0-9\-]+)*|kitchen\/[a-z0-9\/\-]+|payment-methods|feedback(\/[a-z0-9\-]+)*|app-feedback|discount-code|active-discount|restaurant-wish|anfrage|geocode|reverse-geocode|places(\/[a-z0-9\-]+)*|stock(\/[a-z0-9\-]+)*|orders(\/[a-z0-9\-]+)*|order-status|popular|search-dishes|push\/[a-z0-9\-]+|drucker-app|version|wimo(\/[a-z0-9\-]+)*|mollie\/refund-status|call)$/i;
 // VALUERO: Gebühren pro Objekt (Antonhaus über valuero-stats, Alpinappart über /api/fees).
 const ANTONHAUS = { url: process.env.ANTONHAUS_STATS_URL || "https://antonhaus.at/api/valuero-stats", token: process.env.ANTONHAUS_STATS_TOKEN || "" };
 let ANTONHAUS_MOVED = false;   // antonhaus.at/api/valuero-stats meldet 410 „umgezogen“ → nur noch die Partner-Plattform
@@ -5046,6 +5060,30 @@ async function handleAdmin(req, res, u, p) {
       if (r.ok && payload && !/^(uebersicht|system|protokoll)$/.test(String(payload.aktion || ""))) forgetStats(KANTINEUR.url);
       return J(r.status, txt || "{}");
     } catch (e) { return J(502, { ok: false, error: "Kantineur nicht erreichbar" }); }
+  }
+  if (p.startsWith("/admin/api/kochdu/")) {
+    const J = (code, o) => send(res, code, JSON.stringify(o), TYPES[".json"], { "Cache-Control": "no-store" });
+    if (!KOCHDU_ADMIN.token) return J(503, { ok: false, error: "Nicht eingerichtet – Railway-Variable KOCHDU_ADMIN_TOKEN fehlt (gleicher Wert wie COCKPIT_ADMIN_TOKEN bei kochdu)." });
+    const sub = p.slice("/admin/api/kochdu/".length);
+    if (sub.indexOf("..") > -1 || !KD_ALLOW.test(sub)) return J(404, { ok: false, error: "Unbekannte kochdu-Schnittstelle: " + sub });
+    if (["GET", "POST", "PUT", "PATCH", "DELETE"].indexOf(req.method) < 0) return J(405, { ok: false, error: "method" });
+    let body = null;
+    if (req.method !== "GET") {
+      try { body = await new Promise((ok, no) => { const ch = []; let n = 0; req.on("data", c => { n += c.length; if (n > 30e6) { no(new Error("zu groß")); req.destroy(); } else ch.push(c); }); req.on("end", () => ok(Buffer.concat(ch))); req.on("error", no); }); }
+      catch (e) { return J(413, { ok: false, error: "Anfrage zu groß" }); }
+    }
+    const target = KOCHDU_ADMIN.base + "/api/" + sub + (u.search || "");
+    const call = async (force) => { const tok = await kochduSession(force); const h = { "Cookie": "session=" + tok, "X-Betreiber": "FS-Cockpit", "Accept": req.headers["accept"] || "*/*" };
+      if (req.headers["content-type"]) h["Content-Type"] = req.headers["content-type"];
+      return fetch(target, { method: req.method, headers: h, body: body && body.length ? body : undefined, redirect: "manual", signal: AbortSignal.timeout(/^admin\/billing\/run/.test(sub) ? 310000 : 120000) }); };   // Rechnungslauf darf bei kochdu bis 300 s dauern
+    try {
+      let r = await call(false);
+      if (r.status === 401) r = await call(true);   // Sitzung abgelaufen/gelöscht: einmal neu anmelden
+      const buf = Buffer.from(await r.arrayBuffer()), extra = { "Cache-Control": "no-store" };
+      const cd = r.headers.get("content-disposition"); if (cd) extra["Content-Disposition"] = cd;
+      if (req.method !== "GET" && r.ok) forgetStats(KOCHDU.url);
+      return send(res, r.status, buf, r.headers.get("content-type") || "application/octet-stream", extra);
+    } catch (e) { return J(e.status || 502, { ok: false, error: String(e.message || "kochdu nicht erreichbar").slice(0, 300) }); }
   }
   if (p === "/admin/api/kantineur-export" && req.method === "GET") {
     const id = String(u.searchParams.get("id") || "");
