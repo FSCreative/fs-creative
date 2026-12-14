@@ -8807,6 +8807,21 @@ module.exports = function (D) {
           if (o1.price && o1.price.purchase) o1.price.purchase.actual = false;
           hist(o1, "Print.com-Auftrag " + pc.orderNumber + " war storniert – Auftrag wieder bestellbar (Liefertermin prüfen, dann neu bestellen)"); stamp(o1); await store.putOrder(o1);
           return J(res, 200, { ok: true, order: o1 }); }
+        // Komplett neue Bestellung als Kopie (Simon 14.12.2026, Kalender RYSK: alter Print.com-Auftrag wird storniert/gelöscht): gleiches Produkt, Kunde,
+        // Lieferadresse, Datei, Ausführung – neue Nummer, intern (schon bezahlt/verrechnet über das Original, keine Rechnung, keine Kundenmail),
+        // wartet in „Zur Prüfung“ (bestellt wird erst mit Simons Klick). Das Original wird als „ersetzt“ abgeschlossen (keine Mail).
+        if (op === "clone") {
+          const o0 = await store.getOrder(id); if (!o0) throw new Error("Bestellung nicht gefunden");
+          const nid = "P" + Date.now().toString(36).toUpperCase() + rnd(6), cp = JSON.parse(JSON.stringify(o0));
+          ["printcom", "printcomPrev", "pcExtra", "invoice", "mails", "history", "redo", "proof", "storno", "statusAt", "updatedAt", "review", "warn", "progress", "groupId", "groupSize", "pcNoFile", "redoTries", "fileHistory", "splitUndo", "extern"].forEach(k => delete cp[k]);
+          const o = Object.assign(cp, { id: nid, nr: "D-" + today().slice(2).replace(/-/g, "") + "-" + rnd(4), createdAt: nowIso(), status: "paid", printcom: {}, invoice: {}, mails: { confirm: "intern" }, history: [],
+            payment: { method: "intern", status: "intern" }, internRevenue: { at: nowIso(), net: o0.price && o0.price.net, gross: o0.price && o0.price.gross, invoice: "über " + o0.nr + (o0.invoice && o0.invoice.nr ? " / " + o0.invoice.nr : "") },
+            replaces: o0.nr });
+          if (o.price && o.price.purchase) o.price.purchase.actual = false;
+          hist(o, "Neu angelegt als Kopie von " + o0.nr + " (Cockpit) – bezahlt/verrechnet über " + o0.nr + (o0.invoice && o0.invoice.nr ? " (" + o0.invoice.nr + ")" : "") + " · wartet auf Prüfung, bestellt wird erst mit deinem Klick");
+          stamp(o); await store.putOrder(o);
+          if (b.closeOld === true) { o0.status = "rejected"; o0.replacedBy = o.nr; hist(o0, "Ersetzt durch " + o.nr + " (neue Bestellung, Cockpit) – hier abgeschlossen, keine Kundenmail"); stamp(o0); await store.putOrder(o0); }
+          return J(res, 200, { ok: true, order: o }); }
         // Einzelne Datei ohne Bestellung sofort löschen (z. B. Testdatei, Simon 24.11.2026) – samt Original (src) und Vorschau-Kopien; nie, wenn sie zu einer Bestellung oder einem gespeicherten Warenkorb gehört
         if (op === "delfile") {
           const fid = String(b.fid || ""); if (!/^f[a-f0-9]{24}$/.test(fid)) return J(res, 400, { ok: false, error: "Datei-ID ungültig" });
