@@ -62,6 +62,7 @@ function looksPrintMail(m){
   return PR_PROD.test(t)&&PR_ASK.test(t);
 }
 function offerHtml(m,r,sent){
+  return "";   /* Simon 14.12.2026: Shop-Angebote (Links/Preise) im Postfach wieder raus – kein Kasten, kein automatischer Vorschlag */
   if(sent||(r.offerHide&&!r.offer)) return "";
   var o=r.offer, hint=looksPrintMail(m);
   if(!o&&!hint&&r.busy!=="offer") return "";
