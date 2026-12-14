@@ -8800,7 +8800,8 @@ module.exports = function (D) {
         if (op === "pcreset") {
           const o1 = await store.getOrder(id); if (!o1) throw new Error("Bestellung nicht gefunden");
           const pc = o1.printcom || {}; if (!pc.orderNumber) return J(res, 400, { ok: false, error: "Noch nicht bei Print.com bestellt" });
-          if (!/CANCEL/i.test(String(pc.status || ""))) return J(res, 400, { ok: false, error: "Erst bei Print.com stornieren – Status dort: " + (pc.status || "unbekannt") + " (danach „Status abrufen“)" });
+          // Simon 14.12.2026 (Kalender RYSK): Druckdaten abgelehnt und bei Print.com storniert, Status dort bleibt aber DESIGNREJECTED → mit Bestätigung (rejected: true) ebenfalls neu bestellbar
+          if (!/CANCEL/i.test(String(pc.status || "")) && !(b.rejected === true && /REJECT/i.test(String(pc.status || "")))) return J(res, 400, { ok: false, error: "Erst bei Print.com stornieren – Status dort: " + (pc.status || "unbekannt") + " (danach „Status abrufen“)" });
           o1.printcomPrev = (o1.printcomPrev || []).concat([pc]).slice(-5); o1.printcom = {};   // leeres Objekt (nicht löschen): Bestell-/Fehlerpfad schreibt o.printcom.error
           o1.status = o1.payment && o1.payment.method === "invoice" && o1.payment.status !== "paid" ? "invoice_requested" : "paid";
           if (o1.price && o1.price.purchase) o1.price.purchase.actual = false;
