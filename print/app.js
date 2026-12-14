@@ -356,7 +356,7 @@
     S.cart.forEach(function (x) {
       var tl = (x.tiers && x.tiers.length ? x.tiers : (prodByKey(x.product) || {}).tiers) || [], canQ = tl.length > 1 && !x.motifs && !(x.textile && x.textile.sizes && Object.keys(x.textile.sizes).length),
         qs = canQ ? '<label class="ps-ciq"><span>Stück</span><select data-cartq="' + esc(x.id) + '" aria-label="Stückzahl ' + esc(x.title) + '">' + (tl.indexOf(+x.copies) < 0 ? '<option value="' + (+x.copies) + '" selected>' + (+x.copies).toLocaleString(LOC) + "</option>" : "") + tl.map(function (n) { return '<option value="' + n + '"' + (n === +x.copies ? " selected" : "") + ">" + n.toLocaleString(LOC) + "</option>"; }).join("") + "</select></label>" : "";
-      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId && is3dItem(x) ? ' <button type="button" class="ps-btn small ps-3dbtn" data-act="c3d:' + esc(x.id) + '">3D-Ansicht</button>' : x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
+      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId && is3dItem(x) ? ' <button type="button" class="ps-btn small ps-3dbtn" data-act="c3d:' + esc(x.id) + '">3D-Ansicht</button>' : x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : isCalItem(x) ? "Ansicht mit Bindung" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
         (x.fileId && !is3dItem(x) ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>" + (x.qtyNext && x.qtyNext.copies ? '<button type="button" class="ps-btn small primary" data-act="cqty:' + esc(x.id) + '">Auf ' + x.qtyNext.copies.toLocaleString(LOC) + " Stk. ändern · " + eur(co ? x.qtyNext.net : x.qtyNext.gross) + "</button>" : "")) +
         (x.textile && x.fileId && !x.draft ? '<button type="button" class="ps-link" data-act="carttex:' + esc(x.id) + '">Im Shirt-Designer öffnen</button> ' : "") + (x.draft ? '<button type="button" class="ps-link" data-act="cartedit:' + esc(x.id) + '">Gestaltung ändern</button> ' : x.fileId && !x.textile ? '<button type="button" class="ps-link" data-act="cartstudio:' + esc(x.id) + '">Im Studio bearbeiten</button> ' : "") +
         (x.needFile ? '<button type="button" class="ps-btn primary ps-ci-up" data-act="cartup:' + esc(x.id) + '">Druckdatei hochladen</button> ' : "") +
@@ -3417,6 +3417,26 @@
       im.onerror = fail; im.src = pv[0];
     }).catch(fail);
   }
+  /* Kalender: Seitenansicht mit halbtransparenter Wire-O-Bindung (Ringe, Lochung) wie im Editor des Druckpartners (Simon 14.12.2026) */
+  function isCalItem(x) { return !!(x && /calendar/.test(String(x.product || "")) && !x.textile); }
+  function bindImg(src, x, n, of) {
+    return new Promise(function (res) { var im = new Image(); im.onload = function () { try {
+      var mm = /(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*mm/.exec([x.size].concat((x.labels || []).map(function (l) { return l && l[1]; })).filter(Boolean).join(" ")), W = im.naturalWidth, H = im.naturalHeight;
+      var a = mm ? parseFloat(mm[1].replace(",", ".")) : 0, b = mm ? parseFloat(mm[2].replace(",", ".")) : 0, land = W > H, fw = land ? Math.max(a, b) : Math.min(a, b), fh = land ? Math.min(a, b) : Math.max(a, b);
+      if (!fw) fw = land ? 297 : 210, fh = fw * H / W;
+      var bl = Math.abs(W / H - (fw + 6) / (fh + 6)) < Math.abs(W / H - fw / fh) ? 3 : 0, px = W / (fw + 2 * bl);   /* Pixel je mm, Beschnitt aus dem Seitenverhältnis */
+      var left = /left|links/i.test(String((x.sel || {}).binding_edge || "")), flip = x.flip === "done" && !left && n % 2 === 0 && n < of;   /* schon gedrehte Rückseiten: Bindung unten */
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var g = cv.getContext("2d"); g.drawImage(im, 0, 0);
+      g.save(); if (flip) { g.translate(W, H); g.rotate(Math.PI); } if (left) { g.translate(0, H); g.rotate(-Math.PI / 2); }
+      var L = left ? H : W, band = (bl + 12) * px, hole = (bl + 6) * px, r = 2 * px, pitch = 8.47 * px, cnt = Math.floor((L - 2 * bl * px - 10 * px) / pitch), x0 = (L - (cnt - 1) * pitch) / 2;
+      g.fillStyle = "rgba(255,255,255,.42)"; g.fillRect(0, 0, L, band);
+      g.strokeStyle = "rgba(210,160,40,.9)"; g.setLineDash([4 * px / 3, 3 * px / 3]); g.lineWidth = Math.max(1, px * 0.3); g.beginPath(); g.moveTo(0, band); g.lineTo(L, band); g.stroke(); g.setLineDash([]);
+      for (var i = 0; i < cnt; i++) { var cx = x0 + i * pitch;
+        g.fillStyle = "rgba(20,20,24,.85)"; g.beginPath(); g.ellipse(cx, hole, r, r * 0.9, 0, 0, 2 * Math.PI); g.fill();   /* Lochung */
+        var lg = g.createLinearGradient(cx - r, 0, cx + r, 0); lg.addColorStop(0, "#3a3d44"); lg.addColorStop(0.5, "#9aa0aa"); lg.addColorStop(1, "#2a2c31");
+        g.strokeStyle = lg; g.lineWidth = Math.max(2, px * 1.1); g.lineCap = "round"; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, hole); g.stroke(); }   /* Drahtschlaufe */
+      g.restore(); res(cv.toDataURL("image/jpeg", 0.88)); } catch (e) { res(src); } }; im.onerror = function () { res(src); }; im.src = src; });
+  }
   function pagesView(id) {
     var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x || !x.fileId) return;
     var src = (x.motifs && x.motifs.length ? x.motifs : [x]).map(function (m, i, a) { return { url: "/print/api/file/" + encodeURIComponent(m.fileId) + "?t=" + encodeURIComponent(m.fileToken) + "&pdf=1&pv=1", label: a.length > 1 ? "Motiv " + (i + 1) + " (" + (+m.copies || 0).toLocaleString(LOC) + " Stk.)" : "" }; });
@@ -3437,10 +3457,11 @@
     (x.cap ? capItemMock(x, Math.min(1100, Math.round(window.innerWidth * (window.devicePixelRatio || 1)))).then(function (u) { return [[{ img: u, n: 1, of: 1, label: "Vorschau" }]]; })
       : x.textile ? texItemMock(x, Math.min(1100, Math.round(window.innerWidth * (window.devicePixelRatio || 1)))).then(function (l) { return [l.map(function (p, i) { return { img: p.img, n: i + 1, of: l.length, label: p.label }; })]; })
       : Promise.all(src.map(function (s2) { return pdfImgs(pvize(s2.url), { pages: 60, px: Math.min(1400, Math.round(window.innerWidth * (window.devicePixelRatio || 1))) }).then(function (l) { return l.map(function (img, i) { return { img: img, n: i + 1, of: l.length, label: s2.label }; }); }); })))
-      .then(function (ll) { pages = [].concat.apply([], ll); if (!ov.isConnected) return;
+      .then(function (ll) { var all = [].concat.apply([], ll); return isCalItem(x) ? Promise.all(all.map(function (p) { return bindImg(p.img, x, p.n, p.of).then(function (u) { p.img = u; return p; }); })) : all; })
+      .then(function (ll) { pages = ll; if (!ov.isConnected) return;
         ov.querySelector(".ps-pv-st").outerHTML = '<div class="ps-pv-main"><button type="button" class="ps-pv-nav ps-pv-prev" aria-label="Vorherige Seite">‹</button><figure><img class="ps-pv-img" alt=""><figcaption class="ps-pv-c"></figcaption></figure><button type="button" class="ps-pv-nav ps-pv-next" aria-label="Nächste Seite">›</button></div>' +
           (pages.length > 1 ? '<div class="ps-pv-th">' + pages.map(function (p, i) { return '<button type="button" data-pvn="' + i + '" aria-label="Seite ' + (i + 1) + '"><img src="' + p.img + '" alt=""><span>' + (i + 1) + "</span></button>"; }).join("") + "</div>" : "") +
-          '<p class="ps-pv-note">' + (x.textile ? "Nur Vorschau zur Visualisierung – Schnitt, Farbe und Lage des Drucks können am gelieferten Kleidungsstück abweichen. Gedruckt wird dein Logo in der gezeigten Größe." : "Gedruckt wird genau so – Rand mit Beschnitt kann in der Vorschau sichtbar sein.") + "</p>";
+          '<p class="ps-pv-note">' + (isCalItem(x) ? "Halbtransparent: Bereich der Wire-O-Bindung mit Ringen und Lochung – Inhalte dort werden verdeckt bzw. gelocht. " : "") + (x.textile ? "Nur Vorschau zur Visualisierung – Schnitt, Farbe und Lage des Drucks können am gelieferten Kleidungsstück abweichen. Gedruckt wird dein Logo in der gezeigten Größe." : "Gedruckt wird genau so – Rand mit Beschnitt kann in der Vorschau sichtbar sein.") + "</p>";
         show(0); })
       .catch(function () { var st = ov.querySelector(".ps-pv-st"); if (st) st.innerHTML = 'Vorschau nicht verfügbar. <a class="ps-link" target="_blank" rel="noopener" href="' + esc(src[0].url) + '">Druck-PDF öffnen</a>'; });
     setTimeout(function () { var b = ov.querySelector(".ps-pv-x"); if (b) b.focus(); }, 0);
