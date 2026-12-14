@@ -2718,4 +2718,4 @@ html.light .ps-kft{color:#c2410c}
 .ps-pv3d-b{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:0 14px}
 .ps-pv3d-b .ps-3dhost{width:100%;max-width:980px;margin:0 auto}
 .ps-pv3d .ps-pv-note .ps-link{color:#9cc8ff}
-.ps-ci-f .ps-3dbtn{margin-left:6px;padding:4px 12px;font-size:13px;vertical-align:middle}
+.ps-ci-f .ps-ci3d{position:static;display:inline-flex;margin:4px 0 0 6px;padding:4px 12px;font-size:13px;vertical-align:middle}
