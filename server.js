@@ -1824,6 +1824,10 @@ async function sevBuild() {
   // Herkunft Druckshop (src/printId/printNr) und Überzahlung (over = Guthaben des Kunden, nur Anzeige)
   all.forEach(i => { const px = pidx[i.id]; i.src = px ? "print" : ""; if (px) { i.printId = String(px.orderId || ""); i.printNr = String(px.nr || ""); }
     i.over = i.gross > 0 && !i.cancelled && (i.status === 750 || i.status === 1000) ? Math.max(0, Math.round((i.paid - i.gross) * 100) / 100) : 0; });
+  // Simon 14.12.2026: letzte versendete Mahnung je Rechnung (Stufe, Datum, Nr.) – für die Mahnungen-Liste
+  { const lastMa = {}; invRaw.forEach(o => { if (o.invoiceType !== "MA" || (parseInt(o.status, 10) || 0) === 100 || !o.origin || !o.origin.id) return; const k = String(o.origin.id), d = sevDay(o.sendDate) || sevDay(o.invoiceDate), lv = parseInt(o.dunningLevel, 10) || 0, cur = lastMa[k];
+      if (!cur || lv > cur.level || (lv === cur.level && String(d) > String(cur.date))) lastMa[k] = { level: lv, date: d, nr: o.invoiceNumber || "", count: (cur ? cur.count : 0) + 1 }; else cur.count++; });
+    all.forEach(i => { const m = lastMa[i.id]; if (m) { i.lastDun = m; if (m.level > i.dunning) i.dunning = m.level; } }); }
   all.forEach(i => { if (creditBy[i.id]) i.credited = creditBy[i.id]; });   // Gutschriften zur Rechnung (Abgleich: verrechnet abzüglich gutgeschrieben)
   // Ausgeliefert: neueste 600 + alle Entwürfe/offenen (ältere offene fehlten sonst überall); die vollständige Liste bleibt am Server (invoicesAll)
   const invoices = all.slice(0, 600).concat(all.slice(600).filter(i => i.status === 100 || i.status === 200 || i.status === 750));
