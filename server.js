@@ -410,7 +410,7 @@ async function kochduSession(force) {
   return KD_SESS.token;
 }
 // Nur diese kochdu-Schnittstellen sind übers Cockpit erreichbar (alles, was der kochdu-Admin selbst benutzt)
-const KD_ALLOW = /^(admin\/[a-z0-9\/_\-\[\]]+|restaurants?(\/[a-z0-9\-_]+)*|auth\/me|newsletter(\/[a-z0-9\-]+)*|game(\/[a-z0-9\-]+)*|kitchen\/[a-z0-9\/\-]+|payment-methods|feedback(\/[a-z0-9\-]+)*|app-feedback|discount-code|active-discount|restaurant-wish|anfrage|geocode|reverse-geocode|places(\/[a-z0-9\-]+)*|stock(\/[a-z0-9\-]+)*|orders(\/[a-z0-9\-]+)*|order-status|popular|search-dishes|push\/[a-z0-9\-]+|drucker-app|version|wimo(\/[a-z0-9\-]+)*)$/i;
+const KD_ALLOW = /^(admin\/[a-z0-9\/_\-\[\]]+|restaurants?(\/[a-z0-9\-_]+)*|auth\/me|newsletter(\/[a-z0-9\-]+)*|game(\/[a-z0-9\-]+)*|kitchen\/[a-z0-9\/\-]+|payment-methods|feedback(\/[a-z0-9\-]+)*|app-feedback|discount-code|active-discount|restaurant-wish|anfrage|geocode|reverse-geocode|places(\/[a-z0-9\-]+)*|stock(\/[a-z0-9\-]+)*|orders(\/[a-z0-9\-]+)*|order-status|popular|search-dishes|push\/[a-z0-9\-]+|drucker-app|version|wimo(\/[a-z0-9\-]+)*|mollie\/refund-status|call)$/i;
 // VALUERO: Gebühren pro Objekt (Antonhaus über valuero-stats, Alpinappart über /api/fees).
 const ANTONHAUS = { url: process.env.ANTONHAUS_STATS_URL || "https://antonhaus.at/api/valuero-stats", token: process.env.ANTONHAUS_STATS_TOKEN || "" };
 let ANTONHAUS_MOVED = false;   // antonhaus.at/api/valuero-stats meldet 410 „umgezogen“ → nur noch die Partner-Plattform
@@ -5071,7 +5071,7 @@ async function handleAdmin(req, res, u, p) {
     const target = KOCHDU_ADMIN.base + "/api/" + sub + (u.search || "");
     const call = async (force) => { const tok = await kochduSession(force); const h = { "Cookie": "session=" + tok, "X-Betreiber": "FS-Cockpit", "Accept": req.headers["accept"] || "*/*" };
       if (req.headers["content-type"]) h["Content-Type"] = req.headers["content-type"];
-      return fetch(target, { method: req.method, headers: h, body: body && body.length ? body : undefined, redirect: "manual", signal: AbortSignal.timeout(120000) }); };
+      return fetch(target, { method: req.method, headers: h, body: body && body.length ? body : undefined, redirect: "manual", signal: AbortSignal.timeout(/^admin\/billing\/run/.test(sub) ? 310000 : 120000) }); };   // Rechnungslauf darf bei kochdu bis 300 s dauern
     try {
       let r = await call(false);
       if (r.status === 401) r = await call(true);   // Sitzung abgelaufen/gelöscht: einmal neu anmelden
