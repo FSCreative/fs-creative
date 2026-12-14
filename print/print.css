@@ -2713,3 +2713,9 @@ html.light .ps-kft{color:#c2410c}
 .ps-cmp li.me b{color:#2e9e5b}
 .ps-cmp small{display:block;color:var(--text-dim);font-size:11.5px}
 .ps-cmp small a{color:inherit}
+
+/* ── Warenkorb: 3D-Ansicht für Flyer und Visitenkarten (14.12.2026) ── */
+.ps-pv3d-b{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:0 14px}
+.ps-pv3d-b .ps-3dhost{width:100%;max-width:980px;margin:0 auto}
+.ps-pv3d .ps-pv-note .ps-link{color:#9cc8ff}
+.ps-ci-f .ps-3dbtn{margin-left:6px;padding:4px 12px;font-size:13px;vertical-align:middle}

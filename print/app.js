@@ -356,8 +356,8 @@
     S.cart.forEach(function (x) {
       var tl = (x.tiers && x.tiers.length ? x.tiers : (prodByKey(x.product) || {}).tiers) || [], canQ = tl.length > 1 && !x.motifs && !(x.textile && x.textile.sizes && Object.keys(x.textile.sizes).length),
         qs = canQ ? '<label class="ps-ciq"><span>Stück</span><select data-cartq="' + esc(x.id) + '" aria-label="Stückzahl ' + esc(x.title) + '">' + (tl.indexOf(+x.copies) < 0 ? '<option value="' + (+x.copies) + '" selected>' + (+x.copies).toLocaleString(LOC) + "</option>" : "") + tl.map(function (n) { return '<option value="' + n + '"' + (n === +x.copies ? " selected" : "") + ">" + n.toLocaleString(LOC) + "</option>"; }).join("") + "</select></label>" : "";
-      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
-        (x.fileId ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>" + (x.qtyNext && x.qtyNext.copies ? '<button type="button" class="ps-btn small primary" data-act="cqty:' + esc(x.id) + '">Auf ' + x.qtyNext.copies.toLocaleString(LOC) + " Stk. ändern · " + eur(co ? x.qtyNext.net : x.qtyNext.gross) + "</button>" : "")) +
+      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId && is3dItem(x) ? ' <button type="button" class="ps-btn small ps-3dbtn" data-act="c3d:' + esc(x.id) + '">3D-Ansicht</button>' : x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
+        (x.fileId && !is3dItem(x) ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>" + (x.qtyNext && x.qtyNext.copies ? '<button type="button" class="ps-btn small primary" data-act="cqty:' + esc(x.id) + '">Auf ' + x.qtyNext.copies.toLocaleString(LOC) + " Stk. ändern · " + eur(co ? x.qtyNext.net : x.qtyNext.gross) + "</button>" : "")) +
         (x.textile && x.fileId && !x.draft ? '<button type="button" class="ps-link" data-act="carttex:' + esc(x.id) + '">Im Shirt-Designer öffnen</button> ' : "") + (x.draft ? '<button type="button" class="ps-link" data-act="cartedit:' + esc(x.id) + '">Gestaltung ändern</button> ' : x.fileId && !x.textile ? '<button type="button" class="ps-link" data-act="cartstudio:' + esc(x.id) + '">Im Studio bearbeiten</button> ' : "") +
         (x.needFile ? '<button type="button" class="ps-btn primary ps-ci-up" data-act="cartup:' + esc(x.id) + '">Druckdatei hochladen</button> ' : "") +
         ((x.fileId || x.noFile || x.needFile) && !x.textile && !x.draft ? '<button type="button" class="ps-link" data-act="cartcfg:' + esc(x.id) + '">Ausführung ändern</button> ' : "") +
@@ -3387,6 +3387,33 @@
   }
   // PDF-Seiten als Bild (Beschnitt abgeschnitten); transparent für Logos
   /* Seitenansicht im Warenkorb (Simon 09.11.2026): alle Seiten der Druckdatei groß zum Durchklicken – Pfeile, Wischen, Tastatur, Miniaturen; mehrere Motive nacheinander */
+  /* Warenkorb: „3D-Ansicht“ statt „Alle Seiten ansehen“ + „PDF“ für Flyer und Visitenkarten (Simon 14.12.2026) – Karte drehen, Licht je Veredelung */
+  function is3dItem(x) { return !!(x && x.fileId && !x.textile && !x.cap && !x.needFile && /^(flyer|visitenkarten)$/.test(String(x.product || "")) && window.WebGLRenderingContext); }
+  function cartLook(x) { var s = x.sel || {}, fin = String(s.finish || ""), mat = String(s.material || ""), g = /(\d{2,3})gr/.exec(mat), rc = /^(\d+(?:[.,]\d+)?)_?mm/.exec(String(s.rounded_corners || ""));
+    return { finish: /soft_?touch/.test(fin) ? "soft" : /gloss/.test(fin) ? "gloss" : /matt|scratch/.test(fin) ? "matt" : /gesatineerd|gloss/.test(mat) ? "coated" : /silk/.test(mat) ? "matt" : "none", gsm: g ? +g[1] : 0, radius: rc ? parseFloat(rc[1].replace(",", ".")) : 0 }; }
+  function cart3d(id) {
+    var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x || !x.fileId) return;
+    var m0 = x.motifs && x.motifs.length ? x.motifs[0] : x, url = "/print/api/file/" + encodeURIComponent(m0.fileId) + "?t=" + encodeURIComponent(m0.fileToken) + "&pdf=1&pv=1";
+    var mm = /(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*mm/.exec([x.size].concat((x.labels || []).map(function (l) { return l && l[1]; })).filter(Boolean).join(" ")), sz = mm ? { w: parseFloat(mm[1].replace(",", ".")), h: parseFloat(mm[2].replace(",", ".")) } : null;
+    var back = document.activeElement, ov = document.createElement("div"); ov.className = "ps-pv ps-pv3d"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "3D-Ansicht " + x.title);
+    ov.innerHTML = '<div class="ps-pv-top"><div><b>' + esc(x.title) + ' · 3D-Ansicht</b><small>' + esc(itemLine(x)) + '</small></div><button type="button" class="ps-pv-x" aria-label="Schließen">✕</button></div><div class="ps-pv-st"><span class="ps-spin"></span> 3D-Ansicht wird geladen …</div>';
+    document.body.appendChild(ov); document.documentElement.classList.add("ps-noscroll");
+    var inst = null, close = function () { document.removeEventListener("keydown", key); if (inst && inst.destroy) inst.destroy(); ov.remove(); document.documentElement.classList.remove("ps-noscroll"); if (back && back.focus) back.focus(); };
+    var key = function (e) { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", key);
+    ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".ps-pv-x")) close(); else if (e.target.closest("[data-c3dpages]")) { close(); pagesView(id); } });
+    var fail = function () { if (!ov.isConnected) return; close(); pagesView(id); };
+    Promise.all([pdfImgs(url, { pages: 2, px: 1400, trim: sz, bleed: 3 }), need3d()]).then(function (r) {
+      var pv = r[0], P3 = r[1]; if (!ov.isConnected) return; if (!pv || !pv[0] || !P3 || !sz) return fail();
+      var im = new Image(); im.onload = function () { if (!ov.isConnected) return;
+        var land = im.naturalWidth > im.naturalHeight, s2 = (sz.w > sz.h) === land ? sz : { w: sz.h, h: sz.w }, lk = cartLook(x);   /* Datei quer/hoch wie das Format */
+        var st = ov.querySelector(".ps-pv-st"); st.outerHTML = '<div class="ps-pv3d-b"><div class="ps-3dhost"></div><p class="ps-pv-note">Ziehen zum Drehen · Doppelklick wendet die Karte' + (x.motifs && x.motifs.length > 1 ? " · gezeigt: Motiv 1 von " + x.motifs.length : "") + ' · <button type="button" class="ps-link" data-c3dpages="1">Alle Seiten flach ansehen</button></p></div>';
+        var host = ov.querySelector(".ps-3dhost");
+        inst = P3.mount(host, { pages: pv.slice(0, 2), mm: s2, shape: "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, height: Math.max(300, Math.round((window.innerHeight || 800) - 190)), caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" });
+        if (!inst) fail(); };
+      im.onerror = fail; im.src = pv[0];
+    }).catch(fail);
+  }
   function pagesView(id) {
     var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x || !x.fileId) return;
     var src = (x.motifs && x.motifs.length ? x.motifs : [x]).map(function (m, i, a) { return { url: "/print/api/file/" + encodeURIComponent(m.fileId) + "?t=" + encodeURIComponent(m.fileToken) + "&pdf=1&pv=1", label: a.length > 1 ? "Motiv " + (i + 1) + " (" + (+m.copies || 0).toLocaleString(LOC) + " Stk.)" : "" }; });
@@ -3930,6 +3957,7 @@
       S.cartEdit = ""; S.file = null; S.previews = null; S.mode = ""; go(4); return; }
     if (k === "cartedit") { var ce = S.cart.filter(function (x) { return x.id === v; })[0]; if (!ce || !ce.draft) return; S.cartEdit = ce.id; loadDraft(ce.draft.id, ce.draft.t, ce); return; }
     if (k === "cpages") { pagesView(v); return; }
+    if (k === "c3d") { cart3d(v); return; }
     if (k === "cqty") { var cq = S.cart.filter(function (c) { return c.id === v; })[0]; if (!cq || !cq.qtyNext) return; cq.copies = cq.n = cq.qtyNext.copies; delete cq.qtyNext; cq.price = null; S.cartErr = {}; cartSave(); requoteCart(); render(); toast("Anzahl auf " + cq.copies.toLocaleString(LOC) + " Stk. geändert"); return; }   // Menge im Warenkorb nicht druckbar (ab 500 nur Offset) → nächste Menge
     if (k === "carttex") { var ct0 = S.cart.filter(function (x) { return x.id === v; })[0]; if (ct0 && ct0.fileId) cartTexDesigner(ct0); return; }
     if (k === "cartday") { cartDay(v); return; }
