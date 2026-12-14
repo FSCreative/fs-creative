@@ -129,7 +129,7 @@ function vKochdu(){
   else if(t.scope==="betrieb"&&!r) body=KD.rests?F.nk.empty("building","Kein Betrieb gewählt",KD.restErr?esc(KD.restErr):"Oben links einen Betrieb auswählen."):ui.loading("Betriebe werden geladen …");
   else { try{ body=t.render({r:r,shop:KD.isShop(r)}); }catch(e){ console.error(e); body=ui.error("Fehler beim Anzeigen: "+e.message); } }
   var sub=t&&t.scope==="betrieb"&&r?esc(r.name)+' · <a href="https://kochdu.at/'+esc(r.slug)+'" target="_blank" rel="noopener">kochdu.at/'+esc(r.slug)+'</a>':(t&&t.hint?esc(t.hint):"Bestellplattform");
-  var right='<a class="btn" href="https://kochdu.at/admin" target="_blank" rel="noopener">'+F.svg("external")+'kochdu.at/admin</a><button type="button" class="btn icon" data-act="kdreload" title="Alles neu laden" aria-label="Neu laden">'+F.svg("refresh")+'</button>';
+  var right='<button type="button" class="btn" data-act="pltab:kochdu" title="Bar-Gebühren, Provisionen und Rechnungen">'+F.svg("euro")+'Abrechnung</button>'+'<a class="btn" href="https://kochdu.at/admin" target="_blank" rel="noopener">'+F.svg("external")+'kochdu.at/admin</a><button type="button" class="btn icon" data-act="kdreload" title="Alles neu laden" aria-label="Neu laden">'+F.svg("refresh")+'</button>';
   return F.head("kochdu"+(t?' <span class="kdx-ht">· '+esc(t.label)+'</span>':''),sub,right)+'<div class="kdx-wrap">'+nav(r)+'<div class="kdx-main">'+body+'</div></div>';
 }
 F.action("kdtab",function(id){ S.tab=id; keep(); F.render(); window.scrollTo(0,0); });
