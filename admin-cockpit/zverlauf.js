@@ -11,12 +11,20 @@ function mode(){ if(UI.mview) return UI.mview; var v=F.ls(LSK); UI.mview=v==="kl
 UI.vfilt=UI.vfilt||"offen"; UI.vq=UI.vq||""; UI.vdraft=UI.vdraft||"";
 
 /* ---------- Hilfen ---------- */
-var AUTO=/(^|[._+-])(no-?reply|do-?not-?reply|donotreply|mailer-daemon|postmaster|bounces?|newsletters?|news|notifications?|notification|info-?mail|service|support|billing|rechnung|invoice|mailing|marketing|team|hello)([._+-]|@)|@(.*\.)?(print\.com|google\.com|facebook(mail)?\.com|instagram\.com|linkedin\.com|paypal\.[a-z.]+|mollie\.com|amazon\.[a-z.]+|stripe\.com|apple\.com|microsoft\.com|canva\.com|railway\.app|github\.com|sevdesk\.[a-z.]+|printful\.com|shopify\.com|tiktok\.com|zernio\.[a-z.]+)$/i;
+var AUTO=/(^|[._+-])(no-?reply|do-?not-?reply|donotreply|mailer-daemon|postmaster|bounces?|newsletters?|news|notifications?|notification|info-?mail|service|support|billing|rechnung|invoice|mailing|marketing|team|hello)([._+-]|@)|@(.*\.)?(print\.com|google\.com|facebook(mail)?\.com|instagram\.com|linkedin\.com|paypal\.[a-z.]+|mollie\.com|amazon\.[a-z.]+|stripe\.com|apple\.com|microsoft\.com|canva\.com|railway\.app|github\.com|sevdesk\.[a-z.]+|printful\.com|shopify\.com|tiktok\.com|zernio\.[a-z.]+|flyeralarm\.[a-z.]+|gls-[a-z]+\.[a-z.]+|gls-group\.[a-z.]+|hermes[a-z-]*\.[a-z.]+|dpd\.[a-z.]+|post\.at|saxoprint\.[a-z.]+|druck\.at)$/i;
+var AUTO_SUBJ=/(automatische antwort|out of office|abwesenheitsnotiz|auto-?reply|ihr beleg zur bestellung|ticket \(\d+\))/i;
 function addr(s){ return (String(s||"").toLowerCase().match(/[^\s<>,;"]+@[^\s<>,;"]+/)||[""])[0]; }
 function own(a){ if(!a) return true; var my=M.myAddrs?M.myAddrs():{}; if(my[a]) return true; var d=a.split("@")[1]||""; return Object.keys(my).some(function(x){ return x.split("@")[1]===d&&!/^(gmail|gmx|outlook|hotmail|icloud|yahoo|web|aon)\./i.test(d); }); }
 function partner(m){
   if(M.isSent(m)){ var l=(m.toList||[]).map(function(x){ return addr(x&&x.address); }).concat([addr(m.to)]); for(var i=0;i<l.length;i++) if(l[i]&&!own(l[i])) return l[i]; return ""; }
   var f=addr(m.from); if(f&&!own(f)) return f; var r=addr(m.replyTo); return r&&!own(r)?r:"";   /* Formular-Mails: Kunde steht in „Antwort an“ */
+}
+/* Automatische Mails an Druckshop-/kochdu-Kunden und Systemmeldungen der eigenen Seiten (Blitzdings-Buchung, Druckshop-Bestellung)
+   erscheinen im Verlauf nicht (Simon 14.12.2026: „will ich nicht sehen“). Antworten (Re:/In-Reply-To) und Zahlungserinnerungen bleiben. */
+var AUTO_OUT=/(Deine Drucksachen sind unterwegs|Wie gefallen dir deine Drucksachen|Rechnung zu deiner Druckbestellung|Bestellbestätigung|Weihnachten mit deinem Design|dein Code für den FS Creative Druckshop|Willkommen beim .*Newsletter|Dein Warenkorb .*wartet|Hast du was vergessen|Wie war dein Essen|Bitte neue Druckdaten hochladen|Druckshop: neue Bestellung|Deine Bestellung|Dein Gutschein|Bewerte|Jetzt bewerten|Newsletter|Vergiss mich nicht|dein Warenkorb|Neue Nachricht zu|Dein Tisch|Deine Reservierung|Deine Buchung|Buchungsbestätigung|Lieferung|Abholung)/i;
+function sysMail(m){
+  if(M.isSent(m)) return !m.inReplyTo&&!/^\s*(re|aw|wg|fw|fwd)\s*:/i.test(m.subject||"")&&AUTO_OUT.test(m.subject||"");
+  var f=addr(m.from); return !!f&&own(f)&&!m.inReplyTo;   /* von der eigenen Seite verschickt (Formular, Buchung, Bestellung) */
 }
 function pname(m,a){ var n=M.isSent(m)?(m.toName||""):(addr(m.from)===a?(m.fromName||""):""); n=String(n||"").replace(/["']/g,"").trim(); return n&&n.indexOf("@")<0?n:""; }
 function nice(a){ return String(a||"").split("@")[0].replace(/[0-9]+/g," ").replace(/[._+-]+/g," ").trim().replace(/\b\w/g,function(c){ return c.toUpperCase(); })||a; }
@@ -45,7 +53,7 @@ function convs(){
   var S=M.store; if(CV.v===S.ver&&CV.n===S.messages.length) return CV;
   var by={}, list=[];
   S.messages.forEach(function(m){
-    if(!m||m.local||m.outbox||m.draftLocal||M.isTrashed(m)||M.isSpam(m)||M.isDraftBox(m)) return;
+    if(!m||m.local||m.outbox||m.draftLocal||M.isTrashed(m)||M.isSpam(m)||M.isDraftBox(m)||sysMail(m)) return;
     var a=partner(m); if(!a) return;
     var c=by[a]; if(!c){ c=by[a]={key:a,msgs:[],name:"",seen:{}}; list.push(c); }
     var k=(m.messageId||"")+"|"+(m.subject||"")+"|"+(m.date||"");   /* gleiche Mail in mehreren Ordnern (Gmail „Wichtig“ usw.) nur einmal */
@@ -61,7 +69,8 @@ function convs(){
     c.unread=c.msgs.filter(function(m){ return !M.isSent(m)&&!m.read; }).length;
     var rs=lin&&M.replyState?M.replyState(lin):null;
     c.answered=c.mine||!!(rs&&rs.ans);
-    c.auto=AUTO.test(c.key);
+    var ins=c.msgs.filter(function(m){ return !M.isSent(m); });
+    c.auto=AUTO.test(c.key)||(ins.length>0&&ins.every(function(m){ return AUTO_SUBJ.test(m.subject||""); }));
     c.name=c.name||nice(c.key);
     c.state=c.auto?"auto":(!c.answered?"offen":"wartet");
     delete c.seen;
