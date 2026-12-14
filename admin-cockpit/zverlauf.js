@@ -149,7 +149,7 @@ function threadHtml(c){
   return h;
 }
 /* ---------- Kundenakte (rechte Spalte) ---------- */
-/* volle sevDesk-Kontakte (mit Telefon/Adresse) einmal im Hintergrund holen */
+/* volle Kontakte der Cockpit-Buchhaltung (mit Telefon/Adresse) einmal im Hintergrund holen – Schnittstelle heißt historisch /sev/ */
 var CT={at:0,busy:false,list:null};
 function ctWarm(force){ if(CT.busy||(!force&&CT.list&&Date.now()-CT.at<600000)) return; CT.busy=true;
   F.api("/admin/api/sev/contacts"+(force?"?force=1":"")).then(function(j){ CT.busy=false; CT.at=Date.now(); if(j&&j.ok) CT.list=j.contacts||[]; if(F.current==="post"&&mode()==="verlauf") F.render(); }).catch(function(){ CT.busy=false; CT.at=Date.now(); }); }
@@ -203,7 +203,7 @@ function sideHtml(c){
     data='<div class="vl-form">'+f("name","Firma / Name",k.name)+(ld?f("person","Ansprechperson",ld.name):"")+f("email","E-Mail",k.email,"email")+f("phone","Telefon",k.phone,"tel","+43 …")+
       f("street","Straße",k.street)+'<div class="vl-f2">'+f("zip","PLZ",k.zip)+f("city","Ort",k.city)+'</div>'+f("vat","UID",k.vat,"text","ATU…")+
       '<label class="vl-fl"><span>Notiz</span><textarea class="f" data-vf="note" data-keepfocus="vf-note" rows="2">'+esc(dv("note",k.note)||"")+'</textarea></label>'+
-      '<div class="vl-fa"><span class="vl-mu">'+(k.ct?"Speichert in sevDesk"+(ld?" und in der Kundenakte":""):ld?"Speichert in der Kundenakte":"Legt einen Kontakt in sevDesk an")+'</span><button type="button" class="btn sm" data-act="vedit:'+esc(c.key)+'">Abbrechen</button><button type="button" class="btn sm primary" data-act="vsave:'+esc(c.key)+'">Speichern</button></div></div>';
+      '<div class="vl-fa"><span class="vl-mu">'+(k.ct?"Speichert im Kontakt (Buchhaltung)"+(ld?" und in der Kundenakte":""):ld?"Speichert in der Kundenakte":"Legt einen Kontakt in der Buchhaltung an")+'</span><button type="button" class="btn sm" data-act="vedit:'+esc(c.key)+'">Abbrechen</button><button type="button" class="btn sm primary" data-act="vsave:'+esc(c.key)+'">Speichern</button></div></div>';
   } else {
     data=row(ic("mail"),"E-Mail",k.email,true,"")+row(F.svg("phone"),"Telefon",k.phone,true,k.phone?"tel:"+k.phone.replace(/[^\d+]/g,""):"")+
       row(F.svg("pin"),"Adresse",addrTxt,true,addrTxt?"https://maps.google.com/?q="+encodeURIComponent(addrTxt.replace(/\n/g,", ")):"")+row(ic("receipt"),"UID",k.vat,true,"")+
@@ -333,7 +333,7 @@ F.action("vsave",function(key,btn){
   var jobs=[], ct=k.ct;
   if(ct||!k.lead){
     jobs.push(F.api("/admin/api/sev/contact",{body:{confirm:true,id:ct?ct.id:"",person:!!(ct&&ct.person),name:v.name,cat:ct?ct.cat:"3",timeToPay:ct?ct.timeToPay:"",email:v.email,emailCur:ct?ct.email:null,phone:v.phone,phoneCur:ct?ct.phone:null,vat:v.vat,note:v.note,
-      address:{id:ct&&ct.address&&ct.address.id,street:v.street,zip:v.zip,city:v.city,country:ct&&ct.address&&ct.address.country}}}).then(function(j){ return j&&j.ok?"sevDesk":Promise.reject((j&&j.error)||"sevDesk"); }));
+      address:{id:ct&&ct.address&&ct.address.id,street:v.street,zip:v.zip,city:v.city,country:ct&&ct.address&&ct.address.country}}}).then(function(j){ return j&&j.ok?"Kontakt":Promise.reject((j&&j.error)||"Kontakt"); }));
   }
   if(k.lead){ var patch={company:k.lead.company?v.name:(k.lead.company||""),email:v.email,phone:v.phone};
     if("person" in v) patch.name=v.person||k.lead.name; else if(!k.lead.company) patch.name=v.name;
