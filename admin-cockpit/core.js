@@ -182,10 +182,14 @@ FSC.renderNav = function(){
   var cur=FSC.current, bad=FSC.connErrors(), act=FSC.actions.conn?"conn":"settings";
   /* Seitenleiste in Gruppen; Seiten ohne Gruppe landen unter „System“ */
   var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Kunden",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
-  var GRP=[["Arbeit",["heute","auftraege","post","kal","chat","viw","mkt"]],["Kunden & Geld",["kunden","geld","finanzamt","print"]],["System",["web","plat","legal","ki"]]];
-  var vis=FSC.views.filter(function(v){return !v.hidden;}), used={};
-  var btn=function(v){ var c=navCount(v); return '<button type="button" class="nav-btn" data-go="'+v.id+'" title="'+FSC.esc(v.label)+'"'+(v.id===cur?' aria-current="page"':'')+'>'+FSC.navIcon(v)+'<span class="nl">'+FSC.esc(RL[v.id]||v.short||v.label)+'</span>'+(c?'<span class="count">'+c+'</span>':'')+'</button>'; };
-  var groups=GRP.map(function(g){ return [g[0],g[1].map(function(id){ return vis.find(function(v){ return v.id===id; }); }).filter(Boolean)]; });
+  /* Simon 14.12.2026: eigene Gruppe „Plattformen“ – Überblick, Druckshop und jede Plattform als eigener Menüpunkt (Druckshop aus „Kunden & Geld“, Plattformen aus „System“) */
+  var GRP=[["Arbeit",["heute","auftraege","post","kal","chat","viw","mkt"]],["Kunden & Geld",["kunden","geld","finanzamt"]],["Plattformen",["plat:ueb","print","plat:kochdu","plat:kantineur","plat:blitz","plat:valuero","plat:ski"]],["System",["web","legal","ki"]]];
+  var PLN={ueb:["Überblick","chart"],kochdu:["kochdu","truck"],kantineur:["Kantineur","wallet"],blitz:["Blitzdings","zap"],valuero:["VALUERO","building"],ski:["Skikaiser","snow"]};
+  var vis=FSC.views.filter(function(v){return !v.hidden;}), used={}, pv=vis.find(function(v){ return v.id==="plat"; }), pc=pv&&FSC.platNewCounts?(function(){ try{ return FSC.platNewCounts()||{}; }catch(e){ return {}; } })():{};
+  var btn=function(v){ if(v.plTab){ var t=v.plTab, c=+pc[t]||(t==="ski"&&FSC.skikaiserOffen?FSC.skikaiserOffen():0), on=cur==="plat"&&(FSC.UI&&FSC.UI.plat)===t;
+      return '<button type="button" class="nav-btn" data-act="pltab:'+t+'" title="'+FSC.esc(PLN[t][0])+'"'+(on?' aria-current="page"':'')+'>'+FSC.svg(PLN[t][1])+'<span class="nl">'+FSC.esc(PLN[t][0])+'</span>'+(c?'<span class="count">'+c+'</span>':'')+'</button>'; }
+    var c=navCount(v); return '<button type="button" class="nav-btn" data-go="'+v.id+'" title="'+FSC.esc(v.label)+'"'+(v.id===cur?' aria-current="page"':'')+'>'+FSC.navIcon(v)+'<span class="nl">'+FSC.esc(RL[v.id]||v.short||v.label)+'</span>'+(c?'<span class="count">'+c+'</span>':'')+'</button>'; };
+  var groups=GRP.map(function(g){ return [g[0],g[1].map(function(id){ var m=/^plat:(\w+)$/.exec(id); if(m){ used.plat=1; return pv?{id:"plat",plTab:m[1]}:null; } return vis.find(function(v){ return v.id===id; }); }).filter(Boolean)]; });
   groups.forEach(function(g){ g[1].forEach(function(v){ used[v.id]=1; }); });
   vis.forEach(function(v){ if(!used[v.id]) groups[groups.length-1][1].push(v); });
   setHtml(document.getElementById("nav"),groups.filter(function(g){ return g[1].length; }).map(function(g){ return '<div class="nav-g">'+FSC.esc(g[0])+'</div>'+g[1].map(btn).join(""); }).join(""));

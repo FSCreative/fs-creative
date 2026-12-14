@@ -206,6 +206,7 @@ function curCounts(){
   return out;
 }
 function seenFresh(){ return String(F.D&&F.D.year)===String(new Date().getFullYear()); }  // Basis nur im laufenden Jahr pflegen
+F.platNewCounts=function(){ return newCounts(); };   /* Menü „Plattformen“: Zähler je Plattform */
 function newCounts(){
   if(!F.D||!seenFresh()) return {};
   var seen=F.ls(SEENK)||{}, cur=curCounts(), ch=false, out={};
