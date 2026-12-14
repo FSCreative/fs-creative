@@ -183,7 +183,7 @@ FSC.renderNav = function(){
   /* Seitenleiste in Gruppen; Seiten ohne Gruppe landen unter „System“ */
   var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Kunden",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
   /* Simon 14.12.2026: eigene Gruppe „Plattformen“ – Überblick, Druckshop und jede Plattform als eigener Menüpunkt (Druckshop aus „Kunden & Geld“, Plattformen aus „System“) */
-  var GRP=[["Arbeit",["heute","auftraege","post","kal","chat","viw","mkt"]],["Kunden & Geld",["kunden","geld","finanzamt"]],["Plattformen",["plat:ueb","print","kochdu|plat:kochdu","plat:kantineur","plat:blitz","plat:valuero","plat:ski"]],["System",["web","legal","ki"]]];
+  var GRP=[["Arbeit",["heute","auftraege","post","kal","chat","viw","mkt"]],["Kunden & Geld",["kunden","geld","finanzamt"]],["Plattformen",["plat:ueb","print","kochdu|plat:kochdu","plat:kantineur","blitzdings|plat:blitz","plat:valuero","plat:ski"]],["System",["web","legal","ki"]]];
   var PLN={ueb:["Überblick","chart"],kochdu:["kochdu","truck"],kantineur:["Kantineur","wallet"],blitz:["Blitzdings","zap"],valuero:["VALUERO","building"],ski:["Skikaiser","snow"]};
   var vis=FSC.views.filter(function(v){return !v.hidden;}), used={}, pv=vis.find(function(v){ return v.id==="plat"; }), pc=pv&&FSC.platNewCounts?(function(){ try{ return FSC.platNewCounts()||{}; }catch(e){ return {}; } })():{};
   var btn=function(v){ if(v.plTab){ var t=v.plTab, c=+pc[t]||(t==="ski"&&FSC.skikaiserOffen?FSC.skikaiserOffen():0), on=cur==="plat"&&(FSC.UI&&FSC.UI.plat)===t;

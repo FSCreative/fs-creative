@@ -5133,6 +5133,28 @@ async function handleAdmin(req, res, u, p) {
     });
     return;
   }
+  // ---- Blitzdings-Admin im Cockpit (Simon 14.12.2026): /admin/api/blitzdings/admin[?view=…] (GET/POST) und …/admin/gallery?category= (Upload)
+  //      → Blitzdings /api/cockpit/admin… mit x-api-token (BLITZDINGS_COCKPIT_TOKEN bzw. Statistik-Token); Token bleibt am Server ----
+  if (p.indexOf("/admin/api/blitzdings/") === 0) {
+    const J = (code, o) => send(res, code, JSON.stringify(o), TYPES[".json"], { "Cache-Control": "no-store" });
+    if (!BLITZ_COCKPIT.token) return J(503, { ok: false, error: "Nicht eingerichtet – Railway-Variable BLITZDINGS_COCKPIT_TOKEN fehlt" });
+    const sub = p.slice("/admin/api/blitzdings/".length);
+    if (sub !== "admin" && sub !== "admin/gallery") return J(404, { ok: false, error: "Unbekannte Blitzdings-Schnittstelle" });
+    if (req.method !== "GET" && req.method !== "POST") return J(405, { ok: false, error: "method" });
+    let body = null;
+    if (req.method === "POST") {
+      try { body = await new Promise((ok, no) => { const ch = []; let n = 0; req.on("data", c => { n += c.length; if (n > 26e6) { no(new Error("zu groß")); req.destroy(); } else ch.push(c); }); req.on("end", () => ok(Buffer.concat(ch))); req.on("error", no); }); }
+      catch (e) { return J(413, { ok: false, error: "Datei zu groß (max. 25 MB)" }); }
+    }
+    const h = { "x-api-token": BLITZ_COCKPIT.token, Accept: "application/json" };
+    if (req.headers["content-type"]) h["Content-Type"] = req.headers["content-type"];
+    try {
+      const r = await fetch(BLITZ_COCKPIT.base + "/" + sub + (u.search || ""), { method: req.method, headers: h, body: body && body.length ? body : undefined, redirect: "manual", signal: AbortSignal.timeout(req.method === "GET" ? 30000 : 180000) });
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (req.method !== "GET" && r.ok) forgetStats(BLITZ.url);
+      return send(res, r.status, buf, r.headers.get("content-type") || TYPES[".json"], { "Cache-Control": "no-store" });
+    } catch (e) { return J(502, { ok: false, error: e.name === "TimeoutError" ? "Blitzdings antwortet nicht (Zeitüberschreitung)" : "Blitzdings nicht erreichbar" }); }
+  }
   // ---- Blitzdings: Verfügbarkeitskalender + Buchung anlegen (Proxy, Token bleibt am Server) ----
   if (p.indexOf("/admin/api/blitz/") === 0) {
     if (!BLITZ_COCKPIT.token) return send(res, 503, JSON.stringify({ ok: false, error: "blitz_not_configured" }), TYPES[".json"]);
