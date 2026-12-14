@@ -157,8 +157,8 @@
     /* Studiolicht (Simon 14.12.2026: „schöneres Licht“): Rechnung in linearen Farben, warmes Hauptlicht mit weichem Übergang, kühles Fülllicht,
        Himmel/Boden-Umgebungslicht, feines Kantenlicht – danach weiche Tonwertkurve und zurück nach sRGB (satte Farben, nichts brennt aus) */
     "vec3 lb=pow(max(base,vec3(0.0)),vec3(2.2));float ndl=dot(N,uL),sh=shadow(0.0007,1.3),wrap=clamp((ndl+0.3)/1.3,0.0,1.0)*mix(0.35,1.0,sh);" +
-    "vec3 key=vec3(1.0,0.955,0.89)*wrap*1.05;vec3 fil=vec3(0.78,0.85,1.0)*max(dot(N,normalize(vec3(0.55,0.30,-0.78))),0.0)*0.34;" +
-    "vec3 amb=mix(vec3(0.30,0.28,0.27),vec3(0.50,0.54,0.60),N.y*0.5+0.5);float rimv=pow(1.0-max(dot(N,V),0.0),3.0)*0.10;" +
+    "vec3 key=vec3(1.0,0.96,0.90)*wrap*0.80;vec3 fil=vec3(0.80,0.86,1.0)*max(dot(N,normalize(vec3(0.55,0.30,-0.78))),0.0)*0.22;" +
+    "vec3 amb=mix(vec3(0.20,0.19,0.18),vec3(0.33,0.35,0.39),N.y*0.5+0.5);float rimv=pow(1.0-max(dot(N,V),0.0),3.0)*0.07;" +
     "vec3 col=lb*(amb+key+fil+vec3(rimv));" +
     /* Glanz: Spitzlicht der Hauptlampe + gespiegelte Softbox und Lichtstreifen – wandern beim Drehen über die Fläche */
     "vec3 Hh=normalize(uL+V);float spec=pow(max(dot(N,Hh),0.0),uMat.y)*uMat.x*sh;vec3 R=reflect(-V,N);float fres=0.30+0.70*pow(1.0-max(dot(N,V),0.0),3.0);" +
@@ -166,7 +166,7 @@
     /* zwei stehende Lichtfelder links/rechts (wie im Fotostudio): breites weiches Feld + schmaler Streifen */
     "float s1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*4.2,2.0))*0.55;float s2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*13.0,2.0))*0.75;" +
     "col+=(vec3(spec)+vec3(1.0,0.985,0.96)*(box+(s1+s2)*hf)*uMat.z*fres*(0.6+0.4*sh))*0.85;" +
-    "col=vec3(1.0)-exp(-col*1.32);col=pow(col,vec3(1.0/2.2));" +
+    "col=col/(vec3(1.0)+col*0.14)*1.14;col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));" +
     "gl_FragColor=vec4(min(col,vec3(1.0)),1.0);}";
   var FSG = HP + "uniform vec2 uFall;uniform sampler2D uMask;varying vec3 vPos;" + SHF + "void main(){vec3 p=vSh.xyz/vSh.w*0.5+0.5;float m=(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0)?0.0:texture2D(uMask,p.xy).r;float s=1.0-shadow(0.0007,1.6);" +
     "float f=1.0-smoothstep(uFall.x,uFall.y,length(vPos.xz));float a=clamp(m*0.40+s*0.10,0.0,0.55)*f;gl_FragColor=vec4(0.0,0.0,0.0,a);}";
