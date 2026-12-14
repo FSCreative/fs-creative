@@ -26,7 +26,10 @@ F.css(
   '.tabbar [data-go][aria-current] svg{color:var(--sec)}'+
   /* Seitenkopf: farbiges Kennzeichen + weicher Schimmer */
   '.view{position:relative;isolation:isolate}'+
-  '.view::before{content:"";position:absolute;left:-60px;right:-60px;top:-70px;height:300px;z-index:-1;pointer-events:none;'+
+  /* Simon 14.12.2026: Schimmer ohne harte Kante oben (läuft weich hinter die Suche aus) und nie ins Menüband links */
+  '.view::before{content:"";position:absolute;left:0;right:-60px;top:-70px;height:300px;z-index:-1;pointer-events:none;'+
+    '-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 90px,#000 55%,transparent 100%),linear-gradient(90deg,transparent 0,#000 80px);-webkit-mask-composite:source-in;'+
+    'mask-image:linear-gradient(180deg,transparent 0,#000 90px,#000 55%,transparent 100%),linear-gradient(90deg,transparent 0,#000 80px);mask-composite:intersect;'+
     'background:radial-gradient(520px 190px at 12% 18%,color-mix(in srgb,var(--sec,transparent) 16%,transparent),transparent 72%)}'+
   ':root[data-theme="light"] .view::before{opacity:.75}'+
   '.view>.head h1{display:flex;align-items:center;gap:12px}'+
