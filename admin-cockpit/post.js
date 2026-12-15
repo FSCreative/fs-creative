@@ -518,7 +518,7 @@ var AV_TONES=["info","glow","ok","warn","bad"];
 function avTone(s){ s=String(s||"?"); var h=0; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return AV_TONES[h%AV_TONES.length]; }
 function initials(n,a){ var s=String(n||a||"?").trim(); if(!n&&s.indexOf("@")>-1) return s.charAt(0).toUpperCase(); var p=s.replace(/[",<>]/g,"").split(/\s+/).filter(Boolean); return (((p[0]||"?").charAt(0))+((p[1]||"").charAt(0))).toUpperCase(); }
 function av(name,addr,cls,attrs,inner){ var t=avTone(name||addr); return '<span class="mav '+(cls||"")+'" style="background:var(--'+t+'-soft);color:var(--'+t+')"'+(attrs||"")+'><span class="i">'+esc(initials(name,addr))+'</span>'+(inner||"")+'</span>'; }
-M.av=av;
+M.av=av; M.avTone=avTone; M.relTime=function(d){ return relTime(d); };
 function accPill(m){ if(!multiAcc()||UI.macct!=="all"||m.outbox||m.draftLocal) return ""; var k=accOf(m), t=accTone(k); if(k===primaryAcct()) return "";   /* Hauptkonto ohne Etikett – nur kochdu/Gmail usw. gekennzeichnet */ return '<span class="accpill" style="background:var(--'+t+'-soft);color:var(--'+t+')">'+esc(accInfo(k).label)+'</span>'; }
 function linkify(s){ return esc(s).replace(/https?:\/\/[^\s<>"')]+/g,function(u){ return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>'; }); }
 M.attHref=function(m,a){ return "/admin/api/mail-attachment?folder="+encodeURIComponent(m.folder||"INBOX")+"&uid="+encodeURIComponent(m.uid)+"&index="+encodeURIComponent(a.index||0)+"&account="+encodeURIComponent(accOf(m)); };
@@ -871,6 +871,15 @@ function readerHtml(){
     if(op&&x.lite&&!x._loading){ x._loading=true; F.api("/admin/api/mail-message?account="+encodeURIComponent(accOf(x))+"&folder="+encodeURIComponent(x.folder||"INBOX")+"&uid="+encodeURIComponent(x.uid)).then(function(j){ if(j&&j.ok&&j.message){ var keep={read:x.read,starred:x.starred}; Object.assign(x,j.message,keep); x.lite=false; } else x._err=(j&&j.error)||"Inhalt konnte nicht geladen werden"; x._loading=false; F.render(); }); }
     return '<div class="rc'+(op?" open":"")+'"><button type="button" class="rch" data-act="mthshow:'+esc(x.id)+'" aria-expanded="'+op+'">'+av(xs?x.toName:x.fromName,xs?x.to:x.from)+'<span class="rcw"><b>'+(xs?"Du → "+esc(x.toName||x.to||""):esc(x.fromName||x.from||"—"))+'</b><small>'+esc(op?(x.subject||""):(x.preview||x.subject||""))+'</small></span><span class="rcd">'+esc(fmtMailDate(x.date))+ic("chev")+'</span></button>'+
       (op?'<div class="rcb">'+(x.lite?'<div class="mbody mu">'+(x._err?esc(x._err):"Inhalt wird geladen …")+'</div>':x.bodyHtml?frame(quoteHtml(x.body||"",x),x.subject):'<div class="mbody">'+quoteText(x.body||x.preview||"",x)+'</div>')+attachmentsHtml(x)+'<div class="rca"><button type="button" class="btn sm" data-act="mrel:'+esc(x.id)+'">Diese Mail öffnen</button></div></div>':'')+'</div>'; }).join("")+'</div>':'';
+  /* Mail-Hero (Simon 15.12.2026, Entwurf A + KI-Kurzfassung): zverlauf.js baut den Kopf, sonst der klassische Kopf */
+  var hero=M.mailHero?M.mailHero(m,{tags:tags,who:who,addr:addr,toLine:toLine,sent:sent,cust:!(trashed||dbox),custRow:trashed||dbox?"":custRow(m),
+    date:m.date?new Date(m.date).toLocaleString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""}):"";
+  if(hero) return '<div class="rtool" role="toolbar" aria-label="Aktionen">'+tb+'</div><div class="rin" id="mreadS">'+hero+
+    inviteHtml(m)+bounceHtml(m)+attachmentsHtml(m)+(M.kiBar?M.kiBar(m):'')+(M.claimBar&&!trashed?M.claimBar(m):'')+body+convHtml+
+    (m.body||m.preview?'':'<div class="notice"><span>Kein Textinhalt im Abruf. Die vollständige Nachricht findest du im Webmail.</span><button type="button" class="btn" data-act="mwebmail">In Webmail öffnen</button></div>')+
+    qr+
+    (!trashed&&!dbox?'<div class="mrbar" role="toolbar" aria-label="Antworten"><button type="button" class="pri" data-act="mx:reply">'+ic("reply")+'<span>Antworten</span></button><button type="button" data-act="mx:replyall" aria-label="Allen antworten">'+ic("replyall")+'<span>Allen</span></button><button type="button" data-act="mx:forward">'+ic("forward")+'<span>Weiterleiten</span></button></div>':'')+
+    (rel.length?'<div class="rrel"><div class="sec-t">Weitere Mails '+(sent?"an":"von")+' '+esc(who)+'</div>'+rel.map(function(x){ return '<button type="button" class="ri" data-act="mrel:'+esc(x.id)+'">'+(isSent(x)?'<span class="muted" title="Gesendet">'+ic("sent")+'</span>':'')+'<span class="s" title="'+esc(x.subject||"")+'">'+esc(x.subject||"(kein Betreff)")+'</span><span class="d">'+esc(fmtMailDate(x.date))+'</span></button>'; }).join("")+'</div>':'')+'</div>';
   return '<div class="rtool" role="toolbar" aria-label="Aktionen">'+tb+'</div><div class="rin" id="mreadS">'+
     '<h2 class="rsubj">'+esc(m.subject||"(kein Betreff)")+'</h2><div class="rtags">'+tags+'</div>'+
     '<div class="rsender">'+av(sent?m.toName:m.fromName,sent?m.to:m.from,"lg")+

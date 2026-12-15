@@ -305,14 +305,14 @@ function cOf(key){ return convs().by[key]||{key:key,name:nice(key),msgs:[]}; }
 /* ---------- Kundenkarte oben in der Mailvorschau ---------- */
 var CHK="fsc_chopen";
 function chOpen(){ var v=F.ls(CHK); return v!==false&&v!=="0"; }
-M.custHead=function(m){
+M.custHead=function(m,inHero){
   if(!m||!M.custOf) return ""; var cu=M.custOf(m); if(!cu||!cu.addr) return "";
   var key=String(cu.addr).toLowerCase().trim(); if(AUTO.test(key)||own(key)) return "";
   ctWarm(); prWarm();
   var c=cOf(key); if(!c.name||c.name===nice(key)){ var n=M.isSent(m)?m.toName:m.fromName; if(n&&String(n).indexOf("@")<0) c.name=String(n).replace(/["']/g,"").trim()||c.name; }
   var k=akte(c), ld=k.lead, known=!!(cu.who||k.ct||k.orders.length||k.invs.length);
   if(!known&&UI.vedit!==key) return "";
-  var edit=UI.vedit===key, op=chOpen();
+  var edit=UI.vedit===key, op=inHero?heroOpen():chOpen();
   var addrTxt=[k.street,[k.zip,k.city].filter(Boolean).join(" "),k.country&&!/^\d+$/.test(String(k.country))&&!/^(AT|Österreich|Austria)$/i.test(k.country)?k.country:""].filter(Boolean).join(", ");
   var open=k.invs.filter(function(i){ return invKind(i)==="offen"; }), sumOpen=open.reduce(function(s,i){ return s+(+i.open||+i.gross||0); },0), od=open.some(function(i){ return i.overdue; });
   var nInv=k.invs.filter(function(i){ return invKind(i)!=="storno"; }).length, nDr=k.invs.filter(function(i){ return invKind(i)==="entwurf"; }).length;
@@ -365,7 +365,61 @@ M.custHead=function(m){
       (pj.length?'<div class="ch-h">Aufträge <span class="vl-cnt">'+pj.length+'</span></div>'+pj.slice(0,4).map(function(p){ return '<button type="button" class="vl-sr" data-act="tkprojopen:'+esc(p.id)+'"><span><b>'+esc(p.name||"Auftrag")+'</b><small>'+esc(p.status||"")+'</small></span>'+ic("chev")+'</button>'; }).join(""):'');
     more='<div class="ch-more'+(side?"":" one")+'">'+invHtml+(side?'<div class="ch-col">'+side+'</div>':'')+'</div>';
   }
+  if(inHero) return edit||op?'<div class="ch ch-in">'+data+more+'</div>':'';
   return '<section class="ch" aria-label="Kunde">'+top+data+more+'</section>';
+};
+/* ---------- Mail-Hero (Simon 15.12.2026: Entwurf A „Farb-Hero“ + KI-Kurzfassung aus B) ---------- */
+var HOK="fsc_mhopen";
+function heroOpen(){ var v=F.ls(HOK); return v===true||v==="1"; }
+var KS={}, KSK="fsc_kisum";   /* KI-Kurzfassungen je Mail (Message-ID), im Browser gemerkt */
+function ksGet(m){ var k=m.messageId||m.id; if(KS[k]) return KS[k]; var all=F.ls(KSK)||{}; return all[k]||null; }
+function ksSet(m,v){ var k=m.messageId||m.id; KS[k]=v; if(!v||v.busy||v.err) return; var all=F.ls(KSK)||{}; all[k]={s:v.s,d:v.d||"",a:!!v.a,t:Date.now()};
+  var ks=Object.keys(all); if(ks.length>400) ks.sort(function(a,b){ return (all[a].t||0)-(all[b].t||0); }).slice(0,ks.length-400).forEach(function(x){ delete all[x]; }); F.ls(KSK,all); }
+function ksWant(m,cu){ if(!m||m.lite||M.isSent(m)||!F.KI||!F.KI.api) return false; var a=String((cu&&cu.addr)||addr(m.from)||"").toLowerCase(); if(!a||AUTO.test(a)||own(a)) return false;
+  return !(m.bodyHtml&&String(m.body||"").length>60000&&/unsubscribe|abmelden|newsletter/i.test(String(m.body).slice(-6000))); }
+function ksRun(m){ var cur=ksGet(m); if(cur) return; ksSet(m,{busy:true});
+  var body=String(m.body||m.preview||""), pl={from:m.from||"",fromName:m.fromName||"",to:m.to||"",date:m.date||"",subject:m.subject||"",text:m.bodyHtml?"":body.slice(0,60000),html:m.bodyHtml?body.slice(0,120000):""};
+  F.KI.api("mail",{op:"summary",mail:pl}).then(function(j){ ksSet(m,{s:String((j&&j.summary)||"").trim(),d:(j&&j.deadline)||"",a:!!(j&&j.actionNeeded)}); if(F.current==="post") F.render(); })
+    .catch(function(e){ KS[m.messageId||m.id]={err:String(e&&e.message||e)}; if(F.current==="post") F.render(); }); }
+F.action("mhsum",function(id){ var m=M.find&&M.find(id); if(!m) return; delete KS[m.messageId||m.id]; var all=F.ls(KSK)||{}; delete all[m.messageId||m.id]; F.ls(KSK,all); ksRun(m); F.render(); });
+F.action("mhtog",function(){ F.ls(HOK,heroOpen()?"0":"1"); F._forceRender=true; F.render(); });
+M.mailHero=function(m,o){
+  if(!m||m.outbox||m.draftLocal) return "";
+  o=o||{}; var cu=o.cust&&M.custOf?M.custOf(m):null, key=cu&&cu.addr?String(cu.addr).toLowerCase().trim():"", tone=M.avTone?M.avTone(o.who||o.addr):"glow";
+  var k=null, ld=null, pers=null, known=false;
+  if(key&&!AUTO.test(key)&&!own(key)){ ctWarm(); prWarm(); var c=cOf(key); k=akte(c); ld=k.lead; pers=k.w&&k.w.person; known=!!(cu.who||k.ct||k.orders.length||k.invs.length); }
+  var chips=o.tags||"";
+  if(known){
+    chips='<span class="tag mh-k">'+(ld?(ld.stage&&!/^(kunde|erledigt|gewonnen)$/i.test(ld.stage)?"● "+esc(ld.stage):"● Kunde"):"● Kunde")+'</span>'+chips;
+    var open=k.invs.filter(function(i){ return invKind(i)==="offen"; }), sumO=open.reduce(function(a,i){ return a+(+i.open||+i.gross||0); },0), od=open.some(function(i){ return i.overdue; });
+    if(open.length) chips+='<button type="button" class="tag '+(od?"bad":"warn")+' tagbtn" data-act="'+(open.length===1?"fin:invd:"+esc(open[0].id):"mhtog")+'">'+open.length+(open.length===1?" Rechnung":" Rechnungen")+(od?" überfällig":" offen")+' · '+esc(F.eur(sumO))+'</button>';
+    var o0=k.orders[0]; if(o0) chips+='<button type="button" class="tag '+pTone(o0)+' tagbtn" data-act="vprord:'+esc(o0.id)+'">Druckauftrag '+esc(o0.nr||"")+' · '+esc(pStat(o0))+'</button>';
+  }
+  var comp=known&&k.name&&norm(k.name)!==norm(o.who)?k.name:"";
+  var snd='<div class="mh-snd">'+M.av(o.sent?m.toName:m.fromName,o.sent?m.to:m.from,"lg")+
+    '<div class="mh-w"><b>'+(o.sent?"An: ":"")+esc(o.who||"—")+(comp?' <span class="mh-co">· '+esc(comp)+'</span>':'')+'</b>'+
+      '<span>'+(o.addr&&o.addr!==o.who?'<button type="button" class="raddr" data-act="mmailto:'+esc(o.addr)+'" title="Neue Mail an '+esc(o.addr)+'">'+esc(o.addr)+'</button>':'')+(pers?' · Ansprechperson':'')+(o.toLine?' · '+o.toLine:'')+'</span></div>'+
+    '<div class="mh-d"><b>'+esc(o.date||"")+'</b><span>'+esc(M.relTime?M.relTime(m.date):"")+'</span></div></div>';
+  var ai="";
+  if(ksWant(m,cu)){ var ks=ksGet(m); if(!ks) { setTimeout(function(){ ksRun(m); },0); ks={busy:true}; }
+    ai='<div class="mh-ai">'+F.svg(F.icons.sparkle?"sparkle":"spark")+(ks.busy?'<span class="mh-mu">KI fasst die Mail zusammen …</span>':ks.err?'<span class="mh-mu">Kurzfassung nicht möglich</span> <button type="button" class="link" data-act="mhsum:'+esc(m.id)+'">nochmal</button>':
+      '<span><b>Kurz gesagt:</b> '+esc(ks.s||"–")+(ks.d?' <i class="mh-dl">bis '+esc(F.de?F.de(ks.d):ks.d)+'</i>':'')+'</span>')+'</div>'; }
+  var strip="";
+  if(known){
+    var nAuf=k.orders.length+((k.w&&k.w.projects)||[]).filter(function(p){ return p&&p.id!=="pdruckshop"; }).length, lastO=k.orders[0], lastI=k.invs[0];
+    var last=lastO?(lastO.nr||"")+(lastO.createdAt?" · "+new Date(lastO.createdAt).toLocaleDateString("de-AT",{month:"short",year:"2-digit"}):""):lastI?(lastI.nr||"Entwurf")+(lastI.date?" · "+new Date(lastI.date).toLocaleDateString("de-AT",{month:"short",year:"2-digit"}):""):"–";
+    var openS=k.invs.filter(function(i){ return invKind(i)==="offen"; }).reduce(function(a,i){ return a+(+i.open||+i.gross||0); },0), odS=k.invs.some(function(i){ return invKind(i)==="offen"&&i.overdue; });
+    var ab=function(a,icn,l,cls){ return '<button type="button" class="ch-ab'+(cls?" "+cls:"")+'" data-act="'+esc(a)+'" title="'+esc(l)+'" aria-label="'+esc(l)+'">'+icn+'<span>'+esc(l)+'</span></button>'; }, hop=heroOpen(), ed=UI.vedit===key;
+    strip='<div class="mh-strip"><div class="mh-kpi"><small>Umsatz</small><b>'+esc(F.eur(k.revenue||0))+'</b></div>'+
+      '<div class="mh-kpi'+(openS>0.005?(odS?" bad":" warn"):"")+'"><small>'+(odS?"Überfällig":"Offen")+'</small><b>'+esc(F.eur(openS))+'</b></div>'+
+      '<div class="mh-kpi"><small>Aufträge</small><b>'+nAuf+'</b></div><div class="mh-kpi mh-last"><small>Letzte Bestellung</small><b>'+esc(last)+'</b></div><span class="mh-sp"></span>'+
+      '<div class="mh-acts">'+(k.phone?'<a class="ch-ab" href="tel:'+esc(k.phone.replace(/[^\d+]/g,""))+'" title="'+esc(k.phone)+'">'+F.svg("phone")+'<span>Anrufen</span></a>':'')+
+        (F.openInvoice?ab("chinv:invoice|"+key,ic("inv"),"Rechnung")+ab("chinv:offer|"+key,ic("receipt"),"Angebot","ic"):'')+
+        ab("chas:"+m.id,F.svg("link"),"Einer anderen Kundenakte zuordnen","ic")+ab("vedit:"+key,ed?F.svg("close"):F.svg("edit"),ed?"Abbrechen":"Kundendaten bearbeiten","ic"+(ed?" on":""))+
+        ab("mhtog",'<span class="ch-chev'+(hop?" up":"")+'">'+ic("chev")+'</span>',hop?"Weniger":"Kontakt, Rechnungen & Aufträge","ic")+
+        (ld?ab("lead:"+ld.id,"","Kundenakte →","pri"):'')+'</div></div>'+M.custHead(m,true);
+  } else if(o.custRow) strip='<div class="mh-unk">'+o.custRow+'</div>';
+  return '<section class="mh" style="--mh:var(--'+tone+')"><div class="mh-chips">'+chips+'</div><h2 class="mh-subj">'+esc(m.subject||"(kein Betreff)")+'</h2>'+snd+ai+strip+'</section>';
 };
 /* ---------- Absender einer Kundenakte zuordnen (weitere Ansprechperson, Simon 15.12.2026) ---------- */
 var AS={key:"",name:"",q:""};
@@ -509,6 +563,22 @@ F.listen("input",".vl-comp #mqr",function(el){ UI.vdraft=el.value; UI.vdraftFor=
 F.listen("keydown",".vl-comp #mqr",function(el,e){ if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); F.actions.vsend(); } });
 
 F.css([
+'.mh{position:relative;margin:4px 0 14px;padding:20px 22px 18px;border-radius:22px;overflow:hidden;background:radial-gradient(120% 150% at 0% 0%,color-mix(in srgb,var(--mh) 26%,transparent),transparent 58%),radial-gradient(90% 130% at 100% 0%,color-mix(in srgb,var(--glow) 22%,transparent),transparent 62%),var(--panel);box-shadow:var(--card-sh);display:flex;flex-direction:column;gap:12px}',
+'.mh-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mh-chips:empty{display:none}.mh-k{background:color-mix(in srgb,var(--glow) 18%,transparent);color:var(--glow)}',
+'.mh-subj{margin:0;font-size:24px;line-height:1.22;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}',
+'.mh-snd{display:flex;align-items:center;gap:14px}.mh-snd .mav.lg{width:52px;height:52px;border-radius:17px;font-size:19px}',
+'.mh-w{display:flex;flex-direction:column;min-width:0;flex:1}.mh-w b{font-size:15.5px;overflow-wrap:anywhere}.mh-co{font-weight:600;color:var(--ink-2)}.mh-w>span{font-size:12.5px;color:var(--ink-3);overflow-wrap:anywhere}.mh-w .raddr{font-size:12.5px}',
+'.mh-d{text-align:right;font-size:12px;color:var(--ink-3);flex:none}.mh-d b{display:block;color:var(--ink);font-size:13px;font-weight:700}',
+'.mh-ai{display:flex;gap:10px;align-items:flex-start;border-left:3px solid var(--glow);padding:8px 12px;background:color-mix(in srgb,var(--glow) 9%,transparent);border-radius:0 12px 12px 0;font-size:13.5px;line-height:1.45;color:var(--ink-2)}',
+'.mh-ai>svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--glow)}.mh-ai b{color:var(--glow)}.mh-mu{color:var(--ink-3)}.mh-dl{font-style:normal;font-weight:700;color:var(--bad);margin-left:4px}',
+'.mh-strip{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:11px 14px;border-radius:16px;background:color-mix(in srgb,var(--sunk) 75%,transparent);backdrop-filter:blur(6px)}',
+'.mh-kpi{display:flex;flex-direction:column}.mh-kpi small{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}.mh-kpi b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}',
+'.mh-kpi.warn b{color:var(--warn)}.mh-kpi.bad b{color:var(--bad)}.mh-sp{flex:1}',
+'.mh-acts{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.mh-acts .ch-ab{background:var(--panel)}.mh-acts .ch-ab.pri{background:var(--glow);color:var(--on-glow,#fff)}',
+'.ch.ch-in{margin:0;box-shadow:none;background:transparent;padding:2px 0 0}',
+'.mh-unk .rcust{margin:0}',
+'@media (max-width:1100px){.mh-last{display:none}.mh-acts .ch-ab:not(.ic):not(.pri) span{display:none}.mh-acts .ch-ab:not(.ic):not(.pri){width:34px;padding:0;justify-content:center}}',
+'@media (max-width:700px){.mh{padding:16px}.mh-subj{font-size:20px}.mh-d{display:none}.mh-strip{gap:12px}}',
 '.as-l{display:flex;flex-direction:column;gap:4px;max-height:min(52vh,460px);overflow:auto;margin:0 -4px;padding:0 4px}',
 '.as-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:var(--sunk);color:var(--ink);font:inherit;border-radius:12px;padding:9px 12px;cursor:pointer}',
 '.as-i:hover{background:var(--hover,var(--line))}.as-i>span{display:flex;flex-direction:column;min-width:0}.as-i b{font-size:13.5px}.as-i small{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
