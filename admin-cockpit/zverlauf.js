@@ -7,7 +7,8 @@
 var F=window.FSC; if(!F||!F.M) return;
 var M=F.M, UI=F.UI, esc=F.esc;
 var LSK="fsc_mview";
-function mode(){ if(UI.mview) return UI.mview; var v=F.ls(LSK); UI.mview=v==="klassisch"?"klassisch":"verlauf"; return UI.mview; }
+/* Simon 15.12.2026: „nicht schön zum Arbeiten – wir bleiben beim Klassischen“ → Verlauf aus; die Kundenakte steckt jetzt als Karte oben in der Mailvorschau (M.custHead) */
+function mode(){ return "klassisch"; }
 UI.vfilt=UI.vfilt||"offen"; UI.vq=UI.vq||""; UI.vdraft=UI.vdraft||"";
 
 /* ---------- Hilfen ---------- */
@@ -101,7 +102,7 @@ function filtered(){
 /* ---------- Druckaufträge (eigener, seltener Abruf) ---------- */
 var PS={at:0,busy:false,orders:[]};
 function prWarm(){ if(PS.busy||Date.now()-PS.at<180000) return; PS.busy=true;
-  F.api("/admin/api/print/state").then(function(j){ PS.busy=false; PS.at=Date.now(); PS.orders=(j&&j.orders)||[]; if(F.current==="post"&&mode()==="verlauf") F.render(); }).catch(function(){ PS.busy=false; PS.at=Date.now(); }); }
+  F.api("/admin/api/print/state").then(function(j){ PS.busy=false; PS.at=Date.now(); PS.orders=(j&&j.orders)||[]; if(F.current==="post") F.render(); }).catch(function(){ PS.busy=false; PS.at=Date.now(); }); }
 function ordersOf(a){ return PS.orders.filter(function(o){ return String(o.email||"").toLowerCase().trim()===a; }).sort(function(x,y){ return String(y.createdAt||"").localeCompare(String(x.createdAt||"")); }); }
 var PST={paid:"bezahlt",ordered:"bestellt",in_production:"in Produktion",shipped:"versendet",delivered:"zugestellt",rejected:"storniert",review:"in Prüfung",pending:"offen",open:"offen",problem:"Problem",cancelled:"storniert",done:"erledigt"};
 function pStat(o){ return o.statusText||PST[o.status]||o.status||""; }
@@ -114,7 +115,7 @@ function loadBodies(c){
   need.slice(0,Math.max(0,3-LOADQ)).forEach(function(m){ m._loading=true; LOADQ++;
     F.api("/admin/api/mail-message?account="+encodeURIComponent(M.accOf(m))+"&folder="+encodeURIComponent(m.folder||"INBOX")+"&uid="+encodeURIComponent(m.uid)).then(function(j){
       LOADQ--; if(j&&j.ok&&j.message){ var keep={read:m.read,starred:m.starred}; Object.assign(m,j.message,keep); m.lite=false; } else m._err=(j&&j.error)||"nicht geladen";
-      m._loading=false; if(F.current==="post"&&mode()==="verlauf") F.render(); }).catch(function(){ LOADQ--; m._loading=false; m._err="nicht geladen"; }); });
+      m._loading=false; if(F.current==="post") F.render(); }).catch(function(){ LOADQ--; m._loading=false; m._err="nicht geladen"; }); });
 }
 
 /* ---------- Darstellung ---------- */
@@ -183,7 +184,7 @@ function threadHtml(c){
 /* volle Kontakte der Cockpit-Buchhaltung (mit Telefon/Adresse) einmal im Hintergrund holen – Schnittstelle heißt historisch /sev/ */
 var CT={at:0,busy:false,list:null};
 function ctWarm(force){ if(CT.busy||(!force&&CT.list&&Date.now()-CT.at<600000)) return; CT.busy=true;
-  F.api("/admin/api/sev/contacts"+(force?"?force=1":"")).then(function(j){ CT.busy=false; CT.at=Date.now(); if(j&&j.ok) CT.list=j.contacts||[]; if(F.current==="post"&&mode()==="verlauf") F.render(); }).catch(function(){ CT.busy=false; CT.at=Date.now(); }); }
+  F.api("/admin/api/sev/contacts"+(force?"?force=1":"")).then(function(j){ CT.busy=false; CT.at=Date.now(); if(j&&j.ok) CT.list=j.contacts||[]; if(F.current==="post") F.render(); }).catch(function(){ CT.busy=false; CT.at=Date.now(); }); }
 function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim(); }
 function akte(c){
   var w=F.who?F.who({email:c.key}):null, ld=w&&w.lead||null, cid=w&&w.contactId?String(w.contactId):"";
@@ -300,6 +301,73 @@ function vVerlauf(){
   return head+'<div class="vl-top">'+modeSwitch()+'<div class="mchips" role="group" aria-label="Filter">'+chip("offen","Offen",n("offen"))+chip("wartet","Beantwortet",n("wartet"))+chip("erledigt","Erledigt",0)+chip("alle","Alle",0)+chip("auto","Automatisch",n("auto"))+'</div></div>'+
     '<div class="vl'+(sel?" sel":"")+'">'+left+mid+right+'</div>';
 }
+function cOf(key){ return convs().by[key]||{key:key,name:nice(key),msgs:[]}; }
+/* ---------- Kundenkarte oben in der Mailvorschau ---------- */
+var CHK="fsc_chopen";
+function chOpen(){ var v=F.ls(CHK); return v!==false&&v!=="0"; }
+M.custHead=function(m){
+  if(!m||!M.custOf) return ""; var cu=M.custOf(m); if(!cu||!cu.addr) return "";
+  var key=String(cu.addr).toLowerCase().trim(); if(AUTO.test(key)||own(key)) return "";
+  ctWarm(); prWarm();
+  var c=cOf(key); if(!c.name||c.name===nice(key)){ var n=M.isSent(m)?m.toName:m.fromName; if(n&&String(n).indexOf("@")<0) c.name=String(n).replace(/["']/g,"").trim()||c.name; }
+  var k=akte(c), ld=k.lead, known=!!(cu.who||k.ct||k.orders.length||k.invs.length);
+  if(!known&&UI.vedit!==key) return "";
+  var edit=UI.vedit===key, op=chOpen();
+  var addrTxt=[k.street,[k.zip,k.city].filter(Boolean).join(" "),k.country&&!/^\d+$/.test(String(k.country))&&!/^(AT|Österreich|Austria)$/i.test(k.country)?k.country:""].filter(Boolean).join(", ");
+  var open=k.invs.filter(function(i){ return invKind(i)==="offen"; }), sumOpen=open.reduce(function(s,i){ return s+(+i.open||+i.gross||0); },0), od=open.some(function(i){ return i.overdue; });
+  var nInv=k.invs.filter(function(i){ return invKind(i)!=="storno"; }).length, nDr=k.invs.filter(function(i){ return invKind(i)==="entwurf"; }).length;
+  var sub=[k.person,k.nr?"Kd.-Nr. "+k.nr:"",k.ct?"":ld?"Lead":""].filter(Boolean).join(" · ");
+  var act=function(a,icn,l,cls){ return '<button type="button" class="ch-ab'+(cls?" "+cls:"")+'" data-act="'+esc(a)+'" title="'+esc(l)+'" aria-label="'+esc(l)+'">'+icn+'<span>'+esc(l)+'</span></button>'; };
+  var top='<div class="ch-top">'+M.av(k.name,key,"lg")+
+    '<div class="ch-id"><b>'+esc(k.name)+'</b><span>'+esc(sub||"Kunde")+(ld&&ld.stage?' <i class="vl-p info">'+esc(ld.stage)+'</i>':'')+'</span></div>'+
+    '<div class="ch-kpi"><div><small>Umsatz</small><b>'+esc(F.eur(k.revenue||0))+'</b></div>'+
+      '<div class="'+(sumOpen>0.005?(od?"bad":"warn"):"")+'"><small>'+(od?"Überfällig":"Offen")+'</small><b>'+esc(F.eur(sumOpen))+'</b></div>'+
+      '<div><small>Rechnungen</small><b>'+nInv+(nDr?' <em>+'+nDr+' Entw.</em>':'')+'</b></div></div>'+
+    '<div class="ch-acts">'+(k.phone?'<a class="ch-ab" href="tel:'+esc(k.phone.replace(/[^\d+]/g,""))+'" title="Anrufen">'+F.svg("phone")+'<span>Anrufen</span></a>':'')+
+      (F.openInvoice?act("chinv:invoice|"+key,ic("inv"),"Rechnung")+act("chinv:offer|"+key,ic("receipt"),"Angebot"):'')+
+      (ld?act("lead:"+ld.id,ic("people"),"Akte"):'')+
+      act("vedit:"+key,edit?F.svg("close"):F.svg("edit"),edit?"Abbrechen":"Bearbeiten","ic"+(edit?" on":""))+
+      act("chtog",'<span class="ch-chev'+(op?" up":"")+'">'+ic("chev")+'</span>',op?"Weniger":"Rechnungen & mehr","ic")+'</div></div>';
+  var chip=function(icn,val,href,copy,label){ if(!val) return ""; return '<span class="ch-d">'+icn+(href?'<a href="'+esc(href)+'"'+(/^https/.test(href)?' target="_blank" rel="noopener"':'')+'>'+esc(val)+'</a>':'<span>'+esc(val)+'</span>')+
+    (copy?'<button type="button" class="ch-cp" data-act="vcopy:'+esc(val)+'" title="'+esc(label)+' kopieren" aria-label="'+esc(label)+' kopieren">'+F.svg("copy")+'</button>':'')+'</span>'; };
+  var data;
+  if(edit&&!CT.list) data='<div class="ch-data"><span class="vl-mu">Kontaktdaten werden geladen …</span></div>';
+  else if(edit){
+    var dv=function(n,v){ return UI.vform&&UI.vformKey===key&&n in UI.vform?UI.vform[n]:v; };
+    var f=function(n,l,v,t,ph,cls){ return '<label class="vl-fl'+(cls?" "+cls:"")+'"><span>'+l+'</span><input class="f" data-vf="'+n+'" data-keepfocus="vf-'+n+'" type="'+(t||"text")+'" value="'+esc(dv(n,v)||"")+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></label>'; };
+    data='<div class="vl-form ch-form">'+f("name","Firma / Name",k.name)+(ld?f("person","Ansprechperson",ld.name):"")+f("email","E-Mail",k.email,"email")+f("phone","Telefon",k.phone,"tel","+43 …")+
+      f("street","Straße",k.street,"","","w2")+f("zip","PLZ",k.zip)+f("city","Ort",k.city)+f("vat","UID",k.vat,"text","ATU…")+
+      '<label class="vl-fl w3"><span>Notiz</span><textarea class="f" data-vf="note" data-keepfocus="vf-note" rows="2">'+esc(dv("note",k.note)||"")+'</textarea></label>'+
+      '<div class="vl-fa w3"><span class="vl-mu">'+(k.ct?"Speichert im Kontakt (Buchhaltung)"+(ld?" und in der Kundenakte":""):ld?"Speichert in der Kundenakte":"Legt einen Kontakt in der Buchhaltung an")+'</span><button type="button" class="btn sm" data-act="vedit:'+esc(key)+'">Abbrechen</button><button type="button" class="btn sm primary" data-act="vsave:'+esc(key)+'">Speichern</button></div></div>';
+  } else {
+    data='<div class="ch-data">'+chip(ic("mail"),k.email,"mailto:"+k.email,true,"E-Mail")+chip(F.svg("phone"),k.phone,k.phone?"tel:"+k.phone.replace(/[^\d+]/g,""):"",true,"Telefon")+
+      chip(F.svg("pin"),addrTxt,addrTxt?"https://maps.google.com/?q="+encodeURIComponent(addrTxt):"",true,"Adresse")+chip(ic("receipt"),k.vat?"UID "+k.vat:"","",false,"UID")+
+      (!k.phone||!addrTxt?'<button type="button" class="ch-add" data-act="vedit:'+esc(key)+'">'+ic("plus")+' '+(!k.phone&&!addrTxt?"Telefon & Adresse":!k.phone?"Telefon":"Adresse")+' ergänzen</button>':'')+
+      (k.note?'<span class="ch-note">'+esc(k.note)+'</span>':'')+'</div>';
+  }
+  var more="";
+  if(op){
+    var tab=UI.vitab||"alle", cnt={offen:0,entwurf:0,bezahlt:0,storno:0}; k.invs.forEach(function(i){ cnt[invKind(i)]++; });
+    var shown=k.invs.filter(function(i){ return tab==="alle"?invKind(i)!=="storno":invKind(i)===tab; });
+    var tb=function(t,l){ return '<button type="button" class="vl-tab" data-act="vitab:'+t+'" aria-pressed="'+(tab===t)+'">'+l+(t!=="alle"&&cnt[t]?' <i>'+cnt[t]+'</i>':'')+'</button>'; };
+    var invHtml='<div class="ch-col"><div class="ch-h">Rechnungen</div>'+(k.invs.length?'<div class="vl-tabs">'+tb("alle","Alle")+tb("offen","Offen")+tb("entwurf","Entwürfe")+tb("bezahlt","Bezahlt")+'</div>'+
+      (shown.length?shown.slice(0,UI.vimore?50:4).map(function(i){ var kd=invKind(i), lab=IK[kd];
+        return '<button type="button" class="vl-sr vl-inv" data-act="fin:invd:'+esc(i.id)+'"><span><b>'+esc(i.nr||"Entwurf")+'</b><small>'+esc(i.date?new Date(i.date).toLocaleDateString("de-AT"):"")+(i.header?" · "+esc(String(i.header).slice(0,40)):"")+'</small></span><span class="vl-ir"><span class="money">'+esc(F.eur(+i.gross||0))+'</span><span class="vl-p '+(kd==="offen"&&i.overdue?"bad":lab[1])+'">'+(kd==="offen"&&i.overdue?"Überfällig":lab[0])+'</span></span></button>'; }).join("")+
+        (shown.length>4&&!UI.vimore?'<button type="button" class="vl-add" data-act="vimore">Alle '+shown.length+' anzeigen</button>':''):'<div class="vl-mu">Keine Rechnungen in dieser Auswahl.</div>'):
+      '<div class="vl-mu">Noch keine Rechnungen.</div>')+'</div>';
+    var pj=((k.w&&k.w.projects)||[]).filter(function(p){ return p&&p.id!=="pdruckshop"; });
+    var side=(k.orders.length?'<div class="ch-h">Druckaufträge <span class="vl-cnt">'+k.orders.length+'</span></div>'+k.orders.slice(0,UI.vomore?40:3).map(function(o){
+        return '<button type="button" class="vl-sr" data-act="vprord:'+esc(o.id)+'"><span><b>'+esc(o.nr||"")+'</b><small>'+esc(o.product||"")+(o.createdAt?" · "+esc(new Date(o.createdAt).toLocaleDateString("de-AT")):"")+'</small></span><span class="vl-ir">'+(o.gross?'<span class="money">'+esc(F.eur(o.gross))+'</span>':'')+'<span class="vl-p '+pTone(o)+'">'+esc(pStat(o))+'</span></span></button>'; }).join("")+
+        (k.orders.length>3&&!UI.vomore?'<button type="button" class="vl-add" data-act="vomore">Alle '+k.orders.length+' anzeigen</button>':''):'')+
+      (pj.length?'<div class="ch-h">Aufträge <span class="vl-cnt">'+pj.length+'</span></div>'+pj.slice(0,4).map(function(p){ return '<button type="button" class="vl-sr" data-act="tkprojopen:'+esc(p.id)+'"><span><b>'+esc(p.name||"Auftrag")+'</b><small>'+esc(p.status||"")+'</small></span>'+ic("chev")+'</button>'; }).join(""):'');
+    more='<div class="ch-more'+(side?"":" one")+'">'+invHtml+(side?'<div class="ch-col">'+side+'</div>':'')+'</div>';
+  }
+  return '<section class="ch" aria-label="Kunde">'+top+data+more+'</section>';
+};
+F.action("chtog",function(){ F.ls(CHK,chOpen()?"0":"1"); F._forceRender=true; F.render(); });
+F.action("chinv",function(arg){ var p=String(arg||"").split("|"), kind=p[0], key=p.slice(1).join("|"); if(!F.openInvoice) return; var k=akte(cOf(key));
+  var pre={contactId:k.cid||undefined,contactName:k.name,email:k.email,address:[k.name,k.person?"z. Hd. "+k.person:"",k.street,[k.zip,k.city].filter(Boolean).join(" ")].filter(Boolean).join("\n"),uid:k.vat||undefined};
+  if(kind==="offer") pre.kind="offer"; F.openInvoice(pre); });
 var READ={};
 function markRead(c){ if(READ[c.key+"|"+c.unread]||!c.unread) return; READ[c.key+"|"+c.unread]=1;
   var l=c.msgs.filter(function(m){ return !M.isSent(m)&&!m.read&&!m.local; });
@@ -311,8 +379,7 @@ function hook(){
   var orig=v.render, origAfter=v.after; v._vl=true;
   v.render=function(){
     if(mode()==="verlauf") return vVerlauf();
-    var h=orig.apply(this,arguments), i=h.indexOf('<div class="mtools">');
-    return i>-1?h.slice(0,i)+'<div class="vl-top">'+modeSwitch()+'</div>'+h.slice(i):h;
+    return orig.apply(this,arguments);
   };
   v.after=function(){
     if(mode()!=="verlauf"){ document.body.classList.remove("vl-read"); return origAfter&&origAfter.apply(this,arguments); }
@@ -382,7 +449,7 @@ F.action("vnewinv",function(kind){ var c=convs().by[UI.vsel]; if(!c||!F.openInvo
   var pre={contactId:k.cid||undefined,contactName:k.name,email:k.email,address:[k.name,k.person?"z. Hd. "+k.person:"",k.street,[k.zip,k.city].filter(Boolean).join(" ")].filter(Boolean).join("\n"),uid:k.vat||undefined};
   if(kind==="offer") pre.kind="offer"; F.openInvoice(pre); });
 F.action("vsave",function(key,btn){
-  var c=convs().by[key]; if(!c) return; var k=akte(c), v={};
+  var c=cOf(key), k=akte(c), v={};
   document.querySelectorAll(".vl-form [data-vf]").forEach(function(i){ v[i.getAttribute("data-vf")]=String(i.value||"").trim(); });
   if(!v.name){ F.toast("Bitte einen Namen eintragen",true); return; }
   if(btn) btn.disabled=true;
@@ -404,6 +471,26 @@ F.listen("input",".vl-comp #mqr",function(el){ UI.vdraft=el.value; UI.vdraftFor=
 F.listen("keydown",".vl-comp #mqr",function(el,e){ if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); F.actions.vsend(); } });
 
 F.css([
+'.ch{background:var(--panel);border-radius:18px;box-shadow:var(--card-sh);padding:14px 16px;margin:12px 0 14px;display:flex;flex-direction:column;gap:12px}',
+'.ch-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
+'.ch-id{display:flex;flex-direction:column;gap:2px;min-width:140px;flex:1}.ch-id b{font-size:16px;line-height:1.25}.ch-id>span{font-size:12.5px;color:var(--ink-3)}.ch-id i{font-style:normal;margin-left:4px}',
+'.ch-kpi{display:flex;gap:6px}.ch-kpi>div{background:var(--sunk);border-radius:12px;padding:6px 10px;min-width:78px}.ch-kpi small{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3)}.ch-kpi b{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}.ch-kpi em{font-style:normal;font-size:11px;font-weight:600;color:var(--ink-3)}',
+'.ch-kpi .warn{background:var(--warn-soft)}.ch-kpi .warn b{color:var(--warn)}.ch-kpi .bad{background:var(--bad-soft)}.ch-kpi .bad b{color:var(--bad)}',
+'.ch-acts{display:flex;gap:4px;align-items:center}',
+'.ch-ab{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:999px;border:0;background:var(--sunk);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}',
+'.ch-ab:hover{background:var(--hover,var(--line))}.ch-ab svg{width:15px;height:15px}.ch-ab.ic{width:34px;padding:0;justify-content:center}.ch-ab.ic span:not(.ch-chev){display:none}.ch-ab.on{background:var(--glow);color:var(--on-glow,#fff)}',
+'.ch-chev{display:inline-flex;transition:transform .15s}.ch-chev.up{transform:rotate(180deg)}',
+'.ch-data{display:flex;flex-wrap:wrap;gap:6px;align-items:center}',
+'.ch-d{display:inline-flex;align-items:center;gap:6px;max-width:100%;background:var(--sunk);border-radius:999px;padding:5px 6px 5px 11px;font-size:13px}',
+'.ch-d>svg{width:14px;height:14px;flex:none;color:var(--ink-3)}.ch-d a,.ch-d>span{color:var(--ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ch-d a:hover{text-decoration:underline}',
+'.ch-cp{border:0;background:transparent;color:var(--ink-3);width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;opacity:.55}.ch-cp:hover{opacity:1;background:var(--panel)}.ch-cp svg{width:13px;height:13px}',
+'.ch-add{display:inline-flex;align-items:center;gap:5px;border:1px dashed var(--line,#cfd3db);background:transparent;color:var(--ink-2);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}.ch-add svg{width:13px;height:13px}',
+'.ch-note{flex-basis:100%;font-size:12.5px;color:var(--ink-2);background:var(--warn-soft);border-radius:10px;padding:6px 10px}',
+'.vl-form.ch-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}.ch-form .w2{grid-column:span 2}.ch-form .w3{grid-column:1/-1}',
+'.ch-more{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;border-top:1px solid var(--line,rgba(0,0,0,.06));padding-top:12px}.ch-more.one{grid-template-columns:minmax(0,1fr)}',
+'.ch-col{min-width:0;display:flex;flex-direction:column}.ch-h{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);margin:2px 0 4px}.ch-col .ch-h~.ch-h{margin-top:12px}',
+'@media (max-width:1100px){.ch-more{grid-template-columns:minmax(0,1fr)}.ch-ab:not(.ic) span{display:none}.ch-ab:not(.ic){width:34px;padding:0;justify-content:center}}',
+'@media (max-width:700px){.ch-kpi{order:5;width:100%}.ch-kpi>div{flex:1}.vl-form.ch-form{grid-template-columns:minmax(0,1fr)}.ch-form .w2,.ch-form .w3{grid-column:auto}}',
 '.vl-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}',
 '.vl-top .mchips{margin:0;padding:0}',
 '.vl-mode{display:inline-flex;background:var(--sunk);border-radius:999px;padding:3px;gap:2px}',
