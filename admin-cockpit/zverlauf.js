@@ -91,8 +91,8 @@ function filtered(){
     if(f==="alle") return true;
     if(f==="auto") return c.auto;
     if(c.auto) return false;
-    if(f==="offen") return c.state==="offen";
-    if(f==="wartet") return c.state==="wartet";
+    if(f==="offen") return c.state==="offen"||c.state==="wartet"||c.key===UI.vsel;   /* Simon 15.12.2026: bis „Erledigen“ bleibt alles unter Offen (auch beantwortet) */
+    if(f==="wartet") return c.state==="wartet"||c.key===UI.vsel;   /* geöffnetes Gespräch nach dem Senden nicht verlieren */
     if(f==="erledigt") return c.state==="erledigt";
     return true;
   });
@@ -269,7 +269,7 @@ function modeSwitch(){ var v=mode(); return '<div class="vl-mode" role="group" a
 function vVerlauf(){
   var all=convs().list, list=filtered(), sel=UI.vsel&&convs().by[UI.vsel]?convs().by[UI.vsel]:null;
   if(!sel&&window.innerWidth>900&&list.length){ sel=list[0]; UI.vsel=sel.key; }
-  var n=function(f){ return all.filter(function(c){ return f==="auto"?c.auto:!c.auto&&c.state===f; }).length; };
+  var n=function(f){ return all.filter(function(c){ return f==="auto"?c.auto:!c.auto&&(c.state===f||f==="offen"&&c.state==="wartet"); }).length; };
   var unread=M.inboxUnread?M.inboxUnread():0, S=M.store;
   if(sel){ UI.msel=(sel.lastIn||sel.last).id; loadBodies(sel); markRead(sel); }
   prWarm();
