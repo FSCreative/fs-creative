@@ -419,7 +419,7 @@ M.mailHero=function(m,o){
         ab("mhtog",'<span class="ch-chev'+(hop?" up":"")+'">'+ic("chev")+'</span>',hop?"Weniger":"Kontakt, Rechnungen & Aufträge","ic")+
         (ld?ab("lead:"+ld.id,"","Kundenakte →","pri"):'')+'</div></div>'+M.custHead(m,true);
   } else if(o.custRow) strip='<div class="mh-unk">'+o.custRow+'</div>';
-  return '<section class="mh" style="--mh:var(--'+tone+')"><div class="mh-chips">'+chips+'</div><h2 class="mh-subj">'+esc(m.subject||"(kein Betreff)")+'</h2>'+snd+ai+strip+'</section>';
+  return '<section class="mhero" style="--mh:var(--'+tone+')"><div class="mh-chips">'+chips+'</div><h2 class="mh-subj">'+esc(m.subject||"(kein Betreff)")+'</h2>'+snd+ai+strip+'</section>';
 };
 /* ---------- Absender einer Kundenakte zuordnen (weitere Ansprechperson, Simon 15.12.2026) ---------- */
 var AS={key:"",name:"",q:""};
@@ -563,7 +563,7 @@ F.listen("input",".vl-comp #mqr",function(el){ UI.vdraft=el.value; UI.vdraftFor=
 F.listen("keydown",".vl-comp #mqr",function(el,e){ if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); F.actions.vsend(); } });
 
 F.css([
-'.mh{position:relative;margin:4px 0 14px;padding:20px 22px 18px;border-radius:22px;overflow:hidden;background:radial-gradient(120% 150% at 0% 0%,color-mix(in srgb,var(--mh) 26%,transparent),transparent 58%),radial-gradient(90% 130% at 100% 0%,color-mix(in srgb,var(--glow) 22%,transparent),transparent 62%),var(--panel);box-shadow:var(--card-sh);display:flex;flex-direction:column;gap:12px}',
+'.mhero{flex:none;position:relative;margin:4px 0 14px;padding:20px 22px 18px;border-radius:22px;overflow:hidden;background:radial-gradient(120% 150% at 0% 0%,color-mix(in srgb,var(--mh) 26%,transparent),transparent 58%),radial-gradient(90% 130% at 100% 0%,color-mix(in srgb,var(--glow) 22%,transparent),transparent 62%),var(--panel);box-shadow:var(--card-sh);display:flex;flex-direction:column;gap:12px}',
 '.mh-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mh-chips:empty{display:none}.mh-k{background:color-mix(in srgb,var(--glow) 18%,transparent);color:var(--glow)}',
 '.mh-subj{margin:0;font-size:24px;line-height:1.22;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}',
 '.mh-snd{display:flex;align-items:center;gap:14px}.mh-snd .mav.lg{width:52px;height:52px;border-radius:17px;font-size:19px}',
@@ -578,7 +578,7 @@ F.css([
 '.ch.ch-in{margin:0;box-shadow:none;background:transparent;padding:2px 0 0}',
 '.mh-unk .rcust{margin:0}',
 '@media (max-width:1100px){.mh-last{display:none}.mh-acts .ch-ab:not(.ic):not(.pri) span{display:none}.mh-acts .ch-ab:not(.ic):not(.pri){width:34px;padding:0;justify-content:center}}',
-'@media (max-width:700px){.mh{padding:16px}.mh-subj{font-size:20px}.mh-d{display:none}.mh-strip{gap:12px}}',
+'@media (max-width:700px){.mhero{padding:16px}.mh-subj{font-size:20px}.mh-d{display:none}.mh-strip{gap:12px}}',
 '.as-l{display:flex;flex-direction:column;gap:4px;max-height:min(52vh,460px);overflow:auto;margin:0 -4px;padding:0 4px}',
 '.as-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:var(--sunk);color:var(--ink);font:inherit;border-radius:12px;padding:9px 12px;cursor:pointer}',
 '.as-i:hover{background:var(--hover,var(--line))}.as-i>span{display:flex;flex-direction:column;min-width:0}.as-i b{font-size:13.5px}.as-i small{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
