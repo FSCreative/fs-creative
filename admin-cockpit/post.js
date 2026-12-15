@@ -941,10 +941,10 @@ function vPost(){
   UI.mreadFor=UI.msel;
   if(UI.msel&&!find(UI.msel)&&!(M.findOb&&M.findOb(UI.msel))) UI.msel=null;
   var list=mailView(), c=counts();
+  /* Simon 15.12.2026: Suchfeld neben die Überschrift → mehr Höhe für Liste und Vorschau */
   return F.head("Postfach"+(c.inboxUnread?' <span class="tag glow hnew">'+c.inboxUnread+' neu</span>':''),subLine(),
-    '<button type="button" class="btn icon" data-act="mrefresh" title="Aktualisieren" aria-label="Postfach aktualisieren">'+ic("refresh")+'</button><button type="button" class="btn" data-act="mailrules" title="Regeln: Mails automatisch sortieren">'+ic("filter")+' Regeln</button><button type="button" class="btn icon hide-m" data-act="mkeys" title="Tastenkürzel (?)" aria-label="Tastenkürzel">'+ic("keys")+'</button><button type="button" class="btn icon" data-act="mwebmail" title="In Webmail öffnen" aria-label="In Webmail öffnen">'+ic("ext")+'</button><button type="button" class="btn primary" data-act="compose">'+ic("edit")+' Neue Mail</button>')+
-  '<div class="mtools"><button type="button" class="btn fpill" data-act="mfoldsheet" aria-haspopup="dialog" title="Ordner und Konten">'+ic("folder")+'<span>'+esc(curFolderLabel())+(multiAcc()&&UI.macct!=="all"?" · "+esc(accInfo(UI.macct).label):"")+'</span>'+ic("chev")+'</button>'+
-    '<div class="msearch">'+F.svg("search")+'<input class="f" id="msearch" data-keepfocus="msearch" type="search" placeholder="In allen Ordnern suchen … (Taste /)" aria-label="Mails durchsuchen" autocomplete="off" value="'+esc(UI.mq)+'">'+(UI.mq?'<button type="button" class="x" data-act="msearchx" aria-label="Suche leeren">'+F.svg("close")+'</button>':'')+'</div></div>'+
+    '<button type="button" class="btn icon" data-act="mrefresh" title="Aktualisieren" aria-label="Postfach aktualisieren">'+ic("refresh")+'</button><button type="button" class="btn" data-act="mailrules" title="Regeln: Mails automatisch sortieren">'+ic("filter")+' Regeln</button><button type="button" class="btn icon hide-m" data-act="mkeys" title="Tastenkürzel (?)" aria-label="Tastenkürzel">'+ic("keys")+'</button><button type="button" class="btn icon" data-act="mwebmail" title="In Webmail öffnen" aria-label="In Webmail öffnen">'+ic("ext")+'</button><button type="button" class="btn primary" data-act="compose">'+ic("edit")+' Neue Mail</button>').split('<div class="head-r">').join('<div class="mtools mtools-h"><button type="button" class="btn fpill" data-act="mfoldsheet" aria-haspopup="dialog" title="Ordner und Konten">'+ic("folder")+'<span>'+esc(curFolderLabel())+(multiAcc()&&UI.macct!=="all"?" · "+esc(accInfo(UI.macct).label):"")+'</span>'+ic("chev")+'</button>'+
+    '<div class="msearch">'+F.svg("search")+'<input class="f" id="msearch" data-keepfocus="msearch" type="search" placeholder="In allen Ordnern suchen … (Taste /)" aria-label="Mails durchsuchen" autocomplete="off" value="'+esc(UI.mq)+'">'+(UI.mq?'<button type="button" class="x" data-act="msearchx" aria-label="Suche leeren">'+F.svg("close")+'</button>':'')+'</div></div><div class="head-r">')+
   bulkHtml()+mobileBar(c)+connBanner()+folderStrip(c)+
   '<div class="mbox'+(UI.msel?" reading":"")+'"'+(listW()?' style="--mlist-w:'+listW()+'px"':'')+'>'+
     '<nav class="mfold" aria-label="Ordner">'+folderPanel()+'</nav>'+
@@ -1660,6 +1660,9 @@ F.css([
 ".hnew{font-size:13px;vertical-align:middle;margin-left:6px}",
 /* Werkzeugzeile: Ordnerknopf (schmale Fenster) + große Suche */
 ".mtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:4px}",
+".view-post>.head{flex-wrap:nowrap;align-items:center}.view-post>.head>div:first-child{flex:none}",
+".mtools.mtools-h{flex:1;min-width:220px;margin:0 6px 0 18px;flex-wrap:nowrap}.mtools-h .msearch{max-width:620px}.mtools-h .msearch input{height:42px}",
+"@media (max-width:1180px){.view-post>.head{flex-wrap:wrap}.mtools.mtools-h{order:3;flex-basis:100%;margin:6px 0 0}}",
 ".msearch{position:relative;flex:1;min-width:0;max-width:600px}",
 ".msearch>svg{position:absolute;left:13px;top:50%;width:17px;height:17px;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}",
 ".msearch input{padding-left:40px;padding-right:34px}",
