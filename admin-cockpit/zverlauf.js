@@ -334,10 +334,10 @@ function pickKeys(){ var by=convs().by; return Object.keys(UI.vpick||{}).filter(
 function pickN(){ return pickKeys().length; }
 function bulkBar(list){ var n=pickN(); if(!n) return "";
   var all=list.slice(0,UI.vshow||80).every(function(c){ return UI.vpick[c.key]; });
-  return '<div class="vl-bulk"><b>'+n+' ausgewählt</b><button type="button" class="link" data-act="vpickall">'+(all?"Keine":"Alle")+'</button><span class="vl-bsp"></span>'+
-    '<button type="button" class="btn sm" data-act="vbdone">'+ic("check")+' Erledigen</button>'+
-    '<button type="button" class="btn sm danger" data-act="vbdel">'+ic("trash")+' Löschen</button>'+
-    '<button type="button" class="btn icon sm" data-act="vpickx" title="Auswahl aufheben" aria-label="Auswahl aufheben">'+F.svg("close")+'</button></div>'; }
+  return '<div class="vl-bulk"><div class="vl-b1"><b>'+n+' ausgewählt</b><button type="button" class="link" data-act="vpickall">'+(all?"Keine auswählen":"Alle auswählen")+'</button><span class="vl-bsp"></span>'+
+    '<button type="button" class="btn icon sm" data-act="vpickx" title="Auswahl aufheben" aria-label="Auswahl aufheben">'+F.svg("close")+'</button></div>'+
+    '<div class="vl-b2"><button type="button" class="btn sm" data-act="vbdone">'+ic("check")+' Erledigen</button>'+
+    '<button type="button" class="btn sm danger" data-act="vbdel">'+ic("trash")+' Löschen</button></div></div>'; }
 F.action("vpick",function(k){ UI.vpick=UI.vpick||{}; if(UI.vpick[k]) delete UI.vpick[k]; else UI.vpick[k]=true; F.render(); });
 F.action("vpickx",function(){ UI.vpick={}; F.render(); });
 F.action("vpickall",function(){ var l=filtered().slice(0,UI.vshow||80), all=l.every(function(c){ return UI.vpick&&UI.vpick[c.key]; });
@@ -425,8 +425,9 @@ F.css([
 '.vl-c:hover .vl-ck,.vl-cs.picking .vl-ck,.vl-c.pk .vl-ck{opacity:1}',
 '.vl-c.pk .vl-ck{background:var(--glow);border-color:var(--glow);color:var(--on-glow,#fff)}',
 '.vl-c.pk{background:var(--sunk)}',
-'.vl-bulk{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:var(--panel);box-shadow:var(--card-sh);font-size:13px}',
-'.vl-bulk .vl-bsp{flex:1}.vl-bulk .btn svg{width:15px;height:15px}',
+'.vl-bulk{display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:14px;background:var(--panel);box-shadow:var(--card-sh);font-size:13px}',
+'.vl-b1{display:flex;align-items:center;gap:10px;white-space:nowrap}.vl-b1 .vl-bsp{flex:1}',
+'.vl-b2{display:flex;gap:8px}.vl-b2 .btn{flex:1;justify-content:center}.vl-bulk .btn svg{width:15px;height:15px}',
 '@media (hover:none){.vl-ck{opacity:1}}',
 '.vl-cw{display:flex;flex-direction:column;min-width:0;flex:1}',
 '.vl-cn{font-weight:650;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
