@@ -233,6 +233,7 @@ module.exports = function (D) {
       plan.push({ t, i: pick, why, A, T: A, old: !autoDateOk(t.valueDate, rep) }); (hitsBy[pick.id] = hitsBy[pick.id] || []).push(String(t.id));
     }
     const done = [];
+    try { (await autoBookPrintcom(o, busy, rep)).forEach(x => done.push(x)); } catch (e) { console.error("Print.com-Zahlungen:", e.message); }
     for (const p of plan) {
       if (p.old || hitsBy[p.i.id].length > 1) continue;   // alt/gemeldet bzw. zwei Eingänge für dieselbe Rechnung → mehrdeutig, bleibt zur Prüfung
       const t = L.get("CheckAccountTransaction", p.t.id), i = L.get("Invoice", p.i.id);
@@ -245,6 +246,55 @@ module.exports = function (D) {
       } catch (e) { console.error("Automatisch verbuchen:", e.message); }
     }
     return done;
+  }
+  // ── Print.com-Zahlungen automatisch zu den Print.com-Belegen (Simon 15.12.2026: „Print.com nutzt Mollie – automatisch zuordnen“) ──
+  //    Abbuchung „MOL*PRINT COM B V …“ (Kartenzahlung über Print.coms Mollie-Zahlseite) bzw. Überweisung an Print.com ↔ offene Print.com-Belege
+  //    (Ausgabe, Lieferant Print.com). Print.com zieht oft mehrere Wochenrechnungen auf einmal ein → die Summe EINER eindeutigen Kombination
+  //    offener Belege (höchstens 6, Belegdatum nicht nach der Zahlung) muss genau passen (±0,01 €). Mehrdeutig/keine Kombination → bleibt offen
+  //    (Vorschläge beim Öffnen des Umsatzes wie bisher). Wie bei den Eingängen: höchstens 60 Tage alt, kein gemeldeter Zeitraum, nie doppelt.
+  //    Lösen über „Zahlung lösen“ am Beleg; danach diese Kombination nie wieder automatisch (autoSkip „pc:<Umsatz>“).
+  const PC_RX = /print\s*\.?\s*com|printcom/i;
+  async function autoBookPrintcom(o, busy, rep) {
+    o = o || {};
+    if (!o.dry && !autoPayOn()) return [];   // wie die Zahlungseingänge: nur wenn automatisches Verbuchen eingeschaltet ist
+    const openV = v => r2(Math.abs(+v.sumGross || 0) - (+v.paidAmount || 0));
+    const vs = L.all("Voucher").filter(v => String(v.creditDebit) === "C" && ["100", "750"].indexOf(String(v.status)) > -1 && PC_RX.test(String(v.supplierName || (v.supplier && v.supplier.name) || "")) && openV(v) > 0.005);
+    if (!vs.length) return [];
+    const txs = L.all("CheckAccountTransaction").filter(t => String(t.status) === "100" && +t.amount < 0 && !t.transitWith && !t.cashLocked && !t.mollieType && !busy.has(String(t.id)) &&
+      PC_RX.test(String(t.payeePayerName || "") + " " + String(t.paymtPurpose || "")) && !ST.autoSkip["pc:" + String(t.id)]);
+    const used = new Set(), out = [];
+    for (const t of txs.sort((a, b) => day(a.valueDate).localeCompare(day(b.valueDate)))) {
+      const A = r2(Math.abs(+t.amount)), td = day(t.valueDate);
+      if (!autoDateOk(t.valueDate, rep)) continue;
+      const cand = vs.filter(v => !used.has(String(v.id)) && day(v.voucherDate) <= td).map(v => ({ v, open: openV(v) })).sort((a, b) => b.open - a.open).slice(0, 24);
+      const hits = []; const pick = [];
+      (function dfs(i, sum) {
+        if (hits.length > 1) return;
+        if (Math.abs(sum - A) <= 0.01 && pick.length) { hits.push(pick.slice()); return; }
+        if (pick.length >= 6 || i >= cand.length || sum > A + 0.01) return;
+        for (let k = i; k < cand.length && hits.length < 2; k++) { if (sum + cand[k].open > A + 0.01) continue; pick.push(cand[k]); dfs(k + 1, r2(sum + cand[k].open)); pick.pop(); }
+      })(0, 0);
+      if (hits.length !== 1) continue;
+      const set = hits[0], nrs = set.map(x => ((String(x.v.description || "").match(/Nr\.?\s*(\d{6,})/) || [])[1]) || String(x.v.id));
+      const why = set.length > 1 ? "Sammelzahlung an Print.com = Summe von " + set.length + " offenen Belegen" : "Zahlung an Print.com = offener Beleg, Betrag exakt";
+      if (o.dry) { out.push({ txId: String(t.id), vouchers: set.map(x => String(x.v.id)), nr: nrs.join("+"), amount: -A, why }); set.forEach(x => used.add(String(x.v.id))); continue; }
+      try {
+        let first = true;
+        for (const x of set) {
+          const t0 = L.get("CheckAccountTransaction", t.id), v0 = L.get("Voucher", x.v.id);
+          if (!t0 || !v0 || ["100", "750"].indexOf(String(v0.status)) < 0 || Math.abs(openV(v0) - x.open) > 0.005) throw new Error("Stand geändert");
+          if (first && String(t0.status) !== "100") throw new Error("Umsatz schon zugeordnet");
+          await L.request("PUT", "/Voucher/" + v0.id + "/bookAmount", { body: Object.assign({ amount: x.open, date: td, checkAccountTransaction: { id: String(t.id) } }, first ? { auto: true } : {}) });
+          first = false; used.add(String(v0.id));
+        }
+        const t2 = L.get("CheckAccountTransaction", t.id); if (t2) { t2.autoBooked = { at: nowIso(), vouchers: set.map(x => String(x.v.id)), why }; await L.save("CheckAccountTransaction", t2); }
+        ST.autoSkip["pc:" + String(t.id)] = nowIso();   // nie ein zweites Mal automatisch (auch nicht nach „Zahlung lösen“)
+        ST.log.unshift({ at: nowIso(), kind: "auto", title: "Automatisch verbucht: Print.com-Zahlung → " + (set.length > 1 ? set.length + " Belege " : "Beleg ") + "Nr. " + nrs.join(", "), amount: -A, date: td, ok: true, auto: true });
+        await persist();
+        out.push({ txId: String(t.id), vouchers: set.map(x => String(x.v.id)), nr: "Print.com " + nrs.join("+"), amount: -A, why });
+      } catch (e) { console.error("Print.com-Zahlung automatisch:", e.message); }
+    }
+    return out;
   }
   // „Rückgängig“ einer automatischen Buchung: nur die Zahlungszuordnung lösen (auch bei festgeschriebener Rechnung), danach nie wieder automatisch
   async function autoUndo(id) {

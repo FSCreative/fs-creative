@@ -410,6 +410,28 @@ const logsOf = (L, txId) => L.all("CheckAccountTransactionLog").filter(l => l.ch
       assert.strictEqual(String(W.L.get("Invoice", "9201").status), "200");
     });
   }
+  {   // Print.com-Zahlungen (Simon 15.12.2026): Kartenzahlung über Print.coms Mollie-Seite ↔ offene Print.com-Belege, auch Sammelzahlung
+    const vou = (id, nr, gross, date) => ["Voucher", { id, voucherType: "VOU", status: "100", creditDebit: "C", supplierName: "Print.com B.V.", description: "Print.com Druckerzeugnisse · Nr. " + nr, voucherDate: date + "T00:00:00+02:00", sumGross: gross.toFixed(2), paidAmount: "0" }];
+    const PC = setup([acc("1", "George"),
+      vou("8101", "26070000001", 431.5, "2026-10-05"), vou("8102", "26070000002", 1165.68, "2026-10-12"), vou("8103", "26070000003", 50.42, "2026-10-12"), vou("8104", "26070000004", 473.87, "2026-10-12"),
+      vou("8105", "26070000005", 20, "2026-10-19"), vou("8106", "26070000006", 20, "2026-10-19"), vou("8107", "26070000007", 99, "2026-10-26"),
+      tx("6001", "1", -1597.18, "2026-10-20", "Mol Print Com B V", "E-COMM 1597,18 NL K1 20.10. 07:13 MOL*PRINT COM B V 31887511111 7418AM 528"),
+      tx("6002", "1", -20, "2026-10-21", "Mol Print Com B V", "E-COMM 20,00 NL K1 21.10. MOL*PRINT COM B V"),
+      tx("6003", "1", -99, "2026-10-21", "Mol Print Com B V", "E-COMM 99,00 NL K1 21.10. MOL*PRINT COM B V"),
+      tx("6004", "1", -50.42, "2026-10-22", "Spotify AB", "Abo")]);
+    await PC.L.load();
+    await t("Print.com: Sammelzahlung = genau eine Kombination offener Belege → automatisch beide bezahlt; mehrdeutig, Beleg nach der Zahlung bzw. fremder Händler → offen", async () => {
+      const d = await PC.P.autoBookIncoming();
+      assert.deepStrictEqual(d.map(x => x.txId), ["6001"], JSON.stringify(d));
+      assert.deepStrictEqual(d[0].vouchers.slice().sort(), ["8101", "8102"]);
+      ["8101", "8102"].forEach(id => assert.strictEqual(String(PC.L.get("Voucher", id).status), "1000", "Beleg " + id + " bezahlt"));
+      assert.strictEqual(String(PC.L.get("CheckAccountTransaction", "6001").status), "200");
+      ["6002", "6003", "6004"].forEach(id => assert.strictEqual(String(PC.L.get("CheckAccountTransaction", id).status), "100", "Umsatz " + id + " offen"));
+      ["8103", "8104", "8105", "8106", "8107"].forEach(id => assert.strictEqual(String(PC.L.get("Voucher", id).status), "100", "Beleg " + id + " offen"));
+      assert.ok((await PC.P.view()).log.some(l => l.auto && /Print\.com-Zahlung/.test(l.title)), "Eintrag im Verlauf");
+      assert.strictEqual((await PC.P.autoBookIncoming()).length, 0, "kein zweiter Lauf");
+    });
+  }
   console.log((fail ? "FEHLER" : "OK") + ": " + pass + " bestanden, " + fail + " fehlgeschlagen");
   fails.forEach(f => console.log(" ✗ " + f));
   process.exit(fail ? 1 : 0);

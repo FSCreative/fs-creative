@@ -121,7 +121,7 @@ function needs(){
   if(!it.length) return '<div class="pr-needs-ok">'+ico("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
   return '<section class="pr-needs"><h2 class="pr-h2">Braucht dich</h2><div class="pr-needs-l">'+it.join("")+'</div></section>';
 }
-var PR_TOOLS=[["anfragen","Gestaltung","edit","warn"],["ratgeber","Ratgeber","sparkle","glow"],["kunden","Kunden","user","glow"],["marge","Marge","euro","ok"],["herkunft","Herkunft","globe","glow"],["gutscheine","Gutscheine","tag","warn"],["newsletter","Newsletter","send","glow"],["sortiment","Sortiment","box","glow"],["pruefung","Prüfung","check","ok"],["feedback","Feedback","star","warn"],["settings","Einstellungen","gear","glow"]];
+var PR_TOOLS=[["anfragen","Gestaltung","edit","warn"],["ratgeber","Ratgeber","sparkle","glow"],["kunden","Kunden","user","glow"],["marge","Marge","euro","ok"],["geld","Mollie ↔ Print.com","card","glow"],["herkunft","Herkunft","globe","glow"],["gutscheine","Gutscheine","tag","warn"],["newsletter","Newsletter","send","glow"],["sortiment","Sortiment","box","glow"],["pruefung","Prüfung","check","ok"],["feedback","Feedback","star","warn"],["settings","Einstellungen","gear","glow"]];
 function toolBadge(k){ return k==="anfragen"?(ST.briefsNew||0):k==="ratgeber"?(ST.blogNew||0):0; }
 function toolSheet(){
   return '<div class="pr-sheet-w"><button type="button" class="pr-sheet-bg" data-act="prtools:0" aria-label="Schließen"></button><div class="pr-sheet" role="dialog" aria-label="Werkzeuge"><span class="pr-grab" aria-hidden="true"></span>'+
@@ -178,7 +178,7 @@ function render(){
   var sheet='';   /* Werkzeug-Blatt hängt direkt am body (fixed hinter transform-Vorfahren sonst verschoben) */
   if(tool){
     var back='<div class="pr-back"><button type="button" class="pr-backb" data-act="prview:orders">'+ico("chevL")+'<span>Aufträge</span></button><h2 class="pr-h2">'+esc(tool[1])+'</h2></div>';
-    var body=FILTER==="anfragen"?briefView():FILTER==="settings"?liveBox+settings():FILTER==="sortiment"?sortiment():FILTER==="kunden"?customers():FILTER==="herkunft"?originView():FILTER==="pruefung"?auditView():FILTER==="gutscheine"?voucherView():FILTER==="newsletter"?nlView():FILTER==="marge"?mgView():FILTER==="feedback"?fbView():rbView();
+    var body=FILTER==="anfragen"?briefView():FILTER==="settings"?liveBox+settings():FILTER==="sortiment"?sortiment():FILTER==="kunden"?customers():FILTER==="herkunft"?originView():FILTER==="pruefung"?auditView():FILTER==="gutscheine"?voucherView():FILTER==="newsletter"?nlView():FILTER==="marge"?mgView():FILTER==="geld"?gfView():FILTER==="feedback"?fbView():rbView();
     return head+top+back+body+sheet;
   }
   if(VIEW==="live") return head+top+liveSec+sheet;
@@ -1051,7 +1051,7 @@ F.action("prview",function(v){ VIEW=v==="live"?"live":"orders"; if(PR_TOOLS.some
 function sheetSet(on){ TOOLSHEET=!!on; var el=document.getElementById("prSheet"); if(el) el.remove(); if(on){ var d=document.createElement("div"); d.id="prSheet"; d.innerHTML=toolSheet(); document.body.appendChild(d); var b=d.querySelector(".pr-tile"); if(b) try{ b.focus({preventScroll:true}); }catch(e){} } }
 F.action("prtools",function(v){ sheetSet(v==="1"); });
 document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&TOOLSHEET) sheetSet(false); });
-F.action("prf",function(v){ FILTER=v; sheetSet(false); if(!PR_TOOLS.some(function(t){ return t[0]===v; })) VIEW="orders"; F.render(); try{ window.scrollTo(0,0); }catch(e){} if(v==="sortiment") soPoll(); if(v==="kunden") loadCust(); if(v==="gutscheine") loadVou(); if(v==="newsletter") loadNl(); if(v==="pruefung") loadAu(); if(v==="marge") loadMg(); if(v==="feedback") loadFb(); if(v==="ratgeber") loadRb(); });
+F.action("prf",function(v){ FILTER=v; sheetSet(false); if(!PR_TOOLS.some(function(t){ return t[0]===v; })) VIEW="orders"; F.render(); try{ window.scrollTo(0,0); }catch(e){} if(v==="sortiment") soPoll(); if(v==="kunden") loadCust(); if(v==="gutscheine") loadVou(); if(v==="newsletter") loadNl(); if(v==="pruefung") loadAu(); if(v==="marge") loadMg(); if(v==="geld") loadGf(); if(v==="feedback") loadFb(); if(v==="ratgeber") loadRb(); });
 // ── Kunden: Liste, Umsatz, Bonusstufe, eigener Rabatt ──
 var CU=null, CUQ="", VO=null;
 function loadCust(){ F.api("/admin/api/print/customers").then(function(j){ CU=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler",customers:[]}; F.render(); }); }
@@ -1272,6 +1272,35 @@ function fbView(){
 }
 function loadMg(run){ clearTimeout(mgT); F.api("/admin/api/print/margins",run?{body:{op:"run"}}:undefined).then(function(j){ MG=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler"}; if(FILTER==="marge"){ F.render(); if(MG.ok&&MG.job&&MG.job.running) mgT=setTimeout(loadMg,2500); } }); }
 var MG_RULE={ anchor:["Mitbewerber","Preis knapp unter dem Mitbewerberpreis (druck.at & Co.)"], markup:["Aufschlag","Standard-Aufschlag auf den Einkauf"], bulk:["Mengenrabatt","großer Auftrag – Aufschlag automatisch reduziert"], floor:["Mindestmarge %","Mindestmarge nach Zahlungsgebühr greift"], category:["Kategorie","Ziel-Marge der Kategorie"], product:["Produkt","eigener Aufschlag für dieses Produkt"] };
+/* Mollie ↔ Print.com (Simon 15.12.2026): was über Mollie aus dem Druckshop hereinkam und was an Print.com ging – nur Übersicht,
+   gebucht bleibt alles getrennt (Erlöse brutto, Print.com-Einkauf als ig. Erwerb). Quelle: Bankumsätze + Belege der Buchhaltung. */
+var GF=null, PCRX=/print\s*\.?\s*com|printcom/i;
+function loadGf(){ GF={busy:true}; Promise.all([F.api("/admin/api/sev/transactions"),F.api("/admin/api/sev/vouchers")]).then(function(r){
+    var T=(r[0]&&(r[0].transactions||[]))||[], V=(r[1]&&r[1].vouchers)||[], y=String(new Date().getFullYear()), M={};
+    var mo=function(k){ return M[k]=M[k]||{inc:0,fee:0,n:0,pc:0,pcn:0}; };
+    T.forEach(function(t){ var d=String(t.date||""), a=+t.amount||0; if(d.slice(0,4)!==y) return; var hay=(t.name||"")+" "+(t.purpose||""), k=d.slice(0,7);
+      if(/^FS Creative Print/i.test(t.purpose||"")){ var m=mo(k); if(a>0){ m.inc+=a; m.n++; } else m.fee+=a; }
+      else if(a<0&&PCRX.test(hay)&&!/Geldtransit|Auszahlung/i.test(hay)){ var m2=mo(k); m2.pc+=-a; m2.pcn++; } });
+    var open=V.filter(function(v){ return v.cd==="C"&&PCRX.test(v.supplier||"")&&+v.open>0.005; });
+    GF={ok:true,y:y,M:M,open:open,openSum:open.reduce(function(a,v){ return a+(+v.open||0); },0)}; if(FILTER==="geld") F.render(); })
+  .catch(function(e){ GF={ok:false,error:String(e&&e.message||e)}; if(FILTER==="geld") F.render(); }); }
+function gfView(){
+  if(!GF){ loadGf(); return '<section class="panel"><div class="empty">Lade …</div></section>'; }
+  if(GF.busy) return '<section class="panel"><div class="empty">Lade Bankumsätze …</div></section>';
+  if(!GF.ok) return '<div class="notice">'+esc(GF.error)+'</div>';
+  var ks=Object.keys(GF.M).sort(), tot={inc:0,fee:0,pc:0,n:0,pcn:0}; ks.forEach(function(k){ var m=GF.M[k]; tot.inc+=m.inc; tot.fee+=m.fee; tot.pc+=m.pc; tot.n+=m.n; tot.pcn+=m.pcn; });
+  var mon=function(k){ return new Date(k+"-01T12:00:00").toLocaleDateString("de-AT",{month:"long"}); }, diff=function(m){ return m.inc+m.fee-m.pc; };
+  var row=function(l,m,b){ var d=diff(m); return '<tr'+(b?' class="gf-tot"':'')+'><td>'+l+'</td><td class="num">'+eur(m.inc)+(m.n?' <small>'+m.n+'×</small>':'')+'</td><td class="num gf-m">'+(m.fee?eur(m.fee):'–')+'</td><td class="num">'+eur(m.pc)+(m.pcn?' <small>'+m.pcn+'×</small>':'')+'</td><td class="num '+(d>=0?"gf-p":"gf-n")+'">'+(d>=0?"+":"")+eur(d)+'</td></tr>'; };
+  var css='<style>.gf-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}.gf-k>div{background:var(--sunk);border-radius:16px;padding:12px 14px}.gf-k span{display:block;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}.gf-k b{font-size:20px;font-variant-numeric:tabular-nums}.gf-k i{display:block;font-style:normal;font-size:12px;color:var(--ink-3)}'+
+    '.gf-t{width:100%;border-collapse:collapse;font-size:13.5px}.gf-t th{text-align:right;font-weight:600;color:var(--ink-3);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.gf-t th:first-child,.gf-t td:first-child{text-align:left}.gf-t td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.gf-t small{color:var(--ink-3);font-size:11px}.gf-m{color:var(--ink-3)}.gf-p{color:var(--ok);font-weight:700}.gf-n{color:var(--bad);font-weight:700}.gf-tot td{font-weight:800;border-top:2px solid var(--line)}</style>';
+  var k='<div class="gf-k"><div><span>Mollie-Eingänge '+GF.y+'</span><b>'+eur(tot.inc)+'</b><i>'+tot.n+' Druckshop-Zahlungen · Gebühren '+eur(-tot.fee)+'</i></div><div><span>An Print.com bezahlt</span><b>'+eur(tot.pc)+'</b><i>'+tot.pcn+' Abbuchungen</i></div>'+
+    '<div><span>Differenz</span><b class="'+(diff(tot)>=0?"gf-p":"gf-n")+'">'+(diff(tot)>=0?"+":"")+eur(diff(tot))+'</b><i>Mollie netto − Print.com</i></div><div><span>Offen an Print.com</span><b>'+eur(GF.openSum)+'</b><i>'+GF.open.length+' Beleg'+(GF.open.length===1?"":"e")+' noch nicht bezahlt</i></div></div>';
+  return css+'<section class="panel"><div class="panel-h"><h2>Mollie ↔ Print.com</h2><span class="muted">nur Übersicht – gebucht bleibt alles getrennt · <button type="button" class="link" data-act="prgfre">neu laden</button></span></div><div class="panel-b">'+k+
+    '<table class="gf-t"><thead><tr><th>Monat</th><th>Mollie-Eingänge</th><th>Gebühren</th><th>an Print.com</th><th>Differenz</th></tr></thead><tbody>'+ks.slice().reverse().map(function(x){ return row(esc(mon(x)),GF.M[x]); }).join("")+row("Gesamt "+GF.y,tot,true)+'</tbody></table>'+
+    (GF.open.length?'<h3 style="font-size:14px;margin:16px 0 6px">Offene Print.com-Belege</h3><table class="gf-t"><tbody>'+GF.open.map(function(v){ return '<tr><td>'+esc(v.date||"")+' · '+esc(String(v.desc||"").slice(0,70))+'</td><td class="num">'+eur(+v.open||0)+'</td></tr>'; }).join("")+'</tbody></table>':'')+
+    '<p class="muted small" style="margin:12px 0 0">Abbuchungen „MOL*PRINT COM“ werden automatisch den offenen Print.com-Belegen zugeordnet, wenn der Betrag genau zu einem oder mehreren Belegen passt (auch Sammelzahlungen).</p></div></section>';
+}
+F.action("prgfre",function(){ GF=null; F.render(); });
 function mgView(){
   if(!MG){ loadMg(); return '<section class="panel"><div class="empty">Lade …</div></section>'; }
   if(!MG.ok) return '<div class="notice">'+esc(MG.error)+'</div>';
