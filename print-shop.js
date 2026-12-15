@@ -3597,7 +3597,7 @@ module.exports = function (D) {
           .concat([["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(c)]] : []),
             [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : "Gesamt (steuerfrei)", eur(sum) + (o.price.rate ? " (netto " + eur(net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
         const ok = await mail(c.email, "Bestellbestätigung " + sib[0].nr + " (+" + (sib.length - 1) + ") · FS Creative Druck", "Danke für deine Bestellung!",
-          ["Hallo " + c.firstName + ",", "wir haben deine Bestellung mit " + sib.length + " Positionen erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : ". Die Rechnung über alle Positionen bekommst du, sobald die Aufträge in Produktion gehen.") +
+          ["Hallo " + c.firstName + ",", "wir haben deine Bestellung mit " + sib.length + " Positionen erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : o.payment.switchedAt ? ". Wie gewünscht auf Rechnung – die Rechnung über alle Positionen schicken wir dir gleich mit einer eigenen Mail." : ". Die Rechnung über alle Positionen bekommst du, sobald die Aufträge in Produktion gehen.") +
             (sib.some(x => x.check === "graphic") ? " Wo du Grafikaufbereitung gewählt hast, schicken wir dir die druckfertige Datei vor dem Druck zur Freigabe." : sib.some(x => x.check === "pro" || x.check === "review") ? " Bevor gedruckt wird, schauen wir uns deine Druckdaten noch persönlich an – bei Fragen melden wir uns." : " Du hast deine Druckdaten direkt freigegeben – wir geben die Aufträge " + (o.payment.method === "mollie" ? "sofort" : "nach der Freigabe") + " in Produktion."),
             "Jede Position wird einzeln produziert und hat eine eigene Bestellnummer – deshalb können die Lieferungen auch an verschiedenen Tagen ankommen."],
           rows.concat(await acctRows(o)), ["Den Versand bestätigen wir dir je Position mit Sendungsverfolgung per E-Mail."].concat(o.customerId ? [] : [ACCT_HINT], [
@@ -3609,7 +3609,7 @@ module.exports = function (D) {
       }
     } else if (!o.mails.confirm) {
       o.mails.confirm = await mail(o.customer.email, "Bestellbestätigung " + o.nr + " · FS Creative Druck", "Danke für deine Bestellung!",
-        ["Hallo " + o.customer.firstName + ",", "wir haben deine Bestellung erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : ". Die Rechnung bekommst du, sobald der Auftrag in Produktion geht.") + (o.check === "review" ? " Bevor gedruckt wird, schauen wir uns deine Druckdaten noch persönlich an – bei Fragen melden wir uns." : o.check === "graphic" ? " Wir machen deine Grafik jetzt druckfertig und schicken sie dir vor dem Druck zur Freigabe – gedruckt wird erst, wenn du sie freigegeben hast." : o.check === "self" ? " Du hast deine Druckdaten direkt freigegeben – wir geben den Auftrag " + (o.payment.method === "mollie" ? "sofort" : "nach der Freigabe") + " in Produktion." : " Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.")],
+        ["Hallo " + o.customer.firstName + ",", "wir haben deine Bestellung erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : o.payment.switchedAt ? ". Wie gewünscht auf Rechnung – die Rechnung schicken wir dir gleich mit einer eigenen Mail." : ". Die Rechnung bekommst du, sobald der Auftrag in Produktion geht.") + (o.check === "review" ? " Bevor gedruckt wird, schauen wir uns deine Druckdaten noch persönlich an – bei Fragen melden wir uns." : o.check === "graphic" ? " Wir machen deine Grafik jetzt druckfertig und schicken sie dir vor dem Druck zur Freigabe – gedruckt wird erst, wenn du sie freigegeben hast." : o.check === "self" ? " Du hast deine Druckdaten direkt freigegeben – wir geben den Auftrag " + (o.payment.method === "mollie" ? "sofort" : "nach der Freigabe") + " in Produktion." : " Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.")],
         orderRows(o).concat(await acctRows(o)), ["Den Versand bestätigen wir dir mit Sendungsverfolgung per E-Mail."].concat(o.customerId ? [] : [ACCT_HINT], [
           "Es gelten unsere AGB für den Druckshop (Stand " + deDate(AGB_VERSION) + "), die du bei der Bestellung akzeptiert hast: " + cfg().publicUrl + "/print/agb",
           "Hinweis: Da die Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG)."].concat(o.protect ? ["Du hast den Sorglos-Schutz gebucht: Kommt etwas beim Transport beschädigt an, antworte einfach innerhalb von 48 Stunden auf diese Mail – mit Fotos vom Paket und der Ware. " + PROTECT_TERMS.replace(/^Sorglos-Schutz bei Transportschäden: /, "Ersatz: ")] : [], [
@@ -4032,6 +4032,39 @@ module.exports = function (D) {
       hist(o, "Zahlung nachgewiesen (Überweisung unterwegs) – Auftrag in Arbeit genommen" + (o.payment.transferOk.note ? ": " + o.payment.transferOk.note : "")); await briefDone(o); await store.putOrder(o); }
     for (const o of L) await submitted((await store.getOrder(o.id)) || o);   // frisch laden: eine frühere Position kann den ganzen Warenkorb schon bestellt haben
     return await store.getOrder(id);
+  }
+  // Auf Rechnung umstellen (Simon 15.12.2026, Kohlweg Holzhandel): offene Online-Zahlung (ganzer Warenkorb) → Kauf auf Rechnung wie an der Kasse
+  // (Status „Rechnung – Freigabe nötig“, Bestätigung, Rechnungsentwurf) und die Rechnung gleich an den Kunden senden. Die alte Mollie-Zahlung wird
+  // storniert (wenn Mollie das zulässt) und nur unter payment.prevMollie gemerkt – ein später doch bezahlter Link landet dann nicht mehr in der Bestellung.
+  async function toInvoice(id) {
+    const o0 = await store.getOrder(id); if (!o0) throw new Error("Bestellung nicht gefunden");
+    if (!(o0.payment && o0.payment.method === "mollie" && ["pending_payment", "payment_failed"].indexOf(o0.status) > -1)) throw new Error("Nur bei offenen Online-Zahlungen möglich");
+    const L = o0.groupId ? (await store.listOrders().catch(() => [])).filter(x => x && x.groupId === o0.groupId && ["pending_payment", "payment_failed"].indexOf(x.status) > -1) : [o0];
+    const mids = {};
+    for (const o of L) { const p = o.payment || {}; if (p.mollieId) mids[p.mollieId] = 1;
+      o.payment = { method: "invoice", status: "invoice", switchedAt: nowIso(), prevMollie: { mollieId: p.mollieId || "", attempts: p.attempts || [], status: p.status || "" } };
+      o.status = "invoice_requested"; stamp(o); hist(o, "Auf Rechnung umgestellt (Cockpit) – Online-Zahlung entfällt, Rechnung zahlbar in 14 Tagen"); await briefDone(o); await store.putOrder(o); }
+    for (const mid of Object.keys(mids)) { try { await mollie("DELETE", "/payments/" + encodeURIComponent(mid)); } catch (e) { log("Mollie-Zahlung stornieren", mid, e.message); } }
+    for (const o of L) await submitted((await store.getOrder(o.id)) || o);   // Bestätigung + Rechnungsentwurf wie beim Rechnungskauf
+    await invoiceNow(L);
+    return await store.getOrder(id);
+  }
+  // Rechnung(en) sofort senden – auch vor der Bestellung bei Print.com (nur für „Auf Rechnung umstellen“); nie doppelt
+  async function invoiceNow(L) {
+    if (!D.sendInvoice) return; const seen = {};
+    for (const o0 of L) {
+      const o = (await store.getOrder(o0.id)) || o0, iv = o.invoice || {}; if (!iv.id || iv.sentAt || seen[iv.id] || isIntern(o)) continue; seen[iv.id] = 1;
+      const mem = iv.group ? (await siblingsOf(o)).filter(x => x.status !== "rejected" && x.invoice && String(x.invoice.id) === String(iv.id)) : [o], nrs = mem.map(x => x.nr);
+      const done = (patch, what) => Promise.all(mem.map(x => { x.invoice = Object.assign({}, x.invoice, patch); hist(x, what); return store.putOrder(x); }));
+      let nr = iv.nr; const st = await invoiceStatusOf(iv.id);
+      if (INV_SENT.indexOf(st) > -1) { if (!nr && D.invoiceNr) { try { nr = (await D.invoiceNr(iv.id)) || ""; } catch (e) {} } await done({ sentAt: nowIso(), draft: false, sentBefore: true, nr }, "Rechnung " + (nr ? nr + " " : "") + "war bereits versendet – nicht erneut gesendet"); continue; }
+      try {
+        await D.sendInvoice(iv.id, o.customer.email, "Rechnung zu deiner Druckbestellung " + nrs[0] + (nrs.length > 1 ? " (+" + (nrs.length - 1) + ")" : "") + " · FS Creative",
+          "Hallo " + o.customer.firstName + ",\n\nwie gewünscht haben wir deine Bestellung " + nrs.join(", ") + " auf Rechnung umgestellt. Anbei die Rechnung – zahlbar innerhalb von 14 Tagen.\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
+        if (!nr && D.invoiceNr) { try { nr = (await D.invoiceNr(iv.id)) || ""; } catch (e) {} }
+        await done({ sentAt: nowIso(), draft: false, nr }, "Rechnung " + (nr ? nr + " " : "") + "fertiggestellt und an " + o.customer.email + " gesendet (auf Rechnung umgestellt)");
+      } catch (e) { await done({ sendError: clip(e.message, 300) }, "Rechnung senden fehlgeschlagen: " + e.message); }
+    }
   }
   // Abgebrochene/fehlgeschlagene Zahlung genauer (Simon 13.11.2026): gewählte Zahlart, Ablehnungsgrund der Karte, Dauer bis Abbruch – aus Mollie
   const PAY_M = { creditcard: "Kreditkarte", applepay: "Apple Pay", googlepay: "Google Pay", paypal: "PayPal", eps: "eps-Überweisung", banktransfer: "Banküberweisung", klarna: "Klarna", klarnapaylater: "Klarna Rechnung", klarnapaynow: "Klarna Sofort", klarnasliceit: "Klarna Ratenkauf", billie: "Billie (Firmenrechnung)", in3: "in3", riverty: "Riverty", trustly: "Trustly", paybybank: "Pay by Bank", twint: "TWINT", bancontact: "Bancontact", ideal: "iDEAL", giropay: "giropay", sofort: "Sofort", przelewy24: "Przelewy24", blik: "BLIK", satispay: "Satispay", bizum: "Bizum", alma: "Alma", mybank: "MyBank", directdebit: "Lastschrift" };
@@ -8797,6 +8830,7 @@ module.exports = function (D) {
           if (open.length && b.force !== true) return J(res, 200, { ok: false, needForce: true, error: open.length === 1 && grp.length === 1 ? "Der Kunde hat die aufbereiteten Druckdaten noch nicht freigegeben" : "Im Warenkorb sind die aufbereiteten Druckdaten noch nicht freigegeben: " + open.map(x => x.nr).join(", ") + " – bestellt wird immer der ganze Warenkorb in einem Auftrag" });
           const o = await placeOrder(id, "Cockpit" + (b.force === true && open.length ? " (ohne Kundenfreigabe)" : "")); return J(res, 200, { ok: true, order: o }); }
         if (op === "transferok") { const o = await transferOk(id, b.note); return J(res, 200, { ok: true, order: o }); }
+        if (op === "toinvoice") { const o = await toInvoice(id); return J(res, 200, { ok: true, order: o }); }
         // Neu bestellen: Auftrag wurde bei Print.com storniert (z. B. falscher Liefertermin) → Print.com-Daten ins Archiv, Auftrag wieder bestellbar
         if (op === "pcreset") {
           const o1 = await store.getOrder(id); if (!o1) throw new Error("Bestellung nicht gefunden");
