@@ -887,7 +887,7 @@
     D.P.innerHTML = h;
     if (p === "prod" && D.o.texSide) D.o.texSide(D.P.querySelector("#pdTexSide"), texApi());
   }
-  function sideName(i) { return ((D.fold || D.o.product.key === "folder") ? ["Außenseite", "Innenseite"] : ["Vorderseite", "Rückseite"])[i]; }
+  function sideName(i) { if (D.tex && D.tex.pages[i]) return String(D.tex.pages[i].title || "Seite " + (i + 1)); return ((D.fold || D.o.product.key === "folder") ? ["Außenseite", "Innenseite"] : ["Vorderseite", "Rückseite"])[i]; }
   function pagesHtml() { if (D.sides < 2) return ""; var t = D.cur ? 0 : 1; return '<div class="pd-sec"><h4>Seiten</h4><div class="pd-row"><button type="button" class="ps-btn small" data-a="pg:dup">Seite duplizieren → ' + sideName(t) + '</button><button type="button" class="ps-btn small" data-a="pg:swap">Seiten tauschen</button></div></div>'; }
   // Caps: jede Farbe auf das nächste Printful-Stickgarn
   function threadOf(c) { if (!D || !D.tex || !D.tex.threads || typeof c !== "string" || !c || c === "transparent" || /rgba\([^)]*,\s*0\)/.test(c)) return c; var h = hexOf(c), r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16), best = h, bd = 1e9;
