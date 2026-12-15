@@ -413,6 +413,8 @@ M.mailHero=function(m,o){
     var ab=function(a,icn,l,cls){ return '<button type="button" class="ch-ab'+(cls?" "+cls:"")+'" data-act="'+esc(a)+'" title="'+esc(l)+'" aria-label="'+esc(l)+'">'+icn+'<span>'+esc(l)+'</span></button>'; }, hop=heroOpen(), ed=UI.vedit===key;
     strip='<div class="mh-strip"><div class="mh-kpi"><small>Umsatz</small><b>'+esc(F.eur(k.revenue||0))+'</b></div>'+
       '<div class="mh-kpi'+(openS>0.005?(odS?" bad":" warn"):"")+'"><small>'+(odS?"Überfällig":"Offen")+'</small><b>'+esc(F.eur(openS))+'</b></div>'+
+      (function(){ var dr=k.invs.filter(function(i){ return invKind(i)==="entwurf"; }), ds=dr.reduce(function(a,i){ return a+(+i.gross||0); },0);   /* Rechnungsentwürfe summiert (Simon 15.12.2026) */
+        return '<div class="mh-kpi'+(ds>0.005?" info":"")+'" title="'+dr.length+(dr.length===1?" Rechnungsentwurf":" Rechnungsentwürfe")+'"><small>Entwurf</small><b>'+esc(F.eur(ds))+'</b></div>'; })()+
       '<div class="mh-kpi"><small>Aufträge</small><b>'+nAuf+'</b></div><div class="mh-kpi mh-last"><small>Letzte Bestellung</small><b>'+esc(last)+'</b></div><span class="mh-sp"></span>'+
       '<div class="mh-acts">'+(k.phone?'<a class="ch-ab" href="tel:'+esc(k.phone.replace(/[^\d+]/g,""))+'" title="'+esc(k.phone)+'">'+F.svg("phone")+'<span>Anrufen</span></a>':'')+
         (F.openInvoice?ab("chinv:invoice|"+key,ic("inv"),"Rechnung")+ab("chinv:offer|"+key,ic("receipt"),"Angebot","ic"):'')+
@@ -575,7 +577,7 @@ F.css([
 '.mh-ai>svg{width:16px;height:16px;flex:none;margin-top:2px;color:var(--glow)}.mh-ai b{color:var(--glow)}.mh-mu{color:var(--ink-3)}.mh-dl{font-style:normal;font-weight:700;color:var(--bad);margin-left:4px}',
 '.mh-strip{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:11px 14px;border-radius:16px;background:color-mix(in srgb,var(--sunk) 75%,transparent);backdrop-filter:blur(6px)}',
 '.mh-kpi{display:flex;flex-direction:column}.mh-kpi small{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}.mh-kpi b{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}',
-'.mh-kpi.warn b{color:var(--warn)}.mh-kpi.bad b{color:var(--bad)}.mh-sp{flex:1}',
+'.mh-kpi.warn b{color:var(--warn)}.mh-kpi.bad b{color:var(--bad)}.mh-kpi.info b{color:var(--glow)}.mh-sp{flex:1}',
 '.mh-acts{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.mh-acts .ch-ab{background:var(--panel)}.mh-acts .ch-ab.pri{background:var(--glow);color:var(--on-glow,#fff)}',
 '.ch.ch-in{margin:0;box-shadow:none;background:transparent;padding:2px 0 0}',
 '.mh-unk .rcust{margin:0}',

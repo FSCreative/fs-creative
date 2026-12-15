@@ -19,7 +19,7 @@ module.exports = function (D) {
   async function state() {
     if (ST) return ST;
     const s = (await getMeta("docMatch").catch(() => null)) || {};
-    ST = { items: s.items || {}, seen: Array.isArray(s.seen) ? s.seen : [], log: Array.isArray(s.log) ? s.log : [], last: s.last || null };
+    ST = { items: s.items || {}, seen: Array.isArray(s.seen) ? s.seen : [], log: Array.isArray(s.log) ? s.log : [], last: s.last || null, pc: s.pc && typeof s.pc === "object" ? s.pc : {} };
     if (ST.last) LAST = ST.last;
     return ST;
   }
@@ -173,6 +173,62 @@ module.exports = function (D) {
     return n;
   }
 
+  // ── Print.com-Wochenrechnungen automatisch als Beleg (Simon 15.12.2026: „Belege auch automatisch aus XML anlegen“) ──
+  //    Mail von …@print.com „Deine Rechnung <Nr>“ mit UBL-XML + PDF → Beleg wie bisher von Hand: Lieferant Print.com B.V., Wareneinkauf (19),
+  //    0 %, Steuerregel 8 (ig. Erwerb – Ware aus den Niederlanden, die UVA rechnet die 20 % Erwerbsteuer + Vorsteuer), Datum = Rechnungsdatum,
+  //    Betrag = PayableAmount laut XML, PDF als Belegdatei. Nur wenn die XML eindeutig ist (Nummer = Betreff, EUR, Steuer 0) und es noch
+  //    keinen Beleg mit dieser Rechnungsnummer gibt. Die Zahlung (MOL*PRINT COM …) ordnet danach fin-proposals.js autoBookPrintcom zu.
+  const PC_FROM = /@print\.com\b/i, PC_SUBJ = /(?:rechnung|invoice|factuur)\s+(\d{8,14})\b/i;
+  const xmlTag = (x, tag) => { const m = x.match(new RegExp("<cbc:" + tag + "(?:\\s[^>]*)?>([^<]*)</cbc:" + tag + ">")); return m ? m[1].trim() : ""; };
+  function parsePrintcomXml(x, nr) {
+    x = String(x || ""); if (!/urn:oasis:names:specification:ubl:schema:xsd:Invoice-2/.test(x)) return { err: "kein UBL-Rechnungs-XML" };
+    const id = xmlTag(x, "ID"), date = xmlTag(x, "IssueDate"), cur = xmlTag(x, "DocumentCurrencyCode") || "EUR";
+    const lm = (x.match(/<cac:LegalMonetaryTotal>([\s\S]*?)<\/cac:LegalMonetaryTotal>/) || [])[1] || "";
+    const pay = +((lm.match(/<cbc:PayableAmount[^>]*>([\d.]+)</) || [])[1] || NaN);
+    const head = x.split(/<cac:InvoiceLine>/)[0], tax = +((head.match(/<cac:TaxTotal>\s*<cbc:TaxAmount[^>]*>([\d.]+)</) || [])[1] || 0);
+    if (id !== String(nr)) return { err: "Rechnungsnummer im XML (" + id + ") ≠ Betreff (" + nr + ")" };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { err: "Rechnungsdatum fehlt" };
+    if (cur !== "EUR") return { err: "Währung " + cur };
+    if (!(pay > 0)) return { err: "Betrag fehlt" };
+    if (tax > 0.004) return { err: "Rechnung mit Umsatzsteuer " + tax + " € – bitte von Hand prüfen" };
+    const kinds = [];
+    for (const m of x.matchAll(/<cac:InvoiceLine>[\s\S]*?<cbc:Note>([^<]*)<\/cbc:Note>/g)) {
+      const parts = m[1].split(","); const p = String(parts.length >= 3 ? parts.slice(2).join(",") : m[1]).replace(/^\s*\d+\s+/, "").split(/\s+-\s+/)[0].trim();
+      const w = (p.split(/\s+/)[0] || "").replace(/[^A-Za-zÄÖÜäöüß/®-]/g, "");
+      if (w.length < 3 || /^(versand|kombiversand|versandkosten|eilproduktion|express|zuschlag|rabatt|gutschrift|lieferung|porto)/i.test(w)) continue;   // keine Produktart
+      const wl = w.toLowerCase(); if (kinds.some(k => { const kl = k.toLowerCase(); return kl === wl || (Math.min(kl.length, wl.length) >= 4 && (kl.indexOf(wl) === 0 || wl.indexOf(kl) === 0)); })) continue;   // Foto/Fotos, Banner/Plane(n)
+      kinds.push(w);
+    }
+    return { nr: id, date, gross: r2(pay), kinds: kinds.slice(0, 6), lines: (x.match(/<cac:InvoiceLine>/g) || []).length };
+  }
+  async function printcomRun(msgs) {
+    const since = Date.now() - DAYS * 864e5; ST.pc = ST.pc || {}; let made = 0;
+    const known = nr => (ST.pc[nr] && ST.pc[nr].voucherId && L.get("Voucher", ST.pc[nr].voucherId) ? ST.pc[nr].voucherId : "") ||
+      (L.all("Voucher").find(v => /print\.?com/i.test(String(v.supplierName || "")) && new RegExp("\\b" + nr + "\\b").test(String(v.description || ""))) || {}).id;
+    for (const m of msgs) {
+      if (!m || m.uid == null || m.deleted || m.local || SKIP_FOLDER.test(m.folder || "") || !(Date.parse(m.date || "") > since)) continue;
+      if (!PC_FROM.test(String(m.from || ""))) continue;
+      const sm = String(m.subject || "").match(PC_SUBJ); if (!sm) continue;
+      const nr = sm[1]; if (known(nr) || (ST.pc[nr] && ST.pc[nr].err && ST.pc[nr].tries >= 3)) continue;
+      const atts = m.attachments || [], xa = atts.find(a => /\.xml$/i.test(a.filename || "") || /xml/i.test(a.contentType || "")), pa = atts.find(a => /\.pdf$/i.test(a.filename || "") || /pdf/i.test(a.contentType || ""));
+      if (!xa) continue;
+      const rec = ST.pc[nr] = ST.pc[nr] || { tries: 0 }; rec.tries++;
+      try {
+        const xf = await fetchAtt(mailInfo(m, xa)); const p = parsePrintcomXml(xf && xf.buf ? xf.buf.toString("utf8") : "", nr);
+        if (p.err) { rec.err = p.err; continue; }
+        const mon = p.date.slice(5, 7) + "/" + p.date.slice(0, 4);
+        const body = { voucher: { supplierName: "Print.com B.V.", description: ("Print.com Druckerzeugnisse" + (p.kinds.length ? " (" + p.kinds.join(", ") + ")" : "") + " " + mon + " · Nr. " + p.nr).slice(0, 250), voucherDate: p.date, creditDebit: "C", status: "100", voucherType: "VOU", taxType: "default", taxRule: { id: "8", objectName: "TaxRule" }, fromPrintcom: p.nr },
+          voucherPosSave: [{ accountingType: { id: "19", objectName: "AccountingType" }, taxRate: "0", sumGross: String(p.gross), net: "false", comment: ("Print.com Druckerzeugnisse " + mon + " · Nr. " + p.nr + " · ig. Erwerb 20 % (Art. 1 UStG)").slice(0, 250) }] };
+        const v = (await L.request("POST", "/Voucher/Factory/saveVoucher", { body })).objects.voucher;
+        rec.voucherId = String(v.id); rec.at = new Date().toISOString(); delete rec.err; made++;
+        if (pa) { const mail = mailInfo(m, pa), key = mailKey(mail), it = ST.items[key] = ST.items[key] || { key, mail, tries: 0 }; if (!it.usedBy) await attachFromMail(v.id, it, true); }
+        ST.log.push({ at: rec.at, voucherId: String(v.id), printcom: p.nr, gross: p.gross, auto: true });
+        console.log("Print.com-Beleg automatisch angelegt:", p.nr, p.gross);
+        if (onChange) onChange();
+      } catch (e) { rec.err = String(e.message || e).slice(0, 160); }
+    }
+    return made;
+  }
   async function run(manual) {
     if (busy) return Object.assign({ busy: true }, LAST); busy = true;
     try {
@@ -216,8 +272,9 @@ module.exports = function (D) {
         }
         if (!pending) { seen.add(msgId(m)); ST.seen.push(msgId(m)); }
       }
+      let pcMade = 0; try { pcMade = await printcomRun(msgs); } catch (e) { console.error("Print.com-Belege:", e.message); }
       const proposed = await matchAll();
-      LAST = { at: new Date().toISOString(), scanned, extracted, attached: 0, proposed, err: "", ki };
+      LAST = { at: new Date().toISOString(), scanned, extracted, attached: 0, proposed, printcom: pcMade, err: "", ki };
       await persist();
       return LAST;
     } catch (e) { LAST = Object.assign({}, LAST, { at: new Date().toISOString(), err: String(e.message || e).slice(0, 200) }); return LAST; }
@@ -278,5 +335,5 @@ module.exports = function (D) {
   }
   // Vorschlag noch gültig? (Beleg ohne Datei, Mail-Anhang noch bekannt und nicht anderweitig verwendet)
   async function stillValid(pl) { await state(); const v = L.get("Voucher", pl.voucherId), it = ST.items[pl.key]; return !!v && noDoc(v) && !!it && (!it.usedBy || it.usedBy === String(pl.voucherId)); }
-  return { run, missing, handle, stillValid, status: () => LAST, _test: { isMetaReceipt, bodyReceipt, bodyText, receiptPdf, amountsIn, heuristic, similar, candidates, domainLabel, looksLikeInvoice, isDocAtt, setState: s => { ST = s; } } };
+  return { run, missing, handle, stillValid, status: () => LAST, _test: { parsePrintcomXml, printcomRun, isMetaReceipt, bodyReceipt, bodyText, receiptPdf, amountsIn, heuristic, similar, candidates, domainLabel, looksLikeInvoice, isDocAtt, setState: s => { ST = s; } } };
 };
