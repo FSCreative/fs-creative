@@ -134,7 +134,9 @@ function richOf(m){
 function fitRich(f){ var d; try{ d=f.contentDocument; }catch(x){ return; } if(!d||!d.body) return;
   var b=d.body; b.style.zoom=""; var w=d.documentElement.scrollWidth, cw=d.documentElement.clientWidth||f.clientWidth;
   if(w>cw+4) b.style.zoom=String(Math.max(.35,cw/w));
-  f.style.height=Math.max(80,Math.ceil(d.documentElement.scrollHeight*(parseFloat(b.style.zoom)||1))+4)+"px"; }
+  var hh=Math.max(80,Math.ceil(d.documentElement.scrollHeight*(parseFloat(b.style.zoom)||1))+4); f.style.height=hh+"px";
+  var w2=f.closest(".vl-rf"); if(w2) w2.classList.toggle("short",hh<=RF_MAX+40); }
+var RF_MAX=300;   /* eingeklappte Höhe (Simon 15.12.2026: „Mails sehr lang – mit Einklappen arbeiten“) */
 document.addEventListener("load",function(e){ var f=e.target; if(f&&f.closest&&f.closest(".vl-rf")){ fitRich(f); setTimeout(function(){ fitRich(f); },500); setTimeout(function(){ fitRich(f); },2000); } },true);
 function bubble(m){
   if(richOf(m)&&!(UI.vtxt&&UI.vtxt[m.id])) return richBubble(m);
@@ -152,14 +154,15 @@ function bubble(m){
       ' · <button type="button" class="link" data-act="vopen:'+esc(m.id)+'">Original</button></div></div>';
 }
 function richBubble(m){
-  var out=M.isSent(m), html=M.quoteHtml?M.quoteHtml(m.body||"",m):(m.body||"");
+  var open=!!(UI.vexp&&UI.vexp[m.id]), out=M.isSent(m), html=M.quoteHtml?M.quoteHtml(m.body||"",m):(m.body||"");
   var att=(m.attachments||[]).filter(function(a){ return !/delivery-status/i.test(a.contentType||"")&&!a.cid&&!a.inline; }).map(function(a){
     return '<a class="vl-att" href="'+esc(M.attHref(m,a)+"&inline=1")+'" target="_blank" rel="noopener"><span class="vl-ai">'+esc(M.attIconTxt?M.attIconTxt(a):"Datei")+'</span><span>'+esc(a.filename||"Anhang")+'<small>'+esc(M.fmtBytes?M.fmtBytes(a.size):"")+'</small></span></a>'; }).join("");
   return '<div class="vl-b rich '+(out?"out":"in")+'">'+
     (m.subject?'<div class="vl-bs">'+esc(m.subject)+'</div>':'')+
-    '<div class="vl-rf">'+M.frame(html,m.subject)+'</div>'+
+    '<div class="vl-rf'+(open?"":" cl")+'">'+M.frame(html,m.subject)+(open?'':'<button type="button" class="vl-rfm" data-act="vexp:'+esc(m.id)+'">Ganze Mail anzeigen</button>')+'</div>'+
     (att?'<div class="vl-atts">'+att+'</div>':'')+
     '<div class="vl-bm">'+esc(hm(ts(m)))+(out?" · Du":"")+(M.multiAcc&&M.multiAcc()&&M.accOf(m)!==M.primaryAcct()?" · "+esc(M.accInfo(M.accOf(m)).label):"")+
+      (open?' · <button type="button" class="link" data-act="vexp:'+esc(m.id)+'">einklappen</button>':'')+
       ' · <button type="button" class="link" data-act="vtxt:'+esc(m.id)+'">als Text</button>'+
       ' · <button type="button" class="link" data-act="vopen:'+esc(m.id)+'">Original</button></div></div>';
 }
@@ -411,6 +414,10 @@ F.css([
 '.vl-b.rich{width:min(100%,760px);max-width:min(100%,760px);padding:10px 10px 8px}',
 '.vl-rf{background:#fff;border-radius:12px;overflow:hidden;margin:4px 0 2px}.vl-rf iframe.mframe{display:block;width:100%;height:260px;border:0;background:#fff}',
 '.vl-b.rich.out .vl-rf{box-shadow:0 0 0 1px rgba(255,255,255,.25)}',
+'.vl-rf{position:relative}.vl-rf.cl{max-height:300px}.vl-rf.cl.short{max-height:none}',
+'.vl-rf.cl:not(.short)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(rgba(255,255,255,0),#fff 85%);pointer-events:none}',
+'.vl-rfm{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:1;border:1px solid #d9dde6;background:#fff;color:#1b2420;border-radius:99px;padding:6px 14px;font:600 12.5px/1.2 inherit;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}',
+'.vl-rfm:hover{background:#f3f5f9}.vl-rf.short .vl-rfm,.vl-rf:not(.cl) .vl-rfm{display:none}',
 '.vl-bs{font-size:12px;font-weight:700;opacity:.75;margin-bottom:3px}',
 '.vl-bm{font-size:11px;opacity:.7;margin-top:6px}.vl-bm .link{font-size:11px;color:inherit;text-decoration:underline;background:none;border:0;padding:0;cursor:pointer;font-weight:600}',
 '.vl-atts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}',
