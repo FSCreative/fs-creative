@@ -38,6 +38,9 @@ F.who=function(q){ q=q||{}; var L=(F.D&&F.D.leads)||[], em=F.normMail(q.email), 
   if(q.leadId) lead=L.find(function(l){ return l.id===q.leadId; })||null;
   if(!lead&&cid) lead=pickLead(L.filter(function(l){ return leadCid(l)===cid; }));
   if(!lead&&em) lead=pickLead(L.filter(function(l){ return F.normMail(l.email)===em; }));
+  var person=null;   /* weitere Ansprechperson der Firma (zugeordnet im Postfach, Simon 15.12.2026) */
+  if(!lead&&em){ lead=pickLead(L.filter(function(l){ return (l.persons||[]).some(function(p){ return F.normMail(p.email)===em; }); }));
+    if(lead) person=(lead.persons||[]).filter(function(p){ return F.normMail(p.email)===em; })[0]||null; }
   if(!cid&&lead) cid=leadCid(lead);
   if(!cid&&em){ var mc=mailContact(em); if(mc) cid=String(mc.id); }
   var inv=(F.D&&F.D.sev&&F.D.sev.invoices)||[];
@@ -47,14 +50,14 @@ F.who=function(q){ q=q||{}; var L=(F.D&&F.D.leads)||[], em=F.normMail(q.email), 
   ((lead&&F.tkLeadProjects)?F.tkLeadProjects(lead.id):[]).concat(P.filter(function(p){ return (lead&&p.leadId===lead.id)||(cid&&p.contactId&&String(p.contactId)===cid); }))
     .forEach(function(p){ if(!seen[p.id]){ seen[p.id]=1; projects.push(p); } });
   projects.sort(function(a,b){ return rank(a)-rank(b); });
-  return {lead:lead,contact:cid&&M?M.byId[cid]||null:null,contactId:cid,openInvoices:open,openSum:Math.round(open.reduce(function(s,i){ return s+(+i.open||0); },0)*100)/100,
+  return {lead:lead,person:person,contact:cid&&M?M.byId[cid]||null:null,contactId:cid,openInvoices:open,openSum:Math.round(open.reduce(function(s,i){ return s+(+i.open||0); },0)*100)/100,
     overdueCount:open.filter(function(i){ return i.overdue; }).length,projects:projects}; };
 /* Mails zur Kundenakte: Absender/Empfänger, „Antwort an“, CC und Text (Formular-Mails kommen von FS Creative mit der Kundenadresse als „Antwort an“).
    Zusätzlich wird beim Öffnen das ganze Postfach nach der Adresse durchsucht – der Schnappschuss enthält nur die letzten 200 Mails. */
 var LMS={};
 function mailHdr(m,e){ return JSON.stringify([m.from,m.to,m.replyTo,m.toList,m.ccList]).toLowerCase().indexOf(e)>-1; }
-function leadMails(l){ var e=String(l.email||"").toLowerCase().trim(); if(!e) return [];
-  var seen={}, all=F.D.mail.messages.filter(function(m){ return mailHdr(m,e)||String(m.preview||"").toLowerCase().indexOf(e)>-1; }).concat((LMS[e]&&LMS[e].list)||[]);
+function leadMails(l){ var e=String(l.email||"").toLowerCase().trim(), es=[e].concat((l.persons||[]).map(function(p){ return String(p.email||"").toLowerCase().trim(); })).filter(Boolean); if(!es.length) return [];
+  var seen={}, all=F.D.mail.messages.filter(function(m){ return es.some(function(x){ return mailHdr(m,x)||String(m.preview||"").toLowerCase().indexOf(x)>-1; }); }).concat((LMS[e]&&LMS[e].list)||[]);
   return all.filter(function(m){ if(seen[m.id]||m.deleted) return false; seen[m.id]=1; return true; }).sort(function(a,b){ return String(b.date||"").localeCompare(String(a.date||"")); }).slice(0,12); }
 function leadMailSearch(l){ var e=String(l.email||"").toLowerCase().trim(); if(!e||(LMS[e]&&(LMS[e].busy||Date.now()-LMS[e].at<300000))) return;
   LMS[e]={busy:true,at:Date.now(),list:[]};

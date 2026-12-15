@@ -758,6 +758,7 @@ function custRow(m){
     out.push(rcChip(inv.length===1?"fin:invd:"+inv[0].id:"minvopen:"+m.id,"inv",od?"bad":"warn",il+' · <span class="money">'+esc(F.eur(sum))+'</span>',tt,"rc-m")); }
   if(pj.length) out.push(rcChip("tkprojopen:"+pj[0].id,"board","grey",'<span class="rc-pre">Auftrag · </span>'+esc(pj[0].name||"")+(pj.length>1?" +"+(pj.length-1):""),"Auftrag öffnen: "+(pj[0].name||"")+(pj.length>1?" (insgesamt "+pj.length+" laufende Aufträge)":""),"rc-p"));
   if(!out.length&&c.canLead) out.push(rcChip("mlead:"+m.id,"plus","grey","Als Lead übernehmen","Noch kein Kunde – "+c.addr+" als neuen Lead anlegen und die Kundenakte öffnen","rc-new"));
+  if(!c.who&&c.addr&&!isSent(m)&&!NOREPLY.test(c.addr)&&!isSpam(m)&&F.actions&&F.actions.chas) out.push(rcChip("chas:"+m.id,"link","grey","Kundenakte zuordnen","Absender als weitere Ansprechperson einer bestehenden Firma / Kundenakte eintragen","rc-new"));
   if(!out.length) return "";
   return '<div class="rcust" role="group" aria-label="Kunde">'+out.join("")+'</div>';
 }

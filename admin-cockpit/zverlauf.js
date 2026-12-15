@@ -316,16 +316,19 @@ M.custHead=function(m){
   var addrTxt=[k.street,[k.zip,k.city].filter(Boolean).join(" "),k.country&&!/^\d+$/.test(String(k.country))&&!/^(AT|Österreich|Austria)$/i.test(k.country)?k.country:""].filter(Boolean).join(", ");
   var open=k.invs.filter(function(i){ return invKind(i)==="offen"; }), sumOpen=open.reduce(function(s,i){ return s+(+i.open||+i.gross||0); },0), od=open.some(function(i){ return i.overdue; });
   var nInv=k.invs.filter(function(i){ return invKind(i)!=="storno"; }).length, nDr=k.invs.filter(function(i){ return invKind(i)==="entwurf"; }).length;
-  var sub=[k.person,k.nr?"Kd.-Nr. "+k.nr:"",k.ct?"":ld?"Lead":""].filter(Boolean).join(" · ");
+  var pers=k.w&&k.w.person;   /* Absender ist eine weitere Ansprechperson dieser Firma */
+  var sub=[pers?"Ansprechperson: "+(pers.name||key):k.person,k.nr?"Kd.-Nr. "+k.nr:"",k.ct?"":ld?"Lead":""].filter(Boolean).join(" · ");
   var act=function(a,icn,l,cls){ return '<button type="button" class="ch-ab'+(cls?" "+cls:"")+'" data-act="'+esc(a)+'" title="'+esc(l)+'" aria-label="'+esc(l)+'">'+icn+'<span>'+esc(l)+'</span></button>'; };
   var top='<div class="ch-top">'+M.av(k.name,key,"lg")+
-    '<div class="ch-id"><b>'+esc(k.name)+'</b><span>'+esc(sub||"Kunde")+(ld&&ld.stage?' <i class="vl-p info">'+esc(ld.stage)+'</i>':'')+'</span></div>'+
+    '<div class="ch-id"><b>'+esc(k.name)+'</b><span>'+esc(sub||"Kunde")+(ld&&ld.stage?' <i class="vl-p info">'+esc(ld.stage)+'</i>':'')+
+      (pers&&ld?' <button type="button" class="link ch-un" data-act="chunas:'+esc(ld.id)+'|'+esc(key)+'" title="'+esc(key)+' wieder von dieser Kundenakte lösen">Zuordnung lösen</button>':'')+'</span></div>'+
     '<div class="ch-kpi"><div><small>Umsatz</small><b>'+esc(F.eur(k.revenue||0))+'</b></div>'+
       '<div class="'+(sumOpen>0.005?(od?"bad":"warn"):"")+'"><small>'+(od?"Überfällig":"Offen")+'</small><b>'+esc(F.eur(sumOpen))+'</b></div>'+
       '<div><small>Rechnungen</small><b>'+nInv+(nDr?' <em>+'+nDr+' Entw.</em>':'')+'</b></div></div>'+
     '<div class="ch-acts">'+(k.phone?'<a class="ch-ab" href="tel:'+esc(k.phone.replace(/[^\d+]/g,""))+'" title="Anrufen">'+F.svg("phone")+'<span>Anrufen</span></a>':'')+
       (F.openInvoice?act("chinv:invoice|"+key,ic("inv"),"Rechnung")+act("chinv:offer|"+key,ic("receipt"),"Angebot"):'')+
       (ld?act("lead:"+ld.id,ic("people"),"Akte"):'')+
+      act("chas:"+m.id,F.svg("link"),"Einer anderen Kundenakte zuordnen","ic")+
       act("vedit:"+key,edit?F.svg("close"):F.svg("edit"),edit?"Abbrechen":"Bearbeiten","ic"+(edit?" on":""))+
       act("chtog",'<span class="ch-chev'+(op?" up":"")+'">'+ic("chev")+'</span>',op?"Weniger":"Rechnungen & mehr","ic")+'</div></div>';
   var chip=function(icn,val,href,copy,label){ if(!val) return ""; return '<span class="ch-d">'+icn+(href?'<a href="'+esc(href)+'"'+(/^https/.test(href)?' target="_blank" rel="noopener"':'')+'>'+esc(val)+'</a>':'<span>'+esc(val)+'</span>')+
@@ -340,7 +343,7 @@ M.custHead=function(m){
       '<label class="vl-fl w3"><span>Notiz</span><textarea class="f" data-vf="note" data-keepfocus="vf-note" rows="2">'+esc(dv("note",k.note)||"")+'</textarea></label>'+
       '<div class="vl-fa w3"><span class="vl-mu">'+(k.ct?"Speichert im Kontakt (Buchhaltung)"+(ld?" und in der Kundenakte":""):ld?"Speichert in der Kundenakte":"Legt einen Kontakt in der Buchhaltung an")+'</span><button type="button" class="btn sm" data-act="vedit:'+esc(key)+'">Abbrechen</button><button type="button" class="btn sm primary" data-act="vsave:'+esc(key)+'">Speichern</button></div></div>';
   } else {
-    data='<div class="ch-data">'+chip(ic("mail"),k.email,"mailto:"+k.email,true,"E-Mail")+chip(F.svg("phone"),k.phone,k.phone?"tel:"+k.phone.replace(/[^\d+]/g,""):"",true,"Telefon")+
+    data='<div class="ch-data">'+(pers&&String(k.email).toLowerCase()!==key?chip(F.svg("user")||ic("people"),(pers.name?pers.name+" · ":"")+key,"mailto:"+key,true,"Ansprechperson"):"")+chip(ic("mail"),k.email,"mailto:"+k.email,true,"E-Mail")+chip(F.svg("phone"),k.phone,k.phone?"tel:"+k.phone.replace(/[^\d+]/g,""):"",true,"Telefon")+
       chip(F.svg("pin"),addrTxt,addrTxt?"https://maps.google.com/?q="+encodeURIComponent(addrTxt):"",true,"Adresse")+chip(ic("receipt"),k.vat?"UID "+k.vat:"","",false,"UID")+
       (!k.phone||!addrTxt?'<button type="button" class="ch-add" data-act="vedit:'+esc(key)+'">'+ic("plus")+' '+(!k.phone&&!addrTxt?"Telefon & Adresse":!k.phone?"Telefon":"Adresse")+' ergänzen</button>':'')+
       (k.note?'<span class="ch-note">'+esc(k.note)+'</span>':'')+'</div>';
@@ -364,6 +367,41 @@ M.custHead=function(m){
   }
   return '<section class="ch" aria-label="Kunde">'+top+data+more+'</section>';
 };
+/* ---------- Absender einer Kundenakte zuordnen (weitere Ansprechperson, Simon 15.12.2026) ---------- */
+var AS={key:"",name:"",q:""};
+function asItems(){ var q=norm(AS.q), out=[], L=(F.D&&F.D.leads)||[], used={};
+  L.forEach(function(l){ var t=[l.company,l.name,l.email].concat((l.persons||[]).map(function(p){ return p.name+" "+p.email; })).join(" ");
+    if(l.contactId) used[String(l.contactId)]=1; if(q&&norm(t).indexOf(q)<0) return;
+    out.push({k:"lead:"+l.id,t:l.company||l.name||l.email,s:[l.company&&l.name?l.name:"",l.email,(l.persons||[]).length?(l.persons.length+" weitere Person"+(l.persons.length>1?"en":"")):""].filter(Boolean).join(" · "),tag:"Kundenakte",at:l.updated||l.created||""}); });
+  (CT.list||[]).forEach(function(c){ if(used[String(c.id)]) return; var em=c.email&&c.email.value||""; if(q&&norm(c.name+" "+em+" "+(c.nr||"")).indexOf(q)<0) return;
+    out.push({k:"ct:"+c.id,t:c.name||em,s:[c.nr?"Kd.-Nr. "+c.nr:"",em].filter(Boolean).join(" · "),tag:"Kontakt",at:""}); });
+  if(!q) out.sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); });
+  return out.slice(0,40); }
+function asList(){ var it=asItems(); return it.length?it.map(function(x){ return '<button type="button" class="as-i" data-act="chpick:'+esc(x.k)+'"><span><b>'+esc(x.t)+'</b><small>'+esc(x.s)+'</small></span><i class="vl-p '+(x.tag==="Kundenakte"?"info":"done")+'">'+x.tag+'</i></button>'; }).join(""):'<div class="vl-mu" style="padding:10px">Nichts gefunden.</div>'; }
+F.action("chas",function(mid){ var m=M.find?M.find(mid):null; if(!m) return; var cu=M.custOf(m)||{}, key=String(cu.addr||"").toLowerCase().trim(); if(!key){ F.toast("Keine Absender-Adresse",true); return; }
+  var n=M.isSent(m)?m.toName:(addr(m.from)===key?m.fromName:"")||""; n=String(n).replace(/["']/g,"").trim(); if(n.indexOf("@")>-1) n="";
+  AS={key:key,name:n,q:""}; ctWarm();
+  F.modal('<h2 style="font-size:19px;margin:0 0 4px">Kundenakte zuordnen</h2><p class="muted small" style="margin:0 0 10px"><b>'+esc(n||key)+'</b>'+(n?' · '+esc(key):'')+' wird als weitere Ansprechperson gespeichert – Mails, Rechnungen und Aufträge der Firma erscheinen dann bei jeder Mail dieser Person.</p>'+
+    '<label class="vl-fl"><span>Name der Person</span><input class="f" id="asName" value="'+esc(n)+'" placeholder="Vor- und Nachname"></label>'+
+    '<div class="msearch" style="margin:10px 0 6px;max-width:none">'+F.svg("search")+'<input class="f" id="asQ" type="search" placeholder="Firma, Name oder E-Mail suchen" autocomplete="off"></div>'+
+    '<div class="as-l" id="asL">'+asList()+'</div><div class="foot"><span></span><button type="button" class="btn" data-closemodal>Abbrechen</button></div>');
+  setTimeout(function(){ var i=document.getElementById("asQ"); if(i) i.focus(); },30); });
+F.listen("input","#asQ",function(el){ AS.q=el.value; var l=document.getElementById("asL"); if(l) l.innerHTML=asList(); });
+function asDone(lead){ F.closeModal(); F.toast((AS.name||AS.key)+" gehört jetzt zu "+(lead.company||lead.name||"der Kundenakte")); CV.v=-1; F._forceRender=true; F.render(); }
+function asAdd(lead){ var nm=(document.getElementById("asName")||{}).value; AS.name=String(nm||AS.name||"").trim();
+  var ps=(lead.persons||[]).filter(function(p){ return String(p.email||"").toLowerCase()!==AS.key; }).concat([{name:AS.name,email:AS.key}]);
+  return F.api("/admin/api/leads",{body:{op:"update",id:lead.id,patch:{persons:ps}}}).then(function(j){ if(!j||!j.ok){ F.toast("Zuordnen fehlgeschlagen: "+((j&&j.error)||""),true); return; } F.D.leads=j.leads; asDone(lead); }); }
+F.action("chpick",function(arg){ var p=String(arg).split(":"), kind=p[0], id=p.slice(1).join(":"); if(!AS.key) return;
+  if(kind==="lead"){ var l=((F.D&&F.D.leads)||[]).filter(function(x){ return x.id===id; })[0]; if(l) asAdd(l); return; }
+  var c=(CT.list||[]).filter(function(x){ return String(x.id)===id; })[0]; if(!c) return;
+  F.confirm("„"+(c.name||"Kontakt")+"“ hat noch keine Kundenakte. Jetzt eine anlegen und "+(AS.name||AS.key)+" als Ansprechperson eintragen?","Anlegen & zuordnen",function(){
+    var before={}; ((F.D&&F.D.leads)||[]).forEach(function(l){ before[l.id]=1; });
+    F.api("/admin/api/leads",{body:{op:"create",company:c.name||"",name:"",email:(c.email&&c.email.value)||"",phone:(c.phone&&c.phone.value)||"",topic:"Kunde",message:"",source:"Postfach"}}).then(function(j){
+      if(!j||!j.ok){ F.toast("Anlegen fehlgeschlagen: "+((j&&j.error)||""),true); return; } F.D.leads=j.leads; var nl=(j.leads||[]).filter(function(l){ return !before[l.id]; })[0]; if(!nl) return;
+      return F.api("/admin/api/leads",{body:{op:"update",id:nl.id,patch:{contactId:String(c.id)}}}).then(function(j2){ if(j2&&j2.ok) F.D.leads=j2.leads; var l2=(F.D.leads||[]).filter(function(l){ return l.id===nl.id; })[0]||nl; return asAdd(l2); }); }); }); });
+F.action("chunas",function(arg){ var p=String(arg).split("|"), id=p[0], em=p.slice(1).join("|"), l=((F.D&&F.D.leads)||[]).filter(function(x){ return x.id===id; })[0]; if(!l) return;
+  F.confirm(em+" von „"+(l.company||l.name)+"“ lösen?","Lösen",function(){ var ps=(l.persons||[]).filter(function(x){ return String(x.email||"").toLowerCase()!==em; });
+    F.api("/admin/api/leads",{body:{op:"update",id:l.id,patch:{persons:ps}}}).then(function(j){ if(!j||!j.ok){ F.toast("Fehler: "+((j&&j.error)||""),true); return; } F.D.leads=j.leads; F.toast("Zuordnung gelöst"); CV.v=-1; F._forceRender=true; F.render(); }); }); });
 F.action("chtog",function(){ F.ls(CHK,chOpen()?"0":"1"); F._forceRender=true; F.render(); });
 F.action("chinv",function(arg){ var p=String(arg||"").split("|"), kind=p[0], key=p.slice(1).join("|"); if(!F.openInvoice) return; var k=akte(cOf(key));
   var pre={contactId:k.cid||undefined,contactName:k.name,email:k.email,address:[k.name,k.person?"z. Hd. "+k.person:"",k.street,[k.zip,k.city].filter(Boolean).join(" ")].filter(Boolean).join("\n"),uid:k.vat||undefined};
@@ -471,6 +509,10 @@ F.listen("input",".vl-comp #mqr",function(el){ UI.vdraft=el.value; UI.vdraftFor=
 F.listen("keydown",".vl-comp #mqr",function(el,e){ if(e.key==="Enter"&&(e.metaKey||e.ctrlKey)){ e.preventDefault(); F.actions.vsend(); } });
 
 F.css([
+'.as-l{display:flex;flex-direction:column;gap:4px;max-height:min(52vh,460px);overflow:auto;margin:0 -4px;padding:0 4px}',
+'.as-i{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;background:var(--sunk);color:var(--ink);font:inherit;border-radius:12px;padding:9px 12px;cursor:pointer}',
+'.as-i:hover{background:var(--hover,var(--line))}.as-i>span{display:flex;flex-direction:column;min-width:0}.as-i b{font-size:13.5px}.as-i small{font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+'.ch-un{font-size:12px;margin-left:6px}',
 '.ch{background:var(--panel);border-radius:18px;box-shadow:var(--card-sh);padding:14px 16px;margin:12px 0 14px;display:flex;flex-direction:column;gap:12px}',
 '.ch-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}',
 '.ch-id{display:flex;flex-direction:column;gap:2px;min-width:140px;flex:1}.ch-id b{font-size:16px;line-height:1.25}.ch-id>span{font-size:12.5px;color:var(--ink-3)}.ch-id i{font-style:normal;margin-left:4px}',

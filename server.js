@@ -3638,6 +3638,9 @@ function leadOp(pl) {
     if ("value" in P) { const n = parseFloat(P.value); l.value = isFinite(n) && n >= 0 ? round2(n) : 0; }
     if ("notes" in P) l.notes = clip(P.notes, 5000);
     ["name", "company", "email", "phone", "topic"].forEach(f => { if (f in P) l[f] = clip(P[f], 160); });
+    // weitere Ansprechpersonen derselben Firma (Simon 15.12.2026: Mail-Absender einer Kundenakte zuordnen)
+    if ("persons" in P) { const seen = {}; l.persons = (Array.isArray(P.persons) ? P.persons : []).map(p => ({ name: clip(p && p.name, 120), email: clip(String(p && p.email || "").toLowerCase().trim(), 160), phone: clip(p && p.phone, 60), role: clip(p && p.role, 80) }))
+      .filter(p => (p.email || p.name) && !(p.email && (seen[p.email] = (seen[p.email] || 0) + 1) > 1)).slice(0, 40); if (!l.persons.length) delete l.persons; }
     // Buchhaltungs-Kontakt merken (nur die ID; "" löst die Verknüpfung)
     if ("contactId" in P) { const cid = String(P.contactId == null ? "" : P.contactId).trim(); if (!/^\d{0,12}$/.test(cid)) throw new Error("bad_contact"); if (cid) l.contactId = cid; else delete l.contactId; }
     l.updated = new Date().toISOString();
