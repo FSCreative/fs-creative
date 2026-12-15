@@ -125,14 +125,11 @@ function convRow(c,sel){
     '<span class="vl-cw"><span class="vl-cn">'+esc(c.name)+'</span><span class="vl-cl">'+esc(prev)+'</span></span>'+
     '<span class="vl-cr"><span>'+esc(M.fmtMailDate(last.date))+'</span>'+stPill(c)+'</span></button>';
 }
-/* Mails mit Bildern / Newsletter-Layout (Simon 15.12.2026: „Bilder und Newsletter laden nicht mehr richtig“) im Verlauf wie im Original zeigen:
-   eigener Rahmen (M.frame, ohne Skripte) statt Text. Gesendete Mails bleiben Text (sonst jede Mail wegen des Signatur-Logos), außer reine Newsletter. */
+/* HTML-Mails (Bilder, Newsletter, Buttons, Formatierung – Simon 15.12.2026) im Verlauf wie im Original: eigener Rahmen (M.frame, ohne Skripte) statt Text */
 function richOf(m){
-  if(!m||m.lite||!m.bodyHtml||!M.frame) return false; var h=String(m.body||"");
-  var imgs=(h.match(/<img\b[^>]*>/gi)||[]).filter(function(t){ return !/\b(width|height)\s*=\s*["']?[0-2]["'\s>]/i.test(t)&&!/display\s*:\s*none/i.test(t); }).length;
-  var tables=(h.match(/<table\b/gi)||[]).length;
-  if(M.isSent(m)) return tables>=3&&imgs>=2;
-  return imgs>0||tables>=2||/<(style)\b/i.test(h)&&h.length>8000;
+  /* Simon 15.12.2026: „auch Buttons und Formatierungen werden nicht geladen“ → jede HTML-Mail wie im Original; reine Textmails bleiben Sprechblasen */
+  if(!m||m.lite||!m.bodyHtml||!M.frame) return false;
+  return /<(img|table|a|b|strong|i|em|u|font|span|h[1-6]|ul|ol|li|button|style|hr|blockquote)\b|style\s*=/i.test(String(m.body||""));
 }
 function fitRich(f){ var d; try{ d=f.contentDocument; }catch(x){ return; } if(!d||!d.body) return;
   var b=d.body; b.style.zoom=""; var w=d.documentElement.scrollWidth, cw=d.documentElement.clientWidth||f.clientWidth;
