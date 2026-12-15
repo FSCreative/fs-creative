@@ -388,7 +388,8 @@ M.mailHero=function(m,o){
   o=o||{}; var cu=o.cust&&M.custOf?M.custOf(m):null, key=cu&&cu.addr?String(cu.addr).toLowerCase().trim():"", tone=M.avTone?M.avTone(o.who||o.addr):"glow";
   var k=null, ld=null, pers=null, known=false;
   if(key&&!AUTO.test(key)&&!own(key)){ ctWarm(); prWarm(); var c=cOf(key); k=akte(c); ld=k.lead; pers=k.w&&k.w.person; known=!!(cu.who||k.ct||k.orders.length||k.invs.length); }
-  var chips=o.tags||"";
+  /* „Posteingang“ und „N Anhänge“ weg – Ordner sieht man links, Anhänge stehen unten im Hero (Simon 15.12.2026) */
+  var chips=String(o.tags||"").replace(/<span class="tag grey">Posteingang<\/span>/,"").replace(/<span class="tag grey">\d+ Anh(ä|a)nge?<\/span>/,"");
   if(known){
     chips='<span class="tag mh-k">'+(ld?(ld.stage&&!/^(kunde|erledigt|gewonnen)$/i.test(ld.stage)?"● "+esc(ld.stage):"● Kunde"):"● Kunde")+'</span>'+chips;
     var open=k.invs.filter(function(i){ return invKind(i)==="offen"; }), sumO=open.reduce(function(a,i){ return a+(+i.open||+i.gross||0); },0), od=open.some(function(i){ return i.overdue; });
@@ -584,7 +585,11 @@ F.css([
 '.mh-tools .att{height:32px;border-radius:99px;font-size:12.5px;align-items:center;background:var(--panel);box-shadow:0 0 0 1px var(--line)}',
 '.mh-tools .att>a:first-child{padding:0 10px!important;gap:6px;display:inline-flex;align-items:center;height:100%}.mh-tools .att .nm{max-width:190px}',
 '.mh-tools .att>:not(:first-child){display:none}.mh-tools .att:hover>:not(:first-child),.mh-tools .att:focus-within>:not(:first-child){display:inline-flex}',
-'.mh-tools .kibar-t{display:none}.mh-tools .kibar .btn{min-height:32px;padding:0 12px;font-size:12.5px}',
+'.mh-tools .kibar-t,.mh-tools .kibar>.btn{display:none}',   /* KI-Knöpfe sind oben in der Werkzeugleiste („KI“) */
+'.mh-tools:not(:has(.att,.kisum,.bad-t,.atta)){display:none}',
+'.rin>.mhero:first-child{margin:-22px -26px 2px;border-radius:0 0 24px 24px;box-shadow:0 10px 24px -18px rgba(0,0,0,.45)}',
+'.rtool:has(+.rin>.mhero){border-bottom-color:transparent;background:color-mix(in srgb,var(--glow) 6%,var(--panel))}',
+'@media (max-width:900px){.rin>.mhero:first-child{margin:-18px -16px 2px;border-radius:0 0 20px 20px}}',
 '.mh-tools .kisum,.mh-tools .kioffer,.mh-tools .bad-t{flex-basis:100%}',
 '.mh-tools .rk-mb{margin:0;padding:3px 4px 3px 10px;border-radius:99px;font-size:12.5px;gap:8px;min-height:32px}.mh-tools .rk-mb .rk-btn{min-height:26px}',
 '@media (hover:none){.mh-tools .att>:not(:first-child){display:inline-flex}}',
