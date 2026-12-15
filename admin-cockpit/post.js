@@ -873,9 +873,10 @@ function readerHtml(){
       (op?'<div class="rcb">'+(x.lite?'<div class="mbody mu">'+(x._err?esc(x._err):"Inhalt wird geladen …")+'</div>':x.bodyHtml?frame(quoteHtml(x.body||"",x),x.subject):'<div class="mbody">'+quoteText(x.body||x.preview||"",x)+'</div>')+attachmentsHtml(x)+'<div class="rca"><button type="button" class="btn sm" data-act="mrel:'+esc(x.id)+'">Diese Mail öffnen</button></div></div>':'')+'</div>'; }).join("")+'</div>':'';
   /* Mail-Hero (Simon 15.12.2026, Entwurf A + KI-Kurzfassung): zverlauf.js baut den Kopf, sonst der klassische Kopf */
   var hero=M.mailHero?M.mailHero(m,{tags:tags,who:who,addr:addr,toLine:toLine,sent:sent,cust:!(trashed||dbox),custRow:trashed||dbox?"":custRow(m),
-    date:m.date?new Date(m.date).toLocaleString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""}):"";
+    date:m.date?new Date(m.date).toLocaleString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"",
+    tools:attachmentsHtml(m)+(M.kiBar?M.kiBar(m):'')+(M.claimBar&&!trashed?M.claimBar(m):'')}):"";   /* Anhänge, KI, Reklamation kompakt im Hero (Simon 15.12.2026: „nehmen viel Platz weg“) */
   if(hero) return '<div class="rtool" role="toolbar" aria-label="Aktionen">'+tb+'</div><div class="rin" id="mreadS">'+hero+
-    inviteHtml(m)+bounceHtml(m)+attachmentsHtml(m)+(M.kiBar?M.kiBar(m):'')+(M.claimBar&&!trashed?M.claimBar(m):'')+body+convHtml+
+    inviteHtml(m)+bounceHtml(m)+body+convHtml+
     (m.body||m.preview?'':'<div class="notice"><span>Kein Textinhalt im Abruf. Die vollständige Nachricht findest du im Webmail.</span><button type="button" class="btn" data-act="mwebmail">In Webmail öffnen</button></div>')+
     qr+
     (!trashed&&!dbox?'<div class="mrbar" role="toolbar" aria-label="Antworten"><button type="button" class="pri" data-act="mx:reply">'+ic("reply")+'<span>Antworten</span></button><button type="button" data-act="mx:replyall" aria-label="Allen antworten">'+ic("replyall")+'<span>Allen</span></button><button type="button" data-act="mx:forward">'+ic("forward")+'<span>Weiterleiten</span></button></div>':'')+

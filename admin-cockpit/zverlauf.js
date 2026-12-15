@@ -418,8 +418,9 @@ M.mailHero=function(m,o){
         ab("chas:"+m.id,F.svg("link"),"Einer anderen Kundenakte zuordnen","ic")+ab("vedit:"+key,ed?F.svg("close"):F.svg("edit"),ed?"Abbrechen":"Kundendaten bearbeiten","ic"+(ed?" on":""))+
         ab("mhtog",'<span class="ch-chev'+(hop?" up":"")+'">'+ic("chev")+'</span>',hop?"Weniger":"Kontakt, Rechnungen & Aufträge","ic")+
         (ld?ab("lead:"+ld.id,"","Kundenakte →","pri"):'')+'</div></div>'+M.custHead(m,true);
-  } else if(o.custRow) strip='<div class="mh-unk">'+o.custRow+'</div>';
-  return '<section class="mhero" style="--mh:var(--'+tone+')"><div class="mh-chips">'+chips+'</div><h2 class="mh-subj">'+esc(m.subject||"(kein Betreff)")+'</h2>'+snd+ai+strip+'</section>';
+  } else if(o.custRow&&!(key&&(AUTO.test(key)||own(key)))) strip='<div class="mh-unk">'+o.custRow+'</div>';   /* Lieferanten/Systemmails: kein „Als Lead übernehmen“ */
+  var tools=o.tools?'<div class="mh-tools">'+o.tools+'</div>':'';
+  return '<section class="mhero" style="--mh:var(--'+tone+')"><div class="mh-chips">'+chips+'</div><h2 class="mh-subj">'+esc(m.subject||"(kein Betreff)")+'</h2>'+snd+ai+strip+tools+'</section>';
 };
 /* ---------- Absender einer Kundenakte zuordnen (weitere Ansprechperson, Simon 15.12.2026) ---------- */
 var AS={key:"",name:"",q:""};
@@ -577,6 +578,16 @@ F.css([
 '.mh-acts{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.mh-acts .ch-ab{background:var(--panel)}.mh-acts .ch-ab.pri{background:var(--glow);color:var(--on-glow,#fff)}',
 '.ch.ch-in{margin:0;box-shadow:none;background:transparent;padding:2px 0 0}',
 '.mh-unk .rcust{margin:0}',
+'.mh-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--ink) 9%,transparent)}',
+'.mh-tools .attbox,.mh-tools .attl,.mh-tools .atth,.mh-tools .kibar{display:contents}.mh-tools .atth>span:first-child{display:none}',
+'.mh-tools .atta{display:inline-flex;gap:10px;font-size:12px;order:5}.mh-tools .atta .link{font-size:12px}',
+'.mh-tools .att{height:32px;border-radius:99px;font-size:12.5px;align-items:center;background:var(--panel);box-shadow:0 0 0 1px var(--line)}',
+'.mh-tools .att>a:first-child{padding:0 10px!important;gap:6px;display:inline-flex;align-items:center;height:100%}.mh-tools .att .nm{max-width:190px}',
+'.mh-tools .att>:not(:first-child){display:none}.mh-tools .att:hover>:not(:first-child),.mh-tools .att:focus-within>:not(:first-child){display:inline-flex}',
+'.mh-tools .kibar-t{display:none}.mh-tools .kibar .btn{min-height:32px;padding:0 12px;font-size:12.5px}',
+'.mh-tools .kisum,.mh-tools .kioffer,.mh-tools .bad-t{flex-basis:100%}',
+'.mh-tools .rk-mb{margin:0;padding:3px 4px 3px 10px;border-radius:99px;font-size:12.5px;gap:8px;min-height:32px}.mh-tools .rk-mb .rk-btn{min-height:26px}',
+'@media (hover:none){.mh-tools .att>:not(:first-child){display:inline-flex}}',
 '@media (max-width:1100px){.mh-last{display:none}.mh-acts .ch-ab:not(.ic):not(.pri) span{display:none}.mh-acts .ch-ab:not(.ic):not(.pri){width:34px;padding:0;justify-content:center}}',
 '@media (max-width:700px){.mhero{padding:16px}.mh-subj{font-size:20px}.mh-d{display:none}.mh-strip{gap:12px}}',
 '.as-l{display:flex;flex-direction:column;gap:4px;max-height:min(52vh,460px);overflow:auto;margin:0 -4px;padding:0 4px}',
