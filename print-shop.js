@@ -4212,7 +4212,8 @@ module.exports = function (D) {
   const carrierOf = url => { const h = (String(url).match(/^https?:\/\/([^/]+)/) || [])[1] || ""; return /dhl/i.test(h) ? "DHL" : /dpd/i.test(h) ? "DPD" : /ups/i.test(h) ? "UPS" : /gls/i.test(h) ? "GLS" : /fedex|tnt/i.test(h) ? "FedEx/TNT" : /post\.at|austrianpost/i.test(h) ? "Österreichische Post" : /postnl/i.test(h) ? "PostNL" : ""; };
   // Status/Tracking bei Print.com abrufen (alle 2 h für offene Sendungen, auf Klick / Webhook von Print.com)
   const PC_DONE = { SHIPPED: "shipped", INTRANSIT: "shipped", DELIVERED: "delivered" };
-  const PC_PROBLEM = /CANCELED|REFUSED|REJECTED|ERROR|RETURN/;
+  // REFUSEDBYSUPPLIER = eine Druckerei hat abgelehnt, Print.com vergibt selbst neu (15.12.2026: app.print.com zeigt dabei „In Produktion“) → kein Problem
+  const PC_PROBLEM = /CANCELED|REFUSED(?!BYSUPPLIER)|REJECTED|ERROR|RETURN/;
   // Druckdatei bei Print.com nicht angekommen (D-261115-FXZA, 16.11.2026: 248-MB-PDF abgerufen, aber nicht übernommen – Print.com-Mail „Bitte vergiss nicht deine Druckdaten hochzuladen“).
   // Erkennbar daran, dass die Position nach der Bestellung auf ORDERRECEIVED stehen bleibt; mit Datei wechselt sie binnen Minuten auf DESIGNCONFIRMED/PREPAREDFORPRINT …
   const PC_WAITFILE = /^(ORDERRECEIVED|WAITINGFORFILES?|WAITINGFORDESIGN|FILEMISSING|NOFILE|UPLOADFILES?)$/;
