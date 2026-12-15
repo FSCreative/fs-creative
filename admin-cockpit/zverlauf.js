@@ -136,6 +136,7 @@ function fitRich(f){ var d; try{ d=f.contentDocument; }catch(x){ return; } if(!d
   if(w>cw+4) b.style.zoom=String(Math.max(.35,cw/w));
   var hh=Math.max(80,Math.ceil(d.documentElement.scrollHeight*(parseFloat(b.style.zoom)||1))+4); f.style.height=hh+"px";
   var w2=f.closest(".vl-rf"); if(w2) w2.classList.toggle("short",hh<=RF_MAX+40); }
+function fitAll(){ document.querySelectorAll(".vl-rf iframe").forEach(function(f){ try{ if(f.contentDocument&&f.contentDocument.readyState==="complete"&&f.contentDocument.body) fitRich(f); }catch(x){} }); }
 var RF_MAX=300;   /* eingeklappte Höhe (Simon 15.12.2026: „Mails sehr lang – mit Einklappen arbeiten“) */
 document.addEventListener("load",function(e){ var f=e.target; if(f&&f.closest&&f.closest(".vl-rf")){ fitRich(f); setTimeout(function(){ fitRich(f); },500); setTimeout(function(){ fitRich(f); },2000); } },true);
 function bubble(m){
@@ -315,6 +316,7 @@ function hook(){
     var S=M.store; if(!S.full&&!S.loading&&!S.err) M.loadFull(); else if(S.full&&!S.loading&&Date.now()-S.fullAt>60000) M.loadFull();
     /* nach dem Kern (scrollRestore setzt innere Bereiche zurück): neues Gespräch → ans Ende (neueste Mail), sonst Position halten */
     var fresh=UI.vscrollFor!==UI.vsel; UI.vscrollFor=UI.vsel;
+    fitAll(); setTimeout(fitAll,60);   /* neu gezeichnete Rahmen (Auf-/Einklappen) behalten sonst die Starthöhe */
     setTimeout(function(){ var s=document.getElementById("vlS"); if(!s) return; if(fresh||UI.vscrollTop==null||UI.vstick!==false){ s.scrollTop=s.scrollHeight; UI.vstick=true; } else s.scrollTop=UI.vscrollTop; },0);
     document.body.classList.toggle("vl-read",window.innerWidth<=900&&!!UI.vsel);
   };
@@ -335,7 +337,7 @@ F.action("vback",function(){ UI.vsel=null; UI.msel=null; F.render(); });
 F.action("vfilt",function(k){ UI.vfilt=k; UI.vq=""; UI.vshow=80; F.render(); });
 F.action("vmore",function(){ UI.vshow=(UI.vshow||80)+80; F.render(); });
 F.action("vtxt",function(id){ UI.vtxt=UI.vtxt||{}; UI.vtxt[id]=!UI.vtxt[id]; F.render(); });
-F.action("vexp",function(id){ UI.vexp=UI.vexp||{}; UI.vexp[id]=!UI.vexp[id]; F.render(); });
+F.action("vexp",function(id){ var sc=document.getElementById("vlS"); if(sc){ UI.vscrollTop=sc.scrollTop; UI.vstick=false; } UI.vexp=UI.vexp||{}; UI.vexp[id]=!UI.vexp[id]; F.render(); });
 F.action("vopen",function(id){ UI.mview="klassisch"; F.ls(LSK,"klassisch"); F._forceRender=true; M.open(id); });
 F.action("vall",function(){ var c=convs().by[UI.vsel]; if(!c) return; UI.mview="klassisch"; F.ls(LSK,"klassisch"); UI.mq="von:"+c.key; UI.mfilt="all"; UI.mscope="all"; UI.msel=null; if(M.serverSearch) M.serverSearch(); F._forceRender=true; F.render(); });
 F.action("vprord",function(id){ F.go("print"); setTimeout(function(){ if(F.actions.prord) F.actions.prord(id); },60); });
