@@ -846,6 +846,8 @@ function readerHtml(){
   tb+='<span class="rsep"></span>'+rb("mx:"+(m.read?"unread":"read"),m.read?"mail":"mailopen",m.read?"Als ungelesen markieren":"Als gelesen markieren",{lvl:4,key:"U",short:m.read?"Ungelesen":"Gelesen",mob:1})+
     rb("mx:star",m.starred?"starfill":"star",m.starred?"Markierung entfernen":"Markieren",{cls:m.starred?"on":"",lvl:4,key:"S",short:m.starred?"Markiert":"Markieren"})+
     (!trashed&&!dbox?rb("mx:termin","cal","Als Termin eintragen",{cls:"lx",lvl:4,short:"Termin"}):'')+
+    (function(){ var ci=!trashed&&!dbox&&M.claimInfo?M.claimInfo(m):null; if(ci===null||ci===undefined) return '';
+      return ci?rb("rkgo:"+ci.id,"claim","Reklamation "+ci.no+" öffnen",{cls:"lx on",lvl:4,short:ci.no}):rb("rkfrommail:"+m.id,"claim","Als Reklamation anlegen",{cls:"lx",lvl:4,short:"Reklamation"}); })()+
     (!trashed&&F.actions.kimsum?rb("mxki","spark","KI: zusammenfassen oder Antwort vorschlagen",{cls:"ki lx",lvl:4,short:"KI"}):'')+
     '<span class="rsp"></span><button type="button" class="rb rmore mk" data-act="mxmore" title="Weitere Aktionen: Kundenakte, Aufgabe, Rechnung, Zahlungseingang, Überweisung, Spam, Drucken …" aria-label="Weitere Aktionen" aria-haspopup="menu">'+F.svg("more")+'</button>';
   var who=sent?(m.toName||m.to):(m.fromName||m.from), addr=sent?m.to:m.from;
@@ -874,7 +876,7 @@ function readerHtml(){
   /* Mail-Hero (Simon 15.12.2026, Entwurf A + KI-Kurzfassung): zverlauf.js baut den Kopf, sonst der klassische Kopf */
   var hero=M.mailHero?M.mailHero(m,{tags:tags,who:who,addr:addr,toLine:toLine,sent:sent,cust:!(trashed||dbox),custRow:trashed||dbox?"":custRow(m),
     date:m.date?new Date(m.date).toLocaleString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"",
-    tools:attachmentsHtml(m)+(M.kiBar?M.kiBar(m):'')+(M.claimBar&&!trashed?M.claimBar(m):'')}):"";   /* Anhänge, KI, Reklamation kompakt im Hero (Simon 15.12.2026: „nehmen viel Platz weg“) */
+    tools:attachmentsHtml(m)+(M.kiBar?M.kiBar(m):'')}):"";   /* Anhänge, KI, Reklamation kompakt im Hero (Simon 15.12.2026: „nehmen viel Platz weg“) */
   if(hero) return '<div class="rtool" role="toolbar" aria-label="Aktionen">'+tb+'</div><div class="rin" id="mreadS">'+hero+
     inviteHtml(m)+bounceHtml(m)+body+convHtml+
     (m.body||m.preview?'':'<div class="notice"><span>Kein Textinhalt im Abruf. Die vollständige Nachricht findest du im Webmail.</span><button type="button" class="btn" data-act="mwebmail">In Webmail öffnen</button></div>')+

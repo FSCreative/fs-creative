@@ -269,6 +269,7 @@ F.action("rkreply",function(){
 
 /* ── Mail-Ansicht: Leiste „Reklamation“ (post.js ruft M.claimBar) ── */
 function claimOfMail(m){ if(!ST||!m) return null; return (ST.claims||[]).find(function(c){ return (c.mailIds||[]).indexOf(m.id)>-1||(m.messageId&&(c.msgIds||[]).indexOf(m.messageId)>-1)||(m.inReplyTo&&(c.msgIds||[]).indexOf(m.inReplyTo)>-1); }); }
+M.claimInfo=function(m){ if(!m||(M.isSent&&M.isSent(m))) return null; var c=claimOfMail(m); return c?{id:c.id,no:c.no,status:c.status}:false; };   /* Knopf oben in der Werkzeugleiste (Simon 15.12.2026) */
 M.claimBar=function(m){
   if(!m||(M.isSent&&M.isSent(m))) return "";
   var c=claimOfMail(m);
