@@ -6951,6 +6951,51 @@ module.exports = function (D) {
   // Startseiten-Teaser im Shop (print/app.js): nur in der Saison
   function xmasTeaser(products) { const sea = XMAS.season(); if (!sea.on) return null; const shown = {}; (products || []).forEach(p => { shown[p.key] = 1; });
     return { year: sea.year, before: sea.before, n: XMAS.count(xmasData(), shown), img: XMAS.HERO.img, ratio: XMAS.HERO.ratio, hs: XMAS.heroSpots(xmasData(), shown), slides: XMAS.teaserSlides(xmasData(), shown) }; }
+  /* Startseiten-Slider (Simon 16.12.2026): jeden Montag prüfen, ob der Druckpartner für Österreich einen neuen Hero hat (CMS „dashboard_at“ → heroBanner mit Bild,
+     Titel und Produktpunkten „beacons“ top/left %) – automatisch als Folie übernehmen, Punkte nur für Produkte, die im Shop sichtbar sind; immer höchstens 5 Folien,
+     bei einer neuen fällt die älteste weg. Fest dabei (solange Saison): Weihnachten, „Planen fürs neue Jahr“; dazu die Bekleidungs-Folie. Stand in Meta „print_hero_slides“. */
+  let HERO = null, heroRun = false, lastHeroDay = ""; const HERO_MAX = 5;
+  async function heroState() { if (!HERO) HERO = (await store.getMeta("print_hero_slides").catch(() => null)) || { at: null, checked: null, list: [] }; return HERO; }
+  const HERO_SEED = [{ id: "xmas", kind: "xmas", at: "2026-11-01T00:00:00Z" }, { id: "planen", kind: "planen", at: "2026-11-02T00:00:00Z" }, { id: "tex", kind: "tex", at: "2026-11-03T00:00:00Z" }];
+  async function heroCheck() {
+    const st = await heroState(), list = (st.list && st.list.length ? st.list : HERO_SEED.slice()).slice();
+    const get = async (u, t) => { const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(t) }); if (!r.ok) throw new Error("CMS HTTP " + r.status); return r.json(); };
+    const idx = await get(cmsBase() + "/index.json", 15000), de = (Array.isArray(idx) ? idx : []).find(x => x && x.langCode === "de"); if (!de) throw new Error("kein deutsches CMS");
+    const j = await get(cmsBase() + "/" + de.fileName, 90000), dash = Object.values(j.dashboard || {}).find(x => x && x.slug === "dashboard_at");
+    const hid = dash && ((dash.sections || []).find(x => x && x.type === "heroBanner") || {}).id, h = hid && (j.heroBanner || {})[hid];
+    st.checked = nowIso();
+    if (h && h.backgroundURL && !list.some(x => x.id === hid)) {
+      const a = (j.asset || {})[h.backgroundURL.id], m = a && String(a.file || "").match(/images\.ctfassets\.net\/ez9mp376cw6o\/(.+)$/);
+      if (m && !SUPPLIER_RX.test(m[1]) && !SUPPLIER_RX.test(h.title || "")) {
+        const spots = (h.beacons || []).map(b => (j.beacon || {})[b.id]).filter(Boolean).map(b => { const k = String(b.productURL || "").replace(/^\/?selector\//, "").replace(/[?#].*$/, "").trim();
+          return k && isFinite(+b.left) && isFinite(+b.top) ? [k, +b.left, +b.top, scrubText(String(b.title || "")).slice(0, 60)] : null; }).filter(Boolean);
+        const act = String(h.actionURL || ""), sk = (act.match(/\/selector\/([a-z0-9-]+)/) || [])[1];
+        list.unshift({ id: hid, kind: "cms", at: nowIso(), img: m[1], ratio: 3400 / 1480, title: scrubText(String(h.title || "").trim()).slice(0, 90), btn: scrubText(String(h.callToAction || "").trim()).slice(0, 40),
+          prod: sk || "", news: /new-and-updated|neu/i.test(act), spots });
+        while (list.length > HERO_MAX) { let o = 0; list.forEach((x, i) => { if (Date.parse(x.at || 0) < Date.parse(list[o].at || 0)) o = i; }); list.splice(o, 1); }   // älteste weg
+        log("Druckshop: neuer Startseiten-Hero übernommen – " + (h.title || hid) + " (" + spots.length + " Punkte)");
+      }
+    }
+    HERO = { at: nowIso(), checked: st.checked, list }; await store.setMeta("print_hero_slides", HERO).catch(() => {}); return HERO;
+  }
+  // fertige Folien für print/app.js (gleiches Format wie bisher: img, ratio, py, hs[k,x,y,name,photo,price], href, eb, title, text, btn)
+  function heroSlides(products) {
+    const L = (HERO && HERO.list && HERO.list.length ? HERO.list : HERO_SEED), byKey = {}; (products || []).forEach(p => { byKey[p.key] = p; });
+    const sea = XMAS.season(), xt = sea.on ? xmasTeaser(products) : null, out = [];
+    const spot = (k, x, y, nm) => { const p = byKey[k]; return p ? { k, x, y, name: nm || p.title, photo: p.img || "", price: "" } : null; };
+    L.slice().sort((a, b) => Date.parse(b.at || 0) - Date.parse(a.at || 0)).forEach(z => {
+      if (z.kind === "xmas") { if (xt) out.push({ img: xt.img, ratio: xt.ratio, hs: xt.hs, href: "/print/weihnachten", eb: "Weihnachten " + xt.year, title: "Weihnachten mit deinem Design",
+        text: "Karten, Kalender, Verpackung und kleine Geschenke" + (xt.n > 9 ? " – " + xt.n + " Ideen" : "") + (xt.before ? ", bei jedem Produkt mit Liefertermin." : "."), btn: "Zur Weihnachtsabteilung" }); }
+      else if (z.kind === "planen") { const s0 = xt && (xt.slides || [])[0]; if (s0) out.push(Object.assign({}, s0, { href: "/print/weihnachten#" + s0.slug, eb: "Neues Jahr " + (+xt.year + 1), btn: s0.n + " Ideen ansehen" })); }
+      else if (z.kind === "tex") { if (byKey["tshirt-basic"]) out.push({ img: "3Dsxrcu2giYvLw0n6ntT4T/8c2168b588cd78201aaf17e1748825ea/Header_app_3400x1480.jpg", ratio: 3400 / 1480, py: 18,
+        hs: [["hoodie-bio", 55.8, 53.5], ["energy-drink-250ml", 54.6, 71], ["tshirt-bio", 73.3, 74.5]].map(h => spot(h[0], h[1], h[2])).filter(Boolean),
+        href: "/print?produkte&kategorie=clothing-textile&unter=clothing", eb: "Bekleidung mit Logo", title: "T-Shirts, Hoodies & Polos bedrucken", text: "Stanley/Stella, B&C, Fruit of the Loom und mehr – mit deinem Logo, Text oder Bild. Online gestalten, Druck schon ab 1 Stück.", btn: "Bekleidung ansehen" }); }
+      else if (z.kind === "cms") { const hs = (z.spots || []).map(s => spot(s[0], s[1], s[2], s[3])).filter(Boolean), first = hs[0];
+        const href = z.prod && byKey[z.prod] ? "/print?produkt=" + z.prod : z.news ? "/print?produkte" : first ? "/print?produkt=" + first.k : "/print?produkte";
+        out.push({ img: z.img, ratio: z.ratio, hs, href, eb: z.news ? "Neu im Sortiment" : "Aktuell", title: z.title || "Neu im Sortiment", text: hs.length ? hs.map(h => h.name).slice(0, 3).join(" · ") : "", btn: z.btn || "Jetzt ansehen" }); }
+    });
+    return out.slice(0, HERO_MAX);
+  }
   async function xmasPage(req, res, preview) {
     const sea = XMAS.season();
     if (!sea.on) return D.send(res, 302, "", "text/plain", { Location: "/print", "Cache-Control": "no-cache", "X-Robots-Tag": "noindex" });   // außerhalb der Saison: zurück in den Shop
@@ -7003,6 +7048,9 @@ module.exports = function (D) {
         const pb = await pubState().catch(() => null); lastPub = Math.max(lastPub, Date.parse((pb && pb.at) || 0) || 0); }   // Preisübersicht: Stand aus print_pub
       if (Date.now() - lastPub > 6 * 3600e3) { lastPub = Date.now(); setTimeout(() => pubBuild().catch(e => log("Preisübersicht:", e.message)), 5 * 60e3); }   // nach dem Vorwärmen (Cache)
       if (Date.now() - lastFext > 2 * 3600e3) { lastFext = Date.now(); setTimeout(() => fextBuild().catch(e => log("Feed-Erweiterung:", e.message)), 20 * 60e3); }   // weitere Produkte für Google Shopping, schonend
+      // Startseiten-Hero: montags (Wien) einmal prüfen, sonst nur beim ersten Lauf ohne Stand
+      { const wd = new Date().toLocaleString("en-US", { timeZone: "Europe/Vienna", weekday: "short" }), dk = today();
+        if (!heroRun && (wd === "Mon" || !(HERO && HERO.checked)) && lastHeroDay !== dk) { heroRun = true; heroState().then(st => { if (wd !== "Mon" && st && st.checked) { lastHeroDay = dk; return; } lastHeroDay = dk; return heroCheck(); }).catch(e => log("Startseiten-Hero:", e.message)).finally(() => { heroRun = false; }); } }
       if (Date.now() - lastAb > 3600e3) { lastAb = Date.now(); setTimeout(() => abBuild().catch(e => log("Feeds Ausland:", e.message)), 35 * 60e3); }   // Preise der Auslands-Feeds, schonend
       if (VISIT_AT > lastWarm && Date.now() - lastWarm > (warmedHere ? 6 : 1) * 3600e3) { lastWarm = Date.now(); warmedHere = true; store.setMeta("print_warm", { at: nowIso() }).catch(() => {}); warmPrices().catch(e => log("Vorwärmen:", e.message)); }
     }
@@ -8577,7 +8625,7 @@ module.exports = function (D) {
         if (!HOME) await homeState().catch(() => null);   // nach Neustart/Deploy: gespeicherte Startseite (Fokus, Neu) laden
         // Shops im Ausland (fr, cs): ohne Produkte, die nicht ins Ausland gehen (Textil, Elektro/Batterien, eigene Produkte); fr mit Namen aus dem französischen CMS, cs deutsch (das Wörterbuch übersetzt im Browser)
         const prodsL = LG ? products.filter(x => !frNo(x, null, SHOP_LANGS[LG].cc)) : products;
-        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat), LG) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)).map(x => LG && SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: lgSlugOf(LG, x.key), slugDe: SLUGS.byKey[x.key] }) : x), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name, LG), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name, LG) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat), LG) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)).map(x => LG && SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: lgSlugOf(LG, x.key), slugDe: SLUGS.byKey[x.key] }) : x), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name, LG), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name, LG) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), heroes: LG ? null : heroSlides(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
       }
       // Produktdetails (allgemeine Produkte werden erst beim Öffnen geladen)
       // „ab“-Preise für Produktkarten (Standardausführung, kleinste Auflage), 12 Std. zwischengespeichert
