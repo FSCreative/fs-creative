@@ -267,7 +267,14 @@ module.exports = function (D) {
   // Simon 16.12.2026: auch große Bilder (verkleinert) und kleine PDFs (als Dokument) – Pixi soll Entwürfe ansehen und dazu beraten.
   async function withImages(c, msgs, conv) {
     let lastAns = -1; msgs.forEach((m, i) => { if (m.from === "ki" || m.from === "me") lastAns = i; });
-    const atts = msgs.slice(lastAns + 1).filter(m => m.from === "v" && m.file && /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(m.file.type || "")).slice(-2); if (!atts.length || !conv.length) return conv;
+    const isAtt = m => m.from === "v" && m.file && /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(m.file.type || "");
+    let atts = msgs.slice(lastAns + 1).filter(isAtt).slice(-2);
+    /* Simon 16.12.2026: Pixi fragte nach der Datei, obwohl sie früher im Chat geschickt wurde – fragt der Besucher später nach dem Motiv/Entwurf
+       (Veredelung, Farben, Format …), die zuletzt geschickte Datei erneut mitgeben; sonst nur ein Hinweis, dass sie vorliegt */
+    const lastV = [...msgs].reverse().find(m => m.from === "v" && !m.file), older = msgs.filter(isAtt);
+    if (!atts.length && older.length && lastV && /motiv|datei|bild|entwurf|design|layout|pdf|logo|grafik|veredel|folie|präg|lack|farb|aussehen|wirk|druckdat|vorlage|motif|fichier|visuel|soubor|návrh|motiv|fail|kujundus|pilt|file|immagine|bozza|grafica/i.test(String(lastV.text || ""))) atts = older.slice(-1);
+    if (!atts.length && older.length && conv.length) { const lastU0 = conv.map(x => x.role).lastIndexOf("user"); if (lastU0 > -1 && typeof conv[lastU0].content === "string") conv[lastU0] = { role: "user", content: "(Hinweis: Der Besucher hat in diesem Chat schon " + older.length + " Datei(en) geschickt – zuletzt „" + older[older.length - 1].file.name + "“; du hast sie in einer früheren Runde gesehen und beschrieben. Sag nie, dass du keine Datei bekommen hast.)\n" + conv[lastU0].content }; }
+    if (!atts.length || !conv.length) return conv;
     const blocks = [], notes = [];
     for (const m of atts) {
       const x = await store.getFile(c.id, m.file.id).catch(() => null); if (!x || !x.buf) continue; const buf = Buffer.from(x.buf);
