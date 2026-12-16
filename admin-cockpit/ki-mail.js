@@ -18,6 +18,7 @@ M.kiBar=function(m){
   var bar='<div class="kibar" role="group" aria-label="KI zu dieser Mail"><span class="kibar-t">'+spark()+' KI</span>'+
     '<button type="button" class="btn'+(r.busy==="sum"?" busy":"")+'" data-act="kimsum:'+esc(m.id)+'"'+(r.busy?" disabled":"")+'>'+(r.busy==="sum"?"Fasse zusammen …":"Zusammenfassen")+'</button>'+
     (sent?'':'<button type="button" class="btn'+(r.busy==="reply"?" busy":"")+'" data-act="kimreply:'+esc(m.id)+'"'+(r.busy?" disabled":"")+'>'+(r.busy==="reply"?"Schreibe Vorschlag …":"Antwort vorschlagen")+'</button>')+
+    (r.busy==="tr"||r.tr||isForeign(m)?'<button type="button" class="btn'+(r.busy==="tr"?" busy":"")+'" data-act="kimtr:'+esc(m.id)+'"'+(r.busy?" disabled":"")+'>'+(r.busy==="tr"?"Übersetze …":"Übersetzen")+'</button>':'')+
     '<button type="button" class="btn icon" data-act="kimask:'+esc(m.id)+'" title="Im Assistenten zu dieser Mail fragen" aria-label="Assistent fragen">?</button></div>';
   bar+=offerHtml(m,r,sent&&!custMail(m));   /* Formular-Benachrichtigung kommt von der eigenen Adresse (zählt als „gesendet“) */
   var s=r.sum, cc=s&&s.isLead&&M.custOf?M.custOf(m):null, canL=!!(cc&&cc.canLead&&F.actions.mlead);   /* mögliche Anfrage von Unbekannt → als Lead übernehmen */
@@ -26,6 +27,9 @@ M.kiBar=function(m){
     '<div class="kitags">'+(s.actionNeeded?'<span class="tag warn">Handlung nötig</span>':'<span class="tag grey">nur zur Info</span>')+(s.deadline?'<span class="tag bad">bis '+esc(F.de(s.deadline))+'</span>':'')+(s.isLead?'<span class="tag info">mögliche Kundenanfrage</span>':'')+'</div>'+
     (s.deadline||s.actionNeeded||canL?'<div class="row wrap">'+(s.deadline||s.actionNeeded?'<button type="button" class="btn" data-act="kimtodo:'+esc(m.id)+'">Als Aufgabe'+(s.deadline?" bis "+esc(F.deShort(s.deadline)):"")+'</button>':'')+
       (canL?'<button type="button" class="btn" data-act="mlead:'+esc(m.id)+'">Als Lead übernehmen</button>':'')+'</div>':'')+'</div>';
+  var t=r.tr;
+  if(t) bar+='<div class="kisum kitr"><div class="row-between"><b>Übersetzung'+(t.lang?" aus dem "+esc(t.lang):"")+'</b><button type="button" class="link" data-act="kimtrx:'+esc(m.id)+'">Ausblenden</button></div><div class="kitr-t">'+esc(t.text)+'</div>'+
+    (sent||!t.code||/^de/.test(t.code)?'':'<div class="row wrap"><button type="button" class="btn'+(r.busy==="trout"?" busy":"")+'" data-act="kimtrout:'+esc(m.id)+'"'+(r.busy?" disabled":"")+' title="Deinen deutschen Text im Schnell-Antworten-Feld in die Sprache des Absenders übersetzen">'+(r.busy==="trout"?"Übersetze Antwort …":"Meine Antwort ins "+esc(t.lang||t.code)+" übersetzen")+'</button></div>')+'</div>';
   if(r.err) bar+='<div class="bad-t" style="font-size:13px">'+esc(r.err)+'</div>';
   return bar;
 };
@@ -35,6 +39,37 @@ F.action("kimsum",function(id){
   var m=M.find&&M.find(id); if(!m||!needKi()) return;
   var r=MS[id]=MS[id]||{}; r.busy="sum"; r.err=""; rr();
   K.api("mail",{op:"summary",mail:mailPayload(m)}).then(function(j){ r.busy=""; r.sum=j; rr(); K.load(true); }).catch(function(e){ r.busy=""; r.err=e.message; rr(); });
+});
+/* Mails aus dem Ausland (Simon 16.12.2026): „Übersetzen“-Knopf, wenn die Mail nicht deutsch ist (Wortprobe) oder von einer Auslands-Domain kommt */
+var DE_W=/^(und|der|die|das|ich|nicht|sie|mit|für|ist|wir|bitte|danke|ein|eine|auf|zu|den|dem|von|haben|sind|wäre|gerne|grüße|liebe|lieber|hallo|sehr|geehrte|vielen|dank|auch|noch|uns|ihr|ihnen|wie|was|kann|können|wird|werden|bei|aus|oder|aber|nur|schon|mfg|lg)$/i;
+function isForeign(m){
+  if(!m||(M.isSent&&M.isSent(m))) return false;
+  if(m._foreign!=null) return m._foreign;
+  var raw=String(m.body||m.preview||""); if(m.bodyHtml) raw=raw.replace(/<style[\s\S]*?<\/style>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ");
+  raw=raw.split(/\n\s*(>|Am .{5,80} schrieb|On .{5,80} wrote|-----\s*(Original|Ursprüngliche))/)[0];
+  var w=(String(m.subject||"")+" "+raw).toLowerCase().match(/[a-zà-žäöüß]{2,}/gi)||[];
+  if(w.length<4) return (m._foreign=/\.(cz|fr|ee|it|sk|pl|hu|si|hr|nl|es|pt|ro|bg|lt|lv|fi|se|dk)$/i.test(String(m.from||"")));
+  var de=0; w.slice(0,400).forEach(function(x){ if(DE_W.test(x)) de++; });
+  return (m._foreign=de/Math.min(w.length,400)<0.04);
+}
+M.isForeign=isForeign;
+F.action("kimtr",function(id){
+  var m=M.find&&M.find(id); if(!m||!needKi()) return;
+  var r=MS[id]=MS[id]||{}; if(r.tr){ r.tr=null; rr(); return; }
+  r.busy="tr"; r.err=""; rr();
+  K.api("mail",{op:"translate",mail:mailPayload(m)}).then(function(j){ r.busy=""; r.tr=j; rr(); K.load(true); }).catch(function(e){ r.busy=""; r.err=e.message; rr(); });
+});
+F.action("kimtrx",function(id){ if(MS[id]) MS[id].tr=null; rr(); });
+F.action("kimtrout",function(id){
+  var m=M.find&&M.find(id), r=MS[id]; if(!m||!r||!r.tr||!needKi()) return;
+  var ta=document.getElementById("mqr"), txt=ta&&F.UI.mqrFor===id?String(ta.value||"").trim():(ta?String(ta.value||"").trim():"");
+  if(!txt){ F.toast("Schreib zuerst deine Antwort auf Deutsch ins Schnell-Antworten-Feld – dann übersetze ich sie.",true); if(ta) ta.focus(); return; }
+  r.busy="trout"; r.err=""; rr();
+  K.api("mail",{op:"translate_out",text:txt,lang:r.tr.lang,code:r.tr.code,mail:mailPayload(m)}).then(function(j){
+    r.busy=""; K.load(true); r.deDraft=txt;
+    if(window.innerWidth>900&&(document.getElementById("mqr")||F.current==="post")){ F.UI.mqr=j.text; F.UI.mqrFor=id; F.UI.mfocusQr=true; rr(); F.toast("Antwort ins "+(j.lang||r.tr.lang)+" übersetzt – prüfen und senden"); }
+    else F.compose({title:"Antworten",to:m.replyTo||m.from,subject:"Re: "+String(m.subject||"").replace(/^(re|aw)\s*:\s*/i,""),text:j.text,inReplyTo:m.messageId||undefined,account:M.accOf?M.accOf(m):undefined});
+  }).catch(function(e){ r.busy=""; r.err=e.message; rr(); });
 });
 F.action("kimsumx",function(id){ if(MS[id]) MS[id].sum=null; rr(); });
 F.action("kimreply",function(id){
@@ -189,6 +224,7 @@ F.css([
 ".kibar .btn:hover{background:var(--glow-soft);box-shadow:0 0 0 1px color-mix(in srgb,var(--glow) 45%,transparent)}",".kibar .btn:active{transform:scale(.96)}",
 ".kibar .btn.busy{color:var(--glow-ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--glow) 45%,transparent)}",
 ".kisum{border:0;border-radius:16px;padding:14px 16px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glow) 28%,transparent);display:grid;gap:6px;background:var(--sunk);font-size:14px;line-height:1.5;text-wrap:pretty}",
+".kitr-t{white-space:pre-wrap;overflow-wrap:anywhere}",
 ".kisum p{margin:0}.kisum ul{margin:0;padding-left:20px}.kisum .kitags{display:flex;flex-wrap:wrap;gap:6px}",
 "@media (max-width:900px){.kibar .btn{min-height:44px;padding:0 14px;font-size:14px}}","@media (prefers-reduced-motion:reduce){.kibar .btn:active{transform:none}}"
 ].join("\n"));
