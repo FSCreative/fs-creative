@@ -7516,7 +7516,7 @@ module.exports = function (D) {
         "<h2>Produits</h2><ul>" + list.slice(0, 400).map(line).join("") + "</ul>";
       items = list.slice(0, 60);
       if (lo) faq.unshift(["Quel est le produit le moins cher dans « " + name + " » ?", ch.title + " dès " + eurFr(htOf(lo.gross)) + " HT pour " + nFr(lo.copies) + " exemplaire" + (lo.copies > 1 ? "s" : "") + ", livraison en France incluse ; le configurateur calcule immédiatement toute autre option et quantité."]);
-      faq.unshift(["Où faire imprimer des " + name.toLowerCase() + (logo ? " avec logo" : "") + " en France ?", "Dans la boutique d'impression en ligne de FS Creative : " + list.length + " produits dans « " + name + " », prix HT immédiat, livraison à votre adresse en France incluse, facture sans TVA (opération triangulaire, autoliquidation par le destinataire) pour les entreprises."]);
+      faq.unshift(["Où commander « " + name + " »" + (logo ? " avec logo" : "") + " en France ?", "Dans la boutique d'impression en ligne de FS Creative : " + list.length + " produits dans « " + name + " », prix HT immédiat, livraison à votre adresse en France incluse, facture sans TVA (opération triangulaire, autoliquidation par le destinataire) pour les entreprises."]);
       title = tp ? tp.title : cutWords(name + (logo ? " personnalisés avec logo" : " – impression en ligne"), 60) + " | FS Creative";
       desc = tp ? tp.desc : cutWords(name + (logo ? " avec votre logo" : " imprimés") + " : " + list.slice(0, 3).map(p => p.title).join(", ") + (lo ? " – dès " + eurFr(htOf(lo.gross)) + " HT" : "") + ", livraison en France incluse.", 155);
     }
