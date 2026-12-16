@@ -1669,7 +1669,10 @@ module.exports = function (D) {
   const frTex = prod => { const m = String((prod && ((prod.cat && prod.cat.main) || prod.group)) || ""); return m === "clothing-textile" || (prod && prod.kind === "textile") || FR_TEX_KEY.test(String((prod && prod.key) || "")); };
   // eigene Produkte (Feuerzeuge, Caps über Printful) liefert nicht Print.com aus den NL → kein Dreiecksgeschäft, nur Österreich
   const isOwnProd = prod => !!(prod && (prod.own || OWN.isOwn(String(prod.key || ""))));
-  const frNo = (prod, n) => frEee(prod, n) || frTex(prod) || isOwnProd(prod);
+  // Karten, Kartensets, Karten mit Umschlag nur in Österreich (Simon 16.12.2026: „aus allen Shops außer AT raus“)
+  const AT_ONLY = new Set(["postcards", "card-sets", "postcards-with-envelopes"]);
+  const atOnly = prod => AT_ONLY.has(String((prod && prod.key) || ""));
+  const frNo = (prod, n) => frEee(prod, n) || frTex(prod) || isOwnProd(prod) || atOnly(prod);
   const ABROAD_NO = { FR: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich", tex: "Textilien liefern wir derzeit nicht nach Frankreich", own: "Dieses Produkt liefern wir derzeit nicht nach Frankreich" },
     CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" },
     EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" },
@@ -1677,7 +1680,7 @@ module.exports = function (D) {
   async function quote(prod, n, country, postcode, cust) {
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit UID) nach Tschechien, Frankreich, Estland und Italien"), { status: 400 });
     if (ABROAD[country]) { const T = ABROAD_NO[country] || ABROAD_NO.CZ;
-      if (isOwnProd(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
+      if (isOwnProd(prod) || atOnly(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
       if (frEee(prod, n)) throw Object.assign(new Error(T.eee), { status: 400, frBlocked: true });
       if (frTex(prod)) throw Object.assign(new Error(T.tex), { status: 400, frBlocked: true }); }
     if (prod && prod.own) return ownQuote(prod, n, country, postcode, cust);
