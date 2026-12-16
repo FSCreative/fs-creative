@@ -9,6 +9,14 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"wird 30 dnů gespeichert": "uložen po dobu 30 dnů",
+"Diese Menge gibt es nur in festen Schritten – auf ": "Toto množství je možné jen v pevných krocích – upraveno na ",
+" Stk. aufgerundet": " ks (zaokrouhleno nahoru)",
+" Stk. abgerundet": " ks (zaokrouhleno dolů)",
+"Position": "Položka",
+"wird 30 Tage gespeichert": "uložen po dobu 30 dnů",
+"Positiv": "Pozitivní",
+"Negativ": "Negativní",
 "Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Kvůli vysokému objemu objednávek a zásilek nelze dodací lhůty v současnosti zaručit na 100 %. Děkujeme za pochopení!",
 "Umschläge": "Obálky",
 "Ohne Umschläge": "Bez obálek",

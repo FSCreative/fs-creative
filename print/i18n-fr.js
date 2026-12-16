@@ -9,6 +9,9 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Diese Menge gibt es nur in festen Schritten – auf ": "Cette quantité n'existe que par paliers fixes – ajustée à ",
+" Stk. aufgerundet": " ex. (arrondi au-dessus)",
+" Stk. abgerundet": " ex. (arrondi en dessous)",
 "Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "En raison du volume élevé de commandes et de colis, les délais de livraison ne peuvent actuellement pas être garantis à 100 %. Merci de votre compréhension !",
 "Umschläge": "Enveloppes",
 "Ohne Umschläge": "Sans enveloppes",

@@ -2723,3 +2723,7 @@ html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt,html[lang="cs"] .ps-nlf,html[l
 .ps-pv3d-b .ps-3dhost{width:100%;max-width:980px;margin:0 auto}
 .ps-pv3d .ps-pv-note .ps-link{color:#9cc8ff}
 .ps-ci-f .ps-ci3d{position:static;display:inline-flex;margin:4px 0 0 6px;padding:4px 12px;font-size:13px;vertical-align:middle}
+
+/* Warenkorb: lange Hinweise in der Preisspalte drücken die Position nicht mehr zusammen (16.12.2026) */
+@media (min-width:821px){.ps-cart li{grid-template-columns:72px minmax(0,1fr) minmax(120px,260px)}}
+.ps-ci-pr small{max-width:260px;overflow-wrap:anywhere}

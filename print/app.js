@@ -397,7 +397,7 @@
       (S.isAdmin ? '<div class="ps-adm-cl"><b>Nur für dich: Warenkorb als Link</b><p>Alle Positionen kommen in einen Link für den Kunden. Wo „Druckdatei folgt“ steht, lädt der Kunde die Datei selbst hoch. Ein alter Link kann überschrieben werden, dann zeigt er den neuen Stand.</p>' +
         '<input type="text" data-cl-repl placeholder="Alter Warenkorb-Link (optional – wird überschrieben)" value="' + esc(S.clRepl || "") + '"><button type="button" class="ps-btn primary" data-act="cartlinkmk"' + (S.clBusy ? " disabled" : "") + '>' + (S.clBusy ? "Wird erstellt …" : "Warenkorb-Link erstellen") + "</button>" +
         (S.clLink ? '<div class="ps-adm-out"><a href="' + esc(S.clLink) + '" target="_blank" rel="noopener">' + esc(S.clLink) + '</a> <button type="button" class="ps-link" data-act="cartlinkcp">Kopieren</button></div>' : "") + "</div>" : "") + "</div>" +
-      '<aside class="ps-price"><h3>Summe</h3>' + cartSumList(co) + '<div class="sum">' + eur(co ? t.net : t.gross) + "<small>" + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" + (co && t.gross && !FRS ? '<div class="sum2">' + eur(t.gross) + "<small>inkl. USt</small></div>" : "") +
+      '<aside class="ps-price"><h3>Summe</h3>' + cartSumList(co) + '<div class="sum">' + (t.missing && !(co ? t.net : t.gross) ? "–" : eur(co ? t.net : t.gross)) + "<small>" + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" + (co && t.gross && !FRS ? '<div class="sum2">' + eur(t.gross) + "<small>inkl. USt</small></div>" : "") +
       '<p class="note">inkl. Versand innerhalb Österreichs · ' + (t.nGra ? "inkl. Grafikaufbereitung" + (t.nPro ? " und Profi-Datencheck" : "") : t.nPro ? "inkl. Profi-Datencheck" : "Datencheck kostenlos") + '. Der endgültige Preis wird an der Kasse mit deiner Adresse bestätigt.</p><button type="button" class="ps-btn primary ps-pcta" data-go="5">Weiter zur Lieferung →</button></aside></div>';
     return h;
   }
@@ -4062,7 +4062,18 @@
     if (t.name && t.name.indexOf("prop:") === 0) { setProp(t.name.slice(5), t.value); return; }
     if (t.matches("select[data-prop]")) { setProp(t.getAttribute("data-prop"), t.value); return; }
     if (t.matches("[data-cartq]")) { var cx = S.cart.filter(function (x) { return x.id === t.getAttribute("data-cartq"); })[0], nq = Math.round(+String(t.value).replace(/\D/g, "")); if (!cx) return;
-      if (!(nq >= 1 && nq <= 1e6)) { t.value = cx.copies; return; } if (nq === +cx.copies) return; cx.copies = nq; cx.n = nq; cx.price = null; S.cartErr = {}; cartSave(); requoteCart(); render(); return; }
+      if (!(nq >= 1 && nq <= 1e6)) { t.value = cx.copies; return; }
+      /* Menge nur in den Schritten des Produkts (Simon 16.12.2026, z. B. Klebeband 540/576/612): ungültige Eingabe → nächste mögliche Menge (eher aufrunden) */
+      var setQ = function (q) { if (q === +cx.copies) { t.value = q; return; } cx.copies = q; cx.n = q; cx.price = null; S.cartErr = {}; cartSave(); requoteCart(); render(); };
+      api("/print/api/product?key=" + encodeURIComponent(cx.product), null, "GET").then(function (pj) { var pp = (pj && (pj.product || pj)) || {}, al = {};
+        (pp.qty || []).filter(function (g) { return g && g.pm !== "sample" && (!cx.pm || cx.pm === "auto" || !g.pm || g.pm === cx.pm); }).forEach(function (g) {
+          (g.summary || []).forEach(function (n) { al[+n] = 1; }); (g.ranges || []).forEach(function (r) { var st = Math.max(1, +r.step || 1), lo = +r.min, hi = +r.max; al[lo] = 1; al[hi] = 1;
+            if (nq >= lo && nq <= hi) { var k = lo + Math.floor((nq - lo) / st) * st; al[k] = 1; if (k + st <= hi) al[k + st] = 1; } }); });
+        var ls = Object.keys(al).map(Number).sort(function (a, b) { return a - b; }); if (!ls.length || al[nq]) { setQ(nq); return; }
+        var up = ls.filter(function (n) { return n >= nq; })[0], dn = ls.filter(function (n) { return n <= nq; }).pop(), q = up != null ? up : dn;
+        if (up != null && dn != null && nq - dn < up - nq) q = dn;   // zur nächstgelegenen Menge runden (bei Gleichstand aufrunden)
+        toast("Diese Menge gibt es nur in festen Schritten – auf " + q.toLocaleString(LOC) + " Stk. " + (q > nq ? "aufgerundet" : "abgerundet")); setQ(q); }).catch(function () { setQ(nq); });
+      return; }
     if (t.matches("select[data-copies]")) { S.copies = +t.value; var qx = document.getElementById("psQty"); if (qx) qx.value = ""; render(); loadPrice(); return; }
     if (t.matches("select[data-adjpg]")) { S.adjPg = +t.value || 0; render(); return; }   // Anpassen: Seite wählen (mehrseitige Dateien)
     if (t.matches("select[data-urgency]")) { S.urgency = t.value; S.dday = ""; render(); loadPrice(); return; }
