@@ -2727,3 +2727,6 @@ html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt,html[lang="cs"] .ps-nlf,html[l
 /* Warenkorb: lange Hinweise in der Preisspalte drücken die Position nicht mehr zusammen (16.12.2026) */
 @media (min-width:821px){.ps-cart li{grid-template-columns:72px minmax(0,1fr) minmax(120px,260px)}}
 .ps-ci-pr small{max-width:260px;overflow-wrap:anywhere}
+
+/* 3D-Ansicht im Warenkorb: Motiv-Wahl (16.12.2026) */
+.ps-pv3d-m{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:4px 12px 10px}

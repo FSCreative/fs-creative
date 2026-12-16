@@ -3425,12 +3425,14 @@
   // PDF-Seiten als Bild (Beschnitt abgeschnitten); transparent für Logos
   /* Seitenansicht im Warenkorb (Simon 09.11.2026): alle Seiten der Druckdatei groß zum Durchklicken – Pfeile, Wischen, Tastatur, Miniaturen; mehrere Motive nacheinander */
   /* Warenkorb: „3D-Ansicht“ statt „Alle Seiten ansehen“ + „PDF“ für Flyer und Visitenkarten (Simon 14.12.2026) – Karte drehen, Licht je Veredelung */
-  function is3dItem(x) { return !!(x && x.fileId && !x.textile && !x.cap && !x.needFile && /^(flyer|visitenkarten|folder)$/.test(String(x.product || "")) && window.WebGLRenderingContext); }
+  /* Simon 16.12.2026: 3D-Ansicht im Warenkorb auch für Karten/Gutscheine (mit Relieffolie), jedes Motiv einzeln */
+  function is3dItem(x) { return !!(x && x.fileId && !x.textile && !x.cap && !x.needFile && /^(flyer|visitenkarten|folder|postcards|luxurious-postcards|consumption-vouchers)$/.test(String(x.product || "")) && window.WebGLRenderingContext); }
   function cartLook(x) { var s = x.sel || {}, fin = String(s.finish || ""), mat = String(s.material || ""), g = /(\d{2,3})gr/.exec(mat), rc = /^(\d+(?:[.,]\d+)?)_?mm/.exec(String(s.rounded_corners || ""));
     return { finish: /soft_?touch/.test(fin) ? "soft" : /gloss/.test(fin) ? "gloss" : /matt|scratch/.test(fin) ? "matt" : /gesatineerd|gloss/.test(mat) ? "coated" : /silk/.test(mat) ? "matt" : "none", gsm: g ? +g[1] : 0, radius: rc ? parseFloat(rc[1].replace(",", ".")) : 0 }; }
-  function cart3d(id) {
+  function cart3d(id, mi) {
     var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x || !x.fileId) return;
-    var m0 = x.motifs && x.motifs.length ? x.motifs[0] : x, url = "/print/api/file/" + encodeURIComponent(m0.fileId) + "?t=" + encodeURIComponent(m0.fileToken) + "&pdf=1&pv=1";
+    var nm = x.motifs && x.motifs.length ? x.motifs.length : 1; mi = Math.max(0, Math.min(nm - 1, +mi || 0));
+    var m0 = nm > 1 ? x.motifs[mi] : x, url ="/print/api/file/" + encodeURIComponent(m0.fileId) + "?t=" + encodeURIComponent(m0.fileToken) + "&pdf=1&pv=1";
     var mm = /(\d+(?:[.,]\d+)?)\s*[×x]\s*(\d+(?:[.,]\d+)?)\s*mm/.exec([x.size].concat((x.labels || []).map(function (l) { return l && l[1]; })).filter(Boolean).join(" ")), sz = mm ? { w: parseFloat(mm[1].replace(",", ".")), h: parseFloat(mm[2].replace(",", ".")) } : null;
     var back = document.activeElement, ov = document.createElement("div"); ov.className = "ps-pv ps-pv3d"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "3D-Ansicht " + x.title);
     ov.innerHTML = '<div class="ps-pv-top"><div><b>' + esc(x.title) + ' · 3D-Ansicht</b><small>' + esc(itemLine(x)) + '</small></div><button type="button" class="ps-pv-x" aria-label="Schließen">✕</button></div><div class="ps-pv-st"><span class="ps-spin"></span> 3D-Ansicht wird geladen …</div>';
@@ -3438,7 +3440,7 @@
     var inst = null, close = function () { document.removeEventListener("keydown", key); if (inst && inst.destroy) inst.destroy(); ov.remove(); document.documentElement.classList.remove("ps-noscroll"); if (back && back.focus) back.focus(); };
     var key = function (e) { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", key);
-    ov.addEventListener("click", function (e) { if (e.target === ov || e.target.closest(".ps-pv-x")) close(); else if (e.target.closest("[data-c3dpages]")) { close(); pagesView(id); } });
+    ov.addEventListener("click", function (e) { var mb = e.target.closest("[data-c3dm]"); if (e.target === ov || e.target.closest(".ps-pv-x")) close(); else if (mb) { close(); cart3d(id, +mb.getAttribute("data-c3dm")); } else if (e.target.closest("[data-c3dpages]")) { close(); pagesView(id); } });
     var fail = function () { if (!ov.isConnected) return; close(); pagesView(id); };
     /* Folder: Falzgeometrie und offenes Format wie im Shop vom Server (Preis-Abfrage liefert folds/size) – dann klappt die 3D-Ansicht auf und zu */
     var prP = x.product === "folder" ? api("/print/api/price", { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, pm: x.pm, custom: x.custom }).catch(function () { return null; }) : Promise.resolve(null);
@@ -3447,10 +3449,11 @@
       var pv = r[0], P3 = r[1], fo = r[2]; if (!ov.isConnected) return; if (!pv || !pv[0] || !P3 || !sz) return fail();
       var im = new Image(); im.onload = function () { if (!ov.isConnected) return;
         var land = im.naturalWidth > im.naturalHeight, s2 = fo || (sz.w > sz.h) === land ? sz : { w: sz.h, h: sz.w }, lk = cartLook(x);   /* Datei quer/hoch wie das Format */
-        var st = ov.querySelector(".ps-pv-st"); st.outerHTML = '<div class="ps-pv3d-b"><div class="ps-3dhost"></div><p class="ps-pv-note">Ziehen zum Drehen' + (fo ? "" : " · Doppelklick wendet die Karte") + (x.motifs && x.motifs.length > 1 ? " · gezeigt: Motiv 1 von " + x.motifs.length : "") + ' · <button type="button" class="ps-link" data-c3dpages="1">Alle Seiten flach ansehen</button></p></div>';
+        var st = ov.querySelector(".ps-pv-st"); st.outerHTML = '<div class="ps-pv3d-b">' + (nm > 1 ? '<div class="ps-pv3d-m" role="group" aria-label="Motiv">' + x.motifs.map(function (m, i) { return '<button type="button" class="ps-btn small' + (i === mi ? " primary" : "") + '" data-c3dm="' + i + '" aria-pressed="' + (i === mi) + '">' + esc(String(m.fileName || "Motiv " + (i + 1)).replace(/\s*[–-]\s*Relieffolie.*$/i, "")) + "</button>"; }).join("") + "</div>" : "") + '<div class="ps-3dhost"></div><p class="ps-pv-note">Ziehen zum Drehen und Kippen' + (fo ? "" : " · Doppelklick wendet die Karte") + (nm > 1 ? " · Motiv " + (mi + 1) + " von " + nm : "") + ' · <button type="button" class="ps-link" data-c3dpages="1">Alle Seiten flach ansehen</button></p></div>';
         var host = ov.querySelector(".ps-3dhost");
-        inst = P3.mount(host, { pages: pv.slice(0, 2), mm: s2, folds: fo, shape: "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, height: Math.max(300, Math.round((window.innerHeight || 800) - 190)), caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" });
-        if (!inst) fail(); };
+        inst = P3.mount(host, { pages: pv.slice(0, 2), mm: s2, folds: fo, shape: "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, height: Math.max(300, Math.round((window.innerHeight || 800) - (nm > 1 ? 240 : 190))), caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" });
+        if (!inst) return fail();
+        if (inst.setFoil) foilMasks({ fileId: m0.fileId, token: m0.fileToken, size: s2, bleed: 3 }, fo ? 1800 : 1400, x.sel).then(function (fm) { if (fm && ov.isConnected) inst.setFoil(fm); }); };
       im.onerror = fail; im.src = pv[0];
     }).catch(fail);
   }
@@ -3569,10 +3572,10 @@
      Folien-Sonderfarbe in Grün bzw. Magenta – wo sich die beiden Bilder unterscheiden, liegt Folie. Ergibt je Seite eine Maske für PS3D (Metall-Glanz). */
   var FOILRGB = { gold: [0.86, 0.69, 0.33], silver: [0.82, 0.84, 0.87], rose: [0.89, 0.64, 0.58], copper: [0.80, 0.47, 0.28], red: [0.80, 0.07, 0.10], green: [0.10, 0.58, 0.30],
     ocean_blue: [0.10, 0.52, 0.70], blue: [0.13, 0.30, 0.78], black: [0.10, 0.10, 0.11], glitter: [0.84, 0.84, 0.86], rainbow: [0.80, 0.80, 0.86] };
-  function foilOf(k) { var m = /^foil_(.+)$/.exec(String((S.sel || {})[k] || "")); return m ? FOILRGB[m[1]] || FOILRGB.gold : null; }
+  function foilOf(k, sel) { var m = /^foil_(.+)$/.exec(String((sel || S.sel || {})[k] || "")); return m ? FOILRGB[m[1]] || FOILRGB.gold : null; }
   var FMK = {};
-  function foilMasks(f, px) {
-    var c0 = foilOf("spot_finish"), c1 = foilOf("spot_finish_back"); if (!f || !f.fileId || !f.token || (!c0 && !c1)) return Promise.resolve(null);
+  function foilMasks(f, px, sel) {
+    var c0 = foilOf("spot_finish", sel), c1 = foilOf("spot_finish_back", sel); if (!f || !f.fileId || !f.token || (!c0 && !c1)) return Promise.resolve(null);
     var key = f.fileId + ":" + px; if (FMK[key]) return FMK[key];
     var o = { trim: f.size || sizeOf(), bleed: f.bleed != null ? f.bleed : S.prod.bleed, pages: 2, px: px };
     var load = function (u) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = u; }); };
