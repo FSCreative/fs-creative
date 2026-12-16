@@ -8386,6 +8386,11 @@
   ];
   // eigene Ergänzungen (Simon 16.12.2026) – gehen vor D
   var X = {
+"Die UID-Nummer (": "KMKR number (",
+") passt nicht zum Land der ": ") ei vasta ",
+"Rechnungsadresse (": "arveaadressi riigile (",
+"Lieferadresse (": "tarneaadressi riigile (",
+") – UID, Rechnungs- und Lieferland müssen übereinstimmen.": ") – KMKR number, arve- ja tarneriik peavad ühtima.",
 "inkl. Versand innerhalb Österreichs": "sh tarne Eestisse",
 "inkl. Versand nach Estland": "sh tarne Eestisse",
 "Versand innerhalb Österreichs": "Tarne Eestisse",

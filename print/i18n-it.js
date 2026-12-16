@@ -8387,6 +8387,11 @@
   ];
   // eigene Ergänzungen (Simon 16.12.2026) – gehen vor D
   var X = {
+"Die UID-Nummer (": "La partita IVA (",
+") passt nicht zum Land der ": ") non corrisponde al paese dell'",
+"Rechnungsadresse (": "indirizzo di fatturazione (",
+"Lieferadresse (": "indirizzo di consegna (",
+") – UID, Rechnungs- und Lieferland müssen übereinstimmen.": ") – partita IVA, paese di fatturazione e di consegna devono coincidere.",
 "inkl. Versand innerhalb Österreichs": "spedizione in Italia inclusa",
 "inkl. Versand nach Italien": "spedizione in Italia inclusa",
 "Versand innerhalb Österreichs": "Spedizione in Italia",
