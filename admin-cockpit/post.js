@@ -141,14 +141,20 @@ function ingest(d,full){
   if(Array.isArray(d.accounts)&&d.accounts.length) S.accounts=d.accounts;
   if(d.account) S.account=d.account;
   if(full&&Array.isArray(d.folders)) S.folders=d.folders;
-  if(full){ var ids={}; d.messages.concat(S.older).forEach(function(m){ ids[m.id]=1; }); Object.keys(OV).forEach(function(k){ if(!ids[k]) delete OV[k]; }); }
+  /* Verschobene Mails (Simon 16.12.2026: „kommt in den Ordner, ist nach 1 s weg und nach 10 s wieder da“): am Mailserver bekommt die Mail im Zielordner eine neue ID,
+     der gepufferte Abruf kennt sie noch nicht – bis sie dort mit gleicher Message-ID auftaucht (max. 90 s), bleibt sie als „unterwegs“ im Zielordner stehen */
+  var ghosts=[]; if(full){ var gid={}; d.messages.forEach(function(m){ gid[m.id]=1; }); ghosts=S.messages.filter(function(m){ var o=OV[m.id]; return !m.local&&!gid[m.id]&&o&&("folder" in o)&&Date.now()-o.at<90000; }); }
+  if(full){ var ids={}; d.messages.concat(S.older).forEach(function(m){ ids[m.id]=1; }); ghosts.forEach(function(m){ ids[m.id]=1; }); Object.keys(OV).forEach(function(k){ if(!ids[k]) delete OV[k]; }); }
   /* Cockpit-Daten (max. 200 Mails) nur einmischen, wenn sie neuer sind als der volle Abruf – sonst kämen verschobene Mails mit alter ID zurück */
   if(!full&&S.full&&(!d.fetchedAt||!S.fetchedAt||Date.parse(d.fetchedAt)<=Date.parse(S.fetchedAt))){ M.changed(); return; }
   var inc=d.messages.map(norm), server;
   if(full||!S.full){ server=inc; if(full){ S.full=true; S.fullAt=Date.now(); } }
   else { var idx={}; server=S.messages.filter(function(m){return !m.local;}).map(function(m,i){ idx[m.id]=i; return m; }); inc.forEach(function(m){ if(idx[m.id]!=null){ var old=server[idx[m.id]]; if(m.lite&&old&&!old.lite&&old.body){ m.body=old.body; m.bodyHtml=old.bodyHtml; m.lite=false; } server[idx[m.id]]=m; } else server.push(m); });   /* Inhalt behalten, wenn die Cockpit-Daten nur „lite“ liefern */ }
   if(d.fetchedAt) S.fetchedAt=d.fetchedAt;
-  S.messages=server.map(function(m){ return m.local?m:applyOv(m); }).concat(liveLocals(server)).concat(olderKeep(server));
+  if(ghosts.length){ var byMid={}; server.forEach(function(m){ if(m.messageId) byMid[msgKey(m.messageId)+"|"+(m.folder||"INBOX")+"|"+accOf(m)]=m; });
+    ghosts=ghosts.filter(function(g){ var hit=g.messageId&&byMid[msgKey(g.messageId)+"|"+(g.folder||"INBOX")+"|"+accOf(g)]; if(!hit) return true;
+      if(UI.msel===g.id) UI.msel=hit.id; if(g.read&&!hit.read) M.setOv(hit,{read:true}); delete OV[g.id]; return false; }); }
+  S.messages=server.map(function(m){ return m.local?m:applyOv(m); }).concat(ghosts).concat(liveLocals(server)).concat(olderKeep(server));
   M.changed();
 }
 function olderKeep(server){ var ids={}; server.forEach(function(m){ ids[m.id]=1; }); return S.older.filter(function(m){ return !ids[m.id]; }).map(applyOv); }
