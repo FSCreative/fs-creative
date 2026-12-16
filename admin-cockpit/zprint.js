@@ -374,6 +374,7 @@ function detail(j){
     (["ordered","in_production","shipped"].indexOf(o.status)>-1||(o.status==="problem"&&pc.orderNumber)?mi("prcomplete","Abschließen"):'')+
     (F.tkByPrint&&F.tkByPrint(o.id)?mi("prtask","In Aufträgen öffnen"):'')+
     (ld&&F.actions.lead?'<button type="button" class="btn" data-act="lead:'+esc(ld.id)+'">Kundenakte</button>':'')+
+    (o.payment&&o.payment.method==="mollie"&&o.payment.status==="paid"?mi("prrefund","Rückerstattung …","","Teil- oder Vollbetrag über Mollie zurückzahlen – geht bei jedem Status"):'')+
     (["ordered","in_production","shipped","delivered","rejected"].indexOf(o.status)<0?'<hr>'+mi("prstorno","Stornieren (ohne Mail)","","z. B. telefonisch vereinbart – der Kunde bekommt keine Mail")+mi("prreject","Ablehnen"+(o.payment.status==="paid"?" / Erstatten":""),"danger"):'');
   menu=menu.replace(/^<hr>/,"");
   var more=menu&&'<details class="pro-more"><summary class="btn" aria-label="Weitere Aktionen" title="Weitere Aktionen"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></summary><div class="pro-menu">'+menu+'</div></details>';
@@ -1183,6 +1184,18 @@ F.prReject=function(id,info,quiet){ var o=ord(id,info);
   F.modal('<h2 style="font-size:19px">Bestellung '+esc(o.nr||"")+' ablehnen</h2><label class="fl">Grund (geht an den Kunden)<textarea class="f" id="prRe" rows="3" placeholder="z. B. Text liegt im Beschnitt, bitte neu hochladen"></textarea></label>'+(o.paymentStatus==="paid"?'<label class="small"><input type="checkbox" id="prRf" checked> Betrag über Mollie erstatten ('+eur(o.gross)+')</label>':'')+'<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn danger" id="prRok">Ablehnen</button></span></div>',"narrow");
   document.getElementById("prRok").onclick=function(){ var r=document.getElementById("prRe").value, rf=document.getElementById("prRf"); F.closeModal(); op({op:"reject",id:id,reason:r,refund:rf?rf.checked:false},"Abgelehnt"+(rf&&rf.checked?" und Erstattung veranlasst":""),quiet); }; };
 /* Stornieren ohne Mail (Simon 12.11.2026, z. B. telefonisch vereinbart): wie Ablehnen, aber der Kunde wird nicht angeschrieben */
+/* Rückerstattung (Simon 16.12.2026): Betrag frei (Teil oder ganz), Grund – geht über Mollie zurück aufs Zahlungsmittel des Kunden. Keine Mail an den Kunden. */
+F.action("prrefund",function(id){ var o=ord(id); if(!o) return;
+  var done=(o.payment.refunds||[]).concat(o.payment.refund?[o.payment.refund]:[]).reduce(function(s,x){ return s+(+x.amount||0); },0), max=Math.max(0,Math.round(((+o.price.gross||0)-done)*100)/100);
+  F.modal('<h2 style="font-size:19px">Rückerstattung '+esc(o.nr||"")+'</h2><p class="muted">Bezahlt '+eur(o.price.gross)+(done?' · bereits erstattet '+eur(done):'')+'. Das Geld geht über Mollie zurück auf das Zahlungsmittel des Kunden (Karte, EPS …). Der Kunde bekommt von uns keine Mail.</p>'+
+    '<label class="fl">Betrag in € (brutto)<input class="f" id="prRfA" inputmode="decimal" value="'+String(max.toFixed(2)).replace(".",",")+'"></label>'+
+    '<label class="fl">Grund (steht bei Mollie und in der Bestellung)<input class="f" id="prRfR" maxlength="200" placeholder="z. B. fehlerhafte Gutscheine"></label>'+
+    '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button type="button" class="btn" data-closemodal>Abbrechen</button><button type="button" class="btn danger" id="prRfOk">Erstatten</button></div>');
+  document.getElementById("prRfOk").onclick=function(){ var a=parseFloat(String(document.getElementById("prRfA").value).replace(/\s/g,"").replace(",","."))||0, r=document.getElementById("prRfR").value;
+    if(!(a>0)||a>max+0.001){ F.toast("Betrag zwischen 0,01 und "+eur(max),true); return; }
+    if(!window.confirm(eur(a)+" an den Kunden zurückzahlen? Das lässt sich nicht rückgängig machen.")) return;
+    F.closeModal(); op({op:"refund",id:id,amount:a,reason:r},eur(a)+" werden erstattet"); };
+});
 F.action("prstorno",function(id){ var o=ord(id); if(!o) return;
   F.modal('<h2 style="font-size:19px">Bestellung '+esc(o.nr||"")+' stornieren</h2><p class="muted">Der Kunde bekommt <b>keine Mail</b> – z. B. wenn du es schon telefonisch ausgemacht hast. Ein Rechnungsentwurf wird gelöscht.</p><label class="fl">Notiz (nur intern, optional)<input class="f" id="prSn" placeholder="z. B. telefonisch storniert"></label>'+(o.paymentStatus==="paid"?'<label class="small"><input type="checkbox" id="prSf" checked> Betrag über Mollie erstatten ('+eur(o.gross)+')</label>':'')+'<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn danger" id="prSok">Stornieren</button></span></div>',"narrow");
   document.getElementById("prSok").onclick=function(){ var n=document.getElementById("prSn").value, rf=document.getElementById("prSf"); F.closeModal(); op({op:"reject",id:id,reason:n,refund:rf?rf.checked:false,silent:true},"Storniert – ohne Mail an den Kunden"); }; });

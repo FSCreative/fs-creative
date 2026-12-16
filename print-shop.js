@@ -10009,6 +10009,23 @@ module.exports = function (D) {
           log("Zahlungslink Rechnung", nr, amount, pay.id);
           return J(res, 200, { ok: true, url, mollieId: pay.id, amount, expiresAt: pay.expiresAt || "" });
         }
+        /* Rückerstattung (Simon 16.12.2026: „richte generell ein, dass ich Rückerstattungen machen kann“): Teil- oder Vollerstattung über Mollie,
+           bei jedem Status (auch zugestellt). Nur auf Klick im Cockpit, Betrag + Grund; Mollie prüft selbst, ob noch so viel erstattbar ist. */
+        if (op === "refund") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          const pid = o.payment && o.payment.method === "mollie" && o.payment.mollieId; if (!pid || !/^tr_/.test(String(pid))) return J(res, 400, { ok: false, error: "Keine Mollie-Zahlung zu dieser Bestellung – bitte per Überweisung erstatten" });
+          if (o.payment.status !== "paid") return J(res, 400, { ok: false, error: "Zahlung ist nicht bezahlt (" + (o.payment.status || "?") + ")" });
+          const amount = r2(parseFloat(String(b.amount == null ? "" : b.amount).replace(",", ".")) || 0), reason = clip(b.reason, 200);
+          const done = (o.payment.refunds || []).concat(o.payment.refund ? [o.payment.refund] : []).reduce((s, x) => s + (+x.amount || 0), 0);
+          if (!(amount >= 0.01)) return J(res, 400, { ok: false, error: "Betrag ungültig" });
+          if (amount > r2((+o.price.gross || 0) - done) + 0.001) return J(res, 400, { ok: false, error: "Höchstens " + eur(Math.max(0, r2((+o.price.gross || 0) - done))) + " (Bestellung " + eur(o.price.gross) + (done ? ", bereits erstattet " + eur(done) : "") + ")" });
+          let rf; try { rf = await mollie("POST", "/payments/" + encodeURIComponent(pid) + "/refunds", { amount: { currency: "EUR", value: amount.toFixed(2) }, description: clip("Erstattung " + o.nr + (reason ? " – " + reason : ""), 140) }); }
+          catch (e) { return J(res, 502, { ok: false, error: "Mollie: " + clip(e.message, 200) }); }
+          o.payment.refunds = (o.payment.refunds || []).concat([{ id: String(rf.id || ""), status: String(rf.status || ""), at: nowIso(), amount, reason }]);
+          hist(o, "Rückerstattung über Mollie: " + eur(amount) + (reason ? " – " + reason : "") + " (Cockpit)"); stamp(o); await store.putOrder(o);
+          log("Erstattung", o.nr, amount, rf.id);
+          return J(res, 200, { ok: true, order: o, refund: { id: rf.id, status: rf.status, amount } });
+        }
         if (op === "holdlink") {   // gültigen Zahlungslink für den offenen Aufpreis liefern – abgelaufene Zahlung / alter Link → neuer Zahlungslink (30 Tage)
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           const ex = o.payHold && (o.extrasPending || []).find(x => x.id === o.payHold.extraId); if (!ex) return J(res, 400, { ok: false, error: "Kein offener Aufpreis" });
