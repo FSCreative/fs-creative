@@ -1670,7 +1670,9 @@ module.exports = function (D) {
     const markup = ov.markupPct != null ? +ov.markupPct : gmUp != null ? gmUp : s.markupPct != null ? s.markupPct : c.markup, minM = 0   /* keine €-Mindestmarge – nur Prozentregeln (Wunsch Simon 19.10.2026) */;
     // Aufschlag (und ggf. Mindestmarge) nur auf das Produkt – Versand wird zum Einkaufspreis weitergegeben; auf 10 Cent aufrunden
     // Mindestmarge immer NACH Zahlungsgebühr (Mollie, konservativ: Kreditkarte) – netto ≥ (Einkauf × (1 + min %) + Fixgebühr) / (1 − (1 + USt) × Gebühr %)
-    const tax0 = taxFor(country, cust), fee = payFee(), floorOf = b => ((b.product + b.shipping) * (1 + (gmUp != null ? gmUp : s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
+    // Kunden-Gutschein mit eigener Mindestmarge (Simon 16.12.2026, z. B. Großkunde 8 %): ersetzt Kategorie-/Mindestmarge als Untergrenze
+    const vFloor = (cust && Array.isArray(cust.disc) ? cust.disc : []).reduce((m, d) => d && d.floor != null && isFinite(+d.floor) ? Math.min(m, +d.floor) : m, Infinity);
+    const tax0 = taxFor(country, cust), fee = payFee(), floorOf = b => ((b.product + b.shipping) * (1 + (isFinite(vFloor) ? vFloor : gmUp != null ? gmUp : s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
     // Preisanker: passender Mitbewerberpreis (brutto, AT) für diese Ausführung → knapp darunter; zwischen zwei Auflagen linear interpoliert
     let ancX = false, ancMulti = false;
     const anc = (s.anchors || {})[prod.key], ancGross = (() => { if (!anc || !n.sel || (n.urgency && n.urgency !== "standard")) return 0;   // Textil: sig z. B. { druck: "transfer", positionen: "positions_front" }
@@ -1710,7 +1712,7 @@ module.exports = function (D) {
     // fester Aufschlag je Produkt (kuratiert fixedMarkup, z. B. Gutscheinhülle 10 % auf Einkauf inkl. Versand – Simon 10.12.2026): ersetzt Mindestmarge/Anker
     const FIXM = (CURATED.find(x => x.key === prod.key) || {}).fixedMarkup;
     const floorA = b0 => { if (FIXM != null) return (b0.product + b0.shipping) * (1 + FIXM / 100); const b = lpOf(b0); return gmUp == null && ancNet && !(ancOf(b) < floor5(b)) ? floor5(b) : floorOf(b); };
-    const floor5 = b => ((b.product + b.shipping) * (1 + Math.min(ancUp, s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
+    const floor5 = b => ((b.product + b.shipping) * (1 + Math.min(ancUp, isFinite(vFloor) ? vFloor : s.minMarginPct != null ? s.minMarginPct : 10) / 100) + fee.fix) / (1 - (1 + tax0.rate / 100) * fee.pct / 100);
     // Große Aufträge ohne Mitbewerberpreis: Aufschlag sinkt ab bulkFrom € Einkauf linear bis auf bulkFactor × Aufschlag bei bulkTo € (Standard 150 € → 1 500 €: 30 % → 12 %)
     const bulkF = b => { if (gmUp != null || ov.markupPct != null) return 1; const t = b.product + b.shipping, a = s.bulkFrom != null ? +s.bulkFrom : 150, z = s.bulkTo != null ? +s.bulkTo : 1500, f = s.bulkFactor != null ? +s.bulkFactor : 0.4;
       return t <= a ? 1 : t >= z ? f : 1 - (1 - f) * (t - a) / (z - a); };
@@ -3311,7 +3313,7 @@ module.exports = function (D) {
     }
     if (base) disc.push(base);
     const vc = await voucherCheck(code, email || (me && me.email));
-    if (vc.v) disc.push({ label: "Gutschein " + vc.v.code, pct: vc.v.pct });
+    if (vc.v) disc.push(Object.assign({ label: "Gutschein " + vc.v.code, pct: vc.v.pct }, vc.v.minMargin != null ? { floor: +vc.v.minMargin } : {}));   // eigene Mindestmarge je Gutschein (Großkunden)
     return { disc, voucher: vc.v || null, voucherErr: vc.err || "" };
   }
   async function bonusOf(c, all) {
@@ -8869,7 +8871,7 @@ module.exports = function (D) {
           const pct = parseFloat(String(b.pct).replace(",", ".")); if (!(pct > 0 && pct <= 50)) return J(res, 400, { ok: false, error: "Rabatt 0,1–50 %" });
           const until = /^\d{4}-\d{2}-\d{2}$/.test(String(b.until || "")) ? String(b.until) : "";
           const prev = all[code] || { code, createdAt: nowIso(), used: 0, usedBy: [] };
-          all[code] = Object.assign(prev, { pct: Math.round(pct * 10) / 10, maxUses: Math.max(0, parseInt(b.maxUses, 10) || 0), until, perCustomer: b.perCustomer !== false, active: b.active !== false, note: clip(b.note, 200), banner: b.banner === true ? true : b.banner === false ? false : prev.banner });
+          all[code] = Object.assign(prev, { pct: Math.round(pct * 10) / 10, maxUses: Math.max(0, parseInt(b.maxUses, 10) || 0), until, perCustomer: b.perCustomer !== false, active: b.active !== false, note: clip(b.note, 200), minMargin: b.minMargin != null && b.minMargin !== "" && isFinite(+String(b.minMargin).replace(",", ".")) && +String(b.minMargin).replace(",", ".") >= 3 ? +String(b.minMargin).replace(",", ".") : (b.minMargin === null || b.minMargin === "" ? undefined : prev.minMargin), banner: b.banner === true ? true : b.banner === false ? false : prev.banner });
           if (all[code].banner === true) Object.keys(all).forEach(k => { if (k !== code && (all[k].banner === true || (all[k].banner !== false && /^WILLKOMMEN/i.test(k)))) all[k].banner = false; });   // nur ein Code im Shop-Banner
           await store.setMeta("print_vouchers", all); return J(res, 200, { ok: true, voucher: all[code] });
         }
