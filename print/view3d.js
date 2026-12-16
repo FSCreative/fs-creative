@@ -171,8 +171,10 @@
     "float fm=sd<0.5?texture2D(uF0,vUv).r:(sd<1.5?texture2D(uF1,vUv).r:0.0);if(fm>0.004){vec3 fc=pow(sd<0.5?uFc0:uFc1,vec3(2.2));" +
     "float fsp=pow(max(dot(N,Hh),0.0),260.0)*2.4*sh;float fb=smoothstep(0.62,0.97,dot(R,normalize(vec3(-0.30,0.78,0.55))));" +
     "float fs1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*3.0,2.0));float fs2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*9.0,2.0));" +
-    "float sky=mix(0.10,0.42,clamp(R.y*0.5+0.5,0.0,1.0));float env=sky+fb*1.5+(fs1*0.9+fs2*1.2)*hf+pow(1.0-max(dot(N,V),0.0),4.0)*0.5;" +
-    "vec3 mcol=fc*(0.06+env*1.35*(0.55+0.45*sh))+mix(fc,vec3(1.0),0.35)*fsp;col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
+    "float sky=mix(0.05,0.30,clamp(R.y*0.5+0.5,0.0,1.0));float band=pow(0.5+0.5*sin(R.x*11.0+R.y*5.0+R.z*7.0),8.0);" +
+    "float grain=fract(sin(dot(floor(vUv*900.0),vec2(12.9898,78.233)))*43758.5453);" +
+    "float env=sky+fb*2.2+(fs1*1.1+fs2*1.6)*hf+band*1.3+pow(1.0-max(dot(N,V),0.0),4.0)*0.6;env*=0.88+0.24*grain;" +
+    "vec3 mcol=fc*(0.03+env*1.45*(0.55+0.45*sh))+mix(fc,vec3(1.0),0.45)*(fsp+band*fb*0.6);col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
     "col=col/(vec3(1.0)+col*0.14)*1.14;col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));" +
     "gl_FragColor=vec4(min(col,vec3(1.0)),1.0);}";
   var FSG = HP + "uniform vec2 uFall;uniform sampler2D uMask;varying vec3 vPos;" + SHF + "void main(){vec3 p=vSh.xyz/vSh.w*0.5+0.5;float m=(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0)?0.0:texture2D(uMask,p.xy).r;float s=1.0-shadow(0.0007,1.6);" +
