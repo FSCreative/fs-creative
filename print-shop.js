@@ -1680,7 +1680,8 @@ module.exports = function (D) {
   // Karten, Kartensets, Karten mit Umschlag nur in Österreich (Simon 16.12.2026: „aus allen Shops außer AT raus“)
   const AT_ONLY = new Set(["postcards", "card-sets", "postcards-with-envelopes"]);
   const atOnly = prod => AT_ONLY.has(String((prod && prod.key) || ""));
-  const frNo = (prod, n, cc) => frEee(prod, n) || frTex(prod, cc) || isOwnProd(prod) || atOnly(prod);   // cc = Lieferland (Textil-Regel nur FR)
+  // Simon 16.12.2026: Caps (Printful) und Feuerzeuge produziert er nicht selbst – Lieferant liefert direkt → auch ins Ausland (Dreiecksgeschäft), daher keine Sperre mehr
+  const frNo = (prod, n, cc) => frEee(prod, n) || frTex(prod, cc) || atOnly(prod);   // cc = Lieferland (Textil-Regel nur FR)
   const ABROAD_NO = { FR: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich", tex: "Textilien liefern wir derzeit nicht nach Frankreich", own: "Dieses Produkt liefern wir derzeit nicht nach Frankreich" },
     CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" },
     EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" },
@@ -1688,7 +1689,7 @@ module.exports = function (D) {
   async function quote(prod, n, country, postcode, cust) {
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit UID) nach Tschechien, Frankreich, Estland und Italien"), { status: 400 });
     if (ABROAD[country]) { const T = ABROAD_NO[country] || ABROAD_NO.CZ;
-      if (isOwnProd(prod) || atOnly(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
+      if (atOnly(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
       if (frEee(prod, n)) throw Object.assign(new Error(T.eee), { status: 400, frBlocked: true });
       if (frTex(prod, country)) throw Object.assign(new Error(T.tex), { status: 400, frBlocked: true }); }
     if (prod && prod.own) return ownQuote(prod, n, country, postcode, cust);
@@ -4864,7 +4865,7 @@ module.exports = function (D) {
         if (pcLow.length > 24 || pcWait.length > 6) await new Promise(r => setTimeout(r, 30e3));   // Andrang: Besucher zuerst
         const row = abRowOf(c.it), slot = C[c.cc] || (C[c.cc] = {});
         try {
-          const p = await findProduct(c.it.key, s), base = p && stdInput(p); if (!base || p.own) { slot[c.it.key] = { at: nowIso(), fail: true }; bad++; continue; }
+          const p = await findProduct(c.it.key, s), base = p && stdInput(p); if (!base) { slot[c.it.key] = { at: nowIso(), fail: true }; bad++; continue; }
           const inp = JSON.parse(JSON.stringify(base)); if (p.kind !== "textile") inp.copies = row.copies;
           const n = normalizeSel(p, inp); n.low = true; if (n.copies !== row.copies) { slot[c.it.key] = { at: nowIso(), fail: true }; bad++; continue; }
           const qt = await quote(p, n, c.cc, "", {});
