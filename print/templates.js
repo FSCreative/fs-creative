@@ -11,6 +11,24 @@
     aufkleber: { H: "Handmade", S: "in Vorarlberg", O: "", B: "", F: "www.muster-atelier.at", A: "", W: "www.muster-atelier.at", logo: true },
     rollups: { H: "Ihr Partner für Druck & Design", S: "Persönlich. Regional. Schnell.", O: "", B: "• Beratung vor Ort\n• Gestaltung aus einer Hand\n• Lieferung in ganz Österreich", F: "+43 664 123 45 67\nwww.muster-firma.at", A: "", W: "www.muster-firma.at", img: true, logo: true },
   };
+  // französischer Shop (Simon 03.12.2026): Beispieltexte auf Französisch
+  if (typeof window !== "undefined" && window.PS_LANG === "fr") TXT = {
+    visitenkarten: { H: "Marie Exemple", S: "Gérante · Graphiste", O: "Atelier Exemple", B: "", F: "+33 6 12 34 56 78\ncontact" + String.fromCharCode(64) + "atelier-exemple.fr\nwww.atelier-exemple.fr", A: "1 rue de l'Exemple · 74000 Annecy", W: "www.atelier-exemple.fr", logo: true },
+    flyer: { H: "Fête d'été", S: "Musique · Gastronomie · Convivialité", O: "Samedi 12 juin · dès 17 h", B: "Fêtez l'été avec nous : musique live, spécialités régionales et un programme varié pour toute la famille.", F: "Place du village\nwww.association-exemple.fr", A: "Entrée libre", W: "www.association-exemple.fr", img: true, logo: true },
+    plakate: { H: "Concert au parc", S: "Plein air · Live · Local", O: "Vendredi 18 juillet · 19 h 30", B: "Trois groupes, une soirée en plein air. Boissons et restauration sur place.", F: "Parc municipal\nBillets : www.culture-exemple.fr", A: "Prévente 15 €", W: "www.culture-exemple.fr", img: true, logo: true },
+    folder: { H: "Menu", S: "Restaurant Exemple", O: "Local & de saison", B: "Entrées\nSoupe maison du jour · 5,90 €\nSalade du marché · 7,50 €\n\nPlats\nTartiflette maison · 14,90 €\nEscalope de veau à la viennoise · 21,50 €\n\nDesserts\nStrudel aux pommes et glace vanille · 6,90 €", F: "1 rue du Village · 74000 Annecy\n+33 4 50 00 00 00 · www.restaurant-exemple.fr", A: "Tous les jours 11 h–22 h", W: "www.restaurant-exemple.fr", img: true, logo: true },
+    aufkleber: { H: "Fait main", S: "en France", O: "", B: "", F: "www.atelier-exemple.fr", A: "", W: "www.atelier-exemple.fr", logo: true },
+    rollups: { H: "Votre partenaire impression & design", S: "Personnel. Local. Rapide.", O: "", B: "• Conseil personnalisé\n• Création sur mesure\n• Livraison partout en France", F: "+33 6 12 34 56 78\nwww.entreprise-exemple.fr", A: "", W: "www.entreprise-exemple.fr", img: true, logo: true },
+  };
+  // tschechischer Shop (Simon 16.12.2026): Beispieltexte auf Tschechisch
+  if (typeof window !== "undefined" && window.PS_LANG === "cs") TXT = {
+    visitenkarten: { H: "Jana Příkladová", S: "Jednatelka · Grafická designérka", O: "Ateliér Příklad", B: "", F: "+420 601 234 567\ninfo" + String.fromCharCode(64) + "atelier-priklad.cz\nwww.atelier-priklad.cz", A: "Náměstí 1 · 602 00 Brno", W: "www.atelier-priklad.cz", logo: true },
+    flyer: { H: "Letní slavnost", S: "Hudba · Jídlo · Pohoda", O: "Sobota 12. června · od 17 h", B: "Oslavte s námi léto: živá hudba, regionální speciality a pestrý program pro celou rodinu.", F: "Náves\nwww.spolek-priklad.cz", A: "Vstup zdarma", W: "www.spolek-priklad.cz", img: true, logo: true },
+    plakate: { H: "Koncert v parku", S: "Pod širým nebem · Živě · Místně", O: "Pátek 18. července · 19:30", B: "Tři kapely, jeden večer pod širým nebem. Občerstvení na místě.", F: "Městský park\nVstupenky: www.kultura-priklad.cz", A: "Předprodej 350 Kč", W: "www.kultura-priklad.cz", img: true, logo: true },
+    folder: { H: "Jídelní lístek", S: "Restaurace Příklad", O: "Místní & sezónní", B: "Předkrmy\nDomácí polévka dne · 5,90 €\nTržní salát · 7,50 €\n\nHlavní jídla\nSvíčková na smetaně · 14,90 €\nVídeňský řízek · 21,50 €\n\nDezerty\nJablečný štrúdl se zmrzlinou · 6,90 €", F: "Náměstí 1 · 602 00 Brno\n+420 541 000 000 · www.restaurace-priklad.cz", A: "Denně 11–22 h", W: "www.restaurace-priklad.cz", img: true, logo: true },
+    aufkleber: { H: "Ruční výroba", S: "z Moravy", O: "", B: "", F: "www.atelier-priklad.cz", A: "", W: "www.atelier-priklad.cz", logo: true },
+    rollups: { H: "Váš partner pro tisk & design", S: "Osobně. Regionálně. Rychle.", O: "", B: "• Osobní poradenství\n• Grafika z jedné ruky\n• Doprava po celé ČR", F: "+420 601 234 567\nwww.firma-priklad.cz", A: "", W: "www.firma-priklad.cz", img: true, logo: true },
+  };
   // Grundgrößen (pt) bei Referenzmaß (kürzere Seite bzw. Paneelbreite in mm)
   var SIZE = { visitenkarten: [55, 13, 7.5, 7, 6.6], flyer: [148, 40, 15, 10.5, 9.5], plakate: [420, 118, 40, 26, 22], folder: [99, 26, 11, 8.6, 8], aufkleber: [50, 15, 8, 7, 6.5], rollups: [850, 150, 64, 54, 46] };
   var STYLES = {
