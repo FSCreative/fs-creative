@@ -4133,15 +4133,15 @@ module.exports = function (D) {
   // eigene Rechnung für einen Aufpreis anlegen und sofort an den Kunden senden
   async function extraInvoice(o, ex, paid) {
     if (!D.createInvoice) throw new Error("Buchhaltung nicht verbunden");
-    const what = ex.label.split(" – ")[0], gr = ex.kind === "grafik";
+    const what = ex.label.split(" – ")[0], gr = ex.kind === "grafik", fmK = ex.kind === "format", fmWhat = fmK ? ex.label.split(" – ").slice(1).join(" – ") : "";
     const r = await D.createInvoice(Object.assign(invHead(o, [o.nr]), { header: "Rechnung " + what + " · Druckauftrag " + o.nr, reference: o.nr,
-      headText: (gr ? "Grafikaufbereitung der Druckdaten für Ihren Druckauftrag " + o.nr + "." : "Aufpreis für die geänderte Lieferzeit Ihres Druckauftrags " + o.nr + ".") + (paid && ex.mollieId ? " Bezahlt online – Mollie " + ex.mollieId + "." : ""),
+      headText: (gr ? "Grafikaufbereitung der Druckdaten für Ihren Druckauftrag " + o.nr + "." : fmK ? "Aufpreis für die geänderte Ausführung Ihres Druckauftrags " + o.nr + "." : "Aufpreis für die geänderte Lieferzeit Ihres Druckauftrags " + o.nr + ".") + (paid && ex.mollieId ? " Bezahlt online – Mollie " + ex.mollieId + "." : ""),
       footText: (o.price.taxNote ? o.price.taxNote + "\n" : "") + (paid ? "Der Betrag wurde bereits online bezahlt." : "Zahlbar innerhalb von 14 Tagen ohne Abzug."), timeToPay: paid ? 0 : 14,
-      items: [{ name: ex.label, text: o.product.title + " – " + o.copies + " Stück" + (gr ? " · Druckdaten druckfertig aufbereitet" : " · Lieferzeit " + (URGENCY_DE[ex.u] || ex.u)), qty: 1, priceGross: ex.gross, taxRate: ex.rate }] }));
+      items: [{ name: ex.label, text: o.product.title + " – " + o.copies + " Stück" + (gr ? " · Druckdaten druckfertig aufbereitet" : fmK ? " · " + fmWhat : " · Lieferzeit " + (URGENCY_DE[ex.u] || ex.u)), qty: 1, priceGross: ex.gross, taxRate: ex.rate }] }));
     ex.invoice = { id: r.id, nr: r.nr || "", at: nowIso() }; hist(o, "Rechnung für " + what + " angelegt" + (r.nr ? " (" + r.nr + ")" : "") + ": " + eur(ex.gross));
     if (D.sendInvoice) {
       await D.sendInvoice(r.id, o.customer.email, "Rechnung " + what + " zu deinem Druckauftrag " + o.nr + " · FS Creative",
-        "Hallo " + o.customer.firstName + ",\n\nanbei die Rechnung " + (gr ? "für die Grafikaufbereitung deines Druckauftrags " + o.nr : "für die geänderte Lieferzeit deines Druckauftrags " + o.nr + " (Lieferung voraussichtlich " + deDate(ex.d) + ")") + (paid ? " – bereits bezahlt." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
+        "Hallo " + o.customer.firstName + ",\n\nanbei die Rechnung " + (gr ? "für die Grafikaufbereitung deines Druckauftrags " + o.nr : fmK ? "für die geänderte Ausführung deines Druckauftrags " + o.nr + " (" + fmWhat + ")" : "für die geänderte Lieferzeit deines Druckauftrags " + o.nr + " (Lieferung voraussichtlich " + deDate(ex.d) + ")") + (paid ? " – bereits bezahlt." : " – zahlbar innerhalb von 14 Tagen.") + "\n\nVielen Dank!\n\nFreundliche Grüße\nSimon Felder\nFS Creative");
       ex.invoice.sentAt = nowIso(); if (!ex.invoice.nr && D.invoiceNr) { try { ex.invoice.nr = (await D.invoiceNr(r.id)) || ""; } catch (e) {} }
       hist(o, "Rechnung " + (ex.invoice.nr || "") + " für " + what + " an den Kunden gesendet");
     }
@@ -4149,6 +4149,9 @@ module.exports = function (D) {
   // Grafikaufbereitung nachbuchen (Simon 08.12.2026): Kunde hat abgelehnte Druckdaten – statt selbst neu hochzuladen, bereitet Simon sie auf (25 € brutto)
   function graphicExtra(o) { const rate = o.price.rate || 0, gross = REDO_GRAPHIC_GROSS, net = r2(gross / (1 + rate / 100));
     return { id: "X" + rnd(8), kind: "grafik", label: "Grafikaufbereitung", gross, net, vat: r2(gross - net), rate, by: "Kunde", at: nowIso(), status: "open" }; }
+  // Aufpreis für eine geänderte Ausführung (Papier, Format, Umschläge … – Simon 16.12.2026): teurer → Kunde zahlt die Differenz, günstiger → Kundenpreis bleibt
+  function formatExtra(o, gross, what) { const rate = o.price.rate || 0; gross = r2(gross); const net = r2(gross / (1 + rate / 100));
+    return { id: "X" + rnd(8), kind: "format", label: "Aufpreis Ausführung – " + clip(what, 140), gross, net, vat: r2(gross - net), rate, by: "Cockpit", at: nowIso(), status: "open" }; }
   async function applyGraphic(o, how) {
     o.check = "graphic"; if (o.redo) { o.redo.status = "graphic"; o.redo.graphicAt = nowIso(); }
     if (o.proof && o.proof.status !== "approved") o.proof.stale = true;
@@ -4159,8 +4162,8 @@ module.exports = function (D) {
   }
   async function extraPayment(o, ex) {
     const c = cfg();
-    const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + (ex.kind === "grafik" ? " Grafikaufbereitung" : " Lieferzeit"),
-      redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + (ex.kind === "grafik" ? "#neu" : "#lieferzeit"), webhookUrl: c.publicUrl + "/print/mollie-webhook",
+    const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + (ex.kind === "grafik" ? " Grafikaufbereitung" : ex.kind === "format" ? " Aufpreis Ausführung" : " Lieferzeit"),
+      redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + (ex.kind === "grafik" ? "#neu" : ex.kind === "format" ? "" : "#lieferzeit"), webhookUrl: c.publicUrl + "/print/mollie-webhook",
       metadata: { orderId: o.id, extraId: ex.id }, locale: "de_AT" });
     ex.mollieId = String(pay.id || ""); ex.status = String(pay.status || "open");
     return (pay._links && pay._links.checkout && pay._links.checkout.href) || "";
@@ -4177,6 +4180,13 @@ module.exports = function (D) {
       bookExtra(o, ex); await applyGraphic(o, "nach Zahlung " + pay.id);
       try { await extraInvoice(o, ex, true); } catch (e) { hist(o, "Rechnung für die Grafikaufbereitung fehlgeschlagen: " + clip(e.message, 160)); }
       await store.putOrder(o); return;
+    }
+    if (ex.kind === "format") {   // Aufpreis geänderte Ausführung bezahlt – Änderung ist schon an der Bestellung, nur noch verbuchen + Rechnung (bezahlt)
+      bookExtra(o, ex); hist(o, "Aufpreis Ausführung " + eur(ex.gross) + " bezahlt (Mollie " + pay.id + ")"); await store.putOrder(o);
+      try { await extraInvoice(o, ex, true); } catch (e) { hist(o, "Rechnung für den Aufpreis fehlgeschlagen: " + clip(e.message, 160)); }
+      await store.putOrder(o);
+      if (D.push) D.push("lead", { title: "Aufpreis bezahlt: " + o.nr, body: eur(ex.gross) + " · " + ex.label, url: "/admin#print", tag: "fmpay-" + o.id }).catch(() => {});
+      return;
     }
     const ok = canRedate(o) && ch;
     if (ok) applyChoice(o, ch, "Kunde, nach Zahlung"); else hist(o, "Lieferzeit-Aufpreis " + eur(ex.gross) + " bezahlt, aber der Auftrag ist schon bestellt – bitte Termin klären bzw. erstatten");
@@ -7543,7 +7553,7 @@ module.exports = function (D) {
           return J(res, 200, { ok: true, order: orderPublic(o) });
         }
         const ex = newExtra(o, ch, "Kunde"); ex.choice = ch; const url = await extraPayment(o, ex);
-        o.extrasPending = [ex]; hist(o, "Kunde wählt Liefertermin " + deDate(ch.d) + " (" + (URGENCY_DE[ch.u] || ch.u) + ") – Aufpreis " + eur(ex.gross) + " über Mollie " + ex.mollieId + " offen"); await store.putOrder(o);
+        o.extrasPending = (o.extrasPending || []).filter(x => x.kind !== "lieferzeit").concat([ex]); hist(o, "Kunde wählt Liefertermin " + deDate(ch.d) + " (" + (URGENCY_DE[ch.u] || ch.u) + ") – Aufpreis " + eur(ex.gross) + " über Mollie " + ex.mollieId + " offen"); await store.putOrder(o);
         if (!url) return J(res, 502, { ok: false, error: "Zahlung konnte nicht gestartet werden – bitte später erneut" });
         return J(res, 200, { ok: true, checkoutUrl: url });
       }
@@ -9138,35 +9148,76 @@ module.exports = function (D) {
           const o = await store.getOrder(id); if (!o) throw new Error("Bestellung nicht gefunden");
           const prod = await findProduct(o.product.key, null, true); if (!prod) throw new Error("Produkt nicht mehr im Katalog");
           // prop: welche Eigenschaft geändert wird – Standard Format („size“), z. B. auch Seitenzahl („pages“, Simon 09.12.2026: Kunde 32 bestellt, 48 geliefert)
-          const PROP = /^[a-z0-9_]{1,60}$/.test(String(b.prop || "")) ? String(b.prop) : "size", PNAME = PROP === "size" ? "Format" : PROP === "pages" ? "Seitenzahl" : PROP;
-          const pr = (prod.props || []).find(x => x.slug === PROP), cur = String((o.sel || {})[PROP] || "");
-          if (b.list) return J(res, 200, { ok: true, can: canRedate(o), prop: PROP, current: cur, gross: o.price.gross, options: pr ? pr.options.map(x => ({ slug: x.slug, name: x.name })) : [],
-            props: (prod.props || []).filter(x => (x.options || []).length > 1).map(x => ({ slug: x.slug, title: x.title || x.slug, current: String((o.sel || {})[x.slug] || "") })) });
-          if (!canRedate(o)) throw new Error("Schon bei Print.com bestellt – " + PNAME + " lässt sich hier nicht mehr ändern");
-          const slug = String(PROP === "size" ? (b.size || "") : (b.value || "")), opt = pr && pr.options.find(x => x.slug === slug); if (!opt) throw new Error(PNAME + ": diese Option gibt es für das Produkt nicht");
-          if (slug === cur) throw new Error("Das ist schon die aktuelle Auswahl");
+          // Mehrere Änderungen auf einmal (Simon 16.12.2026: Papier umstellen + Kuverts dazu → EIN Aufpreis, EIN Zahlungslink): b.changes = { prop: option, … }
+          // (alt: b.prop + b.value bzw. b.size). Umschläge: ohne sel.umschlag zählt eine Bestellung ohne o.envelope als „ohne“.
+          const PROPS = prod.props || [], pOf = s => PROPS.find(x => x.slug === s), okSlug = s => /^[a-z0-9_]{1,60}$/.test(String(s || ""));
+          const nameOf = s => s === "size" ? "Format" : s === "pages" ? "Seitenzahl" : s === "umschlag" ? "Kuverts" : (pOf(s) && pOf(s).title) || s;
+          const curOf = s => String((o.sel || {})[s] || (s === "umschlag" && !o.envelope ? ENV_NONE : ""));
+          const optName = (s, v) => ((pOf(s) && pOf(s).options.find(x => x.slug === v)) || {}).name || (v === ENV_NONE ? "Ohne Umschläge" : v || "–");
+          const CH = {};
+          if (b.changes && typeof b.changes === "object") Object.keys(b.changes).forEach(k => { if (okSlug(k) && pOf(k) && b.changes[k] != null) CH[k] = String(b.changes[k]); });
+          else if (b.value || b.size) { const P = okSlug(b.prop) ? String(b.prop) : "size"; CH[P] = String(P === "size" ? (b.size || b.value) : b.value); }
+          Object.keys(CH).forEach(k => { if (CH[k] === curOf(k)) delete CH[k]; });
+          const KEYS = Object.keys(CH), draft = Object.assign({}, o.sel, CH);
           const sh = shipOf(o), cust = Object.assign({}, o.customer, { disc: [] }), pm = o.pcOptions && o.pcOptions.printingmethod ? String(o.pcOptions.printingmethod) : undefined;
-          const n = normalizeSel(prod, { sel: Object.assign({}, o.sel, { [PROP]: slug }), copies: o.copies, urgency: o.urgency, custom: custOf(o), pm, wish: o.price.wish || "" }); n.fresh = true;
-          if (n.excluded || String(n.sel[PROP]) !== slug) throw new Error("Diese Kombination bietet Print.com nicht an");
+          const normWith = sel => { const a = { sel, copies: o.copies, urgency: o.urgency, custom: custOf(o), wish: o.price.wish || "" };
+            let nx; try { nx = normalizeSel(prod, Object.assign({ pm }, a)); } catch (e) { nx = null; }
+            if (pm && (!nx || nx.excluded)) nx = normalizeSel(prod, a);   // anderes Papier braucht evtl. ein anderes Druckverfahren
+            if (!nx) throw new Error("Diese Kombination bietet Print.com nicht an"); return nx; };
+          // nur Optionen, die mit allen übrigen (auch schon geänderten) Einstellungen funktionieren (Simon 16.12.2026: „nur das Papier, welches auch mit den Einstellungen funktioniert“)
+          const fitsIn = (s, v) => { if (v === String(draft[s] != null ? draft[s] : curOf(s))) return true;
+            try { const nx = normWith(Object.assign({}, draft, { [s]: v })); return !nx.excluded && String(nx.sel[s]) === v && (s !== "umschlag" || v === ENV_NONE || !!envOf(nx)); } catch (e) { return false; } };
+          if (b.list) { const list = PROPS.filter(x => (x.options || []).length > 1).map(x => { const opts = x.options.filter(y => fitsIn(x.slug, y.slug));
+              return { slug: x.slug, title: nameOf(x.slug), current: curOf(x.slug), value: String(draft[x.slug] != null ? draft[x.slug] : curOf(x.slug)), options: opts.map(y => ({ slug: y.slug, name: y.name })), hidden: x.options.length - opts.length }; });
+            return J(res, 200, { ok: true, can: canRedate(o), gross: o.price.gross, props: list, hasEnv: !!pOf("umschlag"), method: o.payment && o.payment.method }); }
+          const PNAME = KEYS.map(nameOf).join(" + ") || "Ausführung", ENVP = KEYS.length > 0 && KEYS.every(k => k === "umschlag");
+          if (!canRedate(o)) throw new Error("Schon bei Print.com bestellt – " + PNAME + " lässt sich hier nicht mehr ändern");
+          if (!KEYS.length) throw new Error("Nichts geändert – bitte eine andere Auswahl treffen");
+          for (const k of KEYS) { if (!pOf(k) || !pOf(k).options.some(x => x.slug === CH[k])) throw new Error(nameOf(k) + ": diese Option gibt es für das Produkt nicht"); }
+          const n = normWith(draft); n.fresh = true;
+          if (n.excluded || KEYS.some(k => String(n.sel[k]) !== CH[k])) throw new Error("Diese Kombination bietet Print.com nicht an");
+          if (CH.umschlag && CH.umschlag !== ENV_NONE && !envOf(n)) throw new Error("Für dieses Format gibt es keine passenden Kuverts");
           const q = await quote(prod, n, sh.country, sh.zip, cust);
-          const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0, oldName = ((pr.options.find(x => x.slug === cur) || {}).name) || cur;
-          o.sel = n.sel; o.pcOptions = n.pcOpts; o.labels = n.labels; o.size = n.size; o.sides = n.sides; o.bleed = prod.bleed;
+          const changeTxt = KEYS.map(k => nameOf(k) + " " + optName(k, curOf(k)) + " → " + optName(k, CH[k])).join(", ");
+          const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0;
+          // Preisvergleich zum bezahlten Produktpreis (ohne Datencheck/Grafik und ohne schon verrechnete Aufpreise für die Ausführung): teurer → Aufpreis per Zahlungslink, günstiger → Kundenpreis bleibt (Simon 16.12.2026)
+          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0);
+          /* verbuchte Aufpreise stecken schon in o.price.gross – hier nur offene Zahlungslinks */
+          const before = (o.extrasPending || []).filter(x => x && x.kind === "format").reduce((a, x) => a + (+x.gross || 0), 0);
+          const paidProd = r2((o.price.gross || 0) - fees + before), extra = r2(Math.max(0, q.gross - paidProd));
+          if (b.preview) return J(res, 200, { ok: true, preview: true, changes: KEYS.map(k => ({ prop: k, title: nameOf(k), from: optName(k, curOf(k)), to: optName(k, CH[k]) })), text: changeTxt, method: o.payment && o.payment.method, buy: total, oldBuy: oldTotal, shopGross: q.gross, paidProduct: paidProd, extra, biz: !!(o.customer && o.customer.company), rate: o.price.rate });
+          const keepPc = o.pcOptions;
+          o.sel = n.sel; o.labels = n.labels;
+          if (!ENVP) { o.pcOptions = n.pcOpts; o.size = n.size; o.sides = n.sides; o.bleed = prod.bleed; } else if (keepPc) o.pcOptions = keepPc;
+          if (n.envPc) { const ev = envOf(n); o.envelope = { sku: "colored-envelope", options: Object.assign({}, n.envPc, { copies: o.copies }), color: ev ? ev.name : "", size: ev ? ev.sizeName : "", by: o.envelope && o.envelope.by || (CH.umschlag ? "Cockpit" : undefined) }; }
+          else if (CH.umschlag || o.envelope) { delete o.envelope; if (o.sel) delete o.sel.umschlag; o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge"); }
+          if (o.price.envBase) { delete o.price.envBase; delete o.price.envCost; }   // Einkauf kommt jetzt komplett aus der neuen Preisabfrage (Umschläge inklusive)
           o.price.purchase = Object.assign({}, q.purchase); if (!pu.actual) o.price.margin = r2((o.price.margin || 0) - (total - oldTotal));
           let fileNote = "";
-          if (o.fileId && !(Array.isArray(o.motifs) && o.motifs.length > 1)) {
+          if (o.fileId && !ENVP && !(Array.isArray(o.motifs) && o.motifs.length > 1)) {
             const fm = await store.fileMeta(o.fileId), data = fm && await store.fileData(o.fileId);
             if (data && data[0] === 0x25 && data[1] === 0x50) { const info = await pdfInfoX(data);
               if (info && !info.encrypted) {
                 const keep = (fm.checks || []).filter(c => c && !/^(Erweiterte Prüfung)|Seitengröße|Endformat|Beschnitt|Seitenverhältnis|Seite\(n\) –|Seiten –|Die Datei hat \d+ Seiten/i.test(c.text || ""));
                 const checks = checkPdf(info, n.size, prod.bleed, n.sides, false).concat(keep);
                 const nf = await newFile("replace", fm.name || "druck.pdf", data, { product: o.product.key, sel: n.fileSel || n.sel, size: n.size, bleed: prod.bleed, sides: n.sides, pages: info.pages }, checks, { orderId: o.id, src: fm.src, original: fm.original });
-                o.fileHistory = (o.fileHistory || []).concat([{ at: nowIso(), old: o.fileId, new: nf.id, motif: null, name: nf.name, by: "Cockpit (Format geändert)" }]).slice(-30);
+                o.fileHistory = (o.fileHistory || []).concat([{ at: nowIso(), old: o.fileId, new: nf.id, motif: null, name: nf.name, by: "Cockpit (" + PNAME + " geändert)" }]).slice(-30);
                 o.fileId = nf.id; o.fileName = nf.name; o.fileChecks = checks; fileNote = checks.some(c => c.level === "error") ? " · Datei passt noch nicht" : " · Datei neu geprüft"; } } }
-          if (o.proof && o.proof.status !== "approved") o.proof.stale = true;
+          if (o.proof && o.proof.status !== "approved" && !ENVP) o.proof.stale = true;
           const diff = r2(q.gross - (o.price.gross || 0));
-          hist(o, PNAME + " geändert (Cockpit): " + oldName + " → " + opt.name + " · Einkauf " + eur(total) + (Math.abs(total - oldTotal) > 0.004 ? " (" + (total > oldTotal ? "+" : "−") + eur(Math.abs(total - oldTotal)) + ")" : "") + " · Kundenpreis unverändert" + (Math.abs(diff) > 0.004 ? " (Shop-Preis jetzt " + eur(q.gross) + ")" : "") + fileNote);
+          // Aufpreis (Simon 16.12.2026): nur wenn teurer und gewünscht (charge) – Mollie-Bestellung → Zahlungslink, Rechnungskauf → Rechnungsentwurf bzw. eigene Rechnung; günstiger → Kundenpreis bleibt
+          const amt = b.amount != null ? r2(parseFloat(String(b.amount).replace(",", ".")) || 0) : extra, chg = b.charge === true && amt > 0.004 && o.payment && o.payment.method !== "intern";
+          if (chg && amt > 5000) throw new Error("Aufpreis zu hoch");
+          hist(o, "Ausführung geändert (Cockpit): " + changeTxt + " · Einkauf " + eur(total) + (Math.abs(total - oldTotal) > 0.004 ? " (" + (total > oldTotal ? "+" : "−") + eur(Math.abs(total - oldTotal)) + ")" : "") + (chg ? " · Aufpreis " + eur(amt) : " · Kundenpreis unverändert" + (extra > 0.004 ? " (Shop-Preis jetzt " + eur(q.gross) + ", ohne Aufpreis)" : "")) + fileNote);
+          let payUrl = "", warn = "", how = "";
+          if (chg) { const ex = formatExtra(o, amt, KEYS.map(k => nameOf(k) + ": " + optName(k, CH[k])).join(", "));
+            if (o.payment.method === "invoice") { ex.inMain = true; bookExtra(o, ex); let inMain = false; try { inMain = await redraft(o); } catch (e) { hist(o, "Rechnungsentwurf mit Aufpreis fehlgeschlagen: " + clip(e.message, 160)); }
+              if (inMain) how = "draft"; else { ex.inMain = false; await store.putOrder(o); try { await extraInvoice(o, ex, false); how = "invoice"; } catch (e) { warn = "Ausführung geändert, aber die Rechnung für den Aufpreis ist fehlgeschlagen: " + clip(e.message, 160); hist(o, warn); } } }
+            else { try { payUrl = await extraPayment(o, ex); } catch (e) { warn = "Ausführung geändert, aber der Zahlungslink ist fehlgeschlagen: " + clip(e.message, 160); hist(o, warn); }
+              if (payUrl) { o.extrasPending = (o.extrasPending || []).concat([ex]); how = "link"; hist(o, "Zahlungslink für den Aufpreis " + eur(amt) + " erstellt (Mollie " + ex.mollieId + ") – an den Kunden schicken"); } } }
           stamp(o); await store.putOrder(o);
-          return J(res, 200, { ok: true, order: o, buy: total, oldBuy: oldTotal, shopGross: q.gross, diff });
+          return J(res, 200, { ok: true, order: o, buy: total, oldBuy: oldTotal, shopGross: q.gross, diff, extra, charged: chg ? amt : 0, how, payUrl, warn: warn || undefined,
+            mailText: payUrl ? "Hallo " + (o.customer.firstName || "") + ",\n\nwie besprochen haben wir deinen Druckauftrag " + o.nr + " angepasst – " + KEYS.map(k => k === "umschlag" ? (CH[k] === ENV_NONE ? "ohne Kuverts" : "dazu passende Kuverts (" + optName(k, CH[k]) + ")") : nameOf(k) + " " + optName(k, CH[k])).join(" und ") + ". Dadurch ergibt sich ein Aufpreis von " + eurDe(amt) + ".\n\nHier kannst du den Aufpreis bequem online bezahlen:\n" + payUrl + "\n\nSobald die Zahlung da ist, bekommst du die Rechnung dazu per Mail. Bei Fragen melde dich gern!\n\nLiebe Grüße\nSimon" : "" });
         }
         if (op === "requote") {
           const o = await store.getOrder(id); if (!o) throw new Error("Bestellung nicht gefunden");

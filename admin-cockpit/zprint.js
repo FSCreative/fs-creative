@@ -420,7 +420,7 @@ function detail(j){
     (o.textile?'<span>Textil</span><b>'+esc(o.textile.methodLabel||o.textile.method)+'<br>'+(o.textile.sizes||[]).map(function(x){ return esc(x.name)+' × '+x.n; }).join(", ")+'</b>':'')+
     (o.pageMap&&o.pageMap.length?'<span>'+(o.motifs&&o.motifs.length?'Motive im PDF':'Logo-PDF')+'</span><b>'+o.pageMap.map(function(q){ return 'Seite '+esc(q.page)+' = '+esc(q.title)+(q.area?' (max. '+q.area[0]+' × '+q.area[1]+' mm)':''); }).join("<br>")+'</b>':'')+
     (o.variants&&o.variants.length?'<span>Varianten</span><b>'+o.variants.map(function(v){ return esc(v.textile_sizes)+(v.color_textile?' / '+esc(v.color_textile):'')+' × '+v.copies; }).join(", ")+'</b>':'')+o.labels.map(function(l){ return '<span>'+esc(l[0])+'</span><b>'+esc(l[1])+'</b>'; }).join("")+
-    '<span>SKU</span><b class="muted" style="font-weight:500">'+esc(o.product.sku)+'</b></div></div>'+
+    '<span>SKU</span><b class="muted" style="font-weight:500">'+esc(o.product.sku)+'</b></div>'+prAdjBtns(o)+'</div>'+
     (o.own?ownTile(o,j):'')+
     (o.brief?'<div class="pr-tile pro-brief"><div class="pro-ship" style="border-left:3px solid #e0a100"><small><b>Vorgaben des Kunden</b> (Datenaufbereitung gebucht – Datei aufbereiten, austauschen, zur Freigabe senden)</small><span style="white-space:pre-wrap">'+esc(o.brief)+'</span></div></div>':'')+
     '</div>'+
@@ -718,26 +718,66 @@ F.listen("change","#prdEdge",function(el){ PRD_EDGE=el.checked; document.querySe
 document.addEventListener("change",function(e){ var t=e.target; if(!t||!t.getAttribute||!t.getAttribute("data-prpage")) return; var p=t.getAttribute("data-prpage").split("|"), f=t.files&&t.files[0]; t.value=""; if(!f) return;
   F.toast("Lade Seite "+p[2]+" hoch …"); fetch("/admin/api/print/page?id="+encodeURIComponent(p[0])+(p[1]!==""?"&motif="+encodeURIComponent(p[1]):"")+"&page="+encodeURIComponent(p[2]),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/octet-stream","X-File-Name":encodeURIComponent(f.name)},body:f}).then(function(r){ return r.json(); }).then(function(j){
     if(!j||!j.ok){ F.toast((j&&j.error)||"Seite konnte nicht übernommen werden",true); return; } var bad=(j.checks||[]).filter(function(c){ return c.level==="error"; }).length; F.toast("Seite "+p[2]+" übernommen"+(bad?" – "+bad+" Fehler laut Prüfung":""),!!bad); load(true); openOrder(p[0]); }).catch(function(){ F.toast("Keine Verbindung",true); }); });
-/* Ausführung ändern (Simon 09.12.2026): Format, Seitenzahl, Papier … einer noch nicht bestellten Bestellung. Server holt den Einkaufspreis neu
-   und prüft die Datei; der Kundenpreis bleibt – einen Aufpreis verrechnet Simon selbst (Shop-Preis steht im Verlauf). */
-F.action("prformat",function(id){ F.toast("Ausführung wird geladen …");
-  function lst(prop){ return F.api("/admin/api/print/op",{body:{confirm:true,op:"format",id:id,list:true,prop:prop||"size"}}); }
-  lst("size").then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; }
-    if(!j.can){ F.toast("Schon bei Print.com bestellt – Ausführung nicht mehr änderbar",true); return; }
-    var props=(j.props||[]); if(!props.length){ F.toast("Für dieses Produkt gibt es nichts zu ändern",true); return; }
-    var p0=props.some(function(x){ return x.slug==="size"; })?"size":props[0].slug;
-    F.modal('<h2 style="font-size:19px">Ausführung ändern</h2><p class="muted" style="margin:0">Der Einkaufspreis wird bei Print.com neu geholt, die Druckdatei neu geprüft. Der Kundenpreis bleibt gleich – einen Aufpreis verrechnest du selbst (Shop-Preis steht danach im Verlauf).</p>'+
-      '<label class="fl">Was ändern?<select class="f" id="prFmP">'+props.map(function(x){ return '<option value="'+esc(x.slug)+'"'+(x.slug===p0?" selected":"")+'>'+esc(x.title)+'</option>'; }).join("")+'</select></label>'+
-      '<label class="fl">Neu<select class="f" id="prFmS"><option>…</option></select></label><div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn primary" id="prFmOk">Ändern</button></span></div>',"narrow");
-    var cur="";
-    function fill(prop){ var sel=document.getElementById("prFmS"); if(!sel) return; sel.innerHTML='<option>lädt …</option>';
-      lst(prop).then(function(k){ if(!k||!k.ok){ sel.innerHTML='<option>'+esc((k&&k.error)||"Fehler")+'</option>'; return; } cur=k.current;
-        sel.innerHTML=k.options.map(function(x){ return '<option value="'+esc(x.slug)+'"'+(x.slug===k.current?" selected":"")+'>'+esc(x.name)+(x.slug===k.current?" (aktuell)":"")+'</option>'; }).join(""); }); }
-    setTimeout(function(){ var ps=document.getElementById("prFmP"); if(ps) ps.onchange=function(){ fill(ps.value); }; fill(p0);
-      var b=document.getElementById("prFmOk"); if(b) b.onclick=function(){ var prop=(document.getElementById("prFmP")||{}).value, v=(document.getElementById("prFmS")||{}).value;
-        if(!v||v===cur){ F.toast("Bitte eine andere Auswahl treffen",true); return; } F.closeModal(); F.toast("Wird geändert …");
-        F.api("/admin/api/print/op",{body:{confirm:true,op:"format",id:id,prop:prop,value:v,size:prop==="size"?v:undefined}}).then(function(r){ if(!r||!r.ok){ F.toast((r&&r.error)||"Fehler",true); return; }
-          F.toast("Geändert · Einkauf "+eur(r.buy)+(Math.abs(r.buy-r.oldBuy)>0.004?" ("+(r.buy>r.oldBuy?"+":"−")+eur(Math.abs(r.buy-r.oldBuy))+")":"")+(Math.abs(r.diff||0)>0.004?" · Shop-Preis jetzt "+eur(r.shopGross):"")); load(true); openOrder(id); }); }; },30); }); });
+/* Ausführung ändern (Simon 09.12.2026, neu 16.12.2026): Format, Papier, Kuverts … einer noch nicht bestellten Bestellung – mehrere Änderungen auf einmal.
+   Es werden nur Optionen angeboten, die mit den übrigen (auch schon geänderten) Einstellungen funktionieren. Danach „Preis prüfen“: Einkauf neu bei Print.com,
+   teurer → EIN Aufpreis (Mollie: Zahlungslink, Rechnungskauf: Rechnung), auf Wunsch übergehen; günstiger → Kundenpreis bleibt. */
+var PRFM=null;
+function prAdjBtns(o){ if(!o||o.own||(o.printcom&&o.printcom.orderNumber)||!/^(paid|invoice_requested|pending_payment|problem)$/.test(o.status||"")) return "";
+  var card=o.envelope||(o.sel&&"umschlag" in o.sel)||/card|karte|postcard|einladung|invitation/i.test((o.product&&(o.product.key+" "+o.product.title))||"");
+  var env=o.envelope?'<span class="chip ok" style="margin-right:4px">✉ Kuverts: '+esc(o.envelope.color||"")+(o.envelope.size?' · '+esc(o.envelope.size):'')+'</span>':'';
+  return '<div class="prd-adj" style="margin-top:10px;flex-wrap:wrap;gap:8px;display:flex;align-items:center">'+env+'<button type="button" class="btn" data-act="prformat:'+esc(o.id)+'">✏️ Ausführung ändern (Papier, Format …)</button>'+
+    (card?'<button type="button" class="btn'+(o.envelope?'':' primary')+'" data-act="prformat:'+esc(o.id)+'|env">✉ '+(o.envelope?'Kuverts ändern':'Kuverts hinzufügen')+'</button>':'')+'</div>'; }
+F.css('.prfm-row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line,rgba(127,127,127,.15))}.prfm-row.ch{background:rgba(124,124,255,.08);border-radius:10px;padding:7px 8px}.prfm-row.env{background:rgba(52,211,153,.08);border-radius:12px;padding:10px 8px;border-top:0;margin-bottom:6px}.prfm-row small{display:block;opacity:.65;font-size:11px}.prfm-sum{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(127,127,127,.08)}.prfm-sum .big{font-size:20px;font-weight:700}@media(max-width:640px){.prfm-row{grid-template-columns:1fr}}');
+F.action("prformat",function(arg){ var p=String(arg).split("|"), id=p[0], focusEnv=p[1]==="env";
+  PRFM={id:id,ch:{},list:null,prev:null};
+  function api(body){ return F.api("/admin/api/print/op",{body:Object.assign({confirm:true,op:"format",id:id},body)}); }
+  function changes(){ var c={}; Object.keys(PRFM.ch).forEach(function(k){ c[k]=PRFM.ch[k]; }); return c; }
+  function rows(){ var L=PRFM.list; if(!L) return '<div class="muted">lädt …</div>';
+    var ps=L.props.slice().sort(function(a,b){ return (b.slug==="umschlag")-(a.slug==="umschlag"); });
+    return ps.map(function(x){ var isEnv=x.slug==="umschlag", chg=x.value!==x.current;
+      return '<div class="prfm-row'+(isEnv?' env':'')+(chg?' ch':'')+'"><label for="prfm_'+esc(x.slug)+'"><b>'+(isEnv?'✉ ':'')+esc(x.title)+'</b>'+(chg?'<small>vorher: '+esc(x.curName||"")+'</small>':'')+(x.hidden?'<small>'+x.hidden+' passen nicht zur Auswahl</small>':'')+'</label>'+
+        '<select class="f" id="prfm_'+esc(x.slug)+'" data-prfm="'+esc(x.slug)+'"'+(x.options.length<2?' disabled':'')+'>'+x.options.map(function(y){ return '<option value="'+esc(y.slug)+'"'+(y.slug===x.value?' selected':'')+'>'+esc(y.name)+(y.slug===x.current?' (aktuell)':'')+'</option>'; }).join("")+'</select></div>'; }).join(""); }
+  function draw(){ var box=document.getElementById("prFmRows"); if(box) box.innerHTML=rows(); var s=document.getElementById("prFmSum"); if(s) s.innerHTML=sum();
+    var n=Object.keys(PRFM.ch).length, b=document.getElementById("prFmChk"); if(b) b.disabled=!n; }
+  function sum(){ var r=PRFM.prev; if(!r) return Object.keys(PRFM.ch).length?'<span class="muted">Auswahl fertig? Dann „Preis prüfen“ – der Einkauf wird bei Print.com neu geholt.</span>':'<span class="muted">Wähle die neue Ausführung – mehrere Änderungen auf einmal möglich (z. B. Papier + Kuverts), es gibt dann nur einen Aufpreis.</span>';
+    var inv=r.method==="invoice", intern=r.method==="intern";
+    var h='<div>'+r.changes.map(function(c){ return '<div>'+esc(c.title)+': <s class="muted">'+esc(c.from)+'</s> → <b>'+esc(c.to)+'</b></div>'; }).join("")+'</div>'+
+      '<div class="small muted" style="margin-top:6px">Einkauf '+eur(r.oldBuy)+' → <b>'+eur(r.buy)+'</b> · Shop-Preis neu '+eur(r.shopGross)+' · bezahlt '+eur(r.paidProduct)+'</div>';
+    if(r.extra>0.004&&!intern) h+='<div style="margin-top:10px">Teurer – Aufpreis für den Kunden: <span class="big">'+eur(r.extra)+'</span> brutto</div><label class="fl" style="margin-top:6px">Aufpreis (brutto, änderbar)<input class="f" id="prFmAmt" inputmode="decimal" value="'+String(r.extra.toFixed(2)).replace(".",",")+'"></label>'+
+      '<p class="small muted" style="margin:6px 0 0">'+(inv?'Rechnungskauf: der Aufpreis kommt in den offenen Rechnungsentwurf, sonst als eigene Rechnung (wird gesendet).':'Es wird EIN Mollie-Zahlungslink erstellt – du bekommst Link und Mailtext zum Kopieren. Nach der Zahlung geht die Rechnung automatisch an den Kunden.')+'</p>';
+    else h+='<div style="margin-top:10px"><b>'+(intern?'Interne Bestellung – kein Aufpreis.':'Nicht teurer – der Kundenpreis bleibt gleich.')+'</b></div>';
+    return h; }
+  function foot(){ var r=PRFM.prev, up=r&&r.extra>0.004&&r.method!=="intern";
+    return '<button class="btn" data-closemodal>Abbrechen</button><span class="row" style="flex-wrap:wrap">'+(!r?'<button class="btn primary" id="prFmChk" disabled>Preis prüfen</button>':
+      (up?'<button class="btn" id="prFmNo" title="Änderung ohne Aufpreis übernehmen">Ohne Aufpreis</button><button class="btn primary" id="prFmYes">'+(r.method==="invoice"?'Ändern + Rechnung':'Ändern + Zahlungslink')+'</button>':'<button class="btn primary" id="prFmNo">Ändern</button>'))+'</span>'; }
+  function wire(){ var f=document.getElementById("prFmFoot"); if(f) f.innerHTML=foot();
+    var c=document.getElementById("prFmChk"); if(c){ c.disabled=!Object.keys(PRFM.ch).length; c.onclick=check; }
+    var y=document.getElementById("prFmYes"); if(y) y.onclick=function(){ apply(true); };
+    var no=document.getElementById("prFmNo"); if(no) no.onclick=function(){ apply(false); }; }
+  function fetchL(){ return api({list:true,changes:changes()}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return false; }
+    var old=PRFM.list; j.props.forEach(function(x){ var o0=old&&old.props.filter(function(y){ return y.slug===x.slug; })[0]; x.curName=(o0&&o0.curName)||((x.options.filter(function(y){ return y.slug===x.current; })[0]||{}).name)||(x.current==="ohne"?"Ohne Umschläge":x.current); });
+    PRFM.list=j; return j; }); }
+  function check(){ var b=document.getElementById("prFmChk"); if(b){ b.disabled=true; b.textContent="Print.com wird gefragt …"; }
+    api({preview:true,changes:changes()}).then(function(r){ if(!r||!r.ok){ F.toast((r&&r.error)||"Fehler",true); if(b){ b.disabled=false; b.textContent="Preis prüfen"; } return; } PRFM.prev=r; draw(); wire(); }); }
+  function apply(charge){ var amt=null, a=document.getElementById("prFmAmt"); if(charge&&a){ amt=parseFloat(String(a.value).replace(/\./g,"").replace(",","."))||0; if(!(amt>0)){ F.toast("Aufpreis prüfen",true); return; } }
+    F.closeModal(); F.toast("Wird geändert …");
+    api({changes:changes(),charge:!!charge,amount:charge?amt:undefined}).then(function(r){ if(!r||!r.ok){ F.toast((r&&r.error)||"Fehler",true); return; }
+      F.toast(r.warn||("Geändert"+(r.charged?" · Aufpreis "+eur(r.charged)+(r.how==="draft"?" im Rechnungsentwurf":r.how==="invoice"?" · Rechnung gesendet":""):" · Kundenpreis unverändert")),!!r.warn);
+      load(true); openOrder(id);
+      if(r.payUrl) setTimeout(function(){ F.modal('<h2 style="font-size:19px">Zahlungslink für den Aufpreis</h2><p class="muted" style="margin:0">'+eur(r.charged)+' – Mail zum Kopieren (wird nicht automatisch gesendet). Nach der Zahlung kommt die Rechnung automatisch.</p>'+
+        '<label class="fl">Link<input class="f" readonly value="'+esc(r.payUrl)+'" onclick="this.select()"></label><label class="fl">Mailtext<textarea class="f" id="prFmMail" rows="11">'+esc(r.mailText||"")+'</textarea></label>'+
+        '<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Schließen</button><button class="btn primary" id="prFmCp">Mailtext kopieren</button></span></div>',"narrow");
+        var cp=document.getElementById("prFmCp"); if(cp) cp.onclick=function(){ var t=(document.getElementById("prFmMail")||{}).value||""; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Mailtext kopiert"); },function(){ window.prompt("Kopieren:",t); }); }; },250); }); }
+  F.toast("Ausführung wird geladen …");
+  fetchL().then(function(j){ if(!j) return; if(!j.can){ F.toast("Schon bei Print.com bestellt – Ausführung nicht mehr änderbar",true); return; }
+    if(!j.props.length){ F.toast("Für dieses Produkt gibt es nichts zu ändern",true); return; }
+    if(focusEnv&&!j.hasEnv){ F.toast("Zu diesem Produkt bietet Print.com keine Kuverts an",true); }
+    F.modal('<h2 style="font-size:19px">'+(focusEnv&&j.hasEnv?'✉ Kuverts hinzufügen / Ausführung ändern':'Ausführung ändern')+'</h2><div id="prFmRows" style="margin-top:8px;max-height:50vh;overflow:auto"></div><div class="prfm-sum" id="prFmSum"></div><div class="foot" id="prFmFoot"></div>',"narrow");
+    draw(); wire();
+    var box=document.getElementById("prFmRows"); if(box) box.addEventListener("change",function(e){ var s=e.target.closest("select[data-prfm]"); if(!s) return; var k=s.getAttribute("data-prfm"), x=PRFM.list.props.filter(function(y){ return y.slug===k; })[0];
+      if(x&&s.value===x.current) delete PRFM.ch[k]; else PRFM.ch[k]=s.value; PRFM.prev=null; box.style.opacity=".55";
+      fetchL().then(function(){ box.style.opacity=""; draw(); wire(); }); });
+    if(focusEnv){ var es=document.getElementById("prfm_umschlag"); if(es){ es.focus(); } } }); });
 /* Umschlag als Druckbogen (Simon 26.11.2026, Klebebindung D-261126-HTT6): Print.com will bei Klebebindung den Umschlag als Bogen
    [Rückseite | Rücken | Titel] + innen [innen vorne | Rücken | innen hinten], danach die Innenseiten. Rückenbreite holt der Server bei Print.com.
    Nur Download – an der Bestellung ändert sich nichts, hochladen bei Print.com macht Simon. */
