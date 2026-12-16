@@ -1666,7 +1666,9 @@ module.exports = function (D) {
   // Simon 03.12.2026: keine Textilien nach Frankreich (REP „TLC“/Refashion: Entsorgungsabgabe für Bekleidung, Heim- und Badtextilien, Schuhe –
   // Pflicht für den, der sie nach Frankreich bringt; ohne Sitz in FR nur über Bevollmächtigten) – bis zur Klärung die ganze Kategorie Bekleidung & Textil
   const FR_TEX_KEY = /^(christmas-hats)$/;
-  const frTex = prod => { const m = String((prod && ((prod.cat && prod.cat.main) || prod.group)) || ""); return m === "clothing-textile" || (prod && prod.kind === "textile") || FR_TEX_KEY.test(String((prod && prod.key) || "")); };
+  // Simon 16.12.2026: Textilien wieder in allen Auslandsshops („lass Textilien drin“) – Sperre aus, Erkennung bleibt für später
+  const TEX_ABROAD_OFF = true;
+  const frTex = prod => { if (TEX_ABROAD_OFF) return false; const m = String((prod && ((prod.cat && prod.cat.main) || prod.group)) || ""); return m === "clothing-textile" || (prod && prod.kind === "textile") || FR_TEX_KEY.test(String((prod && prod.key) || "")); };
   // eigene Produkte (Feuerzeuge, Caps über Printful) liefert nicht Print.com aus den NL → kein Dreiecksgeschäft, nur Österreich
   const isOwnProd = prod => !!(prod && (prod.own || OWN.isOwn(String(prod.key || ""))));
   // Karten, Kartensets, Karten mit Umschlag nur in Österreich (Simon 16.12.2026: „aus allen Shops außer AT raus“)
