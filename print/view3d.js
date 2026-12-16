@@ -169,12 +169,13 @@
     /* Relieffolie (Simon 16.12.2026: „dass man das Spiegeln der Folie sieht“): Metall in Folienfarbe – fast nur gespiegeltes Licht, scharfes Spitzlicht,
        leicht erhabene Kante (Maske weich → Normale kippt), dunkel, wenn nichts Helles gespiegelt wird */
     "float fm=sd<0.5?texture2D(uF0,vUv).r:(sd<1.5?texture2D(uF1,vUv).r:0.0);if(fm>0.004){vec3 fc=pow(sd<0.5?uFc0:uFc1,vec3(2.2));" +
-    "float fsp=pow(max(dot(N,Hh),0.0),260.0)*2.4*sh;float fb=smoothstep(0.62,0.97,dot(R,normalize(vec3(-0.30,0.78,0.55))));" +
-    "float fs1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*3.0,2.0));float fs2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*9.0,2.0));" +
-    "float sky=mix(0.05,0.30,clamp(R.y*0.5+0.5,0.0,1.0));float band=pow(0.5+0.5*sin(R.x*11.0+R.y*5.0+R.z*7.0),8.0);" +
+    "float fsp=pow(max(dot(N,Hh),0.0),420.0)*4.0*sh+pow(max(dot(N,Hh),0.0),60.0)*0.35*sh;float fb=smoothstep(0.80,0.93,dot(R,normalize(vec3(-0.30,0.78,0.55))));" +
+    "float fs1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*6.0,2.0));float fs2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*16.0,2.0));" +
+    "float sky=mix(0.02,0.22,clamp(R.y*0.5+0.5,0.0,1.0));float band=pow(0.5+0.5*sin(R.x*13.0+R.y*6.0+R.z*8.0),14.0);" +
     "float grain=fract(sin(dot(floor(vUv*900.0),vec2(12.9898,78.233)))*43758.5453);" +
-    "float env=sky+fb*2.2+(fs1*1.1+fs2*1.6)*hf+band*1.3+pow(1.0-max(dot(N,V),0.0),4.0)*0.6;env*=0.88+0.24*grain;" +
-    "vec3 mcol=fc*(0.03+env*1.45*(0.55+0.45*sh))+mix(fc,vec3(1.0),0.45)*(fsp+band*fb*0.6);col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
+    /* Spiegel: dunkle Umgebung, sehr helle scharfe Lichtfelder – wie poliertes Metall (Simon 16.12.2026: „noch etwas spiegelnder“) */
+    "float env=sky+fb*3.2+(fs1*1.6+fs2*2.6)*hf+band*2.0+pow(1.0-max(dot(N,V),0.0),5.0)*0.9;env*=0.92+0.16*grain;" +
+    "vec3 mcol=fc*(0.015+env*1.6*(0.6+0.4*sh))+mix(fc,vec3(1.0),0.55)*(fsp+(band+fb)*0.35*env*0.4);col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
     "col=col/(vec3(1.0)+col*0.14)*1.14;col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));" +
     "gl_FragColor=vec4(min(col,vec3(1.0)),1.0);}";
   var FSG = HP + "uniform vec2 uFall;uniform sampler2D uMask;varying vec3 vPos;" + SHF + "void main(){vec3 p=vSh.xyz/vSh.w*0.5+0.5;float m=(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0)?0.0:texture2D(uMask,p.xy).r;float s=1.0-shadow(0.0007,1.6);" +
@@ -321,7 +322,8 @@
       if (geoT !== t) { build(st, t); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, st.verts, gl.DYNAMIC_DRAW); geoT = t; }
       var Rn = Math.max(st.rad || R0, R0 * 0.2), asp = cv.width / cv.height, fov = 30 * PI / 180, fit = Rn / Math.sin(Math.min(fov, 2 * Math.atan(Math.tan(fov / 2) * asp)) / 2) * 1.08, dist = fit * cam.zoom;
       var tgt = [0, st.cy, 0], cp = Math.cos(cam.pitch), eye = [tgt[0] + Math.sin(cam.yaw) * cp * dist, tgt[1] + Math.sin(cam.pitch) * dist, tgt[2] + Math.cos(cam.yaw) * cp * dist];
-      var VP = mMul(mPersp(fov, asp, dist * 0.12, dist * 6 + R0 * 8), mLook(eye, tgt, [0, 1, 0]));
+      var sp = Math.sin(cam.pitch), up = [-sp * Math.sin(cam.yaw), cp, -sp * Math.cos(cam.yaw)];   /* frei kippen, auch über Kopf (Simon 16.12.2026: „360° nach oben kippen, auch die Rückseite“) */
+      var VP = mMul(mPersp(fov, asp, dist * 0.12, dist * 6 + R0 * 8), mLook(eye, tgt, up));
       var lc = [0, st.cy, 0], lr = Rn * 1.3, LVP = mMul(mOrtho(-lr, lr, -lr, lr, lr * 1.1, lr * 3.5), mLook([lc[0] + Ldir[0] * lr * 2.3, lc[1] + Ldir[1] * lr * 2.3, lc[2] + Ldir[2] * lr * 2.3], lc, [0, 1, 0]));
       // 1) Schattenkarte aus Sicht der Lampe
       gl.bindFramebuffer(gl.FRAMEBUFFER, shFbo); gl.viewport(0, 0, SHN, SHN); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
@@ -353,7 +355,7 @@
       raf = 0; if (dead) return; var dt = Math.min(0.05, (now - last) / 1000); last = now; var moving = false;
       if (Math.abs(tGoal - t) > 0.0005) { var sp = 0.55 * dt; t += clamp(tGoal - t, -sp, sp); moving = true; dirty = true; sync(); } else if (t !== tGoal) { t = tGoal; dirty = true; sync(); }
       if (flipGoal != null) { var d = flipGoal - cam.yaw; if (Math.abs(d) < 0.004) { cam.yaw = flipGoal; flipGoal = null; } else { cam.yaw += d * Math.min(1, dt * 5.5); moving = true; } dirty = true; }
-      if (!drag && (Math.abs(cam.vy) > 0.0004 || Math.abs(cam.vp) > 0.0004)) { cam.yaw += cam.vy; cam.pitch = clamp(cam.pitch + cam.vp, 0.03, 1.45); cam.vy *= 0.92; cam.vp *= 0.9; moving = true; dirty = true; }
+      if (!drag && (Math.abs(cam.vy) > 0.0004 || Math.abs(cam.vp) > 0.0004)) { cam.yaw += cam.vy; cam.pitch += cam.vp; cam.vy *= 0.92; cam.vp *= 0.9; moving = true; dirty = true; }
       if (!used && !reduce && flipGoal == null) { cam.yaw = home.yaw + Math.sin((now - t0) / 2600) * 0.34; moving = true; dirty = true; }   // sanftes Schwenken, bis jemand anfasst
       if (dirty) { dirty = false; draw(); }
       if (moving) kick();
@@ -367,13 +369,13 @@
     cv.addEventListener("pointermove", function (e) { if (!pts[e.pointerId]) return; pts[e.pointerId] = [e.clientX, e.clientY]; var ids = Object.keys(pts);
       if (ids.length >= 2) { var a = pts[ids[0]], b = pts[ids[1]], dd = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) cam.zoom = clamp(cam.zoom * pinch / dd, 0.55, 2.2); pinch = dd; dirty = true; kick(); return; }
       if (!drag) return; var k = 3.2 / Math.max(240, root.clientWidth), dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k; drag.x = e.clientX; drag.y = e.clientY;
-      cam.yaw -= dx; cam.pitch = clamp(cam.pitch + dy, 0.03, 1.45); cam.vy = -dx * 0.6; cam.vp = dy * 0.4; dirty = true; kick(); });
+      cam.yaw -= dx; cam.pitch += dy; cam.vy = -dx * 0.6; cam.vp = dy * 0.4; dirty = true; kick(); });
     var up = function (e) { delete pts[e.pointerId]; pinch = 0; if (!Object.keys(pts).length) { drag = null; root.classList.remove("drag"); kick(); } };
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
     cv.addEventListener("wheel", function (e) { e.preventDefault(); touchStart(); cam.zoom = clamp(cam.zoom * Math.exp(e.deltaY * 0.0012), 0.55, 2.2); dirty = true; kick(); }, { passive: false });
     cv.addEventListener("dblclick", function () { reset(); });
-    cv.addEventListener("keydown", function (e) { var k = e.key; if (k === "ArrowLeft" || k === "ArrowRight") { touchStart(); cam.yaw += k === "ArrowLeft" ? -0.18 : 0.18; } else if (k === "ArrowUp" || k === "ArrowDown") { touchStart(); cam.pitch = clamp(cam.pitch + (k === "ArrowUp" ? 0.1 : -0.1), 0.03, 1.45); } else if (k === " " || k === "Enter") { toggle(); } else return; e.preventDefault(); dirty = true; kick(); });
-    function reset() { touchStart(); cam.zoom = home.zoom; cam.pitch = 0.22; flipGoal = 0.42 + Math.round((cam.yaw - 0.42) / (2 * PI)) * 2 * PI; cam.vy = cam.vp = 0; if (folded) tGoal = model.rest; kick(); }
+    cv.addEventListener("keydown", function (e) { var k = e.key; if (k === "ArrowLeft" || k === "ArrowRight") { touchStart(); cam.yaw += k === "ArrowLeft" ? -0.18 : 0.18; } else if (k === "ArrowUp" || k === "ArrowDown") { touchStart(); cam.pitch += (k === "ArrowUp" ? 0.1 : -0.1); } else if (k === " " || k === "Enter") { toggle(); } else return; e.preventDefault(); dirty = true; kick(); });
+    function reset() { touchStart(); cam.zoom = home.zoom; cam.pitch = 0.22 + Math.round((cam.pitch - 0.22) / (2 * PI)) * 2 * PI; flipGoal = 0.42 + Math.round((cam.yaw - 0.42) / (2 * PI)) * 2 * PI; cam.vy = cam.vp = 0; if (folded) tGoal = model.rest; kick(); }
     function toggle() { if (!folded) return flip(); touchStart(); tGoal = (tGoal > 0.5 ? 0 : 1); sync(); kick(); }
     function flip() { touchStart(); flipGoal = cam.yaw + PI; kick(); }
     bar.addEventListener("click", function (e) { var b = e.target.closest ? e.target.closest("[data-3d]") : null; if (!b) return; var a = b.getAttribute("data-3d"); if (a === "toggle") toggle(); else if (a === "flip") flip(); else reset(); });
