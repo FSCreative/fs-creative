@@ -12,6 +12,12 @@ F.icons.globe=F.icons.globe||'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M1
 F.icons.whatsapp=F.icons.whatsapp||'<path d="M20 11.6a8.1 8.1 0 0 1-12 7.1L4 20l1.4-3.9A8.1 8.1 0 1 1 20 11.6z"/><path d="M9.2 8.6c.2-.4.5-.4.7-.4h.5c.2 0 .4.1.5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c.6 1.1 1.4 1.9 2.5 2.5l.6-.5c.2-.1.4-.2.6-.1l1.6.7c.3.1.4.3.4.5v.5c0 .2 0 .5-.4.7-.5.3-1.3.5-2.3.1-2-.8-3.6-2.4-4.4-4.4-.4-1-.2-1.8.1-2.3z"/>';
 F.icons.chevL=F.icons.chevL||'<path d="m15 6-6 6 6 6"/>';
 var ST=null, VER="", SEL=null, TH=null, DRAFT={}, busy=false, beatT=null, ticks=0, compFor=null, sending=false, UPQ=[], upBusy=false;
+var CH_MORE=false, CH_INFO=false;   /* Handy-Ansicht: weitere Aktionen / ganze Infozeile */
+F.css('.ch-hd .ch-x{display:contents}.ch-hd .ch-morebtn{display:none}'+
+  '@media(max-width:700px){.ch-hd{gap:6px;padding:8px 10px}.ch-hd .t{flex:1 1 60%}.ch-hd .acts{width:100%;gap:6px}.ch-hd .acts>.muted{display:none}.ch-hd .ch-morebtn{display:inline-flex;margin-left:auto}'+
+  '.ch-hd:not(.more) .ch-x>.btn:not([data-act=choffer]){display:none}.ch-hd .acts .btn{padding:6px 10px;font-size:13px}'+
+  '.ch-info{cursor:pointer;max-height:2.9em;overflow:hidden;padding:6px 10px;font-size:12px;position:relative}.ch-info.full{max-height:none}'+
+  '.ch-info:not(.full)::after{content:"▾";position:absolute;right:10px;bottom:4px;color:var(--ink-3)}}');
 var FMAX=15*1024*1024, FTYPES={"image/jpeg":1,"image/png":1,"image/webp":1,"application/pdf":1};
 var MODE=F.ls("fsc_chat_mode")==="wa"?"wa":"web";
 F.chatSel=function(){ return SEL; };   /* Reklamationen (zclaims.js): gewählte Unterhaltung */
@@ -118,12 +124,14 @@ F.action("choffer",function(){
   }).catch(function(e){ OFFER_BUSY=false; paintThread(); F.toast(e.message,true); });
 });
 function threadHead(c){
-  return '<div class="ch-hd"><button type="button" class="btn icon ch-back" data-act="chback" aria-label="Zurück zur Liste">'+F.svg("chevL")+'</button><div class="t"><b>'+esc(nameOf(c))+'</b><span>'+esc([c.email,c.phone].filter(Boolean).join(" · ")||"keine Kontaktdaten")+(c.page?' · auf '+esc(c.page):'')+'</span></div>'+
+  /* Handy (Simon 16.12.2026): Kopf kompakt – KI-Schalter + „Antwort mit Link“ sichtbar, Rest hinter „⋯“; Infozeile einzeilig, Tippen klappt sie auf */
+  return '<div class="ch-hd'+(CH_MORE?" more":"")+'"><button type="button" class="btn icon ch-back" data-act="chback" aria-label="Zurück zur Liste">'+F.svg("chevL")+'</button><div class="t"><b>'+esc(nameOf(c))+'</b><span>'+esc([c.email,c.phone].filter(Boolean).join(" · ")||"keine Kontaktdaten")+(c.page?' · auf '+esc(c.page):'')+'</span></div>'+
     '<div class="acts"><span class="muted small">KI übernimmt</span><div class="seg" role="group" aria-label="KI übernimmt">'+[["auto","Auto"],["on","An"],["off","Aus"]].map(function(o){ return '<button type="button" data-act="chai:'+o[0]+'" aria-pressed="'+(c.ai===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div>'+
+    '<button type="button" class="btn icon ch-morebtn" data-act="chmore" aria-label="Weitere Aktionen" aria-expanded="'+CH_MORE+'">⋯</button><span class="ch-x">'+
     (c.leadId?'<button type="button" class="btn" data-act="lead:'+esc(c.leadId)+'" title="Kundenakte öffnen">Lead ✓</button>':'<button type="button" class="btn" data-act="chlead">Als Lead</button>')+
     (chPrintish()?'<button type="button" class="btn pri" data-act="choffer"'+(OFFER_BUSY?' disabled':'')+' title="Antwort mit fertig eingestelltem Shop-Link, Preis und Termin vorschlagen – landet im Antwortfeld, nichts wird gesendet">'+(OFFER_BUSY?'Stelle ein …':'Antwort mit Link')+'</button>':'')+
-    (F.actions.rkfromchat?'<button type="button" class="btn" data-act="rkfromchat" title="Als Reklamation anlegen">'+(F.claimOfConv&&F.claimOfConv(c.id)?"Reklamation ✓":"Reklamation")+'</button>':'')+'<button type="button" class="btn" data-act="'+(c.closed?"chreopen":"chclose")+'">'+(c.closed?"Wieder öffnen":"Beenden")+'</button><button type="button" class="btn danger" data-act="chdel" aria-label="Unterhaltung löschen">Löschen</button></div></div>'+
-    '<div class="ch-info"><span>'+esc(aiTxt(c))+'</span>'+(c.aiCount?'<span>KI-Antworten: '+c.aiCount+'/'+((ST&&ST.aiConvMax)||15)+'</span>':'')+(c.request?'<span>Anliegen: '+esc(c.request)+'</span>':'')+(TH&&TH.pages&&TH.pages.length>1?'<span>Seiten: '+esc(TH.pages.join(", "))+'</span>':'')+'</div>';
+    (F.actions.rkfromchat?'<button type="button" class="btn" data-act="rkfromchat" title="Als Reklamation anlegen">'+(F.claimOfConv&&F.claimOfConv(c.id)?"Reklamation ✓":"Reklamation")+'</button>':'')+'<button type="button" class="btn" data-act="'+(c.closed?"chreopen":"chclose")+'">'+(c.closed?"Wieder öffnen":"Beenden")+'</button><button type="button" class="btn danger" data-act="chdel" aria-label="Unterhaltung löschen">Löschen</button></span></div></div>'+
+    '<div class="ch-info'+(CH_INFO?" full":"")+'" data-act="chinfo"><span>'+esc(aiTxt(c))+'</span>'+(c.aiCount?'<span>KI-Antworten: '+c.aiCount+'/'+((ST&&ST.aiConvMax)||15)+'</span>':'')+(c.request?'<span>Anliegen: '+esc(c.request)+'</span>':'')+(TH&&TH.pages&&TH.pages.length>1?'<span>Seiten: '+esc(TH.pages.join(", "))+'</span>':'')+'</div>';
 }
 function msgsHtml(){
   var vs=(TH.conv&&TH.conv.vSeen)||0, out=(TH.msgs||[]).map(function(m){ var cls=["v","me","ki","sys"].indexOf(m.from)>-1?m.from:"sys";
@@ -183,6 +191,8 @@ function op(body){ body.id=SEL; return api("/admin/api/chat/op",body).then(funct
 F.action("chstatus",function(){ var on=!(ST&&ST.online); api("/admin/api/chat/status",{online:on,manual:true}).then(function(j){ if(!j||!j.ok){ F.toast("Status konnte nicht gespeichert werden",true); return; } if(ST) ST.online=j.online; beat(j.online); VER=""; paint(); load(); F.toast(j.online?"Du bist online – bis du ausschaltest, spätestens bis 18:00 Uhr. Besucher sehen „Simon ist online“.":on?"Ab 18:00 Uhr ist der Chat immer offline – die KI nimmt Anfragen an":"Offline, bis du wieder einschaltest – die KI nimmt Anfragen an",on&&!j.online); }); });
 F.action("chopen",function(id){ if(SEL===id&&TH) return; SEL=id; TH=null; compFor=null; paint(); loadThread(); });
 F.action("chback",function(){ SEL=null; TH=null; paint(); });
+F.action("chmore",function(){ CH_MORE=!CH_MORE; paintThread(); });
+F.action("chinfo",function(){ CH_INFO=!CH_INFO; paintThread(); });
 F.action("chai",function(m){ op({op:"ai",mode:m}).then(function(j){ if(j) F.toast(m==="on"?"KI übernimmt diese Unterhaltung":m==="off"?"KI aus für diese Unterhaltung":"KI antwortet zuerst und übergibt bei Bedarf an dich"); }); });
 F.action("chclose",function(){ op({op:"close"}).then(function(j){ if(j) F.toast("Unterhaltung beendet"); }); });
 F.action("chreopen",function(){ op({op:"reopen"}); });

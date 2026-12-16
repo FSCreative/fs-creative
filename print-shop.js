@@ -5006,13 +5006,22 @@ module.exports = function (D) {
     const hoch = /hochformat|\bhoch\b|portrait|hochkant|vertikal/i.test(t), quer = /querformat|\bquer\b|landscape|horizontal/i.test(t);
     return hoch ? { w: Math.min(a, b), h: Math.max(a, b) } : quer ? { w: Math.max(a, b), h: Math.min(a, b) } : { w: a, h: b };
   }
+  /* Simon 16.12.2026: gibt es das Wunschformat nicht (kein Eigenformat bzw. kein Preis dafür), das nächstgrößere Standardformat nehmen –
+     kleinste Fläche, die das Wunschmaß ganz abdeckt (auch gedreht) */
+  function nextBig(prod, d) {
+    const sp = d && prod && (prod.props || []).find(x => x.slug === "size"); if (!sp) return null; let best = null;
+    sp.options.forEach(o => { const m = String(o.name).match(/(\d{2,4})\s*[×x]\s*(\d{2,4})\s*mm/); if (!m || o.slug === "custom") return; const a = +m[1], b = +m[2];
+      if (!((a >= d.w && b >= d.h) || (a >= d.h && b >= d.w))) return; if (!best || a * b < best.area) best = { slug: o.slug, name: String(o.name).trim(), area: a * b }; });
+    return best;
+  }
   // Maß aus dem Text auf das Produkt anwenden: passendes Standardformat (Name „… W × H mm“) oder eigenes Format (size=custom, Einheit des Produkts); sonst null
   function sizeFor(prod, d) {
     if (!d || !prod) return null; const sp = (prod.props || []).find(x => x.slug === "size"), C = prod.custom;
     const std = sp && sp.options.find(o => { const m = String(o.name).match(/(\d{2,4})\s*[×x]\s*(\d{2,4})\s*mm/); return m && +m[1] === d.w && +m[2] === d.h; });
     if (std) return { sel: { size: std.slug } };
-    if (!C || !(prod.kind === "banner" || (sp && sp.options.some(o => o.slug === "custom")))) return null;
-    const ok = (a, b) => a >= C.minW && a <= C.maxW && b >= C.minH && b <= C.maxH; if (!ok(d.w, d.h) && !ok(d.h, d.w)) return null;
+    const nb = () => { const b = nextBig(prod, d); return b ? { sel: { size: b.slug }, note: "Wunschformat " + d.w + " × " + d.h + " mm gibt es so nicht – gerechnet mit dem nächstgrößeren Format " + b.name } : null; };
+    if (!C || !(prod.kind === "banner" || (sp && sp.options.some(o => o.slug === "custom")))) return nb();
+    const ok = (a, b) => a >= C.minW && a <= C.maxW && b >= C.minH && b <= C.maxH; if (!ok(d.w, d.h) && !ok(d.h, d.w)) return nb();
     const f = C.unit === "cm" ? 10 : 1; return { sel: prod.kind === "banner" ? {} : { size: "custom" }, custom: { w: d.w / f, h: d.h / f } };
   }
   function moQtyText(p) {
@@ -5199,7 +5208,8 @@ module.exports = function (D) {
       const isCu = sx => prod.kind === "banner" || (!!prod.custom && sx.size === "custom");
       let custom = isCu(sel) && pick && pick.width > 0 && pick.height > 0 ? { w: pick.width, h: pick.height } : st0.custom;
       // Maße aus dem Kundentext gehen vor (Standardformat, wenn es genau passt, sonst eigenes Format in der Einheit des Produkts)
-      { const sz = sizeFor(prod, dimsFromText(wish + " " + q)); if (sz) { Object.assign(sel, sz.sel); if (sz.custom) custom = sz.custom; } }
+      const wantDims = dimsFromText(wish + " " + q); let sizeNote = "";
+      { const sz = sizeFor(prod, wantDims); if (sz) { Object.assign(sel, sz.sel); if (sz.custom) custom = sz.custom; if (sz.note) sizeNote = sz.note; } }
       const urgency = pick && (prod.urgency || []).some(u => u.slug === pick.urgency) ? pick.urgency : undefined;
       let qs = ((pick && (pick.quantities || []).length ? pick.quantities : it.quantities) || []).map(n => moNearest(prod, Math.round(+n))).filter((x, i, a) => x > 0 && a.indexOf(x) === i).slice(0, 4);
       if (!qs.length && st0.copies) qs = [st0.copies];
@@ -5249,6 +5259,8 @@ module.exports = function (D) {
         const vs = []; let lab = null, used = null, dropped = null; const s0 = P === prod ? st0 : (startOf(P) || {}), cuY = cuX || (P === prod ? custom : s0.custom), isCuP = sx => P.kind === "banner" || (!!P.custom && sx.size === "custom");
         for (const copies of qs) {
           const tries = strict ? [{ sel: selX }] : dropped ? [{ sel: dropped.sel, drop: dropped.drop }] : [{ sel: selX }].concat(dropTries(P, selX, s0.sel, cuY), [{ sel: Object.assign({}, s0.sel || {}, selX) }, { sel: s0.sel || {} }]);
+          // Eigenformat ohne Preis (z. B. Karten Exklusiv 20 × 30 cm) → nächstgrößeres Standardformat vor allen anderen Ausweichen
+          if (!strict && !dropped && selX.size === "custom" && wantDims) { const nb = nextBig(P, wantDims); if (nb) tries.splice(1, 0, { sel: Object.assign({}, selX, { size: nb.slug }), drop: "Wunschformat " + wantDims.w + " × " + wantDims.h + " mm gibt es hier nicht – nächstgrößeres Format " + nb.name }); }
           for (let ti = 0; ti < tries.length; ti++) {
             try {
               const n = normalizeSel(P, Object.assign({ sel: tries[ti].sel, copies, custom: cuY, urgency: urgX || (P === prod ? urgency : undefined) }, motN > 1 ? { motifs: motN } : {}));
@@ -5264,7 +5276,7 @@ module.exports = function (D) {
           }
           if (strict && !vs.length) break;
         }
-        return { variants: vs, labels: lab || [], n: used, dropped: dropped ? [dropped.drop] : [] };
+        return { variants: vs, labels: lab || [], n: used, dropped: (dropped ? [dropped.drop] : []).concat(P === prod && sizeNote && vs.length ? [sizeNote] : []) };
       };
       let R = await priceFor(prod, sel, false);
       const dropped0 = R.dropped || [];
