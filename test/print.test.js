@@ -1894,6 +1894,42 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.ok(/^Hallo Max,/.test(T) && /250 Stück: 24,00 € inkl\. 20 % USt/.test(T) && !/netto/.test(T) && /Hinweis: Menge nicht angegeben/.test(T) && /- Hochformat oder Querformat\?/.test(T) && /Für Sonderanfertigung mache ich dir gerne ein eigenes Angebot/.test(T) && /voraussichtlich am 3\. Dezember 2026/.test(T) && /1\.000 Stück \(2 Motive à 500 Stück – berechnet wird die Gesamtmenge, ohne Aufpreis je Motiv\): 48,00 €/.test(T), T);
     } finally { Object.keys(env0).forEach(k => { if (env0[k] === undefined) delete process.env[k]; else process.env[k] = env0[k]; }); try { fs.rmSync(ddir, { recursive: true, force: true }); } catch (e) {} }
   });
+  await t("Pixi rechnet im Hintergrund: Anfrage → Spezifikation (Wunschmaß, Menge, Wunschtermin) → Produkt + eigenes Format → Preis, Termin, Link; Express wenn der Termin knapp ist; Shop im Ausland netto mit Link in die Sprachfassung", async () => {
+    const ddir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-pixi-")), env0 = {};
+    ["PRINTCOM_API_KEY", "PRINTCOM_BASE", "PRINT_ANCHORS_FILE", "DATABASE_URL"].forEach(k => { env0[k] = process.env[k]; });
+    Object.assign(process.env, { PRINTCOM_API_KEY: "pc-test-key", PRINTCOM_BASE: mbase + "/pc", PRINT_ANCHORS_FILE: "off" }); delete process.env.DATABASE_URL;
+    const dateOf0 = M.dateOf, dIn = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), WISH = dIn(30);
+    try {
+      const calls = [];
+      const ki = { printDesignOn: () => true, printDesign: async (sys, user) => { calls.push({ sys, user });
+        if (/Produktsuche eines/.test(sys)) return { json: { keys: ["pvc-banner"], hint: "" }, eur: 0.001 };
+        if (/Lies die Mail/.test(sys)) return { json: { isPrintRequest: true, company: false, formal: false, salutation: "", items: [{ search: "PVC-Banner", wish: "2 × 1 m quer, mit Ösen", quantities: [2], motifs: 1 }], questions: [], wishDate: WISH }, eur: 0.002 };
+        return { json: { key: "pvc-banner", sel: [], quantities: [2], width: 0, height: 0, urgency: "standard", assumptions: [], textile: [] }, eur: 0.002 }; } };
+      M.dateOf = u => u === "urgent" ? dIn(10) : dIn(40);
+      const PS = require(path.join(dir, "print-shop.js"))({ DATA_DIR: ddir, ki, mailSend: async () => {} });
+      // Maße aus dem Text (fest übernommen, nicht nur von der KI): 20 × 30 cm hoch → 200 × 300 mm; Standardformat, wenn es genau passt, sonst eigenes Format
+      assert.deepStrictEqual(PS._test.dimsFromText("20 x 30 cm im Hochformat"), { w: 200, h: 300 }); assert.deepStrictEqual(PS._test.dimsFromText("2 × 1 m quer"), { w: 2000, h: 1000 }); assert.strictEqual(PS._test.dimsFromText("A4 quer"), null);
+      const KP = { kind: "flat", custom: { minW: 40, minH: 40, maxW: 500, maxH: 700, unit: "mm" }, props: [{ slug: "size", options: [{ slug: "a4", name: "A4 - 210 × 297 mm" }, { slug: "custom", name: "Eigenes Format" }] }] };
+      assert.deepStrictEqual(PS._test.sizeFor(KP, { w: 200, h: 300 }), { sel: { size: "custom" }, custom: { w: 200, h: 300 } });
+      assert.deepStrictEqual(PS._test.sizeFor(KP, { w: 210, h: 297 }), { sel: { size: "a4" } });
+      assert.strictEqual(PS._test.sizeFor(KP, { w: 900, h: 900 }), null, "zu groß fürs Produkt");
+      assert.strictEqual(PS._test.locLink("https://www.fs-creative.at/print/karten?c=abc", "cs"), "https://www.fs-creative.at/print/cz/karten?c=abc");
+      const co = await PS.chatOffer("Hallo, ich brauche 2 PVC-Banner 2 × 1 m quer mit Ösen, Liefertermin in einem Monat");
+      assert.ok(/FERTIG KONFIGURIERT/.test(co) && /Privatkunde: Endpreis inkl\. 20 % USt/.test(co), co);
+      assert.ok(/2 Stück: [\d.,]+ € inkl\. 20 % USt, Lieferung voraussichtlich [^,(]+ \(Wunschtermin mit Standard NICHT erreichbar\) – Link: https:\/\/www\.fs-creative\.at\/print\/l\//.test(co), co);
+      assert.ok(/Wunschtermin des Kunden: \d+\. \S+ \d{4}/.test(co) && /Schnellste Möglichkeit \(Express\): 2 Stück [\d.,]+ € inkl\. 20 % USt, Lieferung voraussichtlich [^(]+ \(Wunschtermin erreichbar\)/.test(co), co);
+      assert.ok(/Format: 200 × 100 cm/.test(co), "Wunschmaß als eigenes Format: " + co);
+      assert.ok(/^Heute: \d{4}-\d\d-\d\d/.test(calls.find(c => /Lies die Mail/.test(c.sys)).user), "Datum für den Wunschtermin");
+      // Shop im Ausland (Tschechien): Firmenpreis netto 0 % (Dreiecksgeschäft), Link in die tschechische Fassung
+      const rc = await PS.mailSuggest({ subject: "Website-Chat", text: "Dobrý den, 2 bannery PVC 2 × 1 m" }, { noAnswers: true, lang: "cs", low: true });
+      const vc = rc.items[0] && rc.items[0].variants[0]; assert.ok(rc.company && vc && vc.net > 0 && Math.abs(vc.gross - vc.net) < 0.005, "netto = brutto (0 %): " + JSON.stringify(rc.items));
+      assert.ok(/^https:\/\/www\.fs-creative\.at\/print\/cz\/[^?]+\?c=/.test(vc.long), vc.long);
+      const cz = await PS.chatOffer("Dobrý den, 2 bannery PVC 2 × 1 m", { lang: "cs" });
+      assert.ok(/Shop \/print\/cz: Firmenpreise netto ohne USt inkl\. Lieferung nach Tschechien/.test(cz) && /2 Stück: [\d.,]+ € netto \(0 % USt, Dreiecksgeschäft\)/.test(cz) && !/inkl\. 20 % USt/.test(cz), cz);
+      const KX = { formal: true, company: false, items: [{ title: "Karten", labels: [], variants: [{ copies: 200, net: 100, gross: 120, link: "https://www.fs-creative.at/print/l/abc", date: "" }], dropped: ["Spot Veredelung: Digitale Relieffolie Gold"] }] };
+      assert.ok(/Hinweis: „Spot Veredelung: Digitale Relieffolie Gold“ ist in dieser Kombination leider nicht möglich/.test(PS._test.mailOfferText(KX)), "nicht kombinierbare Option in der Mail genannt");
+    } finally { M.dateOf = dateOf0; Object.keys(env0).forEach(k => { if (env0[k] === undefined) delete process.env[k]; else process.env[k] = env0[k]; }); try { fs.rmSync(ddir, { recursive: true, force: true }); } catch (e) {} }
+  });
   await t("Warenkorb-Erinnerung: 1 Tag, 5 Tage, nach 10 Tagen „wird gelöscht“ mit Nicht-löschen; nach 14 Tagen weg, behalten bis 3 Monate; Druckdaten bleiben solange", async () => {
     const ddir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-cr-")), env0 = {};
     ["PRINT_ANCHORS_FILE", "DATABASE_URL"].forEach(k => { env0[k] = process.env[k]; }); process.env.PRINT_ANCHORS_FILE = "off"; delete process.env.DATABASE_URL;

@@ -273,6 +273,26 @@ async function startServer(dir, env) {
     const cv = (await adm("/admin/api/chat/conv?id=" + FC)).conv; assert.strictEqual(cv.name, "Erika Test"); assert.strictEqual(cv.page, "/druck"); assert.ok(/📎/.test(cv.last.text) || cv.last.from === "ki");
   });
 
+  await t("Pixi sieht Entwürfe: großes PNG wird verkleinert und als Bild mitgeschickt, kleines PDF als Dokument mit Seiten/Format; System-Text sagt nicht mehr „siehst du nicht“", async () => {
+    ipN = 21; const n0 = mock.calls.length, V = cidOf("pixibild");
+    const { PNG: P } = require(path.join(ROOT, "node_modules", "pngjs")), big = new P({ width: 1800, height: 1200 });
+    crypto.randomBytes(big.data.length).copy(big.data);   // fiktives Rauschbild (lässt sich kaum komprimieren)
+    const bigBuf = P.sync.write(big); assert.ok(bigBuf.length > 3.6e6, "Testbild größer als die Bild-Grenze: " + bigBuf.length);
+    const r = await up(V, bigBuf, "Entwurf Karte.png", { "X-Chat-Page": encodeURIComponent("/print/karten") }); assert.strictEqual(r._status, 200, JSON.stringify(r));
+    const call = await waitFor(async () => mock.calls.slice(n0).find(c => (c.body.messages || []).some(m => Array.isArray(m.content) && m.content.some(x => x.type === "image"))), 15000);
+    assert.ok(call, "Bild geht an die KI");
+    const img = [].concat(...call.body.messages.filter(m => Array.isArray(m.content)).map(m => m.content)).find(x => x.type === "image"), raw = Buffer.from(img.source.data, "base64");
+    assert.ok(raw.length <= 3.6e6 && raw.length < bigBuf.length, "verkleinert: " + raw.length);
+    assert.ok(/Original 1800 × 1200 px, Querformat/.test(JSON.stringify(call.body.messages)), "Eckdaten zum Bild");
+    assert.ok(!/Den Inhalt der Datei siehst du nicht/.test(JSON.stringify(call.body.system)) && /Sag NIE, dass du die Datei nicht sehen kannst/.test(JSON.stringify(call.body.system)), "Regel im System-Text");
+    const pdf = await new Promise(res => { const D2 = require(path.join(ROOT, "node_modules", "pdfkit")), d = new D2({ size: [200 * 72 / 25.4, 300 * 72 / 25.4], margin: 0 }), ch = []; d.on("data", x => ch.push(x)); d.on("end", () => res(Buffer.concat(ch))); d.text("Fiktiver Entwurf", 20, 20); d.end(); });
+    const n1 = mock.calls.length; ipN = 22; const W = cidOf("pixipdf");
+    assert.strictEqual((await up(W, pdf, "Entwurf.pdf", { "X-Chat-Page": encodeURIComponent("/print/cz/karten") }))._status, 200);
+    const pc = await waitFor(async () => mock.calls.slice(n1).find(c => (c.body.messages || []).some(m => Array.isArray(m.content) && m.content.some(x => x.type === "document"))), 15000);
+    assert.ok(pc, "PDF als Dokument an die KI"); assert.ok(/1 Seite, Format 200 × 300 mm/.test(JSON.stringify(pc.body.messages)), JSON.stringify(pc.body.messages).slice(0, 400));
+    assert.ok(/TSCHECHISCHEN DRUCKSHOP/.test(JSON.stringify(pc.body.system)), "Shop Tschechien → tschechischer Kontext");
+  });
+
   await t("Anhang: falscher Typ abgelehnt (Inhalt zählt, nicht Endung/Content-Type), leer, ohne Länge/Namen, fremde Herkunft", async () => {
     ipN = 7;
     const html = await up(FC, Buffer.from("<html><script>alert(1)</script></html>"), "rechnung.pdf", { "Content-Type": "application/pdf" }); assert.strictEqual(html._status, 415); assert.strictEqual(html.error, "bad_type");
