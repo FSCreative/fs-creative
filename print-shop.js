@@ -1525,7 +1525,9 @@ module.exports = function (D) {
     const c = OWN.cost(prod.key, n.copies, colors, sides, n.sel), markup = ov.markupPct != null ? +ov.markupPct : OWN.markupFor(prod.key, n.copies);   // Caps: Aufschlag nach Menge
     const tax = taxFor(country, cust), fee = payFee(), minPct = s.minMarginPct != null ? s.minMarginPct : 10;
     const floor = Math.ceil((c.raw * (1 + minPct / 100) + fee.fix) / (1 - (1 + tax.rate / 100) * fee.pct / 100) * 10 - 1e-6) / 10;
-    const list = Math.max(Math.ceil(c.raw * (1 + markup / 100) * 10 - 1e-6) / 10, floor);
+    // priceBase: fester Kundenpreis netto (BIC direkt: bisheriger Gaschnitz-Einkauf, Simon 16.12.2026) – ein im Cockpit gesetzter Produkt-Aufschlag hat Vorrang
+    const base = c.priceBase != null && ov.markupPct == null ? c.priceBase : c.raw * (1 + markup / 100);
+    const list = Math.max(Math.ceil(base * 10 - 1e-6) / 10, floor);
     const dl = (cust && Array.isArray(cust.disc) ? cust.disc : []).filter(d => d && +d.pct > 0).map(d => ({ label: String(d.label || "Rabatt").slice(0, 60), pct: Math.min(50, +d.pct) }));
     const fac = dl.reduce((f, d) => f * (1 - d.pct / 100), 1), bp = dl.length, net0 = bp ? Math.floor(list * fac * 10 + 1e-6) / 10 : list;
     const net = Math.max(net0, floor), vat = r2(net * tax.rate / 100), payCost = r2((net + vat) * fee.pct / 100 + fee.fix);

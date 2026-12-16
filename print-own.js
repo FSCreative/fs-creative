@@ -20,6 +20,15 @@ const PURCHASE = {
   co: { br: CR, u: [0.425, 0.416, 0.401, 0.393, 0.387], pc: PC_CRI, w: 15 },
   cm: { br: CR, u: [0.425, 0.416, 0.401, 0.393, 0.387], pc: PC_CRI, w: 11 },
 };
+/* BIC Graphic Europe direkt (Händlerpreisliste „Distributor“ Österreich ab 01.09.2026, Mail vom 16.12.2026) – vorbereitet, aktiv erst mit Händlerkonto:
+   Stückpreis inkl. 1 Farbe auf 1 Position (Siebdruck), jede weitere Farbe und/oder Position + Aufpreis je Stück, keine Druckvorkosten laut Preisliste,
+   3 % Webrabatt bei Online-Erfassung (auf Stück- und Druckpreis), Versand je Auftrag: < 110 € 13,80 €, 110–1.100 € 20,60 €, darüber frei; Lieferung direkt an Kunden möglich.
+   Neukunden: die ersten 3 Aufträge Vorauskasse (Kreditkarte oder Überweisung), danach Rechnung. */
+const BIC_DIRECT = false;   // true, sobald das BIC-Händlerkonto (Webzugang) aktiv ist – dann rechnen J26/J23 mit BIC-Einkauf
+const BIC_WEB = 0.97, BIC_T = [300, 600, 1200, 3000, 5100], BIC_EX = [0.088, 0.0825, 0.0825, 0.0825, 0.066];
+const BIC = { j26: { u: [1.1443, 0.9988, 0.948, 0.9029, 0.8583], code: "2320-01" }, j23: { u: [0.9517, 0.8747, 0.8182, 0.7731, 0.7461], code: "2340-01" } };
+const bicShip = v => v < 110 ? 13.8 : v < 1100 ? 20.6 : 0;
+const viaBic = calc => BIC_DIRECT && !!BIC[calc];
 // Gehäusefarben: Name im Shop, Farbwert, Schreibweise beim Lieferanten
 const COLORS = {
   weiss: ["Weiß", "#FFFFFF", "Weiss"], gelb: ["Gelb", "#FFE500", "Gelb"], orange: ["Orange", "#F8931F", "Orange"], rot: ["Rot", "#E2231A", "Rot"],
@@ -91,6 +100,10 @@ const CAPS_OFF = ["flexfit-dadcap-6245cm"];   // Simon 07.12.2026: Dad Cap aus d
 Object.keys(CAPS).filter(k => CAPS_OFF.indexOf(k) < 0).forEach(k => { const C = CAPS[k]; C.area = C.front.slice(); C.mw = Math.round(C.mw * C.front[0] / 110 * 1000) / 1000;   // Frontfläche = Printful „Front groß“ (gleicher Preis)
   MODELS[k] = Object.assign({ family: "cap", calc: "cap", brand: "flexfit", brandName: "Flexfit", supplier: "Printful", group: "clothing-textile", icon: "🧢", art: String(C.pf),
   dims: null, markup: 30, days: 10, lead: "ca. 2 Wochen", colors: Object.keys(CAPCOLS[k]), tiers: [1, 5, 10, 25, 50, 100], qty: [1, 500, 1] }, C); });
+// BIC direkt: ab 300 Stück (Preisstufen der Händlerliste), Lieferzeit laut BIC ca. 2–4 Wochen, Lieferant intern „BIC Graphic“
+if (BIC_DIRECT) Object.keys(MODELS).forEach(k => { const M = MODELS[k]; if (!viaBic(M.calc)) return;
+  Object.assign(M, { supplier: "BIC Graphic", art: BIC[M.calc].code, tiers: [300, 600, 1200, 3000, 5000], qty: [300, 10000, 100], lead: "2–4 Wochen", days: 22 });
+  if (M.desc) M.desc = M.desc.replace("ab 600 Stück", "ab 300 Stück"); });
 const KEYS = Object.keys(MODELS);
 const isCap = k => !!(MODELS[k] && MODELS[k].family === "cap");
 const supplierOf = k => (MODELS[k] && MODELS[k].supplier) || SUPPLIER;
@@ -114,6 +127,15 @@ function cost(key, q, c, sides, sel) {
   if (M.family === "cap") { q = Math.max(1, +q || 1); const dtf = isDtf(key, sel), nx = capExtras(key, sel).length, unit = dtf ? M.dtf.unit : M.unit + (sel && sel.stick === "3d" ? CAP_PUFF : 0) + nx * CAP_EXTRA, goods = unit * q, DIGI = dtf ? 0 : CAP_DIGI, ship = CAP_SHIP.first + CAP_SHIP.add * (q - 1);
     return { tier: q, unit: r2(unit), goods: r2(goods), print: 0, setup: DIGI, ship: r2(ship), product: r2(goods + DIGI), shipping: r2(ship), total: r2(goods + DIGI + ship), raw: goods + DIGI + ship }; }
   const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1;
+  if (viaBic(M.calc)) { const B = BIC[M.calc]; let j = 0; BIC_T.forEach((b, k) => { if (q >= b) j = k; });
+    const goods = B.u[j] * q * BIC_WEB, print = (c * sides - 1) * BIC_EX[j] * q * BIC_WEB, ship = bicShip(goods + print);
+    // Simon 16.12.2026: Kundenpreis netto = bisheriger Einkaufspreis bei Gaschnitz (gleiche Kundenpreise wie bisher, Marge = Differenz zum BIC-Einkauf)
+    return { tier: BIC_T[j], unit: B.u[j], goods: r2(goods), print: r2(print), setup: 0, ship: r2(ship), product: r2(goods + print), shipping: r2(ship), total: r2(goods + print + ship), raw: goods + print + ship,
+      priceBase: gasCost(P, q, c, sides) }; }
+  return Object.assign({}, gasCalc(P, q, c, sides));
+}
+const gasCost = (P, q, c, sides) => gasCalc(P, q, c, sides).raw;
+function gasCalc(P, q, c, sides) {   // Einkauf beim Großhändler (Preisrechner Gaschnitz vom 04.12.2026)
   let i = 0; P.br.forEach((b, k) => { if (q >= b) i = k; });
   const goods = P.u[i] * q * ONLINE, printPer = P.pc[i][c - 1] * q, setup = SETUP * c, print = sides * (printPer + setup), ship = 15 + q * P.w / 1000 * 0.6;
   return { tier: P.br[i], unit: P.u[i], goods: r2(goods), print: r2(sides * printPer), setup: r2(sides * setup), ship: r2(ship),
@@ -288,7 +310,7 @@ function orderInfo(key, n, q) {
       sides: 1, colors: 1, area: M.area.slice(), lead: M.lead, days: M.days, cost: { goods: c.goods, print: 0, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : markupFor(key, n.copies) }; }
   const M = MODELS[key], col = colorOf(n.sel && n.sel.color) || colorOf(M.def), sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, +(n.sel && n.sel.farben) || 1));
   const c = cost(key, n.copies, colors, sides);
-  return { key, supplier: SUPPLIER, model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
+  return { key, supplier: supplierOf(key), model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
     cost: { goods: c.goods, print: c.print, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : M.markup };
 }
 // Bestelltext für den Lieferanten (zum Kopieren im Cockpit)
@@ -299,7 +321,7 @@ function orderText(o, logoUrl) {
       "Druckdateien (Position vom Kunden festgelegt – jede Datei = komplette Stickfläche, in Printful unverändert einsetzen, nicht verschieben/skalieren):"].concat((w.pf || [{ title: "Vorne", placement: "embroidery_front_large", px: [1770, 600] }]).map((f, i) => "  Seite " + (i + 1) + " → " + f.placement + " (" + f.title + ", " + f.px.join(" × ") + " px)"), [ "Logo: " + (logoUrl || "liegt bei"), "", "Lieferadresse:"].concat([a.company, ((a.firstName || "") + " " + (a.lastName || "")).trim(), a.street, ((a.zip || "") + " " + (a.city || "")).trim(), a.country === "AT" || !a.country ? "Österreich" : a.country,
       (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Neutral versenden (Absender = Firma des Kunden, Packzettel ohne Preise)." : ""].filter(Boolean), ["", "Referenz: " + o.nr])).join("\n"); }
   const w = o.own || {}, a = (o.shipTo || o.customer || {}), c = o.customer || {}, area = (w.area || []).join(" × ");
-  return ["Bestellung Werbefeuerzeuge mit Logo – " + o.nr, "",
+  return ["Bestellung Werbefeuerzeuge mit Logo – " + o.nr, ""].concat(w.supplier === "BIC Graphic" ? ["Im BIC-Webportal selbst erfassen (3 % Webrabatt) – Produkt-Technik " + (w.art || "") + ", Lieferung direkt an die Adresse unten.", ""] : [], [
     "Artikel: " + (w.model || (o.product && o.product.title) || "") + " (Art.-Nr. " + (w.art || "") + ")",
     "Gehäusefarbe: " + (w.colorSupplier || w.color || ""),
     "Menge: " + de(o.copies) + " Stück",
@@ -308,7 +330,7 @@ function orderText(o, logoUrl) {
     "Druckfläche: " + area + " mm",
     "Logo: Druck-PDF" + (w.sides === 2 ? " (Seite 1 = Vorderseite, Seite 2 = Rückseite)" : "") + (logoUrl ? " – " + logoUrl : " – liegt bei"), "",
     "Lieferadresse:"].concat([a.company, ((a.firstName || "") + " " + (a.lastName || "")).trim(), a.street, ((a.zip || "") + " " + (a.city || "")).trim(), a.country === "AT" || !a.country ? "Österreich" : a.country,
-    (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr]).join("\n");
+    (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr])).join("\n");
 }
 
 const capFront = (key, sel) => isDtf(key, sel) ? MODELS[key].dtf.area.slice() : MODELS[key] ? MODELS[key].area.slice() : null;
