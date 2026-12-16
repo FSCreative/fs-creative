@@ -2730,3 +2730,4 @@ html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt,html[lang="cs"] .ps-nlf,html[l
 
 /* 3D-Ansicht im Warenkorb: Motiv-Wahl (16.12.2026) */
 .ps-pv3d-m{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:4px 12px 10px}
+.ps-pv3d-m .ps-btn:not(.primary){background:rgba(255,255,255,.92);color:#0f172a;border:1px solid rgba(15,23,42,.18)}
