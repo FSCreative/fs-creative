@@ -3904,6 +3904,8 @@ module.exports = function (D) {
     let list = [o0];
     // eigene Produkte im Warenkorb bleiben draußen (Simon bestellt sie selbst beim Lieferanten)
     if (isGroup(o0)) { const sib = await siblingsOf(o0); list = sib.filter(x => !(x.printcom && x.printcom.orderNumber) && x.status !== "rejected" && !x.own); if (!list.some(x => x.id === o0.id)) throw new Error("Schon mit dem Warenkorb bei Print.com bestellt"); }
+    // Aufpreis für geänderte Ausführung noch offen (Simon 16.12.2026: „erst nach dem Verrechnen geht's in Produktion“) – Freigabe nur nach Zahlung oder per Klick im Cockpit
+    const held = list.filter(x => x.payHold); if (held.length) throw Object.assign(new Error("Wartet auf die Zahlung des Aufpreises (" + held.map(x => x.nr + " " + eur(x.payHold.gross || 0)).join(", ") + ") – erst danach an Print.com. Im Cockpit „Ohne Zahlung freigeben“ übergeht das."), { hold: true });
     if (list.some(x => LOCK.has(x.id))) throw new Error("Wird gerade gesendet");
     list.forEach(x => LOCK.add(x.id));
     try {
@@ -4182,10 +4184,11 @@ module.exports = function (D) {
       await store.putOrder(o); return;
     }
     if (ex.kind === "format") {   // Aufpreis geänderte Ausführung bezahlt – Änderung ist schon an der Bestellung, nur noch verbuchen + Rechnung (bezahlt)
-      bookExtra(o, ex); hist(o, "Aufpreis Ausführung " + eur(ex.gross) + " bezahlt (Mollie " + pay.id + ")"); await store.putOrder(o);
+      bookExtra(o, ex); hist(o, "Aufpreis Ausführung " + eur(ex.gross) + " bezahlt (Mollie " + pay.id + ")" + (o.payHold ? " – Bestellung für Print.com freigegeben" : ""));
+      if (!(o.extrasPending || []).some(x => x.kind === "format")) delete o.payHold; await store.putOrder(o);
       try { await extraInvoice(o, ex, true); } catch (e) { hist(o, "Rechnung für den Aufpreis fehlgeschlagen: " + clip(e.message, 160)); }
       await store.putOrder(o);
-      if (D.push) D.push("lead", { title: "Aufpreis bezahlt: " + o.nr, body: eur(ex.gross) + " · " + ex.label, url: "/admin#print", tag: "fmpay-" + o.id }).catch(() => {});
+      if (D.push) D.push("lead", { title: "Aufpreis bezahlt: " + o.nr, body: eur(ex.gross) + " · " + ex.label + (o.payHold ? "" : "\nJetzt bei Print.com bestellen"), url: "/admin#print", tag: "fmpay-" + o.id }).catch(() => {});
       return;
     }
     const ok = canRedate(o) && ch;
@@ -4200,6 +4203,11 @@ module.exports = function (D) {
     const pay = await mollie("GET", "/payments/" + paymentId);
     const md = (pay && pay.metadata) || {};
     if (md.extraId) return extraWebhook(pay, md);   // Aufpreis Lieferzeit
+    const invM = String((pay && pay.description) || "").match(/^FS Creative Rechnung (\S+)/);
+    if (invM) {   // Zahlungslink für eine Rechnung (Cockpit) – Zuordnung macht der Mollie-Abruf in der Buchhaltung, hier nur Bescheid geben
+      if (String(pay.status) === "paid" && D.push) D.push("lead", { title: "Rechnung " + invM[1] + " online bezahlt", body: (pay.amount ? pay.amount.value + " € · " : "") + "Mollie " + pay.id, url: "/admin#finanzen", tag: "invpay-" + pay.id }).catch(() => {});
+      return;
+    }
     if (md.groupId) {   // Warenkorb: eine Zahlung für mehrere Bestellungen
       const ids = String(md.orderIds || "").split(",").filter(Boolean).slice(0, 30), orders = [];
       for (const id of ids) { const x = await store.getOrder(id); if (x && x.groupId === md.groupId && (x.payment.attempts || [x.payment.mollieId]).indexOf(paymentId) > -1) orders.push(x); }
@@ -8787,6 +8795,23 @@ module.exports = function (D) {
           if (code) { o.printCoupon = code; hist(o, "Print.com-Gutscheincode " + code + " hinterlegt – wird beim Bestellen mitgeschickt"); } else { delete o.printCoupon; hist(o, "Print.com-Gutscheincode entfernt"); }
           await store.putOrder(o); return J(res, 200, { ok: true, printCoupon: o.printCoupon || null });
         }
+        if (op === "invlink") {   // Zahlungslink (Mollie) für eine offene Rechnung aus der Buchhaltung (Simon 16.12.2026, überfällige Rechnung)
+          const nr = clip(b.nr, 40), amount = r2(parseFloat(String(b.amount == null ? "" : b.amount).replace(",", ".")) || 0);
+          if (!nr) return J(res, 400, { ok: false, error: "Rechnungsnummer fehlt" }); if (!(amount >= 1 && amount <= 20000)) return J(res, 400, { ok: false, error: "Betrag ungültig" });
+          // Mollie-Zahlungslink (payment-links): läuft nicht nach Minuten ab wie eine einzelne Zahlung – hier 30 Tage gültig, damit er per Mail funktioniert
+          const c = cfg(), exp = new Date(Date.now() + 30 * 864e5).toISOString().replace(/\.\d+Z$/, "+00:00");
+          const pay = await mollie("POST", "/payment-links", { amount: { currency: "EUR", value: amount.toFixed(2) }, description: "FS Creative Rechnung " + nr,
+            redirectUrl: c.publicUrl + "/?bezahlt=" + encodeURIComponent(nr), webhookUrl: c.publicUrl + "/print/mollie-webhook", expiresAt: exp });
+          const url = (pay._links && pay._links.paymentLink && pay._links.paymentLink.href) || ""; if (!url) return J(res, 502, { ok: false, error: "Mollie hat keinen Link geliefert" });
+          log("Zahlungslink Rechnung", nr, amount, pay.id);
+          return J(res, 200, { ok: true, url, mollieId: pay.id, amount, expiresAt: pay.expiresAt || "" });
+        }
+        if (op === "payhold") {   // Sperre „wartet auf Aufpreis“ übergehen (Simon entscheidet, z. B. Kunde zahlt bar) – der Zahlungslink bleibt gültig
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          if (!o.payHold) return J(res, 200, { ok: true, order: o });
+          hist(o, "Ohne Zahlung des Aufpreises (" + eur(o.payHold.gross || 0) + ") für Print.com freigegeben (Cockpit)"); delete o.payHold; stamp(o); await store.putOrder(o);
+          return J(res, 200, { ok: true, order: o });
+        }
         if (op === "envelope") {
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
           if (o.printcom && o.printcom.orderNumber) return J(res, 400, { ok: false, error: "Schon bei Print.com bestellt – Umschläge dort direkt ändern" });
@@ -9214,7 +9239,7 @@ module.exports = function (D) {
             if (o.payment.method === "invoice") { ex.inMain = true; bookExtra(o, ex); let inMain = false; try { inMain = await redraft(o); } catch (e) { hist(o, "Rechnungsentwurf mit Aufpreis fehlgeschlagen: " + clip(e.message, 160)); }
               if (inMain) how = "draft"; else { ex.inMain = false; await store.putOrder(o); try { await extraInvoice(o, ex, false); how = "invoice"; } catch (e) { warn = "Ausführung geändert, aber die Rechnung für den Aufpreis ist fehlgeschlagen: " + clip(e.message, 160); hist(o, warn); } } }
             else { try { payUrl = await extraPayment(o, ex); } catch (e) { warn = "Ausführung geändert, aber der Zahlungslink ist fehlgeschlagen: " + clip(e.message, 160); hist(o, warn); }
-              if (payUrl) { o.extrasPending = (o.extrasPending || []).concat([ex]); how = "link"; hist(o, "Zahlungslink für den Aufpreis " + eur(amt) + " erstellt (Mollie " + ex.mollieId + ") – an den Kunden schicken"); } } }
+              if (payUrl) { o.extrasPending = (o.extrasPending || []).concat([ex]); how = "link"; o.payHold = { extraId: ex.id, gross: amt, at: nowIso(), url: payUrl }; hist(o, "Zahlungslink für den Aufpreis " + eur(amt) + " erstellt (Mollie " + ex.mollieId + ") – an den Kunden schicken"); } } }
           stamp(o); await store.putOrder(o);
           return J(res, 200, { ok: true, order: o, buy: total, oldBuy: oldTotal, shopGross: q.gross, diff, extra, charged: chg ? amt : 0, how, payUrl, warn: warn || undefined,
             mailText: payUrl ? "Hallo " + (o.customer.firstName || "") + ",\n\nwie besprochen haben wir deinen Druckauftrag " + o.nr + " angepasst – " + KEYS.map(k => k === "umschlag" ? (CH[k] === ENV_NONE ? "ohne Kuverts" : "dazu passende Kuverts (" + optName(k, CH[k]) + ")") : nameOf(k) + " " + optName(k, CH[k])).join(" und ") + ". Dadurch ergibt sich ein Aufpreis von " + eurDe(amt) + ".\n\nHier kannst du den Aufpreis bequem online bezahlen:\n" + payUrl + "\n\nSobald die Zahlung da ist, bekommst du die Rechnung dazu per Mail. Bei Fragen melde dich gern!\n\nLiebe Grüße\nSimon" : "" });

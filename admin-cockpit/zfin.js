@@ -322,6 +322,7 @@ function moreActs(id,d,i1){
   var acts=[], st=d.status, draft=st===100, open=st===200||st===750, canc=!!(i1.cancelled||d.cancelled), pr=isPrintDraft(Object.assign({},i1,{status:st}));
   if(draft){ if(pr&&i1.printId) acts.push(["Per E-Mail senden","sdsend"]); acts.push(["Bearbeiten","sdedit"]); acts.push(["Als versendet markieren","sdsent"]); }
   if(open||st===1000) acts.push(["Per E-Mail senden","sdsend"]);
+  if(open&&(d.type==="RE"||d.type==="AR"||d.type==="MA")) acts.push(["Zahlungslink (online bezahlen)","invpaylink"]);
   if(open&&(d.type==="RE"||d.type==="AR")){ acts.push(["Mahnen (sofort mit Vorschau)","sdremq"]); acts.push(["Mahnung erstellen (Gebühr/Frist wählen)","sdremind"]); }
   if(open&&d.type==="RE"&&st===200&&!(d.paid>0)&&!d.enshrined) acts.push(["Zurück auf Entwurf","sddraft"]);
   if((st===750||st===1000)&&!canc&&!i1.writtenOff&&d.type!=="SR"&&d.type!=="MA") acts.push(["Gutschrift (Minderleistung)","fincn"]);
@@ -1163,7 +1164,7 @@ function mInvDetail(id){
   /* Hauptaktionen (groß, untereinander), weitere Aktionen, Gefährliches zuletzt – gleiche Regeln wie am Desktop (moreActs) */
   var b=[], s=[], x=[];
   if(draft){ if(pr&&i0.printId){ b.push(["prord","Druckauftrag öffnen",ic("printer"),i0.printId]); s.push(["sdsend","Per E-Mail senden"]); } else b.push(["sdsend","Per E-Mail senden",ic("mail")]); s.push(["sdedit","Bearbeiten"]); s.push(["sdsent","Als versendet markieren"]); }
-  if(open){ b.push(["book","Zahlungseingang erfassen",ic("cash")]); b.push(["sdsend","Per E-Mail senden",ic("mail")]); if(d.type==="RE"||d.type==="AR"){ b.push(["sdremq","Mahnen",ic("mail")]); s.push(["sdremind","Mahnung mit Gebühr/Frist wählen"]); } if(st===200&&d.type==="RE"&&!(d.paid>0)&&!d.enshrined) s.push(["sddraft","Zurück auf Entwurf"]); }
+  if(open){ b.push(["book","Zahlungseingang erfassen",ic("cash")]); b.push(["sdsend","Per E-Mail senden",ic("mail")]); if(d.type==="RE"||d.type==="AR"||d.type==="MA") s.push(["invpaylink","Zahlungslink (online bezahlen)"]); if(d.type==="RE"||d.type==="AR"){ b.push(["sdremq","Mahnen",ic("mail")]); s.push(["sdremind","Mahnung mit Gebühr/Frist wählen"]); } if(st===200&&d.type==="RE"&&!(d.paid>0)&&!d.enshrined) s.push(["sddraft","Zurück auf Entwurf"]); }
   if(st===1000) b.push(["sdsend","Per E-Mail senden",ic("mail")]);
   if((st===750||st===1000)&&!canc&&d.type!=="SR"&&d.type!=="MA") s.push(["fincn","Gutschrift"]);
   if(d.type==="RE"&&st>=200&&!canc) s.push(["finwkr","Wiederkehrend"]);

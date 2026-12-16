@@ -138,7 +138,7 @@ function invHtml(i){
   var steps=[["Entwurf",draft],["Versendet",open&&!(i.paid>0)],["Bezahlt",st===1000]];
   var acts=[];
   if(draft){ acts.push('<button class="btn primary" data-act="sdsend:'+esc(i.id)+'">'+F.svg("send")+'Per E-Mail senden</button>'); acts.push('<button class="btn" data-act="sdedit:'+esc(i.id)+'">'+F.svg("edit")+'Bearbeiten</button>'); acts.push('<button class="btn" data-act="sdsent:'+esc(i.id)+'">'+F.svg("check")+'Als versendet markieren</button>'); }
-  if(open){ acts.push('<button class="btn primary" data-act="book:'+esc(i.id)+'">'+F.svg("wallet")+'Zahlungseingang erfassen</button>'); acts.push('<button class="btn" data-act="sdsend:'+esc(i.id)+'">'+F.svg("send")+'Erneut senden</button>'); if(i.type==="RE"||i.type==="AR") acts.push('<button class="btn" data-act="sdremind:'+esc(i.id)+'">'+F.svg("alert")+'Mahnung erstellen</button>'); if(!(i.paid>0)&&!i.enshrined) acts.push('<button class="btn" data-act="sddraft:'+esc(i.id)+'">Zurück auf Entwurf</button>'); }
+  if(open){ acts.push('<button class="btn primary" data-act="book:'+esc(i.id)+'">'+F.svg("wallet")+'Zahlungseingang erfassen</button>'); acts.push('<button class="btn" data-act="sdsend:'+esc(i.id)+'">'+F.svg("send")+'Erneut senden</button>'); if(i.type==="RE"||i.type==="AR") acts.push('<button class="btn" data-act="sdremind:'+esc(i.id)+'">'+F.svg("alert")+'Mahnung erstellen</button>'); acts.push('<button class="btn" data-act="invpaylink:'+esc(i.id)+'">'+F.svg("wallet")+'Zahlungslink</button>'); if(!(i.paid>0)&&!i.enshrined) acts.push('<button class="btn" data-act="sddraft:'+esc(i.id)+'">Zurück auf Entwurf</button>'); }
   if(st===1000) acts.push('<button class="btn" data-act="sdsend:'+esc(i.id)+'">'+F.svg("send")+'Per E-Mail senden</button>');
   acts.push('<button type="button" class="btn"'+F.docAttrs("/admin/api/sevdesk/pdf?id="+encodeURIComponent(i.id),kind+" "+(i.nr||"Entwurf"))+'>'+F.svg("eye")+'PDF ansehen</button>');
   acts.push('<a class="btn" href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(i.id)+'&dl=1">'+F.svg("download")+'PDF laden</a>');
@@ -211,6 +211,18 @@ function dunDefaults(id,cb){
   if(jobs.length) F.toast("Lade Rechnung …");
   Promise.all(jobs).then(function(){ var p=F.dunProposal?F.dunProposal(id):null, b2b=d&&typeof d.b2b==="boolean"?d.b2b:(p&&typeof p.b2b==="boolean"?p.b2b:null); cb(st,b2b,d); });
 }
+/* Zahlungslink für eine offene Rechnung (Simon 16.12.2026): Mollie-Zahlungslink über den offenen Betrag, 30 Tage gültig – Mailtext zum Kopieren
+   (wird nicht automatisch gesendet). Die Zahlung ordnet der Mollie-Abruf der Rechnung zu (Rechnungsnummer im Verwendungszweck). */
+F.action("invpaylink",function(id){ var i=(F.D.sev&&F.D.sev.invoices||[]).find(function(x){return x.id===id;})||{};
+  var amt=+(i.open>0.005?i.open:i.gross)||0, nr=i.nr||"";
+  if(!nr){ F.toast("Rechnung hat noch keine Nummer",true); return; }
+  F.modal('<h2 style="font-size:19px">Zahlungslink '+esc(nr)+'</h2><p class="muted" style="margin:0">'+esc(i.contact||"")+' · offener Betrag – Mollie-Link, 30 Tage gültig.</p><label class="fl">Betrag (brutto)<input class="f" id="ivPlA" inputmode="decimal" value="'+amt.toFixed(2).replace(".",",")+'"></label><div id="ivPlOut"></div><div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Schließen</button><button class="btn primary" id="ivPlGo">Link erstellen</button></span></div>',"narrow");
+  var go=document.getElementById("ivPlGo"); if(go) go.onclick=function(){ var a=parseFloat(String((document.getElementById("ivPlA")||{}).value||"").replace(/\./g,"").replace(",","."))||0; if(!(a>=1)){ F.toast("Betrag prüfen",true); return; } go.disabled=true; go.textContent="Mollie …";
+    F.api("/admin/api/print/op",{body:{confirm:true,op:"invlink",id:"x",nr:nr,amount:a,invoiceId:id,name:i.contact||""}}).then(function(r){ go.disabled=false; go.textContent="Neu erstellen"; if(!r||!r.ok){ F.toast((r&&r.error)||"Fehler",true); return; }
+      var due=i.due?i.due.split("-").reverse().join("."):"", eu=a.toFixed(2).replace(".",",")+" €";
+      var txt="Hallo,\n\nzur Rechnung "+nr+(due?" (fällig seit "+due+")":"")+" ist noch ein Betrag von "+eu+" offen. Damit es für dich möglichst einfach ist, kannst du ihn hier direkt online bezahlen:\n"+r.url+"\n\nFalls du schon überwiesen hast, betrachte diese Nachricht bitte als gegenstandslos.\n\nLiebe Grüße\nSimon";
+      var out=document.getElementById("ivPlOut"); if(out) out.innerHTML='<label class="fl">Link<input class="f" readonly value="'+esc(r.url)+'" onclick="this.select()"></label><label class="fl">Mailtext<textarea class="f" id="ivPlT" rows="9">'+esc(txt)+'</textarea></label><button class="btn primary" id="ivPlCp" style="margin-top:6px">Mailtext kopieren</button>';
+      var cp=document.getElementById("ivPlCp"); if(cp) cp.onclick=function(){ var t=(document.getElementById("ivPlT")||{}).value||""; (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ F.toast("Mailtext kopiert"); },function(){ window.prompt("Kopieren:",t); }); }; }); }; });
 F.action("sdremind",function(id){ dunDefaults(id,function(st,b2b,det){
   var i=F.D.sev&&F.D.sev.invoices.find(function(x){return x.id===id;})||det||{}, lvl=Math.min(3,(i.dunning||i.dunningLevel||0)), saved=F.ls("fsc_dunfee")||DUN_FEE, k=Math.min(2,lvl);
   var fees=st&&b2b!=null?(b2b?st.b2bFees:st.b2cFees):null, fee=fees&&fees[k]!=null?+fees[k]||0:(+saved[lvl]||0), days=st&&st.ttp&&+st.ttp[k]>0?+st.ttp[k]:(lvl?10:7);
