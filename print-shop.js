@@ -8405,6 +8405,10 @@ module.exports = function (D) {
         const b = await readJson(req, 4000).catch(() => ({})), sid = String(b.sid || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);
         // Warenkorb-Inhalt nur anonym fürs Cockpit (Produkt, Menge, Preis – keine Namen/Adressen), höchstens 8 Positionen
         const items = (Array.isArray(b.items) ? b.items : []).slice(0, 8).map(x => ({ t: clip(String((x && x.t) || ""), 60), n: Math.max(0, Math.min(1e6, +(x && x.n) || 0)), u: (x && x.u) === "m" ? "m" : "", g: Math.max(0, Math.min(1e6, Math.round((+(x && x.g) || 0) * 100) / 100)) })).filter(x => x.t);
+        /* Simon 16.12.2026 („jemand auf /print/cz, aber keine Besucher aus CZ“): Googlebot & Co. führen das Shop-Skript aus und meldeten sich als Live-Besucher –
+           Bots zählen weder live noch im Bestellweg (in der Besucher-Stichprobe bleiben sie als „bot“ sichtbar) */
+        const isBot = BOT_UA.test(String(req.headers["user-agent"] || "")) || !req.headers["user-agent"] || oldChrome(req.headers["user-agent"]);
+        if (isBot && sid.length >= 8) { visitCount(ip, req.headers["user-agent"], null, String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"], b.path); return J(res, 200, { ok: true, same: 0, week: 0 }); }
         if (sid.length >= 8) { const prev = LIVE.get(sid);
           const cur = funSeen(prev || FUN_SEEN.get(sid), { at: Date.now(), path: clip(String(b.path || "/print").replace(/[?#].*$/, ""), 120), step: Math.max(0, Math.min(6, +b.step || 0)), prod: clip(String(b.prod || ""), 60), view: clip(String(b.view || ""), 20), cart: Math.max(0, Math.min(99, +b.cart || 0)), items, bg: b.bg === true, ord: b.ord === true, pay: clip(String(b.pay || ""), 20) });
           // letzte echte Aktivität: Vordergrund oder geänderter Stand (alte Tabs ohne neues app.js landen so nach 12 h unter „Inaktiv“)
