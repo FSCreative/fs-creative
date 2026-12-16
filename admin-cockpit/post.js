@@ -475,9 +475,11 @@ function mailView(){
   else if(flt==="open") list=list.filter(isOpen);
   var nd0=function(x,y){ var a=dv(x), b=dv(y); if(a==null&&b==null) return 0; if(a==null) return 1; if(b==null) return -1; return b-a; };
   list.sort(nd0);
-  if(threadingOn()){ var seen={}; list=list.filter(function(m){ if(m.outbox||m.draftLocal) return true; var k=threadKey(m); if(seen[k]) return false; seen[k]=1; return true; }); }   /* je Unterhaltung nur die neueste */
-  /* Unterhaltungen nach der letzten Aktivität (auch gesendete Antwort), ohne Papierkorb/Spam (threads() schließt sie aus) */
-  list.forEach(function(m){ var best=dv(m), u=!m.read; if(threadingOn()&&!m.outbox&&!m.draftLocal) threadOf(m).forEach(function(x){ var d=dv(x); if(d!=null&&(best==null||d>best)) best=d; if(!x.read&&!isSent(x)) u=true; }); act[m.id]=best; un[m.id]=u; });
+  /* je Unterhaltung eine Zeile: die neueste Mail des Kunden – eigene Antworten schieben die Unterhaltung nicht nach oben (Simon 16.12.2026), nur wenn es nur eigene gibt, die neueste */
+  if(threadingOn()){ var rep={}; list.forEach(function(m){ if(m.outbox||m.draftLocal) return; var k=threadKey(m), r=rep[k]; if(!r||(isSent(r)&&!isSent(m))) rep[k]=m; });
+    list=list.filter(function(m){ return m.outbox||m.draftLocal||rep[threadKey(m)]===m; }); }
+  /* Unterhaltungen nach der letzten Mail des Kunden (nicht nach eigenen Antworten), ohne Papierkorb/Spam (threads() schließt sie aus) */
+  list.forEach(function(m){ var best=isSent(m)?null:dv(m), any=dv(m), u=!m.read; if(threadingOn()&&!m.outbox&&!m.draftLocal) threadOf(m).forEach(function(x){ var d=dv(x); if(d!=null&&(any==null||d>any)) any=d; if(!isSent(x)&&d!=null&&(best==null||d>best)) best=d; if(!x.read&&!isSent(x)) u=true; }); act[m.id]=best!=null?best:any; un[m.id]=u; });
   var ad=function(asc){ return function(x,y){ var a=act[x.id], b=act[y.id]; if(a==null&&b==null) return 0; if(a==null) return 1; if(b==null) return -1; return asc?a-b:b-a; }; }, nd=ad(false);
   if(sm==="old") list.sort(ad(true));
   else if(sm==="from") list.sort(function(x,y){ return sortName(x).localeCompare(sortName(y),"de")||nd(x,y); });
