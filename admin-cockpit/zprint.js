@@ -49,7 +49,11 @@ function load(force){ if(busy) return; busy=true; F.api("/admin/api/print/state"
    Abgelehnte Datei/neue Datei angefordert, Problem bei Print.com, Druckdatei fehlt bei Print.com oder bestellt ohne Nummer → „Zur Prüfung“. */
 function isAct(x){ return (!!x.pcOrder&&!x.pcNoFile||!!x.extern&&!x.externOpen)&&["ordered","in_production"].indexOf(x.status)>-1; }   // extern = Fremdauftrag (anderer Lieferant), Simon 30.11.2026
 function isRev(x){ if(isAct(x)) return false; return !!x.review||(x.redo==="open"&&(x.status==="paid"||x.status==="invoice_requested"))||["ordered","in_production","problem"].indexOf(x.status)>-1; }
-function list(){ var o=(ST&&ST.orders)||[]; if(FILTER==="review") return o.filter(isRev); if(FILTER==="unpaid") return o.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }); if(FILTER==="active") return o.filter(isAct); if(FILTER==="done") return o.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }); return o; }
+/* Simon 16.12.2026: „versendet“, aber laut voraussichtlichem Liefertermin schon mehr als 2 Tage überfällig → eigene Spalte „Zustellung überfällig“ */
+function lateDays(x){ if(!x||x.status!=="shipped") return 0; var d=(x.progress&&x.progress.delivery)||x.deliveryDate||(x.price&&x.price.deliveryDate)||""; if(!/^\d{4}-\d{2}-\d{2}/.test(d)) return 0;
+  var t=new Date(String(d).slice(0,10)+"T23:59:59"), n=Math.floor((Date.now()-t.getTime())/864e5); return n>=2?n:0; }
+function isLate(x){ return lateDays(x)>0; }
+function list(){ var o=(ST&&ST.orders)||[]; if(FILTER==="review") return o.filter(isRev); if(FILTER==="late") return o.filter(isLate); if(FILTER==="unpaid") return o.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }); if(FILTER==="active") return o.filter(isAct); if(FILTER==="done") return o.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }); return o; }
 /* Fortschrittsleiste: Bestellt → Print.com → In Produktion → Versendet → Zugestellt (Status kommt per Webhook/Abfrage von Print.com) */
 var STEPS=[["order","Bestellt"],["printcom","Bei Print.com"],["production","In Produktion"],["shipped","Versendet"],["delivered","Zugestellt"]];
 /* Farbcode je Schritt und Status (Simon 20.11.2026: „mach mit Farbcode, nicht alles blau“): Bestellt/Prüfung Bernstein, Print.com Blau, Produktion Violett, Versand Türkis, Zugestellt Grün */
@@ -75,7 +79,7 @@ function stepMini(o,pr,cur,done,bad,dTxt,dd){
   var segs=STEPS.map(function(st,i){ return '<i class="'+(done||i<c?"ok":i===c?(bad?"bad":"now"):"")+'" style="--sc:'+STEP_C[i]+'" title="'+esc(st[1])+'"></i>'; }).join("");
   var pc=pr.pc?String(pr.pc).toLowerCase().replace(/[_\s-]/g,""):"", pcT=pc?(PCDE[pc]||String(pr.pc).toLowerCase().replace(/_/g," ")):"";
   var chips=(bad?'<span class="pr-chip bad">'+ico("alertCircle")+esc(o.status==="rejected"?(o.storno?"Storniert":"Abgelehnt"):"Problem bei "+((o.own&&o.own.supplier)||"Print.com"))+'</span>':'')+
-    (dTxt&&!done&&!bad?'<span class="pr-chip">'+ico("truck")+'Lieferung <b>'+esc(dTxt)+'</b></span>':'')+
+    (dTxt&&!done&&!bad?'<span class="pr-chip'+(lateDays(o)?' bad':'')+'">'+ico("truck")+'Lieferung <b>'+esc(dTxt)+'</b>'+(lateDays(o)?' · '+lateDays(o)+' Tage überfällig':'')+'</span>':'')+
     (pcT&&!bad?'<span class="pr-chip soft">Print.com: '+esc(pcT)+'</span>':'')+(pr.motifs>1?'<span class="pr-chip soft">'+pr.motifs+' Motive</span>':'')+
     (pr.track&&pr.track.url?'<a href="'+esc(pr.track.url)+'" target="_blank" rel="noopener" class="pr-chip link" onclick="event.stopPropagation()">'+ico("external")+'Sendung verfolgen'+(pr.track.carrier?" · "+esc(pr.track.carrier):"")+'</a>':'');
   return '<div class="pr-sm'+(bad?" bad":"")+(done?" done":"")+'" style="--sc:'+(bad?"#ef4444":STEP_C[done?STEPS.length-1:c])+'"><div class="pr-sm-h"><b>'+(done?"Zugestellt":esc(now[1]))+'</b><span class="muted">Schritt '+(done?STEPS.length:c+1)+' von '+STEPS.length+(since?' · seit '+esc(since):'')+'</span></div><div class="pr-sm-bar">'+segs+'</div>'+(chips?'<div class="pr-sm-c">'+chips+'</div>':'')+'</div>';
@@ -171,6 +175,7 @@ function render(){
   var tb=function(k,l,n,icn,hot){ return '<button type="button" data-act="prf:'+k+'" aria-current="'+(FILTER===k)+'">'+(icn?ico(icn):'')+'<span>'+esc(l)+'</span>'+(n?'<em class="'+(hot?"hot":"")+'">'+n+'</em>':'')+'</button>'; };
   var nDone=o0.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }).length;
   var nUnp=o0.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }).length;
+  var nLate=o0.filter(isLate).length;
   var tool=PR_TOOLS.filter(function(t){ return t[0]===FILTER; })[0], tBadge=PR_TOOLS.reduce(function(a,t){ return a+toolBadge(t[0]); },0);
   var top='<div class="pr-top"><div class="pr-vseg" role="tablist" aria-label="Ansicht"><button type="button" role="tab" data-act="prview:orders" aria-selected="'+(VIEW!=="live"||!!tool)+'">Aufträge</button><button type="button" role="tab" data-act="prview:live" aria-selected="'+(VIEW==="live"&&!tool)+'">Live &amp; Zahlen</button></div>'+
     '<button type="button" class="pr-pill '+(live?"on":"off")+'" data-act="prview:live"><i aria-hidden="true"></i><span id="prLivePill">'+esc(pillTxt())+'</span></button>'+
@@ -182,7 +187,7 @@ function render(){
     return head+top+back+body+sheet;
   }
   if(VIEW==="live") return head+top+liveSec+sheet;
-  var chips='<nav class="pr-nav" aria-label="Aufträge filtern"><div class="pr-seg2">'+tb("review","Zur Prüfung",ST.review,"",ST.review>0)+tb("unpaid","Zahlung offen",nUnp)+tb("active","In Arbeit",nAct)+tb("done","Erledigt",nDone)+tb("all","Alle",o0.length)+'</div></nav>';
+  var chips='<nav class="pr-nav" aria-label="Aufträge filtern"><div class="pr-seg2">'+tb("review","Zur Prüfung",ST.review,"",ST.review>0)+tb("unpaid","Zahlung offen",nUnp)+tb("active","In Arbeit",nAct)+(nLate||FILTER==="late"?tb("late","Zustellung überfällig",nLate,"",nLate>0):'')+tb("done","Erledigt",nDone)+tb("all","Alle",o0.length)+'</div></nav>';
   var L=list();
   return head+top+kpis(live)+needs()+'<h2 class="pr-h2 pr-oh">Aufträge</h2>'+chips+(L.length?'<div class="pr-list pr-cards">'+grouped(L)+'</div>':'<div class="pr-empty">'+ico("checkCircle")+'<b>'+(FILTER==="review"?"Alles geprüft":"Keine Aufträge")+'</b><span>'+(FILTER==="review"?"Neue Bestellungen erscheinen hier, sobald sie eingehen.":"In diesem Bereich ist gerade nichts.")+'</span></div>')+sheet;
 }
