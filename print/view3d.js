@@ -168,14 +168,19 @@
     "col+=(vec3(spec)+vec3(1.0,0.985,0.96)*(box+(s1+s2)*hf)*uMat.z*fres*(0.6+0.4*sh))*0.85;" +
     /* Relieffolie (Simon 16.12.2026: „dass man das Spiegeln der Folie sieht“): Metall in Folienfarbe – fast nur gespiegeltes Licht, scharfes Spitzlicht,
        leicht erhabene Kante (Maske weich → Normale kippt), dunkel, wenn nichts Helles gespiegelt wird */
-    "float fm=sd<0.5?texture2D(uF0,vUv).r:(sd<1.5?texture2D(uF1,vUv).r:0.0);if(fm>0.004){vec3 fc=pow(sd<0.5?uFc0:uFc1,vec3(2.2));" +
+    "float fm=sd<0.5?texture2D(uF0,vUv).r:(sd<1.5?texture2D(uF1,vUv).r:0.0);if(fm>0.004){vec3 fr=sd<0.5?uFc0:uFc1;vec3 fc=pow(max(fr,vec3(0.0)),vec3(2.2));" +
     "float fsp=pow(max(dot(N,Hh),0.0),420.0)*4.0*sh+pow(max(dot(N,Hh),0.0),60.0)*0.35*sh;float fb=smoothstep(0.80,0.93,dot(R,normalize(vec3(-0.30,0.78,0.55))));" +
     "float fs1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*6.0,2.0));float fs2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*16.0,2.0));" +
     "float sky=mix(0.02,0.22,clamp(R.y*0.5+0.5,0.0,1.0));float band=pow(0.5+0.5*sin(R.x*13.0+R.y*6.0+R.z*8.0),14.0);" +
     "float grain=fract(sin(dot(floor(vUv*900.0),vec2(12.9898,78.233)))*43758.5453);" +
     /* Spiegel: dunkle Umgebung, sehr helle scharfe Lichtfelder – wie poliertes Metall (Simon 16.12.2026: „noch etwas spiegelnder“) */
     "float env=sky+fb*3.2+(fs1*1.6+fs2*2.6)*hf+band*2.0+pow(1.0-max(dot(N,V),0.0),5.0)*0.9;env*=0.92+0.16*grain;" +
-    "vec3 mcol=fc*(0.015+env*1.6*(0.6+0.4*sh))+mix(fc,vec3(1.0),0.55)*(fsp+(band+fb)*0.35*env*0.4);col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
+    "vec3 mcol=fc*(0.015+env*1.6*(0.6+0.4*sh))+mix(fc,vec3(1.0),0.55)*(fsp+(band+fb)*0.35*env*0.4);" +
+    /* Partieller UV-Lack (Farbe < 0, Simon 16.12.2026: „durchsichtigen Lack auf dem Originaldruck sehen“): Druck bleibt sichtbar, etwas satter (nasser Look),
+       darüber klare, weiße Spiegelungen der Lichtfelder – auf mattem Papier glänzt nur die lackierte Stelle */
+    "if(fr.r<0.0){float vf=0.30+0.70*pow(1.0-max(dot(N,V),0.0),2.0);float ve=fb*1.3+(fs1*0.7+fs2*1.1)*hf+band*0.35;" +
+    "mcol=col*1.10+vec3(1.0,0.99,0.97)*(fsp*0.85+ve*vf*0.85*(0.6+0.4*sh));}" +
+    "col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
     "col=col/(vec3(1.0)+col*0.14)*1.14;col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));" +
     "gl_FragColor=vec4(min(col,vec3(1.0)),1.0);}";
   var FSG = HP + "uniform vec2 uFall;uniform sampler2D uMask;varying vec3 vPos;" + SHF + "void main(){vec3 p=vSh.xyz/vSh.w*0.5+0.5;float m=(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0)?0.0:texture2D(uMask,p.xy).r;float s=1.0-shadow(0.0007,1.6);" +

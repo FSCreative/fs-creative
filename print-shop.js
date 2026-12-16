@@ -8583,7 +8583,7 @@ module.exports = function (D) {
           let out = null;
           for (const get of srcs) { if (out) break; const src = await get().catch(() => null); if (!src) continue;
             try { const sc = await withPdf(() => FILEINFO.spotScan(Buffer.from(src)));
-              if (sc.recolor(s => /foil|folie|relief/i.test(String(s)) && !/cold/i.test(String(s)), fv === "g" ? [0, 1, 0] : [1, 0, 1])) out = Buffer.from(await withPdf(() => pdfSave(sc.doc))); } catch (e) { out = null; } }
+              if (sc.recolor(s => /foil|folie|relief|scodix|spot.?uv|varnish|\black/i.test(String(s)) && !/cold/i.test(String(s)), fv === "g" ? [0, 1, 0] : [1, 0, 1])) out = Buffer.from(await withPdf(() => pdfSave(sc.doc))); } catch (e) { out = null; } }
           if (!out) return J(res, 404, { ok: false, error: "keine Folie" });
           return D.send(res, 200, out, "application/pdf", { "Content-Disposition": 'inline; filename="folie.pdf"', "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex" });
         }

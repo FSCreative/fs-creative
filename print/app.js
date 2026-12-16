@@ -3572,7 +3572,8 @@
      Folien-Sonderfarbe in Grün bzw. Magenta – wo sich die beiden Bilder unterscheiden, liegt Folie. Ergibt je Seite eine Maske für PS3D (Metall-Glanz). */
   var FOILRGB = { gold: [0.86, 0.69, 0.33], silver: [0.82, 0.84, 0.87], rose: [0.89, 0.64, 0.58], copper: [0.80, 0.47, 0.28], red: [0.80, 0.07, 0.10], green: [0.10, 0.58, 0.30],
     ocean_blue: [0.10, 0.52, 0.70], blue: [0.13, 0.30, 0.78], black: [0.10, 0.10, 0.11], glitter: [0.84, 0.84, 0.86], rainbow: [0.80, 0.80, 0.86] };
-  function foilOf(k, sel) { var m = /^foil_(.+)$/.exec(String((sel || S.sel || {})[k] || "")); return m ? FOILRGB[m[1]] || FOILRGB.gold : null; }
+  /* Partieller UV-Lack / 3D-Lack: Farbe [-1,…] = klarer Lack (PS3D zeigt den Druck darunter, nur glänzend) */
+  function foilOf(k, sel) { var v = String((sel || S.sel || {})[k] || ""), m = /^foil_(.+)$/.exec(v); if (!m && /partial_gloss|spot_?uv|varnish|sense|3d/.test(v)) return [-1, -1, -1]; return m ? FOILRGB[m[1]] || FOILRGB.gold : null; }
   var FMK = {};
   function foilMasks(f, px, sel) {
     var c0 = foilOf("spot_finish", sel), c1 = foilOf("spot_finish_back", sel); if (!f || !f.fileId || !f.token || (!c0 && !c1)) return Promise.resolve(null);
