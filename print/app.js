@@ -3445,7 +3445,7 @@
     /* Folder: Falzgeometrie und offenes Format wie im Shop vom Server (Preis-Abfrage liefert folds/size) – dann klappt die 3D-Ansicht auf und zu */
     var prP = x.product === "folder" ? api("/print/api/price", { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, pm: x.pm, custom: x.custom }).catch(function () { return null; }) : Promise.resolve(null);
     prP.then(function (pr) { var fo = pr && pr.folds && ((pr.folds.x && pr.folds.x.length) || (pr.folds.y && pr.folds.y.length)) ? pr.folds : null; if (fo && pr.size) sz = pr.size;
-      return Promise.all([pdfImgs(url, { pages: 2, px: fo ? 1800 : 1400, trim: sz, bleed: 3 }), need3d(), fo]); }).then(function (r) {
+      return Promise.all([pdfImgsSel(url, { pages: 2, px: fo ? 1800 : 1400, trim: sz, bleed: 3 }, x.sel), need3d(), fo]); }).then(function (r) {
       var pv = r[0], P3 = r[1], fo = r[2]; if (!ov.isConnected) return; if (!pv || !pv[0] || !P3 || !sz) return fail();
       var im = new Image(); im.onload = function () { if (!ov.isConnected) return;
         var land = im.naturalWidth > im.naturalHeight, s2 = fo || (sz.w > sz.h) === land ? sz : { w: sz.h, h: sz.w }, lk = cartLook(x);   /* Datei quer/hoch wie das Format */
@@ -3506,6 +3506,9 @@
       .catch(function () { var st = ov.querySelector(".ps-pv-st"); if (st) st.innerHTML = 'Vorschau nicht verfügbar. <a class="ps-link" target="_blank" rel="noopener" href="' + esc(src[0].url) + '">Druck-PDF öffnen</a>'; });
     setTimeout(function () { var b = ov.querySelector(".ps-pv-x"); if (b) b.focus(); }, 0);
   }
+  /* Klarer Lack (partieller UV-Lack …): Grundbild ohne die weiße Lack-Ersatzfarbe – sonst deckt der Lack in der Vorschau den Druck (pdf.js kennt kein Überdrucken) */
+  function isClearSel(sel) { return ["spot_finish", "spot_finish_back"].some(function (k) { var c = foilOf(k, sel || {}); return c && c[0] < 0; }); }
+  function pdfImgsSel(url, o, sel) { return isClearSel(sel) ? pdfImgs(url + "&foil=0", o).catch(function () { return pdfImgs(url, o); }) : pdfImgs(url, o); }
   function pdfImgs(url, o) {
     return pdfDoc(url).then(function (doc) {
       var jobs = []; for (var i = 1; i <= Math.min(o.pages || 1, doc.numPages); i++) jobs.push(doc.getPage(i));
@@ -3520,7 +3523,7 @@
   function logoImg(l) { var url = fileUrl(l); return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(url); }; im.onerror = rej; im.src = url; }).catch(function () { return pdfImgs(url, { transparent: true, px: 600 }).then(function (a) { return a[0]; }); }); }
   function pmkSrc(f, logo) {
     var k = f.fileId + (logo ? ":l" : ""); if (PMK[k]) return PMK[k];
-    PMK[k] = (logo ? logoImg(f).then(function (u) { return [u]; }) : pvWait(f).then(function () { return pdfImgs(pvUrl(f), { trim: f.size || sizeOf(), bleed: f.bleed != null ? f.bleed : S.prod.bleed, pages: 2, px: S.price && S.price.folds ? 1800 : 1100 }); })).catch(function () { delete PMK[k]; return null; });
+    PMK[k] = (logo ? logoImg(f).then(function (u) { return [u]; }) : pvWait(f).then(function () { return pdfImgsSel(pvUrl(f), { trim: f.size || sizeOf(), bleed: f.bleed != null ? f.bleed : S.prod.bleed, pages: 2, px: S.price && S.price.folds ? 1800 : 1100 }, S.sel); })).catch(function () { delete PMK[k]; return null; });
     return PMK[k];
   }
   function pmkPaint() {

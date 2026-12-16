@@ -178,8 +178,8 @@
     "vec3 mcol=fc*(0.015+env*1.6*(0.6+0.4*sh))+mix(fc,vec3(1.0),0.55)*(fsp+(band+fb)*0.35*env*0.4);" +
     /* Partieller UV-Lack (Farbe < 0, Simon 16.12.2026: „durchsichtigen Lack auf dem Originaldruck sehen“): Druck bleibt sichtbar, etwas satter (nasser Look),
        darüber klare, weiße Spiegelungen der Lichtfelder – auf mattem Papier glänzt nur die lackierte Stelle */
-    "if(fr.r<0.0){float vf=0.30+0.70*pow(1.0-max(dot(N,V),0.0),2.0);float ve=fb*1.3+(fs1*0.7+fs2*1.1)*hf+band*0.35;" +
-    "mcol=col*1.10+vec3(1.0,0.99,0.97)*(fsp*0.85+ve*vf*0.85*(0.6+0.4*sh));}" +
+    "if(fr.r<0.0){float vf=0.25+0.75*pow(1.0-max(dot(N,V),0.0),2.0);float ve=pow(fb,4.0)*0.9+(pow(fs1,3.0)*0.35+fs2*0.6)*hf;" +
+    "mcol=col*1.18+vec3(1.0,0.99,0.97)*(fsp*0.45+ve*vf*0.45*(0.6+0.4*sh));}" +
     "col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
     "col=col/(vec3(1.0)+col*0.14)*1.14;col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));" +
     "gl_FragColor=vec4(min(col,vec3(1.0)),1.0);}";

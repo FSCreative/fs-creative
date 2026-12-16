@@ -8577,13 +8577,16 @@ module.exports = function (D) {
         /* 3D-Vorschau mit Relieffolie (Simon 16.12.2026: „dass man das Spiegeln der Folie sieht“): Folien-Sonderfarbe in einer Signalfarbe (g = Grün, m = Magenta).
            Der Shop rendert beide Fassungen – wo sie sich unterscheiden, liegt Folie. Ohne Folien-Sonderfarbe → 404 (Vorschau bleibt wie bisher). */
         const fv = u.searchParams.get("foil");
-        if (u.searchParams.get("pdf") === "1" && (fv === "g" || fv === "m")) {
+        /* foil=0: Druck ohne Veredelung (Lack/Folie weiß + Überdrucken als Multiplizieren) – Grundbild der 3D-Vorschau, damit z. B. klarer UV-Lack nicht weiß deckt */
+        if (u.searchParams.get("pdf") === "1" && (fv === "g" || fv === "m" || fv === "0")) {
           if (limited("foilview", ip, 120, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen" });
           const srcs = [u.searchParams.get("pv") === "1" && (pvOk(fm) || pvBig(fm)) ? () => previewPdf(fm) : null, fm.kind !== "logo" && !(+fm.bytes > 80e6) ? () => store.fileData(fm.id) : null].filter(Boolean);
           let out = null;
           for (const get of srcs) { if (out) break; const src = await get().catch(() => null); if (!src) continue;
             try { const sc = await withPdf(() => FILEINFO.spotScan(Buffer.from(src)));
-              if (sc.recolor(s => /foil|folie|relief|scodix|spot.?uv|varnish|\black/i.test(String(s)) && !/cold/i.test(String(s)), fv === "g" ? [0, 1, 0] : [1, 0, 1])) out = Buffer.from(await withPdf(() => pdfSave(sc.doc))); } catch (e) { out = null; } }
+              if (sc.recolor(s => /foil|folie|relief|scodix|spot.?uv|varnish|\black/i.test(String(s)) && !/cold/i.test(String(s)), fv === "g" ? [0, 1, 0] : fv === "m" ? [1, 0, 1] : [1, 1, 1])) {
+                if (fv === "0") sc.multiplyOP();
+                out = Buffer.from(await withPdf(() => pdfSave(sc.doc))); } } catch (e) { out = null; } }
           if (!out) return J(res, 404, { ok: false, error: "keine Folie" });
           return D.send(res, 200, out, "application/pdf", { "Content-Disposition": 'inline; filename="folie.pdf"', "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex" });
         }

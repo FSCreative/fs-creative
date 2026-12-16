@@ -234,7 +234,7 @@ async function spotScan(buf, doc) {
   const { PDFDocument, PDFName, PDFDict, PDFArray } = require("pdf-lib");
   const d = doc || await PDFDocument.load(buf, { updateMetadata: false, ignoreEncryption: true });
   const ctx = d.context, N = PDFName.of, names = new Map(), slots = [], seen = new Set();
-  let op = false;
+  let op = false; const opDicts = new Set();
   const note = (s, slot) => { if (!names.has(s)) names.set(s, 0); names.set(s, names.get(s) + 1); slots.push(Object.assign({ s }, slot)); };
   const visitCS = a => {
     a = ctx.lookup(a) || a; if (!(a instanceof PDFArray) || a.size() < 2 || seen.has(a)) return; seen.add(a);
@@ -251,7 +251,7 @@ async function spotScan(buf, doc) {
     for (const [k, v] of dict.entries()) {
       const key = k.asString(), val = ctx.lookup(v) || v;
       if (key === "/ColorSpace" || key === "/CS") { if (val instanceof PDFArray) visitCS(val); else if (val instanceof PDFDict) for (const [, x] of val.entries()) visitCS(x); }
-      else if ((key === "/OP" || key === "/op") && String(val) === "true") op = true;
+      else if ((key === "/OP" || key === "/op") && String(val) === "true") { op = true; opDicts.add(dict); }
       else if (key === "/Resources" && val instanceof PDFDict) visitDict(val);
       else if ((key === "/ExtGState" || key === "/XObject" || key === "/Shading" || key === "/Pattern") && val instanceof PDFDict) for (const [, x] of val.entries()) { const g = ctx.lookup(x) || x; if (g instanceof PDFDict) visitDict(g); else if (g && g.dict instanceof PDFDict) visitDict(g.dict); }
     }
@@ -264,7 +264,10 @@ async function spotScan(buf, doc) {
   // Bildschirm-Ansicht (Cockpit „Weiß ansehen“): Ersatzfarbe einer Separation durch eine Signalfarbe ersetzen – zeigt, wo die Sonderfarbe druckt
   const recolor = (test, rgb) => { let n = 0; slots.forEach(x => { if (!x.arr || !test(x.s)) return; const t = x.arr.get(0); if (!(t instanceof PDFName) || t.asString() !== "/Separation") return;
     x.arr.set(2, N("DeviceRGB")); x.arr.set(3, ctx.obj({ FunctionType: 2, Domain: [0, 1], C0: [1, 1, 1], C1: rgb, N: 1 })); n++; }); return n; };
-  return { doc: d, spots: Array.from(names.keys()), overprint: op, rename, recolor };
+  /* Bildschirm-Ansicht ohne Überdrucken-Simulation (pdf.js): überdruckende Objekte als „Multiplizieren“ zeigen – eine weiß umgefärbte
+     Lack-/Folien-Sonderfarbe wird so unsichtbar und der Druck darunter bleibt sichtbar (3D-Vorschau UV-Lack, Simon 16.12.2026) */
+  const multiplyOP = () => { opDicts.forEach(g => g.set(N("BM"), N("Multiply"))); return opDicts.size; };
+  return { doc: d, spots: Array.from(names.keys()), overprint: op, rename, recolor, multiplyOP };
 }
 
 // Pfade in bestimmten Sonderfarben (z. B. Schneidekontur) aus den Content-Streams entfernen: Malen (S/f/B) → n. Für gespiegelte Beschnitt-Kopien,
