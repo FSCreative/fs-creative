@@ -8570,6 +8570,19 @@ module.exports = function (D) {
       if (m && req.method === "GET") {
         if (!sigOk("file", m[1], u.searchParams.get("t"))) return J(res, 404, { ok: false, error: "not_found" });
         let fm = await store.fileMeta(m[1]); if (!fm) return J(res, 404, { ok: false, error: "not_found" });
+        /* 3D-Vorschau mit Relieffolie (Simon 16.12.2026: „dass man das Spiegeln der Folie sieht“): Folien-Sonderfarbe in einer Signalfarbe (g = Grün, m = Magenta).
+           Der Shop rendert beide Fassungen – wo sie sich unterscheiden, liegt Folie. Ohne Folien-Sonderfarbe → 404 (Vorschau bleibt wie bisher). */
+        const fv = u.searchParams.get("foil");
+        if (u.searchParams.get("pdf") === "1" && (fv === "g" || fv === "m")) {
+          if (limited("foilview", ip, 120, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen" });
+          const srcs = [u.searchParams.get("pv") === "1" && (pvOk(fm) || pvBig(fm)) ? () => previewPdf(fm) : null, fm.kind !== "logo" && !(+fm.bytes > 80e6) ? () => store.fileData(fm.id) : null].filter(Boolean);
+          let out = null;
+          for (const get of srcs) { if (out) break; const src = await get().catch(() => null); if (!src) continue;
+            try { const sc = await withPdf(() => FILEINFO.spotScan(Buffer.from(src)));
+              if (sc.recolor(s => /foil|folie|relief/i.test(String(s)) && !/cold/i.test(String(s)), fv === "g" ? [0, 1, 0] : [1, 0, 1])) out = Buffer.from(await withPdf(() => pdfSave(sc.doc))); } catch (e) { out = null; } }
+          if (!out) return J(res, 404, { ok: false, error: "keine Folie" });
+          return D.send(res, 200, out, "application/pdf", { "Content-Disposition": 'inline; filename="folie.pdf"', "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex" });
+        }
         if (u.searchParams.get("pdf") === "1" && u.searchParams.get("pv") === "1" && (pvOk(fm) || pvBig(fm))) { const pv = await previewPdf(fm).catch(e => { log("Vorschau:", e.message); return null; });
           if (pv) return D.send(res, 200, pv, "application/pdf", { "Content-Disposition": 'inline; filename="vorschau.pdf"', "Cache-Control": "private, max-age=86400", "X-Robots-Tag": "noindex", "X-Print-Preview": "1" }); }
         if (u.searchParams.get("pdf") === "1") { const buf = await store.fileData(fm.id); return D.send(res, 200, buf, fm.kind === "logo" && fm.original !== "pdf" ? (fm.original === "png" ? "image/png" : "image/jpeg") : "application/pdf", { "Content-Disposition": 'inline; filename="druckdaten.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" }); }

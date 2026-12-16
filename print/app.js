@@ -3565,11 +3565,33 @@
   function need3d() { if (window.PS3D) return Promise.resolve(window.PS3D); if (!p3dLoad) p3dLoad = new Promise(function (res) { var s = document.createElement("script"); s.src = "/print/view3d.js?v=" + (window.PRINT_V || "1"); s.onload = function () { res(window.PS3D || null); }; s.onerror = function () { p3dLoad = null; res(null); }; document.head.appendChild(s); }); return p3dLoad; }
   function look3d() { var s = S.sel || {}, fin = String(s.finish || ""), mat = String(s.material || ""), g = /(\d{2,3})gr/.exec(mat), rc = /^(\d+(?:[.,]\d+)?)_?mm/.exec(String(s.rounded_corners || ""));
     return { finish: /soft_?touch/.test(fin) ? "soft" : /gloss/.test(fin) ? "gloss" : /matt|scratch/.test(fin) ? "matt" : /gesatineerd|gloss/.test(mat) ? "coated" : /silk/.test(mat) ? "matt" : "none", gsm: g ? +g[1] : 0, radius: rc ? parseFloat(rc[1].replace(",", ".")) : 0 }; }
+  /* Relieffolie in der 3D-Vorschau (Simon 16.12.2026: „dass man auch das Spiegeln der Folie sieht“): der Server liefert die Datei zweimal mit der
+     Folien-Sonderfarbe in Grün bzw. Magenta – wo sich die beiden Bilder unterscheiden, liegt Folie. Ergibt je Seite eine Maske für PS3D (Metall-Glanz). */
+  var FOILRGB = { gold: [0.86, 0.69, 0.33], silver: [0.82, 0.84, 0.87], rose: [0.89, 0.64, 0.58], copper: [0.80, 0.47, 0.28], red: [0.80, 0.07, 0.10], green: [0.10, 0.58, 0.30],
+    ocean_blue: [0.10, 0.52, 0.70], blue: [0.13, 0.30, 0.78], black: [0.10, 0.10, 0.11], glitter: [0.84, 0.84, 0.86], rainbow: [0.80, 0.80, 0.86] };
+  function foilOf(k) { var m = /^foil_(.+)$/.exec(String((S.sel || {})[k] || "")); return m ? FOILRGB[m[1]] || FOILRGB.gold : null; }
+  var FMK = {};
+  function foilMasks(f, px) {
+    var c0 = foilOf("spot_finish"), c1 = foilOf("spot_finish_back"); if (!f || !f.fileId || !f.token || (!c0 && !c1)) return Promise.resolve(null);
+    var key = f.fileId + ":" + px; if (FMK[key]) return FMK[key];
+    var o = { trim: f.size || sizeOf(), bleed: f.bleed != null ? f.bleed : S.prod.bleed, pages: 2, px: px };
+    var load = function (u) { return new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = u; }); };
+    FMK[key] = Promise.all([pdfImgs(pvUrl(f) + "&foil=g", o), pdfImgs(pvUrl(f) + "&foil=m", o)]).then(function (r) {
+      return Promise.all(r[0].map(function (u, i) { return Promise.all([load(u), load(r[1][i])]).then(function (ab) { var a = ab[0], b = ab[1]; if (!a || !b) return null;
+        var w = a.naturalWidth, h = a.naturalHeight, cv = document.createElement("canvas"); cv.width = w; cv.height = h; var x = cv.getContext("2d");
+        x.drawImage(a, 0, 0); var da = x.getImageData(0, 0, w, h); x.clearRect(0, 0, w, h); x.drawImage(b, 0, 0, w, h); var db = x.getImageData(0, 0, w, h), A = da.data, B = db.data, n = 0;
+        for (var j = 0; j < A.length; j += 4) { var v = Math.max(0, Math.min(255, (A[j + 1] - B[j + 1] - 40) * 1.3)); if (v > 8) n++; B[j] = B[j + 1] = B[j + 2] = v; B[j + 3] = 255; }
+        x.putImageData(db, 0, 0); return n > 20 ? cv : null; }); }));
+    }).then(function (m) { return m && (m[0] || m[1]) ? { masks: m, rgb: [c0 || c1, c1 || c0], noBleed: true } : null; }).catch(function () { return null; });
+    FMK[key].then(function (r) { if (!r) delete FMK[key]; });
+    return FMK[key];
+  }
   function mount3d(box, pv) {
     var host = box && box.querySelector(".ps-3dhost"); if (!host || !pv || !pv[0]) return;
     var fo = S.price && S.price.folds, sz = (fo && S.price.size) || sizeOf(), fid = S.file ? S.file.fileId : ""; if (!sz) return;
     need3d().then(function (P3) { if (!P3 || !host.isConnected || (S.file ? S.file.fileId : "") !== fid) return; var lk = look3d(), shp = shapeNow();
-      P3.mount(host, { pages: pv, mm: sz, folds: fo || null, shape: shp === "round" || S.prod.key === "buttons" ? "round" : shp === "hex" ? "hex" : "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" }); });
+      var inst = P3.mount(host, { pages: pv, mm: sz, folds: fo || null, shape: shp === "round" || S.prod.key === "buttons" ? "round" : shp === "hex" ? "hex" : "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" });
+      if (inst && inst.setFoil && S.file) foilMasks(S.file, fo ? 1800 : 1100).then(function (fm) { if (fm && document.documentElement.contains(inst.el)) inst.setFoil(fm); }); });
   }
   /* Studio: „3D-Vorschau“ neben der Druckansicht – nur wo es stimmt (gefalzte Drucksachen und flache bis 2 Seiten; nicht Großformat, Textil, Werbeartikel, Broschüren) */
   function can3d() {
@@ -3600,6 +3622,7 @@
       if (q && !fo && sz && Math.abs(q.asp - 1) > 0.05 && (q.asp > 1) !== (sz.w / sz.h > 1)) mm = { w: sz.h, h: sz.w };   /* Datei liegt quer zum gewählten Format */
       var inst = pv && pv[0] && P3 && sz ? P3.mount(host, { pages: pv, mm: mm, folds: fo || null, shape: shp === "round" || S.prod.key === "buttons" ? "round" : shp === "hex" ? "hex" : "", radius: lk.radius, finish: lk.finish, gsm: lk.gsm, height: Math.max(340, Math.min(640, Math.round((window.innerHeight || 800) * 0.62))), caption: "Vorschau – Farben am Bildschirm können vom Druck abweichen" }) : null;
       if (!inst) { var b0 = document.getElementById("psStuPages"); S.stuView = 0; if (b0) b0.removeAttribute("data-3d"); [].forEach.call(document.querySelectorAll(".ps-stu [data-act^=stuview]"), function (bt) { bt.setAttribute("aria-pressed", String(bt.getAttribute("data-act") === "stuview:0")); }); studioPaint(); toast("3D-Vorschau ist auf diesem Gerät nicht möglich – hier die Druckansicht."); return; }
+      if (inst.setFoil) foilMasks(f, fo ? 1800 : 1200).then(function (fm) { if (fm && document.documentElement.contains(inst.el)) inst.setFoil(fm); });
       if (q && inst.setPages) Promise.resolve(run).catch(function () {}).then(function () { return sharp3d(q, fo ? 1800 : 1200); }).then(function (hi) { if (hi && hi[0] && alive() && document.documentElement.contains(inst.el)) inst.setPages(hi); }); });
   }
   function sheetMock(pv) {

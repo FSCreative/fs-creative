@@ -151,7 +151,7 @@
   var SHF = "uniform sampler2D uSh;uniform float uShTex;varying vec4 vSh;float unp(vec4 c){return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0));}" +
     "float shadow(float bias,float spread){vec3 p=vSh.xyz/vSh.w*0.5+0.5;if(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0||p.z>1.0)return 1.0;float s=0.0;" +
     "for(int i=0;i<4;i++)for(int j=0;j<4;j++){vec2 o=(vec2(float(i),float(j))-1.5)*uShTex*spread;s+=step(p.z-bias,unp(texture2D(uSh,p.xy+o)));}return s/16.0;}";
-  var FS = HP + "uniform sampler2D uT0;uniform sampler2D uT1;uniform vec3 uEye;uniform vec3 uL;uniform vec3 uPaper;uniform vec4 uMat;varying vec3 vPos;varying vec3 vNrm;varying vec2 vUv;varying float vSide;" + SHF +
+  var FS = HP + "uniform sampler2D uT0;uniform sampler2D uT1;uniform sampler2D uF0;uniform sampler2D uF1;uniform vec3 uFc0;uniform vec3 uFc1;uniform vec3 uEye;uniform vec3 uL;uniform vec3 uPaper;uniform vec4 uMat;varying vec3 vPos;varying vec3 vNrm;varying vec2 vUv;varying float vSide;" + SHF +
     "void main(){float two=step(9.5,vSide),sd=vSide-two*10.0;vec3 N=normalize(vNrm),V=normalize(uEye-vPos);if(two>0.5&&dot(N,V)<0.0)N=-N;" +
     "vec3 base=sd<0.5?texture2D(uT0,vUv).rgb:(sd<1.5?texture2D(uT1,vUv).rgb:uPaper);" +
     /* Studiolicht (Simon 14.12.2026: „schöneres Licht“): Rechnung in linearen Farben, warmes Hauptlicht mit weichem Übergang, kühles Fülllicht,
@@ -166,6 +166,13 @@
     /* zwei stehende Lichtfelder links/rechts (wie im Fotostudio): breites weiches Feld + schmaler Streifen */
     "float s1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*4.2,2.0))*0.55;float s2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*13.0,2.0))*0.75;" +
     "col+=(vec3(spec)+vec3(1.0,0.985,0.96)*(box+(s1+s2)*hf)*uMat.z*fres*(0.6+0.4*sh))*0.85;" +
+    /* Relieffolie (Simon 16.12.2026: „dass man das Spiegeln der Folie sieht“): Metall in Folienfarbe – fast nur gespiegeltes Licht, scharfes Spitzlicht,
+       leicht erhabene Kante (Maske weich → Normale kippt), dunkel, wenn nichts Helles gespiegelt wird */
+    "float fm=sd<0.5?texture2D(uF0,vUv).r:(sd<1.5?texture2D(uF1,vUv).r:0.0);if(fm>0.004){vec3 fc=pow(sd<0.5?uFc0:uFc1,vec3(2.2));" +
+    "float fsp=pow(max(dot(N,Hh),0.0),260.0)*2.4*sh;float fb=smoothstep(0.62,0.97,dot(R,normalize(vec3(-0.30,0.78,0.55))));" +
+    "float fs1=exp(-pow(dot(R,normalize(vec3(0.97,0.0,0.25)))*3.0,2.0));float fs2=exp(-pow(dot(R,normalize(vec3(0.62,0.0,-0.78)))*9.0,2.0));" +
+    "float sky=mix(0.10,0.42,clamp(R.y*0.5+0.5,0.0,1.0));float env=sky+fb*1.5+(fs1*0.9+fs2*1.2)*hf+pow(1.0-max(dot(N,V),0.0),4.0)*0.5;" +
+    "vec3 mcol=fc*(0.06+env*1.35*(0.55+0.45*sh))+mix(fc,vec3(1.0),0.35)*fsp;col=mix(col,mcol,clamp(fm,0.0,1.0));}" +
     "col=col/(vec3(1.0)+col*0.14)*1.14;col=pow(max(col,vec3(0.0)),vec3(1.0/2.2));" +
     "gl_FragColor=vec4(min(col,vec3(1.0)),1.0);}";
   var FSG = HP + "uniform vec2 uFall;uniform sampler2D uMask;varying vec3 vPos;" + SHF + "void main(){vec3 p=vSh.xyz/vSh.w*0.5+0.5;float m=(p.x<0.0||p.x>1.0||p.y<0.0||p.y>1.0)?0.0:texture2D(uMask,p.xy).r;float s=1.0-shadow(0.0007,1.6);" +
@@ -256,7 +263,8 @@
     var mat = MATS[o.finish] || MATS.coated, Ldir = norm([-0.46, 0.82, 0.52]);
     var slider = bar.querySelector("input"), tog = bar.querySelector('[data-3d="toggle"]');
 
-    function texFrom(src, i, noBleed) {
+    function texFrom(src, i, noBleed, arr) {
+      arr = arr || tex;
       var maxT = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) || 2048), b = noBleed ? 0 : +o.bleed || 0;
       var put = function (im, raw) { if (dead) return; var b0 = b; if (raw) b = 0; var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height; if (!iw || !ih) return;
         var bx = b > 0 ? iw * b / (W + 2 * b) : 0, by = b > 0 ? ih * b / (H + 2 * b) : 0, tw = pot(Math.min(iw - 2 * bx, 2048), maxT), th = pot(Math.min(ih - 2 * by, 2048), maxT);
@@ -267,12 +275,16 @@
         gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         var an = gl.getExtension("EXT_texture_filter_anisotropic") || gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic"); if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 1));
-        if (tex[i]) gl.deleteTexture(tex[i]); tex[i] = tx; dirty = true; b = b0; kick(); };
-      if (!src) return put(blank(), true);
-      if (typeof src === "string") { var im = new Image(); if (!/^data:|^blob:/.test(src)) im.crossOrigin = "anonymous"; im.onload = function () { put(im); }; im.onerror = function () { put(blank(), true); }; im.src = src; if (!tex[i]) put(blank(), true); }
+        if (arr[i]) gl.deleteTexture(arr[i]); arr[i] = tx; dirty = true; b = b0; kick(); };
+      if (!src) return put(blank(arr !== tex), true);
+      if (typeof src === "string") { var im = new Image(); if (!/^data:|^blob:/.test(src)) im.crossOrigin = "anonymous"; im.onload = function () { put(im); }; im.onerror = function () { put(blank(arr !== tex), true); }; im.src = src; if (!arr[i]) put(blank(arr !== tex), true); }
       else put(src);
     }
-    function blank() { var c = document.createElement("canvas"); c.width = c.height = 4; var x = c.getContext("2d"); x.fillStyle = "#fbfbf9"; x.fillRect(0, 0, 4, 4); return c; }
+    function blank(black) { var c = document.createElement("canvas"); c.width = c.height = 4; var x = c.getContext("2d"); x.fillStyle = black ? "#000" : "#fbfbf9"; x.fillRect(0, 0, 4, 4); return c; }
+    /* Folie: Masken je Seite (weiß = Folie, gleiche Größe/Beschnitt wie die Seitenbilder) + Folienfarbe je Seite (RGB 0…1) */
+    var ftex = [null, null], fcol = [[0.86, 0.69, 0.33], [0.86, 0.69, 0.33]];
+    function setFoil(f) { if (!f) return; if (f.rgb) fcol = [f.rgb[0] || fcol[0], f.rgb[1] || f.rgb[0] || fcol[1]]; var m = f.masks || [];
+      texFrom(m[0] || null, 0, f.noBleed, ftex); texFrom(m[1] || null, 1, f.noBleed, ftex); }
     function init() {
       P = prog(gl, VS, FS); PG = prog(gl, VS, FSG); PD = prog(gl, VSD, FSD); PM = prog(gl, VSD, FSM); PB = prog(gl, VSB, FSB);
       buf = gl.createBuffer(); gbuf = gl.createBuffer();
@@ -288,7 +300,8 @@
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         var fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); return { t: tx, f: fb }; });
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      tex = [null, null]; geoT = -1;
+      tex = [null, null]; ftex = [null, null]; geoT = -1;
+      texFrom(null, 0, true, ftex); texFrom(null, 1, true, ftex); if (o.foil) setFoil(o.foil);
       var pages = o.pages || [];
       if (o.labels || !pages[0]) { texFrom(labelCanvas(o.folds, 0, W, H), 0, true); texFrom(labelCanvas(o.folds, 1, W, H), 1, true); }
       else { texFrom(pages[0], 0); texFrom(pages[1] || null, 1); }
@@ -329,6 +342,8 @@
       gl.uniform3f(P.u.uEye, eye[0], eye[1], eye[2]); gl.uniform3f(P.u.uL, Ldir[0], Ldir[1], Ldir[2]); gl.uniform3f(P.u.uPaper, 0.97, 0.965, 0.95); gl.uniform4f(P.u.uMat, mat[0], mat[1], mat[2], 1);
       gl.uniform1i(P.u.uSh, 2); gl.uniform1f(P.u.uShTex, 1 / SHN); gl.uniform1f(P.u.uNOff, 2 * lr / SHN * 3.4);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex[0]); gl.uniform1i(P.u.uT0, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tex[1]); gl.uniform1i(P.u.uT1, 1);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, ftex[0]); gl.uniform1i(P.u.uF0, 4); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, ftex[1]); gl.uniform1i(P.u.uF1, 5);
+      gl.uniform3f(P.u.uFc0, fcol[0][0], fcol[0][1], fcol[0][2]); gl.uniform3f(P.u.uFc1, fcol[1][0], fcol[1][1], fcol[1][2]);
       bind(P, buf); gl.drawArrays(gl.TRIANGLES, 0, st.vcount); unbind(P);
     }
     function sync() { if (slider && document.activeElement !== slider) slider.value = String(Math.round(t * 1000)); if (tog) tog.textContent = tGoal > 0.5 || t > 0.5 ? "Aufklappen" : "Zuklappen"; }
@@ -372,6 +387,7 @@
     var api = { host: host, el: root,
       fold: function (v) { touchStart(); tGoal = clamp(+v || 0, 0, 1); kick(); }, flip: flip, reset: reset,
       /* schärfere Seitenbilder nachreichen (Studio: startet sofort mit der bereits gerenderten Ansicht, feine Fassung folgt) – Ansicht und Klappstellung bleiben */
+      setFoil: function (f) { if (!dead) setFoil(f); },
       setPages: function (pg, bleed) { if (dead || !pg || !pg[0]) return; var nb = !(+bleed > 0); if (!nb) o.bleed = +bleed; texFrom(pg[0], 0, nb); if (pg[1]) texFrom(pg[1], 1, nb); },
       _set: function (tt, yaw, pitch, zoom) { touchStart(); t = tGoal = clamp(+tt || 0, 0, 1); if (yaw != null) cam.yaw = +yaw; if (pitch != null) cam.pitch = +pitch; if (zoom) cam.zoom = +zoom; cam.vy = cam.vp = 0; sync(); dirty = false; draw(); },
       state: function () { return { t: t, goal: tGoal, yaw: cam.yaw, pitch: cam.pitch, panels: model.panels.length, type: model.type, pose: model.pose, verts: st.vcount }; },
