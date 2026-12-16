@@ -294,7 +294,7 @@ function bonusCalc(orders, at) {
 }
 
 // Shop-AGB: Version wird bei jeder Bestellung gespeichert (bei Änderung der AGB hochzählen, Datum = Stand)
-const AGB_VERSION = "2026-12-07";   // 07.12.2026: Sorglos-Schutz für Firmen (Pkt. 5)
+const AGB_VERSION = "2026-12-16";   // 16.12.2026: Lieferung an Firmen in CZ/FR (Dreiecksgeschäft, Vorkasse, Pkt. 3–5); 07.12.: Sorglos-Schutz für Firmen (Pkt. 5)
 //   // 24.11.2026: Schnitttoleranzen – ungleiche Ränder/außermittig kein Mangel (Pkt. 6); 12.11.: keine Haftung für Lieferverzögerungen (Pkt. 5)
 // Mitgelieferte Schriften (SIL Open Font License, latin-Teilmenge, aus @fontsource) – Browser und PDF nutzen dieselben Dateien (print/fonts/*.woff)
 const FONTS = [
