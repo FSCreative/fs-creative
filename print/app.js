@@ -4069,10 +4069,15 @@
         (pp.qty || []).filter(function (g) { return g && g.pm !== "sample" && (!cx.pm || cx.pm === "auto" || !g.pm || g.pm === cx.pm); }).forEach(function (g) {
           (g.summary || []).forEach(function (n) { al[+n] = 1; }); (g.ranges || []).forEach(function (r) { var st = Math.max(1, +r.step || 1), lo = +r.min, hi = +r.max; al[lo] = 1; al[hi] = 1;
             if (nq >= lo && nq <= hi) { var k = lo + Math.floor((nq - lo) / st) * st; al[k] = 1; if (k + st <= hi) al[k + st] = 1; } }); });
-        var ls = Object.keys(al).map(Number).sort(function (a, b) { return a - b; }); if (!ls.length || al[nq]) { setQ(nq); return; }
-        var up = ls.filter(function (n) { return n >= nq; })[0], dn = ls.filter(function (n) { return n <= nq; }).pop(), q = up != null ? up : dn;
-        if (up != null && dn != null && nq - dn < up - nq) q = dn;   // zur nächstgelegenen Menge runden (bei Gleichstand aufrunden)
-        toast("Diese Menge gibt es nur in festen Schritten – auf " + q.toLocaleString(LOC) + " Stk. " + (q > nq ? "aufgerundet" : "abgerundet")); setQ(q); }).catch(function () { setQ(nq); });
+        var ls = Object.keys(al).map(Number); if (!ls.length) { setQ(nq); return; }
+        // Kandidaten nach Abstand (bei Gleichstand aufrunden); die Stufen gelten nicht für jede Ausführung → der Reihe nach die erste Menge mit echtem Preis nehmen
+        var cand = ls.concat(al[nq] ? [] : [nq]).sort(function (a, b) { var d = Math.abs(a - nq) - Math.abs(b - nq); return d || b - a; }).slice(0, 8), i = 0;
+        var tryQ = function () { if (i >= cand.length) { setQ(nq); return; } var q = cand[i++];
+          api("/print/api/price", { product: cx.product, sel: cx.sel, copies: q, urgency: cx.urgency, wish: cx.wish, pm: cx.pm, custom: cx.custom, textile: cx.textile, country: S.customer.country || "AT", zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "", voucher: S.voucher || "" }).then(function (j) {
+            if (!j || !j.ok) { tryQ(); return; }
+            if (q !== nq) toast("Diese Menge gibt es nur in festen Schritten – auf " + q.toLocaleString(LOC) + " Stk. " + (q > nq ? "aufgerundet" : "abgerundet"));
+            setQ(q); }).catch(function () { setQ(q); }); };
+        tryQ(); }).catch(function () { setQ(nq); });
       return; }
     if (t.matches("select[data-copies]")) { S.copies = +t.value; var qx = document.getElementById("psQty"); if (qx) qx.value = ""; render(); loadPrice(); return; }
     if (t.matches("select[data-adjpg]")) { S.adjPg = +t.value || 0; render(); return; }   // Anpassen: Seite wählen (mehrseitige Dateien)

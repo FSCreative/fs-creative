@@ -9,6 +9,8 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"ks aufgerundet": "ks (zaokrouhleno nahoru)",
+"ks abgerundet": "ks (zaokrouhleno dolů)",
 "wird 30 dnů gespeichert": "uložen po dobu 30 dnů",
 "Diese Menge gibt es nur in festen Schritten – auf ": "Toto množství je možné jen v pevných krocích – upraveno na ",
 " Stk. aufgerundet": " ks (zaokrouhleno nahoru)",
