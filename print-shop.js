@@ -4191,6 +4191,15 @@ module.exports = function (D) {
   }
   async function extraPayment(o, ex) {
     const c = cfg();
+    /* Aufpreis Ausführung geht per Mail an den Kunden (Simon 16.12.2026: Link von Dina ging nicht) – eine einzelne Mollie-Zahlung verfällt nach Minuten,
+       darum ein echter Zahlungslink (payment-links, 30 Tage). Zuordnung im Webhook über ex.linkId bzw. Beschreibung mit Bestell- und Aufpreis-Nr. */
+    if (ex.kind === "format") {
+      const exp = new Date(Date.now() + 30 * 864e5).toISOString().replace(/\.\d+Z$/, "+00:00");
+      const pl = await mollie("POST", "/payment-links", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + " Aufpreis Ausführung " + ex.id,
+        redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id), webhookUrl: c.publicUrl + "/print/mollie-webhook", expiresAt: exp });
+      ex.linkId = String(pl.id || ""); ex.mollieId = ""; ex.status = "open"; ex.linkExp = String(pl.expiresAt || exp);
+      return (pl._links && pl._links.paymentLink && pl._links.paymentLink.href) || "";
+    }
     const pay = await mollie("POST", "/payments", { amount: { currency: "EUR", value: ex.gross.toFixed(2) }, description: "FS Creative Druck " + o.nr + (ex.kind === "grafik" ? " Grafikaufbereitung" : ex.kind === "format" ? " Aufpreis Ausführung" : " Lieferzeit"),
       redirectUrl: c.publicUrl + "/print?bestellung=" + encodeURIComponent(o.id) + "&t=" + sig("order", o.id) + (ex.kind === "grafik" ? "#neu" : ex.kind === "format" ? "" : "#lieferzeit"), webhookUrl: c.publicUrl + "/print/mollie-webhook",
       metadata: { orderId: o.id, extraId: ex.id }, locale: "de_AT" });
@@ -4199,8 +4208,11 @@ module.exports = function (D) {
   }
   async function extraWebhook(pay, md) {
     const o = await store.getOrder(String(md.orderId || "")); if (!o) return;
-    const ex = (o.extrasPending || []).find(x => x.id === md.extraId); if (!ex || ex.mollieId !== String(pay.id)) return;
+    const ex = (o.extrasPending || []).find(x => x.id === md.extraId); if (!ex) return;
     const st = String(pay.status || ""), amt = pay.amount && parseFloat(pay.amount.value);
+    if (md.viaLink) {   // Zahlung über den Zahlungslink: abgebrochene Versuche ändern nichts, der Link bleibt offen
+      if (!ex.linkId || md.viaLink !== ex.linkId || st !== "paid") return; ex.mollieId = String(pay.id);
+    } else if (ex.mollieId !== String(pay.id)) return;
     if (st !== "paid") { if (ex.status !== st) { ex.status = st; hist(o, "Zahlung Lieferzeit-Aufpreis " + pay.id + ": " + st); await store.putOrder(o); } return; }
     if (!(Math.abs(amt - ex.gross) < 0.005)) { ex.status = "mismatch"; hist(o, "Zahlung " + pay.id + " (Lieferzeit) mit falschem Betrag " + (pay.amount && pay.amount.value)); await store.putOrder(o); return; }
     const ch = ex.choice; delete ex.choice; ex.status = "paid"; ex.paidAt = String(pay.paidAt || nowIso());
@@ -4225,11 +4237,27 @@ module.exports = function (D) {
     await store.putOrder(o);
     if (D.push) D.push("lead", { title: "Lieferzeit geändert: " + o.nr, body: (ok ? "Neuer Termin " + deDate(ch.d) + " · " : "Achtung, schon bestellt · ") + eur(ex.gross) + " Aufpreis bezahlt", url: "/admin#print", tag: "redate-" + o.id }).catch(() => {});
   }
+  // Zahlung über einen Zahlungslink „Aufpreis Ausführung“ → passende Bestellung (Beschreibung „FS Creative Druck <Nr> Aufpreis Ausführung <Aufpreis-ID>“)
+  async function linkExtraWebhook(pay, linkId) {
+    const m = String((pay && pay.description) || "").match(/^FS Creative Druck (\S+) Aufpreis Ausführung (X[A-Za-z0-9]+)$/); if (!m) return false;
+    const list = await ordersCached(true), hit = (list || []).find(x => x && x.nr === m[1]); if (!hit) { log("Webhook: Aufpreis-Link ohne Bestellung", m[1]); return true; }
+    const o = await store.getOrder(hit.id), ex = o && (o.extrasPending || []).find(x => x.id === m[2]);
+    if (!ex || !ex.linkId || (linkId && linkId !== ex.linkId)) return true;
+    await extraWebhook(pay, { orderId: o.id, extraId: ex.id, viaLink: ex.linkId }); return true;
+  }
   async function mollieWebhook(paymentId) {
+    if (/^pl_[A-Za-z0-9]{4,40}$/.test(paymentId)) {   // Webhook eines Zahlungslinks: bezahlte Zahlungen des Links prüfen
+      const pl = await mollie("GET", "/payment-links/" + paymentId), ps = await mollie("GET", "/payment-links/" + paymentId + "/payments").catch(() => null);
+      const arr = (ps && ps._embedded && ps._embedded.payments) || [];
+      for (const p of arr) if (String(p.status) === "paid") { if (!p.description) p.description = pl && pl.description; await linkExtraWebhook(p, paymentId); }
+      if (!arr.length && pl && pl.paidAt && /Rechnung/.test(String(pl.description || "")) && D.push) D.push("lead", { title: String(pl.description).replace(/^FS Creative /, "") + " online bezahlt", body: (pl.amount ? pl.amount.value + " € · " : "") + "Mollie " + pl.id, url: "/admin#finanzen", tag: "invpay-" + pl.id }).catch(() => {});
+      return;
+    }
     if (!/^tr_[A-Za-z0-9]{4,40}$/.test(paymentId)) return;
     const pay = await mollie("GET", "/payments/" + paymentId);
     const md = (pay && pay.metadata) || {};
     if (md.extraId) return extraWebhook(pay, md);   // Aufpreis Lieferzeit
+    if (/^FS Creative Druck \S+ Aufpreis Ausführung X/.test(String((pay && pay.description) || ""))) { if (String(pay.status) === "paid") await linkExtraWebhook(pay, String(pay.paymentLinkId || "")); return; }
     const invM = String((pay && pay.description) || "").match(/^FS Creative Rechnung (\S+)/);
     if (invM) {   // Zahlungslink für eine Rechnung (Cockpit) – Zuordnung macht der Mollie-Abruf in der Buchhaltung, hier nur Bescheid geben
       if (String(pay.status) === "paid" && D.push) D.push("lead", { title: "Rechnung " + invM[1] + " online bezahlt", body: (pay.amount ? pay.amount.value + " € · " : "") + "Mollie " + pay.id, url: "/admin#finanzen", tag: "invpay-" + pay.id }).catch(() => {});
@@ -8832,6 +8860,14 @@ module.exports = function (D) {
           const url = (pay._links && pay._links.paymentLink && pay._links.paymentLink.href) || ""; if (!url) return J(res, 502, { ok: false, error: "Mollie hat keinen Link geliefert" });
           log("Zahlungslink Rechnung", nr, amount, pay.id);
           return J(res, 200, { ok: true, url, mollieId: pay.id, amount, expiresAt: pay.expiresAt || "" });
+        }
+        if (op === "holdlink") {   // gültigen Zahlungslink für den offenen Aufpreis liefern – abgelaufene Zahlung / alter Link → neuer Zahlungslink (30 Tage)
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          const ex = o.payHold && (o.extrasPending || []).find(x => x.id === o.payHold.extraId); if (!ex) return J(res, 400, { ok: false, error: "Kein offener Aufpreis" });
+          const fresh = ex.linkId && ex.status === "open" && o.payHold.url && Date.parse(ex.linkExp || 0) > Date.now() + 2 * 864e5;
+          if (!fresh) { const url = await extraPayment(o, ex); if (!url) return J(res, 502, { ok: false, error: "Mollie hat keinen Link geliefert" });
+            o.payHold.url = url; hist(o, "Neuer Zahlungslink für den Aufpreis " + eur(ex.gross) + " (30 Tage gültig)"); stamp(o); await store.putOrder(o); }
+          return J(res, 200, { ok: true, url: o.payHold.url, renewed: !fresh, order: o });
         }
         if (op === "payhold") {   // Sperre „wartet auf Aufpreis“ übergehen (Simon entscheidet, z. B. Kunde zahlt bar) – der Zahlungslink bleibt gültig
           const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
