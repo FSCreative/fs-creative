@@ -20,9 +20,9 @@ const MM_PT = 72 / 25.4;
 // Österreich + Tschechien + Frankreich (Simon 16.12.2026: CZ/FR nur Firmen mit UID des Landes). Print.com liefert direkt aus den NL; bei Lieferung nach CZ/FR ist es ein
 // innergemeinschaftliches Dreiecksgeschäft (Print.com NL → FS Creative AT → Firma CZ/FR): Print.com liefert steuerfrei, wir verrechnen netto 0 %.
 // (Frankreich war bis 03.12.2026 mit Autoliquidation art. 283-1 CGI im Shop – jetzt wie Tschechien als Dreiecksgeschäft.)
-const COUNTRIES = { AT: "Österreich", CZ: "Tschechien", FR: "Frankreich" };
-const ABROAD = { CZ: true, FR: true };   // nur Firmen mit gültiger UID dieses Landes, nur Vorkasse (Simon: „im Ausland zuerst zahlen, dann produzieren“)
-const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/, CZ: /^\d{3} ?\d{2}$/, FR: /^\d{5}$/ };
+const COUNTRIES = { AT: "Österreich", CZ: "Tschechien", FR: "Frankreich", EE: "Estland" };   // Estland: Simon 16.12.2026
+const ABROAD = { CZ: true, FR: true, EE: true };   // nur Firmen mit gültiger UID dieses Landes, nur Vorkasse (Simon: „im Ausland zuerst zahlen, dann produzieren“)
+const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/, CZ: /^\d{3} ?\d{2}$/, FR: /^\d{5}$/, EE: /^\d{5}$/ };
 // Shops im Ausland (Simon 16.12.2026): eigene Sprache + Adresse, Land fest, nur Firmen mit UID dieses Landes (Wörterbuch print/i18n-<lang>.js)
 // cms: Produktdaten aus dem Print.com-CMS dieser Sprache (gibt es für fr, nicht für cs – dort übersetzt das Wörterbuch den deutschen Katalog)
 const SHOP_LANGS = {
@@ -1404,7 +1404,8 @@ module.exports = function (D) {
   // Tschechien + Frankreich (Simon 16.12.2026): nur Firmen mit UID des Landes → Dreiecksgeschäft, netto 0 % (Preise = AT-netto). Die Pflicht zur gültigen UID prüft der Checkout.
   // Frankreich früher (02.–03.12.2026) mit Autoliquidation art. 283-1 CGI (fr_autoliq) – jetzt ebenfalls Dreiecksgeschäft (eu3), Print.com liefert mit vatNr steuerfrei.
   const DREIECK_NOTE = { CZ: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Třístranný obchod (§ 17 zákona o DPH) – daň odvede příjemce plnění.",
-    FR: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Opération triangulaire intracommunautaire – autoliquidation par le destinataire (art. 141 et 197 de la directive 2006/112/CE)." };
+    FR: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Opération triangulaire intracommunautaire – autoliquidation par le destinataire (art. 141 et 197 de la directive 2006/112/CE).",
+    EE: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Ühendusesisene kolmnurktehing – käibemaksu tasub soetaja (direktiivi 2006/112/EÜ artiklid 141 ja 197)." };
   function taxFor(country, cust) {
     const uid = String(cust && cust.uid || "").replace(/[\s.\-]/g, "").toUpperCase();
     if (ABROAD[country]) return { case: "eu3", rate: 0, uid: uid || "", note: DREIECK_NOTE[country] + (uid ? " UID Leistungsempfänger: " + uid + "." : "") };
@@ -1414,8 +1415,9 @@ module.exports = function (D) {
   // Texte je Land ausgeschrieben, damit die Wörterbücher der Shops im Ausland sie ganz übersetzen
   const ABROAD_ERR = {
     CZ: { priv: "Lieferung nach Tschechien nur an Firmen mit gültiger UID (keine Privatkunden).", uid: "Bitte die UID (DIČ) Ihrer Firma in Tschechien angeben (beginnt mit CZ).", bad: "Die UID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Tschechien nur mit gültiger UID." },
-    FR: { priv: "Lieferung nach Frankreich nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die französische USt-ID Ihrer Firma angeben (FR + 11 Zeichen, z. B. FR12345678901).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Frankreich nur mit gültiger USt-ID." } };
-  const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/ };
+    FR: { priv: "Lieferung nach Frankreich nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die französische USt-ID Ihrer Firma angeben (FR + 11 Zeichen, z. B. FR12345678901).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Frankreich nur mit gültiger USt-ID." },
+    EE: { priv: "Lieferung nach Estland nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die estnische USt-ID (KMKR) Ihrer Firma angeben (EE + 9 Ziffern, z. B. EE123456789).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Estland nur mit gültiger USt-ID." } };
+  const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/, EE: /^EE\d{9}$/ };
   function abroadErr(cust, shipCountry) {
     const c = cust || {}, cc = String(c.country || "AT").toUpperCase(), sc = String(shipCountry || cc).toUpperCase();
     if (!ABROAD[cc] && !ABROAD[sc]) return "";
@@ -1550,7 +1552,7 @@ module.exports = function (D) {
     // Print.com ist maßgeblich: lehnt Print.com ab (oder Preis 0) und greift eine Ausschlussregel → „nicht lieferbar“
     const lo = n.low ? { low: true } : undefined;
     // Versandmöglichkeiten gleichzeitig mit dem Preis anfragen (halbe Wartezeit); schlägt der Preis fehl, wird das Ergebnis verworfen
-    const pcZip = c => String(c || "").replace(/\s+/g, ""), defZip = { DE: "10115", CZ: "11000", FR: "75001" };
+    const pcZip = c => String(c || "").replace(/\s+/g, ""), defZip = { DE: "10115", CZ: "11000", FR: "75001", EE: "10111" };
     const shipP = pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country, postcode: pcZip(postcode) || defZip[country] || "6793" }, numberOfDays: 21 }, lo); shipP.catch(() => {});
     let pr; try { pr = await pcApi("POST", "/products/" + encodeURIComponent(prod.sku) + "/price", { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, lo); }
     catch (e) { priceFail(prod, n, e.status, e.message); if (n.excluded || e.status === 400 || e.status === 422) { const noPrice = !n.excluded && /no supplier prices/i.test(String(e.message)), e2 = Object.assign(new Error(n.excluded ? "Diese Kombination ist leider nicht lieferbar" : "Für diese Auswahl gibt es gerade keinen Preis"), { status: 400, noPrice });
@@ -1649,9 +1651,10 @@ module.exports = function (D) {
   const isOwnProd = prod => !!(prod && (prod.own || OWN.isOwn(String(prod.key || ""))));
   const frNo = (prod, n) => frEee(prod, n) || frTex(prod) || isOwnProd(prod);
   const ABROAD_NO = { FR: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich", tex: "Textilien liefern wir derzeit nicht nach Frankreich", own: "Dieses Produkt liefern wir derzeit nicht nach Frankreich" },
-    CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" } };
+    CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" },
+    EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" } };
   async function quote(prod, n, country, postcode, cust) {
-    if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit UID) nach Tschechien und Frankreich"), { status: 400 });
+    if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit UID) nach Tschechien, Frankreich und Estland"), { status: 400 });
     if (ABROAD[country]) { const T = ABROAD_NO[country] || ABROAD_NO.CZ;
       if (isOwnProd(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
       if (frEee(prod, n)) throw Object.assign(new Error(T.eee), { status: 400, frBlocked: true });
