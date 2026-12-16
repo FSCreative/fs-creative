@@ -1666,15 +1666,21 @@ module.exports = function (D) {
   // Simon 03.12.2026: keine Textilien nach Frankreich (REP „TLC“/Refashion: Entsorgungsabgabe für Bekleidung, Heim- und Badtextilien, Schuhe –
   // Pflicht für den, der sie nach Frankreich bringt; ohne Sitz in FR nur über Bevollmächtigten) – bis zur Klärung die ganze Kategorie Bekleidung & Textil
   const FR_TEX_KEY = /^(christmas-hats)$/;
-  // Simon 16.12.2026: Textilien wieder in allen Auslandsshops („lass Textilien drin“) – Sperre aus, Erkennung bleibt für später
-  const TEX_ABROAD_OFF = true;
-  const frTex = prod => { if (TEX_ABROAD_OFF) return false; const m = String((prod && ((prod.cat && prod.cat.main) || prod.group)) || ""); return m === "clothing-textile" || (prod && prod.kind === "textile") || FR_TEX_KEY.test(String((prod && prod.key) || "")); };
+  /* Simon 16.12.2026: Textilien in CZ/EE/IT wieder drin; in FRANKREICH Bekleidung, Baby-, Bad-, Sport-, Küchen- & Heimtextilien raus (REP TLC),
+     Accessoires (Caps, Mützen, Hüte, Schals, Handschuhe …) und Transfers bleiben */
+  const FR_TEX_SUBS = new Set(["clothing", "baby-textiles", "bath-textiles", "kitchen-living-textiles", "sportswear"]);
+  const FR_TEX_ACC = /cap|hat|beanie|knitted|scarf|snood|glove|headband|visor|morf|transfer/i;
+  const subOf = prod => { const c = prod && prod.cat; return c && typeof c === "object" ? String(c.sub || "") : String(c || "").split("/")[1] || ""; };
+  const frTex = (prod, cc) => { if (cc !== "FR") return false; const sb = subOf(prod);
+    if (sb) return FR_TEX_SUBS.has(sb);
+    return frTex0(prod) && !FR_TEX_ACC.test(String((prod && prod.key) || "")); };
+  const frTex0 = prod => { const m = String((prod && ((prod.cat && prod.cat.main) || prod.group)) || ""); return m === "clothing-textile" || (prod && prod.kind === "textile") || FR_TEX_KEY.test(String((prod && prod.key) || "")); };
   // eigene Produkte (Feuerzeuge, Caps über Printful) liefert nicht Print.com aus den NL → kein Dreiecksgeschäft, nur Österreich
   const isOwnProd = prod => !!(prod && (prod.own || OWN.isOwn(String(prod.key || ""))));
   // Karten, Kartensets, Karten mit Umschlag nur in Österreich (Simon 16.12.2026: „aus allen Shops außer AT raus“)
   const AT_ONLY = new Set(["postcards", "card-sets", "postcards-with-envelopes"]);
   const atOnly = prod => AT_ONLY.has(String((prod && prod.key) || ""));
-  const frNo = (prod, n) => frEee(prod, n) || frTex(prod) || isOwnProd(prod) || atOnly(prod);
+  const frNo = (prod, n, cc) => frEee(prod, n) || frTex(prod, cc) || isOwnProd(prod) || atOnly(prod);   // cc = Lieferland (Textil-Regel nur FR)
   const ABROAD_NO = { FR: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich", tex: "Textilien liefern wir derzeit nicht nach Frankreich", own: "Dieses Produkt liefern wir derzeit nicht nach Frankreich" },
     CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" },
     EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" },
@@ -1684,7 +1690,7 @@ module.exports = function (D) {
     if (ABROAD[country]) { const T = ABROAD_NO[country] || ABROAD_NO.CZ;
       if (isOwnProd(prod) || atOnly(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
       if (frEee(prod, n)) throw Object.assign(new Error(T.eee), { status: 400, frBlocked: true });
-      if (frTex(prod)) throw Object.assign(new Error(T.tex), { status: 400, frBlocked: true }); }
+      if (frTex(prod, country)) throw Object.assign(new Error(T.tex), { status: 400, frBlocked: true }); }
     if (prod && prod.own) return ownQuote(prod, n, country, postcode, cust);
     const s = await settings(), ov = s.products[prod.key] || {}, c = cfg();
     // Ziel-Marge je Kategorie (Cockpit, z. B. Werbeartikel 5 %): Marge in % vom Nettopreis NACH Zahlungsgebühr → Aufschlag und Mindestmarge daraus (Produkt-Aufschlag geht vor)
@@ -7433,7 +7439,7 @@ module.exports = function (D) {
   // gemeinsame Daten: öffentlicher Katalog ohne Frankreich-Sperren, französische Namen (CMS + Wörterbuch), günstigster Preis je Produkt
   async function frSeoData() {
     await slugMap().catch(() => null); await cmsFr().catch(() => null); await lgSlugMap("fr", true).catch(() => null);
-    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
+    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null, "FR"));
     const ks = keySkuOf(cat), frl = frCatalog(pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
     const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
     pub.forEach(x => { const l = lowestOf(x.key, P, E); if (l && l.gross > 0) low[x.key] = l; });
@@ -7786,7 +7792,7 @@ module.exports = function (D) {
   const lgSlugOf = (lg, key) => (LSL[lg] && LSL[lg].byKey[key]) || SLUGS.byKey[key] || "";
   async function lgSeoData(lg) {
     await slugMap().catch(() => null); if (SHOP_LANGS[lg].cms) await cmsFr(lg).catch(() => null); await lgSlugMap(lg, true).catch(() => null);
-    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
+    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null, SHOP_LANGS[lg].cc));
     const ks = keySkuOf(cat), frl = lgCards(lg, pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
     const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
     pub.forEach(x => { const l = lowestOf(x.key, P, E); if (l && l.gross > 0) low[x.key] = l; });
@@ -8477,7 +8483,7 @@ module.exports = function (D) {
         // gzip + 5 Min. im Browser (Katalog ändert sich selten, Preise kommen immer frisch über /print/api/price) – spart bei jedem Seitenwechsel ~160 KB
         if (!HOME) await homeState().catch(() => null);   // nach Neustart/Deploy: gespeicherte Startseite (Fokus, Neu) laden
         // Shops im Ausland (fr, cs): ohne Produkte, die nicht ins Ausland gehen (Textil, Elektro/Batterien, eigene Produkte); fr mit Namen aus dem französischen CMS, cs deutsch (das Wörterbuch übersetzt im Browser)
-        const prodsL = LG ? products.filter(x => !frNo(x, null)) : products;
+        const prodsL = LG ? products.filter(x => !frNo(x, null, SHOP_LANGS[LG].cc)) : products;
         return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat), LG) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)).map(x => LG && SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: lgSlugOf(LG, x.key), slugDe: SLUGS.byKey[x.key] }) : x), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name, LG), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name, LG) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
       }
       // Produktdetails (allgemeine Produkte werden erst beim Öffnen geladen)
