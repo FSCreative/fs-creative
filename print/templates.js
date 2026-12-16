@@ -29,6 +29,24 @@
     aufkleber: { H: "Ruční výroba", S: "z Moravy", O: "", B: "", F: "www.atelier-priklad.cz", A: "", W: "www.atelier-priklad.cz", logo: true },
     rollups: { H: "Váš partner pro tisk & design", S: "Osobně. Regionálně. Rychle.", O: "", B: "• Osobní poradenství\n• Grafika z jedné ruky\n• Doprava po celé ČR", F: "+420 601 234 567\nwww.firma-priklad.cz", A: "", W: "www.firma-priklad.cz", img: true, logo: true },
   };
+  // estnischer Shop (Simon 16.12.2026): Beispieltexte auf Estnisch
+  if (typeof window !== "undefined" && window.PS_LANG === "et") TXT = {
+    visitenkarten: { H: "Mari Näide", S: "Juhataja · Graafiline disainer", O: "Stuudio Näide", B: "", F: "+372 5123 4567\ninfo" + String.fromCharCode(64) + "stuudio-naide.ee\nwww.stuudio-naide.ee", A: "Näidise 1 · 10111 Tallinn", W: "www.stuudio-naide.ee", logo: true },
+    flyer: { H: "Suvepidu", S: "Muusika · Toit · Hea seltskond", O: "Laupäev, 12. juuni · algusega kell 17", B: "Tähistage suve koos meiega: elav muusika, kohalikud hõrgutised ja mitmekesine kava kogu perele.", F: "Küla plats\nwww.selts-naide.ee", A: "Tasuta sissepääs", W: "www.selts-naide.ee", img: true, logo: true },
+    plakate: { H: "Kontsert pargis", S: "Vabaõhus · Elav · Kohalik", O: "Reede, 18. juuli · kell 19.30", B: "Kolm bändi, üks õhtu vabas õhus. Söök ja jook kohapeal.", F: "Linnapark, Tartu\nPiletid: www.kultuur-naide.ee", A: "Eelmüük 15 €", W: "www.kultuur-naide.ee", img: true, logo: true },
+    folder: { H: "Menüü", S: "Restoran Näide", O: "Kohalik & hooajaline", B: "Eelroad\nPäeva supp · 5,90 €\nTurusalat · 7,50 €\n\nPearoad\nVerivorst pohlamoosiga · 14,90 €\nViini šnitsel · 21,50 €\n\nMagustoidud\nKama vahukoorega · 6,90 €", F: "Rüütli 1 · 51007 Tartu\n+372 7 123 456 · www.restoran-naide.ee", A: "Iga päev 11–22", W: "www.restoran-naide.ee", img: true, logo: true },
+    aufkleber: { H: "Käsitöö", S: "Eestist", O: "", B: "", F: "www.stuudio-naide.ee", A: "", W: "www.stuudio-naide.ee", logo: true },
+    rollups: { H: "Teie partner trükis & disainis", S: "Isiklikult. Kohalikult. Kiiresti.", O: "", B: "• Isiklik nõustamine\n• Kujundus ühest kohast\n• Tarne üle Eesti", F: "+372 5123 4567\nwww.firma-naide.ee", A: "", W: "www.firma-naide.ee", img: true, logo: true },
+  };
+  // italienischer Shop (Simon 16.12.2026): Beispieltexte auf Italienisch
+  if (typeof window !== "undefined" && window.PS_LANG === "it") TXT = {
+    visitenkarten: { H: "Giulia Esempio", S: "Titolare · Graphic designer", O: "Atelier Esempio", B: "", F: "+39 333 123 4567\ninfo" + String.fromCharCode(64) + "atelier-esempio.it\nwww.atelier-esempio.it", A: "Via Roma 1 · 39100 Bolzano", W: "www.atelier-esempio.it", logo: true },
+    flyer: { H: "Festa d'estate", S: "Musica · Cucina · Buona compagnia", O: "Sabato 12 giugno · dalle 17", B: "Festeggia l'estate con noi: musica dal vivo, specialità locali e un ricco programma per tutta la famiglia.", F: "Piazza del Paese\nwww.associazione-esempio.it", A: "Ingresso libero", W: "www.associazione-esempio.it", img: true, logo: true },
+    plakate: { H: "Concerto nel parco", S: "All'aperto · Live · Locale", O: "Venerdì 18 luglio · ore 19:30", B: "Tre band, una serata sotto le stelle. Cibo e bevande sul posto.", F: "Parco comunale\nBiglietti: www.cultura-esempio.it", A: "Prevendita 15 €", W: "www.cultura-esempio.it", img: true, logo: true },
+    folder: { H: "Menù", S: "Trattoria Esempio", O: "Locale & di stagione", B: "Antipasti\nZuppa del giorno fatta in casa · 5,90 €\nInsalata del mercato · 7,50 €\n\nPrimi e secondi\nRisotto ai funghi porcini · 14,90 €\nCotoletta alla milanese · 21,50 €\n\nDolci\nStrudel di mele con gelato alla vaniglia · 6,90 €", F: "Via Dante 1 · 20121 Milano\n+39 02 1234 5678 · www.trattoria-esempio.it", A: "Tutti i giorni 11–22", W: "www.trattoria-esempio.it", img: true, logo: true },
+    aufkleber: { H: "Fatto a mano", S: "in Italia", O: "", B: "", F: "www.atelier-esempio.it", A: "", W: "www.atelier-esempio.it", logo: true },
+    rollups: { H: "Il Suo partner per stampa & design", S: "Personale. Locale. Veloce.", O: "", B: "• Consulenza personalizzata\n• Grafica su misura\n• Consegna in tutta Italia", F: "+39 333 123 4567\nwww.azienda-esempio.it", A: "", W: "www.azienda-esempio.it", img: true, logo: true },
+  };
   // Grundgrößen (pt) bei Referenzmaß (kürzere Seite bzw. Paneelbreite in mm)
   var SIZE = { visitenkarten: [55, 13, 7.5, 7, 6.6], flyer: [148, 40, 15, 10.5, 9.5], plakate: [420, 118, 40, 26, 22], folder: [99, 26, 11, 8.6, 8], aufkleber: [50, 15, 8, 7, 6.5], rollups: [850, 150, 64, 54, 46] };
   var STYLES = {

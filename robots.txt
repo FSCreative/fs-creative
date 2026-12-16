@@ -1,5 +1,7 @@
 # FS Creative – Suchmaschinen und KI-Assistenten sind willkommen.
 # Kurzinfos für KI: https://www.fs-creative.at/llms.txt · alle Produkte: https://www.fs-creative.at/llms-full.txt
+# Shops im Ausland (Firmen, Nettopreise): https://www.fs-creative.at/print/fr/llms.txt · https://www.fs-creative.at/print/cz/llms.txt · https://www.fs-creative.at/print/ee/llms.txt · https://www.fs-creative.at/print/it/llms.txt
+# Die Sitemap enthält alle Sprachfassungen (de-AT, fr-FR, cs-CZ, et-EE, it-IT) mit hreflang auf den Seiten.
 
 User-agent: *
 Allow: /

@@ -2352,6 +2352,59 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.strictEqual(pr.status, 200, JSON.stringify(pr.j).slice(0, 300)); const q = pr.j.price || pr.j; assert.strictEqual(q.taxCase, "eu3"); assert.strictEqual(q.rate, 0);
     const de0 = await (await fetch(B + "/print/api/catalog")).json(); assert.ok(de0.countries.some(x => x.code === "FR") && de0.countries.some(x => x.code === "CZ"), "deutscher Shop: Länderwahl AT, CZ, FR");
   });
+  // ── Estland (/print/ee) und Italien (/print/it), SEO aller Auslandsshops (Simon 16.12.2026) ──
+  await t("EE/IT-Shop: Wörterbuch et/it, Kunde nur Estland/Italien + Firma, Mail und Rechnung zweisprachig mit Dreiecksgeschäft", async () => {
+    const E = require(path.join(ROOT, "print", "i18n-et.js")), I = require(path.join(ROOT, "print", "i18n-it.js"));
+    assert.strictEqual(E.lang, "et"); assert.strictEqual(E.t("500 Stk."), "500 tk"); assert.strictEqual(E.t("Gesamt 1.234,50 €").replace(/[  ]/g, " "), "Kokku 1 234,50 €");
+    assert.strictEqual(I.lang, "it"); assert.strictEqual(I.t("500 Stk."), "500 pz."); assert.strictEqual(I.t("Gesamt 1.234,50 €"), "Totale 1.234,50 €"); assert.ok(/22\/12\/2026/.test(I.t("Lieferung voraussichtlich 22.12.2026")));
+    assert.strictEqual(E.t("Tschechien"), "Tšehhi"); assert.strictEqual(I.t("Estland"), "Estonia");
+    const sent = [], PS = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-eeshop-")), mailSend: async m => { sent.push(m); } })._test;
+    const ce = Object.assign({}, cust, { type: "company", company: "Näide OÜ", uid: "EE123456789", street: "Näite 1", zip: "10111", city: "Tallinn", country: "EE", lang: "et" });
+    assert.strictEqual(PS.validCustomer(ce).lang, "et"); assert.throws(() => PS.validCustomer(Object.assign({}, ce, { country: "AT", zip: "6793" })), /estnische Shop/);
+    const ci = Object.assign({}, cust, { type: "company", company: "Esempio S.r.l.", uid: "IT12345678901", street: "Via Esempio 1", zip: "20121", city: "Milano", country: "IT", lang: "it" });
+    assert.strictEqual(PS.validCustomer(ci).lang, "it"); assert.throws(() => PS.validCustomer(Object.assign({}, ci, { type: "private" })), /italienische Shop/);
+    assert.strictEqual(PS.langHref("/print/agb", "et"), "/print/ee/muugitingimused"); assert.strictEqual(PS.langHref("/datenschutz", "et"), "/print/ee/privaatsus"); assert.strictEqual(PS.langHref("/impressum", "et"), "/print/ee/ettevotte-andmed"); assert.strictEqual(PS.langHref("/print/hilfe", "et"), "/print/ee/abi");
+    assert.strictEqual(PS.langHref("/print/agb", "it"), "/print/it/condizioni-di-vendita"); assert.strictEqual(PS.langHref("/datenschutz", "it"), "/print/it/privacy"); assert.strictEqual(PS.langHref("/print/kontakt", "it"), "/print/it/contatti");
+    const tx = PS.taxFor("IT", { uid: "IT12345678901" }); assert.strictEqual(tx.case, "eu3"); assert.ok(/triangolare/.test(tx.note) && /IT12345678901/.test(tx.note));
+    assert.ok(/IT \+ 11/.test(PS.abroadErr({ type: "company", country: "IT", uid: "IT123", uidValid: true }, "IT")), "IT-UID-Format"); assert.strictEqual(PS.abroadErr({ type: "company", country: "IT", uid: "IT12345678901", uidValid: true }, "IT"), "");
+    await PS.mailL("et", "firma@example.com", "Bestellbestätigung D-TEST4 · FS Creative Druck", "Danke für deine Bestellung!", ["Hallo Mari,"], [["Sendungsverfolgung", "https://tracking.example/9"]], [], null, 0);
+    assert.ok(sent[0] && !/Bestellbestätigung/.test(sent[0].subject) && /Jälgi saadetist/.test(sent[0].html) && /print\/ee/.test(sent[0].html) && /Tellitud/.test(sent[0].html), "Mail estnisch: " + (sent[0] && sent[0].subject));
+    const o = { nr: "D-TEST5", customer: Object.assign({}, PS.validCustomer(ci), { uidValid: true, firstName: "Giulia", lastName: "Esempio", email: "firma@example.com" }), price: { gross: 40, net: 40, rate: 0, taxCase: "eu3", taxNote: tx.note }, payment: { method: "mollie" }, product: { title: "Flyer" }, copies: 500, labels: [["Format", "A5"]], urgency: "standard" };
+    const h = PS.invHead(o, ["D-TEST5"]); assert.ok(/^Fattura \/ Rechnung/.test(h.header) && /Grazie/.test(h.headText) && /Partita IVA del cliente/.test(h.footText) && /triangolare/.test(h.footText), h.header + " | " + h.footText);
+  });
+  await t("EE/IT-Shop: /print/ee (lang et) und /print/it (lang it) mit Wörterbuch, Rechtliches, Katalog nur EE/IT, Preis eu3; SEO: hreflang et-EE/it-IT, JSON-LD, Sitemap, llms.txt, Themenseiten", async () => {
+    for (const [lg, b, cc, tpSlug, legal] of [["et", "/print/ee", "EE", "trukikoda", [["muugitingimused", /Kehtib saksakeelne versioon/], ["privaatsus", /lang="et"/], ["ettevotte-andmed", /lang="et"/], ["abi", /lang="et"/], ["kontakt", /lang="et"/]]],
+      ["it", "/print/it", "IT", "stampa-online", [["condizioni-di-vendita", /Fa fede la versione tedesca/], ["privacy", /lang="it"/], ["note-legali", /lang="it"/], ["aiuto", /lang="it"/], ["contatti", /lang="it"/]]]]) {
+      const r = await fetch(B + b); assert.strictEqual(r.status, 200, b); const h = await r.text();
+      assert.ok(new RegExp('<html lang="' + lg + '">').test(h) && new RegExp('window\\.PS_LANG="' + lg + '"').test(h) && new RegExp("i18n-" + lg + "\\.js").test(h), b + ": Sprachschicht");
+      assert.ok(h.indexOf('<link rel="canonical" href="https://www.fs-creative.at' + b + '"') > -1 && h.indexOf('hreflang="' + lg + "-" + cc + '" href="https://www.fs-creative.at' + b + '"') > -1 && h.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print"') > -1 && h.indexOf('hreflang="x-default"') > -1, b + ": canonical/hreflang");
+      const lds = (h.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) || []).map(x => JSON.parse(x.replace(/^<script[^>]*>|<\/script>$/g, "")));
+      assert.ok(lds.some(x => x["@type"] === "OnlineStore") && lds.some(x => x["@type"] === "WebSite") && lds.some(x => x["@type"] === "FAQPage"), b + ": JSON-LD Startseite");
+      assert.ok(/<article class="ps-seo-home"/.test(h) && new RegExp(b + "/" + tpSlug).test(h), b + ": Inhalt + Themen im HTML");
+      assert.strictEqual((await fetch(B + "/print/i18n-" + lg + ".js")).status, 200);
+      for (const [p, rx] of legal) { const x = await fetch(B + b + "/" + p); assert.strictEqual(x.status, 200, p); const t0 = await x.text(); assert.ok(rx.test(t0), b + "/" + p); assert.ok(!/\{\{\w+\}\}/.test(t0) && !/<!--GTAG_(ON|OFF)-->/.test(t0), p + ": Platzhalter"); }
+      const c = await (await fetch(B + "/print/api/catalog?lang=" + lg, { headers: { "x-print-lang": lg } })).json(); assert.strictEqual(c.ready, true);
+      assert.deepStrictEqual(c.countries.map(x => x.code), [cc]); assert.ok(!c.products.some(p => p.cat && p.cat.main === "clothing-textile"), "keine Textilien");
+      const pr = await post("/print/api/price", { product: "flyer", copies: 500, country: cc, customerType: "company" }, { "x-print-lang": lg });
+      assert.strictEqual(pr.status, 200, JSON.stringify(pr.j).slice(0, 300)); const q = pr.j.price || pr.j; assert.strictEqual(q.taxCase, "eu3"); assert.strictEqual(q.rate, 0);
+      // Landingpage in der Landessprache mit eigener Adresse, Produkt mit Product/Offer (netto, ohne USt, Land)
+      const lp = await fetch(B + b + "/" + tpSlug); assert.strictEqual(lp.status, 200); const lh = await lp.text(); assert.ok(lh.indexOf('<link rel="canonical" href="https://www.fs-creative.at' + b + "/" + tpSlug + '"') > -1, "canonical Landingpage");
+      const fl = c.products.find(p => p.key === "flyer"); if (fl && fl.slug) { const ph = await (await fetch(B + b + "/" + fl.slug)).text(); const pl = (ph.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) || []).map(x => JSON.parse(x.replace(/^<script[^>]*>|<\/script>$/g, ""))).find(x => x["@type"] === "Product");
+        assert.ok(pl && pl.url === "https://www.fs-creative.at" + b + "/" + fl.slug, b + ": Product-LD"); if (pl.offers) { const of = pl.offers.offers[0]; assert.strictEqual(of.priceSpecification.valueAddedTaxIncluded, false); assert.strictEqual(of.eligibleRegion.name, cc); } }
+      const ll = await fetch(B + b + "/llms.txt"); assert.strictEqual(ll.status, 200, b + "/llms.txt"); assert.ok(/^# FS Creative/.test(await ll.text()));
+    }
+    const de = await (await fetch(B + "/print")).text(); assert.ok(de.indexOf('hreflang="et-EE" href="https://www.fs-creative.at/print/ee"') > -1 && de.indexOf('hreflang="it-IT" href="https://www.fs-creative.at/print/it"') > -1 && de.indexOf('hreflang="cs-CZ"') > -1, "deutsche Seite: hreflang alle Sprachen");
+    const cz = await (await fetch(B + "/print/cz")).text(); assert.ok(/<article class="ps-seo-home"/.test(cz) && /Online tiskárna pro firmy v České republice/.test(cz) && /"@type":"OnlineStore"/.test(cz), "CZ: tschechischer Inhalt im HTML (Seznam ohne JS)");
+    assert.strictEqual((await fetch(B + "/print/cz/tisk-letaku")).status, 200, "CZ-Themenseite");
+    assert.strictEqual((await fetch(B + "/print/cz/flyer-plakate-drucken", { redirect: "manual" })).headers.get("location"), "/print/cz/tisk-letaku", "deutsche Themenadresse → tschechische");
+    const czl = await fetch(B + "/print/cz/llms.txt"); assert.strictEqual(czl.status, 200); assert.ok(/bez DPH/.test(await czl.text()));
+    const sm = await (await fetch(B + "/sitemap.xml")).text();
+    for (const x of ["/print/cz</loc>", "/print/ee</loc>", "/print/it</loc>", "/print/cz/tisk-letaku</loc>", "/print/ee/trukikoda</loc>", "/print/it/stampa-online</loc>", "/print/ee/muugitingimused</loc>", "/print/it/condizioni-di-vendita</loc>"]) assert.ok(sm.indexOf(x) > -1, "Sitemap: " + x);
+    assert.ok(!/print\/(cz|ee|it)\/t-shirt/.test(sm), "keine Textilien in den Auslands-Sitemaps");
+    const root = await (await fetch(B + "/llms.txt")).text(); assert.ok(/\/print\/ee\/llms\.txt/.test(root) && /\/print\/it\/llms\.txt/.test(root) && /\/print\/cz\/llms\.txt/.test(root), "llms.txt verweist auf alle Sprachen");
+    const agb = await (await fetch(B + "/print/agb")).text(); assert.ok(agb.indexOf('hreflang="et-EE" href="https://www.fs-creative.at/print/ee/muugitingimused"') > -1 && agb.indexOf('hreflang="it-IT"') > -1, "AGB hreflang");
+    const hi = await (await fetch(B + "/print/hilfe")).text(); assert.ok(/"FAQPage"/.test(hi) && hi.indexOf('hreflang="et-EE" href="https://www.fs-creative.at/print/ee/abi"') > -1, "Hilfe: FAQPage + hreflang");
+  });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
   console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen");

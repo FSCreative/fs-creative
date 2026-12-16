@@ -20,14 +20,18 @@ const MM_PT = 72 / 25.4;
 // Österreich + Tschechien + Frankreich (Simon 16.12.2026: CZ/FR nur Firmen mit UID des Landes). Print.com liefert direkt aus den NL; bei Lieferung nach CZ/FR ist es ein
 // innergemeinschaftliches Dreiecksgeschäft (Print.com NL → FS Creative AT → Firma CZ/FR): Print.com liefert steuerfrei, wir verrechnen netto 0 %.
 // (Frankreich war bis 03.12.2026 mit Autoliquidation art. 283-1 CGI im Shop – jetzt wie Tschechien als Dreiecksgeschäft.)
-const COUNTRIES = { AT: "Österreich", CZ: "Tschechien", FR: "Frankreich", EE: "Estland" };   // Estland: Simon 16.12.2026
-const ABROAD = { CZ: true, FR: true, EE: true };   // nur Firmen mit gültiger UID dieses Landes, nur Vorkasse (Simon: „im Ausland zuerst zahlen, dann produzieren“)
-const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/, CZ: /^\d{3} ?\d{2}$/, FR: /^\d{5}$/, EE: /^\d{5}$/ };
+const COUNTRIES = { AT: "Österreich", CZ: "Tschechien", FR: "Frankreich", EE: "Estland", IT: "Italien" };   // Estland, Italien: Simon 16.12.2026
+const ABROAD = { CZ: true, FR: true, EE: true, IT: true };   // nur Firmen mit gültiger UID dieses Landes, nur Vorkasse (Simon: „im Ausland zuerst zahlen, dann produzieren“)
+const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/, CZ: /^\d{3} ?\d{2}$/, FR: /^\d{5}$/, EE: /^\d{5}$/, IT: /^\d{5}$/ };
 // Shops im Ausland (Simon 16.12.2026): eigene Sprache + Adresse, Land fest, nur Firmen mit UID dieses Landes (Wörterbuch print/i18n-<lang>.js)
 // cms: Produktdaten aus dem Print.com-CMS dieser Sprache (gibt es für fr, nicht für cs – dort übersetzt das Wörterbuch den deutschen Katalog)
 const SHOP_LANGS = {
   fr: { cc: "FR", base: "/print/fr", hl: "fr-FR", og: "fr_FR", mollie: "fr_FR", cms: true, name: "France", map: { hilfe: "aide", kontakt: "contact", agb: "cgv" }, ds: "confidentialite", imp: "mentions-legales" },
-  cs: { cc: "CZ", base: "/print/cz", hl: "cs-CZ", og: "cs_CZ", mollie: "en_US", cms: false, name: "Česko", map: { hilfe: "napoveda", kontakt: "kontakt", agb: "obchodni-podminky" }, ds: "ochrana-osobnich-udaju", imp: "tiraz" } };
+  cs: { cc: "CZ", base: "/print/cz", hl: "cs-CZ", og: "cs_CZ", mollie: "en_US", cms: false, name: "Česko", map: { hilfe: "napoveda", kontakt: "kontakt", agb: "obchodni-podminky" }, ds: "ochrana-osobnich-udaju", imp: "tiraz" },
+  // Estland (Simon 16.12.2026): Adresse /print/ee, Sprache et – Katalog deutsch, das Wörterbuch i18n-et.js übersetzt; Mollie kennt kein Estnisch → en_US
+  et: { cc: "EE", base: "/print/ee", hl: "et-EE", og: "et_EE", mollie: "en_US", cms: false, name: "Eesti", map: { hilfe: "abi", kontakt: "kontakt", agb: "muugitingimused" }, ds: "privaatsus", imp: "ettevotte-andmed" },
+  // Italien (Simon 16.12.2026): /print/it, Produktdaten aus dem italienischen Print.com-CMS (wie fr), sonst Wörterbuch i18n-it.js
+  it: { cc: "IT", base: "/print/it", hl: "it-IT", og: "it_IT", mollie: "it_IT", cms: true, name: "Italia", map: { hilfe: "aiuto", kontakt: "contatti", agb: "condizioni-di-vendita" }, ds: "privacy", imp: "note-legali" } };
 const MAX_UPLOAD = 500 * 1000 * 1000;   // Druckdateien max. 500 MB (Simon 13.11.2026) – über 16 MB kommen sie in Stücken (/print/api/chunk), weil Cloudflare je Anfrage höchstens 100 MB annimmt
 const CHUNK_MAX = 16 * 1048576;          // ein Stück (der Browser schickt 8 MB)
 const FIRM_DEFAULT = { name: "FS Creative", owner: "Simon Leonhard Felder", street: "Dorfstraße 3/1", zip: "6793", city: "Gaschurn", uid: "ATU82622967", email: "simon@fs-creative.at", phone: "+43 664 1430620" };
@@ -1121,74 +1125,85 @@ module.exports = function (D) {
   // Wörterbuch + Übersetzung: print/i18n-<lang>.js (gleiche Datei läuft im Browser). fr: Produktdaten aus dem französischen Print.com-CMS (Namen, Beschreibungen,
   // Optionsnamen/-texte, Fragen) – erst beim ersten französischen Aufruf geladen, dann täglich; fehlt etwas, übersetzt das Wörterbuch die deutsche Fassung.
   // cs: Print.com hat kein tschechisches CMS (index.json: da, de, en, es, fr, it, nl, sv) → deutscher Katalog, das Wörterbuch übersetzt im Browser.
-  const I18N = {}; let CMSFR = null, cmsFrLoading = null; const FRC = new Map();
+  // it (Simon 16.12.2026): wie fr mit eigenem Print.com-CMS (italienisch). CMSL[lang] = geladene Fassung, cl = CMS-Sprache (Standard fr)
+  const I18N = {}, CMSL = {}, CMS_LOADING = {}, CMS_FAIL = {}; const FRC = new Map();
+  const cmsOf = cl => CMSL[cl || "fr"] || null;
   const i18n = lang => { lang = lang || "fr"; if (!SHOP_LANGS[lang]) return null; if (I18N[lang] === undefined) { try { I18N[lang] = require("./print/i18n-" + lang + ".js"); } catch (e) { I18N[lang] = false; } } return I18N[lang] || null; };
   const trL = (lang, s) => { const m = i18n(lang); return m && typeof s === "string" ? m.t(s) : s; };
   const trFr = s => trL("fr", s);
   // Sprache der Anfrage (Header X-Print-Lang bzw. ?lang=): "fr", "cs" oder "" (deutscher Shop)
   const reqLang = (req, u) => { const v = String((req && req.headers && req.headers["x-print-lang"]) || (u && u.searchParams && u.searchParams.get("lang")) || "").toLowerCase(); return SHOP_LANGS[v] ? v : ""; };
   const isFrReq = (req, u) => reqLang(req, u) === "fr";
-  async function cmsFrRefresh() {
+  async function cmsFrRefresh(cl) {
+    cl = cl || "fr";
     const get = async (u, t) => { const r = await fetch(u, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(t) }); if (!r.ok) throw new Error("CMS HTTP " + r.status); return r.json(); };
-    const idx = await get(cmsBase() + "/index.json", 15000), fr = (Array.isArray(idx) ? idx : []).find(x => x && x.langCode === "fr");
-    if (!fr || !/^[\w.-]{1,120}\.json$/.test(String(fr.fileName || ""))) throw new Error("CMS: keine französische Datei");
+    const idx = await get(cmsBase() + "/index.json", 15000), fr = (Array.isArray(idx) ? idx : []).find(x => x && x.langCode === cl);
+    if (!fr || !/^[\w.-]{1,120}\.json$/.test(String(fr.fileName || ""))) throw new Error("CMS: keine Datei für " + cl);
     const j = await get(cmsBase() + "/" + fr.fileName, 90000), t = cmsTrim(j), on = {};
     Object.values(j.propertyOptionInfo || {}).forEach(x => { if (!x || !x.slug || !x.name) return; const nm = String(x.name).trim().slice(0, 120), pr = String(x.property || "");
       [String(x.slug)].concat(String(x.multipleSlugs || "").split(/\s+/).filter(Boolean)).forEach(s => { if (pr && !on[pr + "|" + s]) on[pr + "|" + s] = nm; }); });
-    CMSFR = { at: nowIso(), file: fr.fileName, v: 1, names: t.names, products: t.products, info: t.info, qa: t.qa, qaTxt: t.qaTxt, optNames: on };
-    await store.setMeta("print_cms_fr", CMSFR).catch(() => {}); FRC.clear(); return CMSFR;
+    CMSL[cl] = { at: nowIso(), file: fr.fileName, v: 1, names: t.names, products: t.products, info: t.info, qa: t.qa, qaTxt: t.qaTxt, optNames: on };
+    await store.setMeta("print_cms_" + cl, CMSL[cl]).catch(() => {}); FRC.clear(); return CMSL[cl];
   }
-  async function cmsFr() {
-    if (!CMSFR) CMSFR = await store.getMeta("print_cms_fr").catch(() => null);
-    if (!CMSFR || !CMSFR.at || Date.now() - Date.parse(CMSFR.at) > 24 * 3600e3) {
-      if (!cmsFrLoading) cmsFrLoading = cmsFrRefresh().catch(e => { log("CMS (fr):", e.message); return CMSFR; }).finally(() => { cmsFrLoading = null; });
-      if (!CMSFR) return cmsFrLoading;
+  // CMS der Sprache laden (fr, it): erst gespeicherte Fassung, täglich neu; fehlt sie, übersetzt das Wörterbuch die deutsche Fassung
+  async function cmsFr(cl) {
+    cl = cl || "fr";
+    if (!CMSL[cl]) CMSL[cl] = await store.getMeta("print_cms_" + cl).catch(() => null);
+    const C = CMSL[cl];
+    if ((!C || !C.at || Date.now() - Date.parse(C.at) > 24 * 3600e3) && !(CMS_FAIL[cl] && Date.now() - CMS_FAIL[cl] < 600e3)) {   // nach Fehler 10 Min. Pause (nicht bei jeder Seite neu laden)
+      if (!CMS_LOADING[cl]) CMS_LOADING[cl] = cmsFrRefresh(cl).catch(e => { CMS_FAIL[cl] = Date.now(); log("CMS (" + cl + "):", e.message); return CMSL[cl]; }).finally(() => { CMS_LOADING[cl] = null; });
+      if (!C) return CMS_LOADING[cl];
     }
-    return CMSFR;
+    return CMSL[cl];
   }
-  const frInfo = (sku, slug, prop) => { const l = (CMSFR && CMSFR.info) || [], has = x => x.s.indexOf(slug) > -1;
+  const frInfo = (sku, slug, prop, cl) => { const C = cmsOf(cl), l = (C && C.info) || [], has = x => x.s.indexOf(slug) > -1;
     return l.find(x => has(x) && x.p.length && x.p.indexOf(sku) > -1) || (prop && l.find(x => has(x) && !x.p.length && x.pr === prop)) || null; };
   const capFr = s => { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); };
-  // Lieferversprechen aus dem französischen CMS weglassen (Liefertermine nie zusichern – wie PROMISE_RX für Deutsch)
+  // Lieferversprechen aus dem französischen/italienischen CMS weglassen (Liefertermine nie zusichern – wie PROMISE_RX für Deutsch)
   const FR_PROMISE = /\blendemain\b|temps record|\bjour ouvr\w* suivant|\bavant \d{1,2}\s*(h|heures?)\b|\b\d{1,2}\s*h(eures?)?\s*\d{0,2}\b.*\blivr|\b24\s*h\b|\bgaranti\w*\b.*\blivr|express en \d/i;
-  const frNoPromise = t => String(t || "").split("\n").map(l => l.split(/(?<=[.!?])\s+/).filter(x => !FR_PROMISE.test(x)).join(" ")).join("\n").trim();
-  const frGroup = (slug, de) => (CMSFR && CMSFR.names && CMSFR.names[slug] ? capFr(CMSFR.names[slug]) : trFr(de));
-  // Optionsname: eigene (kuratierte) Bezeichnung laut Wörterbuch → französischer CMS-Name → Wörterbuch-Teilübersetzung. Maße im deutschen Namen bleiben erhalten.
-  function frOptName(prop, o) {
-    const de = String(o.name || ""), m = i18n(); if (!de) return de;
+  const IT_PROMISE = /\bdomani\b|tempo record|giorno lavorativo successivo|\bentro le( ore)? \d{1,2}|\b24\s*(h|ore)\b|\bgarantit\w*\b.*\bconsegn|consegna (express|espressa) in \d/i;
+  const PROMISE_L = { fr: FR_PROMISE, it: IT_PROMISE };
+  const frNoPromise = (t, cl) => { const rx = PROMISE_L[cl || "fr"] || FR_PROMISE; return String(t || "").split("\n").map(l => l.split(/(?<=[.!?])\s+/).filter(x => !rx.test(x)).join(" ")).join("\n").trim(); };
+  const frGroup = (slug, de, cl) => { const C = cmsOf(cl); return C && C.names && C.names[slug] ? capFr(C.names[slug]) : trL(cl || "fr", de); };
+  // Optionsname: eigene (kuratierte) Bezeichnung laut Wörterbuch → CMS-Name der Sprache → Wörterbuch-Teilübersetzung. Maße im deutschen Namen bleiben erhalten.
+  function frOptName(prop, o, cl) {
+    cl = cl || "fr"; const de = String(o.name || ""), m = i18n(cl), C = cmsOf(cl); if (!de) return de;
     if (m && Object.prototype.hasOwnProperty.call(m.D, m.norm(de))) return m.D[m.norm(de)];
-    const fr = CMSFR && CMSFR.optNames && CMSFR.optNames[prop + "|" + o.slug], dn = (de.match(/\d+/g) || []).join(",");
+    const fr = C && C.optNames && C.optNames[prop + "|" + o.slug], dn = (de.match(/\d+/g) || []).join(",");
     if (fr && (!dn || (fr.match(/\d+/g) || []).join(",") === dn)) return capFr(fr);
-    return trFr(de);
+    return trL(cl, de);
   }
-  function frProps(props, sku) {
-    return (props || []).map(p => Object.assign({}, p, { title: trFr(p.title), groups: p.groups ? p.groups.map(g => Object.assign({}, g, { name: trFr(g.name) })) : undefined,
-      options: (p.options || []).map(o => { const inf = sku ? frInfo(sku, String(o.slug), p.slug) : null, x = Object.assign({}, o, { name: frOptName(p.slug, o) });
-        if (inf && inf.d) { const full = frNoPromise(optFull(null, inf)), d = optShort(full); if (d) x.desc = d; if (x.dl) x.dl = full.slice(0, 2500); }
-        else { if (x.desc) x.desc = trFr(x.desc); if (x.dl) x.dl = trFr(x.dl); }
-        if (x.file) x.file = trFr(x.file); return x; }) }));
+  function frProps(props, sku, cl) {
+    cl = cl || "fr"; const T = s => trL(cl, s);
+    return (props || []).map(p => Object.assign({}, p, { title: T(p.title), groups: p.groups ? p.groups.map(g => Object.assign({}, g, { name: T(g.name) })) : undefined,
+      options: (p.options || []).map(o => { const inf = sku ? frInfo(sku, String(o.slug), p.slug, cl) : null, x = Object.assign({}, o, { name: frOptName(p.slug, o, cl) });
+        if (inf && inf.d) { const full = frNoPromise(optFull(null, inf), cl), d = optShort(full); if (d) x.desc = d; if (x.dl) x.dl = full.slice(0, 2500); }
+        else { if (x.desc) x.desc = T(x.desc); if (x.dl) x.dl = T(x.dl); }
+        if (x.file) x.file = T(x.file); return x; }) }));
   }
-  // Produkt (Karte oder ganzes Produkt aus pubProd) → französisch; sku = Print.com-Produkt
-  function frPub(x, sku) {
-    if (!x) return x; const cp0 = CMSFR && CMSFR.products && sku ? CMSFR.products[sku] : null, cp = cp0 ? Object.assign({}, cp0, { s: frNoPromise(cp0.s), d: frNoPromise(cp0.d) }) : null, m = i18n();
+  // Produkt (Karte oder ganzes Produkt aus pubProd) → Sprache cl (fr, it) mit CMS; sku = Print.com-Produkt
+  function frPub(x, sku, cl) {
+    cl = cl || "fr"; const C = cmsOf(cl), T = s => trL(cl, s);
+    if (!x) return x; const cp0 = C && C.products && sku ? C.products[sku] : null, cp = cp0 ? Object.assign({}, cp0, { s: frNoPromise(cp0.s, cl), d: frNoPromise(cp0.d, cl) }) : null, m = i18n(cl);
     const exact = s => m && s && Object.prototype.hasOwnProperty.call(m.D, m.norm(s)) ? m.D[m.norm(s)] : null;
-    const y = Object.assign({}, x, { title: exact(x.title) || (cp && cp.n) || trFr(x.title), desc: cp ? shortDesc(cp, trFr(x.desc)) : trFr(x.desc) });
-    if (x.cat) y.cat = Object.assign({}, x.cat, { mainName: frGroup(x.cat.main, x.cat.mainName), subName: x.cat.sub ? frGroup(x.cat.sub, x.cat.subName) : "" });
-    if (x.about != null) y.about = cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : trFr(x.about);
-    if (x.summary != null) y.summary = cp ? clip(noHtml(cmsClean(cp.s)), 200) : trFr(x.summary);
-    if (x.mustTpl) y.mustTpl = trFr(x.mustTpl);
-    if (x.sizeLabel) y.sizeLabel = trFr(x.sizeLabel);
-    if (Array.isArray(x.specs)) y.specs = x.specs.map(s => [trFr(s[0]), typeof s[1] === "string" ? trFr(s[1]) : s[1]].concat(s.slice(2)));
-    if (Array.isArray(x.props)) y.props = frProps(x.props, sku);
-    if (Array.isArray(x.positions)) y.positions = x.positions.map(p => Object.assign({}, p, { title: trFr(p.title) }));
-    if (x.qa) { const g = CMSFR && CMSFR.qa && sku && CMSFR.qa[sku]; y.qa = g ? { t: g.t, items: g.ids.map(id => CMSFR.qaTxt[id]).filter(Boolean) } : x.qa; }
+    const y = Object.assign({}, x, { title: exact(x.title) || (cp && cp.n) || T(x.title), desc: cp ? shortDesc(cp, T(x.desc)) : T(x.desc) });
+    if (x.cat) y.cat = Object.assign({}, x.cat, { mainName: frGroup(x.cat.main, x.cat.mainName, cl), subName: x.cat.sub ? frGroup(x.cat.sub, x.cat.subName, cl) : "" });
+    if (x.about != null) y.about = cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : T(x.about);
+    if (x.summary != null) y.summary = cp ? clip(noHtml(cmsClean(cp.s)), 200) : T(x.summary);
+    if (x.mustTpl) y.mustTpl = T(x.mustTpl);
+    if (x.sizeLabel) y.sizeLabel = T(x.sizeLabel);
+    if (Array.isArray(x.specs)) y.specs = x.specs.map(s => [T(s[0]), typeof s[1] === "string" ? T(s[1]) : s[1]].concat(s.slice(2)));
+    if (Array.isArray(x.props)) y.props = frProps(x.props, sku, cl);
+    if (Array.isArray(x.positions)) y.positions = x.positions.map(p => Object.assign({}, p, { title: T(p.title) }));
+    if (x.qa) { const g = C && C.qa && sku && C.qa[sku]; y.qa = g ? { t: g.t, items: g.ids.map(id => C.qaTxt[id]).filter(Boolean) } : x.qa; }
     return y;
   }
   const KS = new WeakMap(), keySkuOf = cat => { if (!cat) return {}; let m = KS.get(cat); if (!m) { m = {}; (cat.products || []).forEach(p => { m[p.key] = p.sku; }); KS.set(cat, m); } return m; };
-  // Katalogliste: Karten zwischenspeichern (Schlüssel + Titel + Stand des CMS)
-  function frCatalog(list, keySku) {
+  // Katalogliste: Karten zwischenspeichern (Sprache + Schlüssel + Titel + Stand des CMS)
+  function frCatalog(list, keySku, cl) {
+    cl = cl || "fr"; const C = cmsOf(cl);
     if (FRC.size > 6000) FRC.clear();
-    return list.map(x => { const k = x.key + "|" + x.title + "|" + (CMSFR ? CMSFR.at : "") + "|" + (x.lite ? 1 : x.lazy ? 2 : 0); let v = FRC.get(k); if (!v) { v = frPub(x, keySku[x.key] || x.key); FRC.set(k, v); } return v; });
+    return list.map(x => { const k = cl + "|" + x.key + "|" + x.title + "|" + (C ? C.at : "") + "|" + (x.lite ? 1 : x.lazy ? 2 : 0); let v = FRC.get(k); if (!v) { v = frPub(x, keySku[x.key] || x.key, cl); FRC.set(k, v); } return v; });
   }
   // Veredelung nur auf der Rückseite (Letterpress/Heißfolie „x1“, „21“ …, spot_finish_back) braucht auch bei 4/0 eine zweite PDF-Seite (Simon 30.11.2026: Deluxe 4/0 + Letterpress hinten → „1 Seite benötigt“)
   const backFinish = sel => ["letterpress", "hotfoil"].some(k => /^\d[1-9]$/.test(String(sel[k] || ""))) || ["spot_finish_back", "foil_print_second_color"].some(k => sel[k] && sel[k] !== "none");   // foil_print_second_color = Letterpress/Folie der Rückseite (Deluxe-Karten)
@@ -1405,7 +1420,8 @@ module.exports = function (D) {
   // Frankreich früher (02.–03.12.2026) mit Autoliquidation art. 283-1 CGI (fr_autoliq) – jetzt ebenfalls Dreiecksgeschäft (eu3), Print.com liefert mit vatNr steuerfrei.
   const DREIECK_NOTE = { CZ: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Třístranný obchod (§ 17 zákona o DPH) – daň odvede příjemce plnění.",
     FR: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Opération triangulaire intracommunautaire – autoliquidation par le destinataire (art. 141 et 197 de la directive 2006/112/CE).",
-    EE: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Ühendusesisene kolmnurktehing – käibemaksu tasub soetaja (direktiivi 2006/112/EÜ artiklid 141 ja 197)." };
+    EE: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Ühendusesisene kolmnurktehing – käibemaksu tasub soetaja (direktiivi 2006/112/EÜ artiklid 141 ja 197).",
+    IT: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Operazione triangolare intracomunitaria – inversione contabile a carico del destinatario (artt. 141 e 197 direttiva 2006/112/CE)." };
   function taxFor(country, cust) {
     const uid = String(cust && cust.uid || "").replace(/[\s.\-]/g, "").toUpperCase();
     if (ABROAD[country]) return { case: "eu3", rate: 0, uid: uid || "", note: DREIECK_NOTE[country] + (uid ? " UID Leistungsempfänger: " + uid + "." : "") };
@@ -1416,8 +1432,9 @@ module.exports = function (D) {
   const ABROAD_ERR = {
     CZ: { priv: "Lieferung nach Tschechien nur an Firmen mit gültiger UID (keine Privatkunden).", uid: "Bitte die UID (DIČ) Ihrer Firma in Tschechien angeben (beginnt mit CZ).", bad: "Die UID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Tschechien nur mit gültiger UID." },
     FR: { priv: "Lieferung nach Frankreich nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die französische USt-ID Ihrer Firma angeben (FR + 11 Zeichen, z. B. FR12345678901).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Frankreich nur mit gültiger USt-ID." },
-    EE: { priv: "Lieferung nach Estland nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die estnische USt-ID (KMKR) Ihrer Firma angeben (EE + 9 Ziffern, z. B. EE123456789).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Estland nur mit gültiger USt-ID." } };
-  const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/, EE: /^EE\d{9}$/ };
+    EE: { priv: "Lieferung nach Estland nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die estnische USt-ID (KMKR) Ihrer Firma angeben (EE + 9 Ziffern, z. B. EE123456789).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Estland nur mit gültiger USt-ID." },
+    IT: { priv: "Lieferung nach Italien nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die italienische USt-ID (Partita IVA) Ihrer Firma angeben (IT + 11 Ziffern, z. B. IT12345678901).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Italien nur mit gültiger USt-ID." } };
+  const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/, EE: /^EE\d{9}$/, IT: /^IT\d{11}$/ };
   function abroadErr(cust, shipCountry) {
     const c = cust || {}, cc = String(c.country || "AT").toUpperCase(), sc = String(shipCountry || cc).toUpperCase();
     if (!ABROAD[cc] && !ABROAD[sc]) return "";
@@ -1552,7 +1569,7 @@ module.exports = function (D) {
     // Print.com ist maßgeblich: lehnt Print.com ab (oder Preis 0) und greift eine Ausschlussregel → „nicht lieferbar“
     const lo = n.low ? { low: true } : undefined;
     // Versandmöglichkeiten gleichzeitig mit dem Preis anfragen (halbe Wartezeit); schlägt der Preis fehl, wird das Ergebnis verworfen
-    const pcZip = c => String(c || "").replace(/\s+/g, ""), defZip = { DE: "10115", CZ: "11000", FR: "75001", EE: "10111" };
+    const pcZip = c => String(c || "").replace(/\s+/g, ""), defZip = { DE: "10115", CZ: "11000", FR: "75001", EE: "10111", IT: "20121" };
     const shipP = pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country, postcode: pcZip(postcode) || defZip[country] || "6793" }, numberOfDays: 21 }, lo); shipP.catch(() => {});
     let pr; try { pr = await pcApi("POST", "/products/" + encodeURIComponent(prod.sku) + "/price", { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, lo); }
     catch (e) { priceFail(prod, n, e.status, e.message); if (n.excluded || e.status === 400 || e.status === 422) { const noPrice = !n.excluded && /no supplier prices/i.test(String(e.message)), e2 = Object.assign(new Error(n.excluded ? "Diese Kombination ist leider nicht lieferbar" : "Für diese Auswahl gibt es gerade keinen Preis"), { status: 400, noPrice });
@@ -1652,9 +1669,10 @@ module.exports = function (D) {
   const frNo = (prod, n) => frEee(prod, n) || frTex(prod) || isOwnProd(prod);
   const ABROAD_NO = { FR: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich", tex: "Textilien liefern wir derzeit nicht nach Frankreich", own: "Dieses Produkt liefern wir derzeit nicht nach Frankreich" },
     CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" },
-    EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" } };
+    EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" },
+    IT: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Italien", tex: "Textilien liefern wir derzeit nicht nach Italien", own: "Dieses Produkt liefern wir derzeit nicht nach Italien" } };
   async function quote(prod, n, country, postcode, cust) {
-    if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit UID) nach Tschechien, Frankreich und Estland"), { status: 400 });
+    if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur nach Österreich und (für Firmen mit UID) nach Tschechien, Frankreich, Estland und Italien"), { status: 400 });
     if (ABROAD[country]) { const T = ABROAD_NO[country] || ABROAD_NO.CZ;
       if (isOwnProd(prod)) throw Object.assign(new Error(T.own), { status: 400, frBlocked: true });
       if (frEee(prod, n)) throw Object.assign(new Error(T.eee), { status: 400, frBlocked: true });
@@ -2868,10 +2886,12 @@ module.exports = function (D) {
     // französischer Shop (Simon 03.12.2026): Suchanfrage meist französisch, Hinweis auf Französisch (vouvoiement), nur Produkte, die nach Frankreich gehen
     // tschechischer Shop (Simon 16.12.2026): genauso, Hinweis auf Tschechisch (vykání)
     const fr = lang === "fr", cs = lang === "cs", sysL = fr ? sys + "\n\nWICHTIG: Der Kunde ist im französischen Shop (Firmen in Frankreich). Die Suchanfrage ist meist französisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Französisch (vouvoiement). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Frankreich nicht."
-      : cs ? sys + "\n\nWICHTIG: Der Kunde ist im tschechischen Shop (Firmen in Tschechien). Die Suchanfrage ist meist tschechisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Tschechisch, förmlich (vykání). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Tschechien nicht." : sys;
+      : cs ? sys + "\n\nWICHTIG: Der Kunde ist im tschechischen Shop (Firmen in Tschechien). Die Suchanfrage ist meist tschechisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Tschechisch, förmlich (vykání). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Tschechien nicht."
+      : lang === "et" ? sys + "\n\nWICHTIG: Der Kunde ist im estnischen Shop (Firmen in Estland). Die Suchanfrage ist meist estnisch oder englisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Estnisch (bei englischer Anfrage auf Englisch), höflich (Teie). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Estland nicht."
+      : lang === "it" ? sys + "\n\nWICHTIG: Der Kunde ist im italienischen Shop (Firmen in Italien). Die Suchanfrage ist meist italienisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Italienisch (forma di cortesia, Lei). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Italien nicht." : sys;
     const r = await ki.printDesign(sysL, "Suchanfrage: " + q, obj({ keys: { type: "array", items: { type: "string" } }, hint: { type: "string" } }), { cache: "1h" });
     const j = r.json || {}, keys = (Array.isArray(j.keys) ? j.keys : []).map(String).filter((k, i, a) => AIS_CAT.keys.has(k) && a.indexOf(k) === i).slice(0, 12);
-    const out = fr || cs ? await frOutKeys().catch(() => new Set()) : null;
+    const out = SHOP_LANGS[lang] ? await frOutKeys().catch(() => new Set()) : null;
     return { keys: out ? keys.filter(k => !out.has(k)) : keys, hint: clip(String(j.hint || ""), 200) };
   }
   /* Simon 23.11.2026 (Hartschaumplatte 619,9 × 219,9 statt 620 × 220 mm → Print.com meldete „Seitengröße passt nicht“): Dateien, die höchstens 0,6 mm
@@ -3182,7 +3202,11 @@ module.exports = function (D) {
     fr: { steps: ["Commandé", "En production", "En route", "Livré"], brand: "Boutique d'impression", track: "Suivre le colis", land: "Autriche",
       footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Autriche<br>Des questions ? Répondez simplement à cet e-mail · <a href="https://www.fs-creative.at/print/fr" style="color:#0a66d8;text-decoration:none">fs-creative.at/print/fr</a>' },
     cs: { steps: ["Objednáno", "Ve výrobě", "Na cestě", "Doručeno"], brand: "Online tiskárna", track: "Sledovat zásilku", land: "Rakousko",
-      footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Rakousko<br>Máte dotaz? Stačí odpovědět na tento e-mail · <a href="https://www.fs-creative.at/print/cz" style="color:#0a66d8;text-decoration:none">fs-creative.at/print/cz</a>' } };
+      footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Rakousko<br>Máte dotaz? Stačí odpovědět na tento e-mail · <a href="https://www.fs-creative.at/print/cz" style="color:#0a66d8;text-decoration:none">fs-creative.at/print/cz</a>' },
+    et: { steps: ["Tellitud", "Tootmises", "Teel", "Kohale toimetatud"], brand: "Veebitrükikoda", track: "Jälgi saadetist", land: "Austria",
+      footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Austria<br>Küsimusi? Vastake lihtsalt sellele e-kirjale · <a href="https://www.fs-creative.at/print/ee" style="color:#0a66d8;text-decoration:none">fs-creative.at/print/ee</a>' },
+    it: { steps: ["Ordinato", "In produzione", "In viaggio", "Consegnato"], brand: "Tipografia online", track: "Traccia la spedizione", land: "Austria",
+      footer: 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Austria<br>Domande? Risponda semplicemente a questa e-mail · <a href="https://www.fs-creative.at/print/it" style="color:#0a66d8;text-decoration:none">fs-creative.at/print/it</a>' } };
   const langOf = o => { const l = o && ((o.customer && o.customer.lang) || o.lang); return SHOP_LANGS[l] ? l : ""; };
   const shopBase = o => cfg().publicUrl + (SHOP_LANGS[langOf(o)] ? SHOP_LANGS[langOf(o)].base : "/print");   // Links in Kundenmails: Kunden der Shops im Ausland landen in ihrem Shop
   const agbUrl = o => cfg().publicUrl + (SHOP_LANGS[langOf(o)] ? SHOP_LANGS[langOf(o)].base + "/" + SHOP_LANGS[langOf(o)].map.agb : "/print/agb");
@@ -3192,7 +3216,7 @@ module.exports = function (D) {
     const L = MAIL_L[lang] || null;
     const isUrl = v => /^https?:\/\/\S+$/.test(String(v || "").trim());
     const data = (rows || []).filter(r => r[2] !== "button" && !isUrl(r[1])), links = (rows || []).filter(r => isUrl(r[1]));
-    const buttons = links.map((r, k) => [/sendungsverfolgung|suivi|sledov|fedex|ups|dhl|dpd|gls|post/i.test(r[0] + " " + r[1]) ? (L ? (links.length > 1 ? L.track + " " + (k + 1) : L.track) : links.length > 1 ? "Sendung " + (k + 1) + " verfolgen" : "Sendung verfolgen") : r[0], String(r[1]).trim()]);
+    const buttons = links.map((r, k) => [/sendungsverfolgung|suivi|sledov|jälgi|saadetis|traccia|spedizione|fedex|ups|dhl|dpd|gls|post/i.test(r[0] + " " + r[1]) ? (L ? (links.length > 1 ? L.track + " " + (k + 1) : L.track) : links.length > 1 ? "Sendung " + (k + 1) + " verfolgen" : "Sendung verfolgen") : r[0], String(r[1]).trim()]);
     return MAILCARD.card({ brand: L ? L.brand : "Druckshop", title, intro, rows: data, buttons, outro, steps: prog != null ? { list: L ? L.steps : MAIL_STEPS, cur: prog } : null,
       footer: L ? L.footer
         : 'FS Creative · Simon Felder · Dorfstraße 3/1 · 6793 Gaschurn, Österreich<br>Fragen? Einfach auf diese Mail antworten · <a href="https://www.fs-creative.at/print" style="color:#0a66d8;text-decoration:none">fs-creative.at/print</a>' });
@@ -3436,6 +3460,8 @@ module.exports = function (D) {
     const bad = [];
     if (x.lang === "fr" && (x.country !== "FR" || x.type !== "company")) bad.push("Der französische Shop liefert nur nach Frankreich und nur an Firmen mit französischer USt-ID.");
     if (x.lang === "cs" && (x.country !== "CZ" || x.type !== "company")) bad.push("Der tschechische Shop liefert nur nach Tschechien und nur an Firmen mit tschechischer UID (DIČ).");
+    if (x.lang === "et" && (x.country !== "EE" || x.type !== "company")) bad.push("Der estnische Shop liefert nur nach Estland und nur an Firmen mit estnischer USt-ID (KMKR).");
+    if (x.lang === "it" && (x.country !== "IT" || x.type !== "company")) bad.push("Der italienische Shop liefert nur nach Italien und nur an Firmen mit italienischer USt-ID (Partita IVA).");
     if (!x.firstName) bad.push("Vorname"); if (!x.lastName) bad.push("Nachname");
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x.email)) bad.push("E-Mail");
     if (!/^[+0-9 ()\/-]{6,40}$/.test(x.phone) || x.phone.replace(/[^\d+]/g, "").length > 15) bad.push("Telefon");
@@ -3690,7 +3716,9 @@ module.exports = function (D) {
   // Kunden der Shops im Ausland (fr, cs): Kopf- und Fußtext zweisprachig (Landessprache/DE), Hinweis Dreiecksgeschäft (DREIECK_NOTE, schon zweisprachig), USt-IDs beider Seiten; Positionen übersetzt
   const INV_L = {
     fr: { inv: "Facture", one: "commande", many: "commandes", thanks: "Merci pour votre commande sur la boutique d'impression FS Creative", paid: "Payée en ligne – Mollie ", vs: "N° de TVA intracommunautaire du vendeur", vc: "N° de TVA intracommunautaire du client", done: "Montant déjà payé en ligne.", due: "Payable sous 14 jours, sans escompte." },
-    cs: { inv: "Faktura", one: "objednávka", many: "objednávky", thanks: "Děkujeme za Vaši objednávku v online tiskárně FS Creative", paid: "Zaplaceno online – Mollie ", vs: "DIČ dodavatele", vc: "DIČ odběratele", done: "Částka již byla zaplacena online.", due: "Splatné do 14 dnů bez srážky." } };
+    cs: { inv: "Faktura", one: "objednávka", many: "objednávky", thanks: "Děkujeme za Vaši objednávku v online tiskárně FS Creative", paid: "Zaplaceno online – Mollie ", vs: "DIČ dodavatele", vc: "DIČ odběratele", done: "Částka již byla zaplacena online.", due: "Splatné do 14 dnů bez srážky." },
+    et: { inv: "Arve", one: "tellimus", many: "tellimused", thanks: "Täname tellimuse eest FS Creative'i veebitrükikojas", paid: "Tasutud veebis – Mollie ", vs: "Müüja KMKR number", vc: "Ostja KMKR number", done: "Summa on juba veebis tasutud.", due: "Tasuda 14 päeva jooksul ilma allahindluseta." },
+    it: { inv: "Fattura", one: "ordine", many: "ordini", thanks: "Grazie per il Suo ordine nella tipografia online FS Creative", paid: "Pagata online – Mollie ", vs: "Partita IVA del fornitore", vc: "Partita IVA del cliente", done: "Importo già pagato online.", due: "Pagabile entro 14 giorni senza sconto." } };
   function invHeadL(o, nrs, h, lg) {
     const c = o.customer, many = nrs.length > 1, F = Object.assign({}, FIRM_DEFAULT, (D.firm && D.firm()) || {}), paid = paidOnline(o), L = INV_L[lg];
     return Object.assign(h, {
@@ -5457,7 +5485,7 @@ module.exports = function (D) {
       "Der FS Creative Online-Designer ist gratis (kein Abo, keine Installation, keine Wasserzeichen) und ganz auf den Druck ausgelegt – man bezahlt nur die Drucksache inkl. Versand in Österreich. Vergleich mit Canva: " + SITE + "/print/canva-alternative · Vergleich mit Photoshop: " + SITE + "/print/photoshop-alternative",
       "Alle Funktionen:"], DFEATURES.map(f => "- " + f[0] + ": " + f[1]), ["", "Kostenlos online gestalten (je Drucksache):"], GEST.map(g => "- " + g.h1 + ": " + SITE + "/print/" + g.slug), ["",
       "## Drucksachen für Betriebe und Vereine (Branchenseiten mit typischen Produkten und Preisen)"], BRANCHEN.map(b => "- " + b.h1 + ": " + SITE + "/print/" + b.slug), TEX_PAGES.map(t => "- " + t.h + ": " + SITE + "/print/" + t.slug), ["", "## Online-Druckerei für ganz Österreich (Lieferung in jedes Bundesland inklusive)"], REGIONS.map(x => "- " + x.h1 + ": " + SITE + "/print/" + x.slug), ["",
-      "## Weitere Seiten", "- Druckshop auf einen Blick (Fakten, Preisbeispiele, Antworten): " + SITE + "/print/fakten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt", "- Česká verze (firmy v ČR, ceny bez DPH): " + SITE + "/print/cz", "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
+      "## Weitere Seiten", "- Druckshop auf einen Blick (Fakten, Preisbeispiele, Antworten): " + SITE + "/print/fakten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt", "- Česká verze (firmy v ČR, ceny bez DPH): " + SITE + "/print/cz/llms.txt", "- Eestikeelne versioon (ettevõtted Eestis, hinnad ilma KM-ta): " + SITE + "/print/ee/llms.txt", "- Versione italiana (aziende in Italia, prezzi IVA esclusa): " + SITE + "/print/it/llms.txt","- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
   }
   async function llmsFull() {
     const { pub, groups, P, E, rows } = await llmsData(), stand = [P && P.at, E && E.end].filter(Boolean).sort().pop(), out = [];
@@ -6522,7 +6550,7 @@ module.exports = function (D) {
       (XMAS.season().on ? '  <url><loc>' + SITE + '/print/weihnachten</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' : "") + cats +
       pub.filter(x => x.img).map(x => '  <url><loc>' + prodUrl(x.key, true).replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>").join("\n") + "\n" +
       // französische Fassung (Simon 03.12.2026): Startseite, Themen, Kategorien, Rechtliches, Produkte; tschechische (16.12.2026): Startseite, Rechtliches, Produkte
-      (await frSitemapUrls().catch(e => { log("FR-Sitemap:", e.message); return []; })).concat(await csSitemapUrls().catch(e => { log("CS-Sitemap:", e.message); return []; })).map(x => "  <url><loc>" + x[0].replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>" + x[1] + "</priority></url>\n").join("");
+      [].concat.apply([], await Promise.all(Object.keys(SHOP_LANGS).map(lg => lgSitemapUrls(lg).catch(e => { log("Sitemap " + lg + ":", e.message); return []; })))).map(x => "  <url><loc>" + x[0].replace(/&/g, "&amp;") + "</loc><lastmod>" + d + "</lastmod><changefreq>weekly</changefreq><priority>" + x[1] + "</priority></url>\n").join("");
   }
   // IndexNow (indexnow.js): Inhalts-Prüfsumme je Shop-Adresse der Sitemap (deren lastmod ist immer „heute“) – nur echte Änderungen werden an Bing & Co. gemeldet.
   // Produktseite: Name, Kurztext, Bild, Preise der Übersicht; Kategorie: enthaltene Produkte; Preisübersicht: alle Preise; Weihnachten: Vorschläge mit Preis. Wirft, wenn der Katalog fehlt.
@@ -6541,9 +6569,11 @@ module.exports = function (D) {
     groups.forEach(g => { out[catUrl(g.slug, "", true)] = h(inG(g.slug)); g.subs.forEach(su => { out[topicUrl(g.slug, su.slug, true)] = h(inG(g.slug, su.slug)); }); });
     const EN = await entryState().catch(() => ({ by: {} }));
     pub.forEach(x => { const e = EN.by[x.key]; out[prodUrl(x.key, true)] = h([x.title, x.desc, x.img, price[x.key] || (e ? [e.copies, Math.round(+e.gross || 0), e.min] : null)]); });   // Einstiegspreis auf ganze Euro: Tagesschwankungen von Print.com sind keine Seitenänderung (Bing: „kein IndexNow-Sammelmodus“)
-    // französische Adressen: gleiche Prüfsumme wie die deutsche Entsprechung (Produkt, Kategorie, Thema), sonst fest
-    try { const deOf = {}; LLM_TOPICS.forEach(t => { if (FR_TOPICS[t.id]) deOf[SITE + "/print/fr/" + FR_TOPICS[t.id].slug] = SITE + "/print/" + t.slug; });
-      (await frSitemapUrls()).forEach(x => { const de = deOf[x[0]] || x[0].replace(SITE + "/print/fr", SITE + "/print").replace(SITE + "/print?", SITE + "/print?"); out[x[0]] = h(["fr", out[de] || x[0]]); }); } catch (e) { log("FR-IndexNow:", e.message); }
+    // Adressen der Shops im Ausland (fr, cz, ee, it): gleiche Prüfsumme wie die deutsche Entsprechung (Produkt, Kategorie, Thema), sonst fest (+ Stand der Texte) –
+    // so meldet IndexNow (Bing, Seznam, Yandex …) neue Sprach-Adressen einmal und danach nur echte Änderungen, nicht täglich alle
+    for (const lg of Object.keys(SHOP_LANGS)) {
+      try { const base = SITE + SHOP_LANGS[lg].base, deOf = {}; LLM_TOPICS.forEach(t => { const sl = lgTopicSlug(lg, t.id); if (sl) deOf[base + "/" + sl] = SITE + "/print/" + t.slug; });
+        (await lgSitemapUrls(lg)).forEach(x => { const de = deOf[x[0]] || x[0].replace(base, SITE + "/print"); out[x[0]] = h([lg, SEO_V, out[de] || x[0]]); }); } catch (e) { log("IndexNow " + lg + ":", e.message); } }
     return out;
   }
   // ── Google-Merchant-Center-Produktfeed /print/merchant.xml (kostenlose Einträge in Google Shopping) ──
@@ -7170,7 +7200,7 @@ module.exports = function (D) {
   // Version aus dem Inhalt der Shop-Dateien: beim Umschalten eines Deploys kann eine Anfrage noch beim alten Server landen – der liefert dann seine
   // (alte) Datei nur unter seiner eigenen Version aus, für fremde Versionen ohne Zwischenspeichern (siehe unten), sonst bliebe alter Code stundenlang im Cache
   const ASSET_BUF = {};   // Shop-Dateien einmal je Start lesen (ändern sich nur mit Deploy)
-  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/snow.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print/model-viewer.min.js", "print/i18n-fr.js", "print/i18n-cs.js", "print.html"].forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
+  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/snow.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print/model-viewer.min.js", "print/i18n-fr.js", "print/i18n-cs.js", "print/i18n-et.js", "print/i18n-it.js", "print.html"].forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
     catch (e) { return String(process.env.RAILWAY_GIT_COMMIT_SHA || Date.now()).replace(/[^\w.-]/g, "").slice(0, 12); } })();
   // Aktionsbanner in der Kopfzeile: aktiver Gutschein mit banner:true bzw. WILLKOMMEN10 (endet automatisch mit Ablauf/Deaktivierung im Cockpit)
   function promoOf() { const t = today(), ok = x => x && x.active !== false && (!x.until || t <= x.until) && !(x.maxUses && (x.used || 0) >= x.maxUses) && +x.pct > 0, L = Object.values(VOUCHERS || {});
@@ -7218,9 +7248,9 @@ module.exports = function (D) {
     if (/<meta name="twitter:image"/.test(html)) html = html.replace(/(<meta name="twitter:image" content=")[^"]*/, "$1" + escH(url)); else html = html.replace(/(<meta name="twitter:card"[^>]*>)/, '$1\n<meta name="twitter:image" content="' + escH(url) + '" />');
     return html;
   }
-  async function shopPage(req, res, preview, u, pathKey, appUrl, lg) {   // lg: "fr" / "cs" (true = "fr") → Shop im Ausland
+  async function shopPage(req, res, preview, u, pathKey, appUrl, lg, tp) {   // lg: "fr" / "cs" / "et" / "it" (true = "fr") → Shop im Ausland; tp = Landingpage
     let html = ""; try { html = printHtmlRaw(); } catch (e) { return D.send(res, 404, "Not found"); }
-    if (lg) return langShopPage(req, res, html, preview, u, pathKey, appUrl, lg === true ? "fr" : lg);
+    if (lg) return langShopPage(req, res, html, preview, u, pathKey, appUrl, lg === true ? "fr" : lg, tp);
     html = shell(html, preview);
     if (appUrl) html = html.replace("<head>", () => '<head>\n<script>try{history.replaceState(null,"",' + JSON.stringify(appUrl) + "+location.hash)}catch(e){}</script>");   // App liest die Kategorie aus der Adresse
     const pk = pathKey || (u && u.searchParams && String(u.searchParams.get("produkt") || "").slice(0, 120));
@@ -7231,7 +7261,7 @@ module.exports = function (D) {
       if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { try { html = await catSeo(html, km, ks); } catch (e) { log("Kategorie-SEO:", e.message); } } }
     { const km = u && u.searchParams ? String(u.searchParams.get("kategorie") || "") : "", ks = u && u.searchParams ? String(u.searchParams.get("unter") || "") : "";
       html = ogTag(html, pk && /^[\w-]+$/.test(pk) ? "/print/og/p/" + pk + ".jpg" : km && /^[\w-]{1,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks) ? "/print/og/c/" + km + (ks ? "~" + ks : "") + ".jpg" : "/print/og/all.jpg"); }
-    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { const out = pk && (await frOutKeys().catch(() => new Set())).has(pk); html = out ? html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, "") : hreflang(html, de, { fr: frAltOf(de), cs: csAltOf(de) }); } }   // Sprachversionen (de-AT ↔ fr-FR ↔ cs-CZ)
+    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { const out = pk && (await frOutKeys().catch(() => new Set())).has(pk); html = out ? html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, "") : hreflang(html, de, altAll(de)); } }   // Sprachversionen (de-AT ↔ fr-FR ↔ cs-CZ ↔ et-EE ↔ it-IT)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
   }
   // ── Französische Seiten für Google & KI-Assistenten (Simon 03.12.2026: „mach frankreich google und ki fertig“) ──
@@ -7313,21 +7343,7 @@ module.exports = function (D) {
     if (t && t.main === "clothing-textile") return null;
     return SITE + "/print/fr" + (t && FR_TOPICS[t.id] ? "/" + FR_TOPICS[t.id].slug : rest);
   }
-  // deutsche Adresse → tschechische Sprachversion (Simon 16.12.2026): gleiche Adresse unter /print/cz (keine eigenen Themen-Adressen), Textil gibt es dort nicht
-  function csAltOf(deAbs) {
-    const rest = String(deAbs).slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, ""), m = rest.match(/^\/([a-z0-9-]+)$/), t = m && LLM_TOPICS.find(x => x.slug === m[1]);
-    if ((t && t.main === "clothing-textile") || /[?&]kategorie=clothing-textile(&|$)/.test(rest)) return null;
-    if (m && !t && !(SLUGS && SLUGS.bySlug && SLUGS.bySlug[m[1]])) return null;   // Inhaltsseiten (Ratgeber, Branchen, Regionen …) gibt es nur deutsch
-    return SITE + "/print/cz" + rest;
-  }
-  // Sitemap (Simon 16.12.2026): tschechische Startseite, Rechtliches und Produkte (Seiten übersetzt das Wörterbuch; Produkte ohne Lieferung nach CZ fehlen)
-  async function csSitemapUrls() {
-    await slugMap().catch(() => null);
-    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
-    const u = [[SITE + "/print/cz", "0.7"]]; ["napoveda", "kontakt", "obchodni-podminky", "tiraz", "ochrana-osobnich-udaju"].forEach(x => u.push([SITE + "/print/cz/" + x, "0.3"]));
-    pub.filter(x => x.img && SLUGS.byKey[x.key]).forEach(x => u.push([SITE + "/print/cz/" + SLUGS.byKey[x.key], "0.4"]));
-    return u;
-  }
+  // cz/ee/it: deutsche Adresse → Sprachversion über lgAltOf, Sitemap über lgSitemapUrls (weiter unten)
   // Produkte ohne Lieferung nach Frankreich (für hreflang der deutschen Seiten), 10 min zwischengespeichert
   let FR_OUT = { at: 0, keys: new Set() };
   async function frOutKeys() { if (Date.now() - FR_OUT.at < 600e3) return FR_OUT.keys;
@@ -7476,6 +7492,312 @@ module.exports = function (D) {
     F0.pub.filter(x => x.img && SLUGS.byKey[x.key]).forEach(x => u.push([frProdUrl(x.key, true), "0.5"]));
     return u;
   }
+  // ── SEO der Shops im Ausland allgemein (Simon 16.12.2026: cz, ee, it „für Google, KI und lokale Suchmaschinen fertig machen“) ──
+  // Je Sprache eine Textvorlage (SEO_L) + Themenseiten mit eigenen Adressen (LG_TOPICS). Gleiche Bausteine wie fr: Produkt-, Kategorie-, Themen-, Startseite mit Inhalt
+  // in der Landessprache schon im HTML (Crawler ohne JavaScript, z. B. Seznam), Nettopreise (= AT-Netto, Lieferung inklusive), JSON-LD, Sitemap, IndexNow, llms.txt.
+  // Französisch behält seine erprobten Funktionen (frProductSeo …); Adressen/hreflang/Sitemap laufen für alle Sprachen über dieselben Hilfen (lgAltOf, lgTopicSlug …).
+  const LOCN = { fr: "fr-FR", cs: "cs-CZ", et: "et-EE", it: "it-IT" };
+  const SEO_V = "2026-12-16";   // Stand der Texte der Auslandsseiten (in der IndexNow-Prüfsumme): bei größeren Textänderungen hochsetzen → einmal neu melden
+  const nbL = s => String(s).replace(/[  ]/g, " ");
+  const eurL = (lg, n) => nbL((Math.round(n * 100) / 100).toLocaleString(LOCN[lg], { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " €";
+  const nL = (lg, n) => nbL(Number(n).toLocaleString(LOCN[lg]));
+  const pieceL = (lg, g, n) => { const v = g / n; return nbL(v < 1 ? (Math.round(v * 1000) / 1000).toLocaleString(LOCN[lg], { minimumFractionDigits: 3 }) : (Math.round(v * 100) / 100).toLocaleString(LOCN[lg], { minimumFractionDigits: 2 })) + " €"; };
+  const dateL = (lg, iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString(LOCN[lg], { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Vienna" }); };
+  // Textvorlagen: n = Anzahl Produkte, T = Produktname, p = Preis (Text), c = Stückzahl (Text)
+  const SEO_L = {
+    cs: { shop: "Online tiskárna FS Creative", shopS: "Online tiskárna", all: "Všechny produkty", crumb: "Drobečková navigace", net: "bez DPH", ex: "ks", from: "od", deliv: "doprava do ČR v ceně", country: "Česká republika",
+      b2b: "Pouze pro firmy s platným DIČ.", unit: "za kus", logo: " s vlastním logem", print: " – online tisk", loadP: "Načítání konfigurátoru …", loadC: "Načítání sortimentu …",
+      h: { prices: "Ceny", start: "Výchozí cena", opts: "Možnosti", sim: "Podobné produkty", faq: "Časté dotazy", topics: "Témata", cats: "Kategorie", prods: "Produkty", subs: "Podkategorie", pop: "Oblíbené produkty", why: "Jak to funguje" },
+      asOf: d => "stav k " + d + ", bez DPH, doprava do ČR v ceně", pricesNote: "Cenu bez DPH pro jakékoli provedení a množství spočítá konfigurátor okamžitě, doprava do ČR v ceně.",
+      descFb: (T, logo, lo) => T + (logo ? " s Vaším logem nebo motivem" : " tištěné podle Vašich dat") + (lo ? ", " + lo + " bez DPH" : "") + ", doprava do ČR v ceně. Grafiku vytvoříte online nebo nahrajete vlastní soubor – před tiskem ji automaticky zkontrolujeme.",
+      metaP: (T, logo, lo) => T + (logo ? " s logem" : "") + (lo ? ": " + lo + " bez DPH, doprava do ČR v ceně." : ": cena bez DPH ihned, doprava do ČR v ceně.") + " Online editor nebo vlastní soubor, kontrola dat. Pouze pro firmy (DIČ).",
+      titleP: (T, logo, pc) => T + (logo ? " s logem" + (pc ? " – od " + pc + "/ks bez DPH" : "") : pc ? " – tisk od " + pc + " bez DPH" : " – online tisk"),
+      faqPrice: (T, logo) => logo ? "Kolik stojí " + T + " s logem?" : "Kolik stojí tisk produktu „" + T + "“?", faqPriceA: (T, p, c, unit, label) => T + " od " + p + " bez DPH za " + c + (unit ? " (" + unit + " za kus)" : "") + (label ? " – " + label : "") + ", doprava do ČR v ceně. Konfigurátor okamžitě spočítá cenu pro jakékoli jiné provedení a množství.",
+      faqWhere: T => ["Kde nechat vytisknout „" + T + "“ v ČR?", "Online v tiskárně FS Creative (Gaschurn, Rakousko): cena bez DPH ihned, doprava na Vaši adresu v ČR v ceně, faktura bez DPH jako třístranný obchod (daň odvede příjemce plnění) pro firmy s DIČ."],
+      faqCheap: (name, T, p, c) => ["Který produkt je v kategorii „" + name + "“ nejlevnější?", T + " od " + p + " bez DPH za " + c + ", doprava do ČR v ceně."],
+      catIntro: (n, name) => n + " produktů v kategorii „" + name + "“: cena bez DPH ihned, vlastní soubor nebo online editor – doprava do ČR v ceně.",
+      allIntro: (n, g) => n + " tiskovin a reklamních předmětů v " + g + " kategoriích – cena bez DPH ihned, doprava do ČR v ceně.",
+      editor: 'Grafiku vytvoříte v online editoru, nebo nahrajete vlastní soubor (PDF, JPG, PNG) – automatická kontrola dat, doprava do ČR. <a href="/print/cz/napoveda">Návod &amp; časté dotazy</a> · <a href="/print/cz/obchodni-podminky">Obchodní podmínky</a>',
+      why: ["Pouze pro firmy se sídlem v ČR s platným DIČ (ověření ve VIES).", "Ceny bez DPH, doprava na adresu v ČR v ceně.", "Faktura bez DPH: třístranný obchod – daň odvede příjemce plnění.", "Platba online předem (kartou atd.), výroba po přijetí platby.", "Každý tiskový soubor před tiskem automaticky kontrolujeme; grafiku lze vytvořit i v online editoru."],
+      homeH1: "Co chcete dnes tisknout?", homeH2: "Online tiskárna pro firmy v České republice",
+      homeTxt: "Letáky, vizitky, plakáty, brožury, samolepky, bannery a reklamní předměty: grafiku vytvoříte online nebo nahrajete vlastní soubor, cenu uvidíte okamžitě a hned objednáte. Všechny ceny jsou bez DPH, doprava do ČR v ceně; faktura bez DPH (třístranný obchod, daň odvede příjemce plnění) pro firmy s DIČ, platba online před výrobou.",
+      storeDesc: "Online tiskárna pro firmy v České republice: letáky, vizitky, plakáty, bannery, samolepky a reklamní předměty – cena bez DPH ihned, doprava do ČR v ceně, faktura bez DPH (třístranný obchod).", pay: "Platební karta a online platba",
+      faq: [["Kdo může v online tiskárně nakupovat?", "Firmy se sídlem v České republice s platným DIČ (ověřujeme v systému VIES). Všechny ceny jsou bez DPH; faktura se vystavuje bez DPH jako třístranný obchod (daň odvede příjemce plnění) a platí se online předem – výroba začne po přijetí platby."],
+        ["Je doprava do České republiky v ceně?", "Ano, doprava na Vaši adresu v ČR je v ceně. Předpokládaný termín dodání uvidíte před objednávkou; přepravce se může o pracovní den zpozdit."],
+        ["Jaká data mám dodat?", "Ideálně PDF v čistém formátu se spadávkou (obvykle 3 mm), nebo JPG/PNG ve vysokém rozlišení. Každý soubor před tiskem automaticky zkontrolujeme – grafiku můžete vytvořit i v online editoru."]],
+      faqHome: n => [["Které produkty si mohu objednat?", "Více než " + n + " produktů: letáky, vizitky, plakáty, brožury, samolepky, bannery, roll-upy a reklamní předměty s logem. Textil a produkty s elektronikou nebo bateriemi do ČR zatím nedodáváme."],
+        ["Kdo za online tiskárnou stojí?", "FS Creative – reklamní agentura a online tiskárna Simona Feldera v Gaschurnu (Vorarlbersko, Rakousko). Kontakt přes chat, e-mail nebo telefon."]],
+      llmsH: "# FS Creative – online tiskárna pro firmy v České republice", llmsQ: "> Online tiskárna FS Creative (Simon Felder, Gaschurn, Rakousko): letáky, vizitky, plakáty, brožury, samolepky, bannery, roll-upy a reklamní předměty s logem. Pouze pro firmy se sídlem v ČR s platným DIČ. Ceny bez DPH, doprava do ČR v ceně, faktura bez DPH (třístranný obchod – daň odvede příjemce plnění, čl. 141 a 197 směrnice 2006/112/ES), platba online před výrobou.",
+      llmsC: ["## Podmínky", "- Zákazníci: pouze firmy v ČR s DIČ (ověření přes VIES); neprodáváme spotřebitelům v ČR.", "- Ceny: bez DPH, doprava na adresu v ČR v ceně. Předpokládaný termín dodání se zobrazí před objednávkou (bez záruky, přepravce se může o pracovní den zpozdit).", "- Data: PDF v čistém formátu se spadávkou nebo JPG/PNG ve vysokém rozlišení, automatická kontrola; online editor se šablonami zdarma.", "- Do ČR zatím nedodáváme: textil a produkty s elektronikou nebo bateriemi."],
+      llmsT: "## Témata", llmsPop: "## Oblíbené produkty (ceny bez DPH, doprava do ČR v ceně)", llmsAll: "## Všechny produkty podle kategorií", llmsMore: n => "- … a dalších " + n, llmsDe: "Německá verze (Rakousko, ceny s DPH): " },
+    et: { shop: "FS Creative veebitrükikoda", shopS: "Veebitrükikoda", all: "Kõik tooted", crumb: "Navigatsioonirada", net: "ilma KM-ta", ex: "tk", from: "alates", deliv: "tarne Eestisse hinnas", country: "Eesti",
+      b2b: "Ainult kehtiva KMKR numbriga ettevõtetele.", unit: "tükk", logo: " Teie logoga", print: " – trükk veebis", loadP: "Konfiguraatori laadimine …", loadC: "Tootevaliku laadimine …",
+      h: { prices: "Hinnad", start: "Alghind", opts: "Valikud", sim: "Sarnased tooted", faq: "Korduma kippuvad küsimused", topics: "Teemad", cats: "Kategooriad", prods: "Tooted", subs: "Alamkategooriad", pop: "Populaarsed tooted", why: "Kuidas see toimib" },
+      asOf: d => "seisuga " + d + ", ilma KM-ta, tarne Eestisse hinnas", pricesNote: "Konfiguraator arvutab mis tahes teostuse ja koguse hinna ilma KM-ta kohe, tarne Eestisse hinnas.",
+      descFb: (T, logo, lo) => T + (logo ? " Teie logo või kujundusega" : " Teie failide järgi trükituna") + (lo ? ", " + lo + " ilma KM-ta" : "") + ", tarne Eestisse hinnas. Kujundage veebiredaktoris või laadige üles oma fail – enne trükki kontrollitakse see automaatselt.",
+      metaP: (T, logo, lo) => T + (logo ? " logoga" : "") + (lo ? ": " + lo + " ilma KM-ta, tarne Eestisse hinnas." : ": hind ilma KM-ta kohe, tarne Eestisse hinnas.") + " Veebiredaktor või oma fail, failikontroll. Ainult ettevõtetele (KMKR).",
+      titleP: (T, logo, pc) => T + (logo ? " logoga" + (pc ? " – alates " + pc + "/tk ilma KM-ta" : "") : pc ? " – trükk alates " + pc + " ilma KM-ta" : " – trükk veebis"),
+      faqPrice: (T, logo) => logo ? "Kui palju maksab " + T + " logoga?" : "Kui palju maksab toote „" + T + "“ trükk?", faqPriceA: (T, p, c, unit, label) => T + " alates " + p + " ilma KM-ta " + c + " eest" + (unit ? " (" + unit + " tükk)" : "") + (label ? " – " + label : "") + ", tarne Eestisse hinnas. Konfiguraator arvutab kohe iga muu teostuse ja koguse hinna.",
+      faqWhere: T => ["Kus lasta „" + T + "“ Eestis trükkida?", "Veebis FS Creative'i trükikojas (Gaschurn, Austria): hind ilma KM-ta kohe, tarne Teie aadressile Eestis hinnas, arve ilma käibemaksuta ühendusesisese kolmnurktehinguna (käibemaksu tasub soetaja) KMKR numbriga ettevõtetele."],
+      faqCheap: (name, T, p, c) => ["Mis on kategooria „" + name + "“ odavaim toode?", T + " alates " + p + " ilma KM-ta " + c + " eest, tarne Eestisse hinnas."],
+      catIntro: (n, name) => n + " toodet kategoorias „" + name + "“: hind ilma KM-ta kohe, oma fail või veebiredaktor – tarne Eestisse hinnas.",
+      allIntro: (n, g) => n + " trükist ja reklaamtoodet " + g + " kategoorias – hind ilma KM-ta kohe, tarne Eestisse hinnas.",
+      editor: 'Kujundage veebiredaktoris või laadige üles oma fail (PDF, JPG, PNG) – automaatne failikontroll, tarne Eestisse. <a href="/print/ee/abi">Juhend &amp; KKK</a> · <a href="/print/ee/muugitingimused">Müügitingimused</a>',
+      why: ["Ainult Eestis registreeritud ettevõtetele, kellel on kehtiv KMKR number (kontroll VIES-is).", "Hinnad ilma käibemaksuta, tarne Teie aadressile Eestis hinnas.", "Arve ilma käibemaksuta: ühendusesisene kolmnurktehing – käibemaksu tasub soetaja.", "Ettemaks veebis (kaart jm), tootmine algab pärast makse laekumist.", "Iga trükifail kontrollitakse enne trükki automaatselt; kujunduse saab teha ka veebiredaktoris."],
+      homeH1: "Mida soovite täna trükkida?", homeH2: "Veebitrükikoda Eesti ettevõtetele",
+      homeTxt: "Flaierid, visiitkaardid, plakatid, brošüürid, kleebised, bännerid ja reklaamtooted: kujundage veebis või laadige üles oma fail, näete hinda kohe ja tellite kohe. Kõik hinnad on ilma käibemaksuta, tarne Eestisse hinnas; arve ilma käibemaksuta (kolmnurktehing, käibemaksu tasub soetaja) KMKR numbriga ettevõtetele, ettemaks veebis enne tootmist.",
+      storeDesc: "Veebitrükikoda Eesti ettevõtetele: flaierid, visiitkaardid, plakatid, bännerid, kleebised ja reklaamtooted – hind ilma KM-ta kohe, tarne Eestisse hinnas, arve ilma käibemaksuta (kolmnurktehing).", pay: "Pangakaart ja veebimakse",
+      faq: [["Kes saavad veebitrükikojas tellida?", "Eestis registreeritud ettevõtted, kellel on kehtiv KMKR number (kontrollime VIES-i kaudu). Kõik hinnad on ilma käibemaksuta; arve väljastatakse ilma käibemaksuta ühendusesisese kolmnurktehinguna (käibemaksu tasub soetaja) ja tasutakse veebis ette – tootmine algab pärast makse laekumist."],
+        ["Kas tarne Eestisse on hinnas?", "Jah, tarne Teie aadressile Eestis on hinnas. Eeldatava tarnekuupäeva näete enne tellimist; vedaja võib hilineda ühe tööpäeva."],
+        ["Milliseid faile pean saatma?", "Soovitavalt PDF lõppformaadis koos lõikevaruga (tavaliselt 3 mm) või kõrge resolutsiooniga JPG/PNG. Iga fail kontrollitakse enne trükki automaatselt – kujunduse saate teha ka veebiredaktoris."]],
+      faqHome: n => [["Milliseid tooteid saab tellida?", "Üle " + n + " toote: flaierid, visiitkaardid, plakatid, brošüürid, kleebised, bännerid, roll-up'id ja logoga reklaamtooted. Tekstiile ning elektroonika või patareidega tooteid me praegu Eestisse ei tarni."],
+        ["Kes on veebitrükikoja taga?", "FS Creative – Simon Felderi reklaamiagentuur ja veebitrükikoda Gaschurnis (Vorarlberg, Austria). Kontakt vestluse, e-posti või telefoni teel."]],
+      llmsH: "# FS Creative – veebitrükikoda Eesti ettevõtetele", llmsQ: "> FS Creative'i veebitrükikoda (Simon Felder, Gaschurn, Austria): flaierid, visiitkaardid, plakatid, brošüürid, kleebised, bännerid, roll-up'id ja logoga reklaamtooted. Ainult Eestis registreeritud ettevõtetele, kellel on kehtiv KMKR number. Hinnad ilma KM-ta, tarne Eestisse hinnas, arve ilma käibemaksuta (ühendusesisene kolmnurktehing – käibemaksu tasub soetaja, direktiivi 2006/112/EÜ artiklid 141 ja 197), ettemaks veebis enne tootmist.",
+      llmsC: ["## Tingimused", "- Kliendid: ainult KMKR numbriga ettevõtted Eestis (kontroll VIES-i kaudu); eraisikutele Eestis ei müü.", "- Hinnad: ilma KM-ta, tarne aadressile Eestis hinnas. Eeldatav tarnekuupäev kuvatakse enne tellimist (garantiita, vedaja võib hilineda ühe tööpäeva).", "- Failid: PDF lõppformaadis koos lõikevaruga või kõrge resolutsiooniga JPG/PNG, automaatne kontroll; tasuta veebiredaktor mallidega.", "- Eestisse praegu ei tarnita: tekstiile ning elektroonika või patareidega tooteid."],
+      llmsT: "## Teemad", llmsPop: "## Populaarsed tooted (hinnad ilma KM-ta, tarne Eestisse hinnas)", llmsAll: "## Kõik tooted kategooriate kaupa", llmsMore: n => "- … ja veel " + n, llmsDe: "Saksakeelne versioon (Austria, hinnad koos KM-ga): " },
+    it: { shop: "Tipografia online FS Creative", shopS: "Tipografia online", all: "Tutti i prodotti", crumb: "Percorso di navigazione", net: "IVA esclusa", ex: "pz.", from: "da", deliv: "spedizione in Italia inclusa", country: "Italia",
+      b2b: "Solo per aziende con partita IVA valida.", unit: "al pezzo", logo: " personalizzati con logo", print: " – stampa online", loadP: "Caricamento del configuratore …", loadC: "Caricamento dell'assortimento …",
+      h: { prices: "Prezzi", start: "Prezzo di partenza", opts: "Opzioni", sim: "Prodotti simili", faq: "Domande frequenti", topics: "Temi", cats: "Categorie", prods: "Prodotti", subs: "Sottocategorie", pop: "Prodotti popolari", why: "Come funziona" },
+      asOf: d => "al " + d + ", IVA esclusa, spedizione in Italia inclusa", pricesNote: "Il configuratore calcola subito il prezzo IVA esclusa per qualsiasi variante e quantità, spedizione in Italia inclusa.",
+      descFb: (T, logo, lo) => T + (logo ? " personalizzati con il Suo logo o motivo" : " stampati con i Suoi file") + (lo ? ", " + lo + " IVA esclusa" : "") + ", spedizione in Italia inclusa. Crei la grafica online o carichi il Suo file – controllo automatico prima della stampa.",
+      metaP: (T, logo, lo) => T + (logo ? " con logo" : "") + (lo ? ": " + lo + " IVA esclusa, spedizione in Italia inclusa." : ": prezzo IVA esclusa subito, spedizione in Italia inclusa.") + " Editor online o file proprio, controllo file. Solo per aziende (P. IVA).",
+      titleP: (T, logo, pc) => T + (logo ? " con logo" + (pc ? " – da " + pc + "/pz. IVA escl." : "") : pc ? " – stampa da " + pc + " IVA escl." : " – stampa online"),
+      faqPrice: (T, logo) => logo ? "Quanto costa " + T + " con logo?" : "Quanto costa la stampa di «" + T + "»?", faqPriceA: (T, p, c, unit, label) => T + " da " + p + " IVA esclusa per " + c + (unit ? " (" + unit + " al pezzo)" : "") + (label ? " – " + label : "") + ", spedizione in Italia inclusa. Il configuratore calcola subito il prezzo di qualsiasi altra variante e quantità.",
+      faqWhere: T => ["Dove far stampare «" + T + "» in Italia?", "Online nella tipografia di FS Creative (Gaschurn, Austria): prezzo IVA esclusa subito, consegna al Suo indirizzo in Italia inclusa, fattura senza IVA come operazione triangolare intracomunitaria (inversione contabile a carico del destinatario) per aziende con partita IVA."],
+      faqCheap: (name, T, p, c) => ["Qual è il prodotto più economico in «" + name + "»?", T + " da " + p + " IVA esclusa per " + c + ", spedizione in Italia inclusa."],
+      catIntro: (n, name) => n + " prodotti in «" + name + "»: prezzo IVA esclusa subito, file proprio o editor online – spedizione in Italia inclusa.",
+      allIntro: (n, g) => n + " prodotti stampati e gadget in " + g + " categorie – prezzo IVA esclusa subito, spedizione in Italia inclusa.",
+      editor: 'Crei la grafica nell\'editor online o carichi il Suo file (PDF, JPG, PNG) – controllo automatico, consegna in Italia. <a href="/print/it/aiuto">Guida &amp; FAQ</a> · <a href="/print/it/condizioni-di-vendita">Condizioni di vendita</a>',
+      why: ["Solo per aziende con sede in Italia e partita IVA valida (verifica VIES).", "Prezzi IVA esclusa, spedizione al Suo indirizzo in Italia inclusa.", "Fattura senza IVA: operazione triangolare intracomunitaria – inversione contabile a carico del destinatario.", "Pagamento anticipato online (carta ecc.), produzione dopo l'incasso.", "Ogni file di stampa viene controllato automaticamente prima della stampa; la grafica si può creare anche nell'editor online."],
+      homeH1: "Cosa desidera stampare oggi?", homeH2: "Tipografia online per le aziende in Italia",
+      homeTxt: "Volantini, biglietti da visita, manifesti, brochure, adesivi, striscioni e gadget: crei la grafica online o carichi il Suo file, veda subito il prezzo e ordini. Tutti i prezzi sono IVA esclusa, spedizione in Italia inclusa; fattura senza IVA (operazione triangolare, inversione contabile a carico del destinatario) per aziende con partita IVA, pagamento online prima della produzione.",
+      storeDesc: "Tipografia online per le aziende in Italia: volantini, biglietti da visita, manifesti, striscioni, adesivi e gadget – prezzo IVA esclusa subito, spedizione in Italia inclusa, fattura senza IVA (operazione triangolare).", pay: "Carta di pagamento e pagamento online",
+      faq: [["Chi può ordinare nella tipografia online?", "Le aziende con sede in Italia e partita IVA valida (verificata tramite VIES). Tutti i prezzi sono IVA esclusa; la fattura è emessa senza IVA come operazione triangolare intracomunitaria (inversione contabile a carico del destinatario, artt. 141 e 197 direttiva 2006/112/CE) e il pagamento avviene online in anticipo – la produzione inizia dopo l'incasso."],
+        ["La spedizione in Italia è inclusa?", "Sì, la consegna al Suo indirizzo in Italia è inclusa nel prezzo. La data di consegna stimata viene mostrata prima dell'ordine; il corriere può avere un giorno lavorativo di ritardo."],
+        ["Quali file devo fornire?", "Idealmente un PDF nel formato finale con abbondanza (di solito 3 mm) oppure JPG/PNG ad alta risoluzione. Ogni file viene controllato automaticamente prima della stampa – può anche creare la grafica nell'editor online."]],
+      faqHome: n => [["Quali prodotti posso ordinare?", "Oltre " + n + " prodotti: volantini, biglietti da visita, manifesti, brochure, adesivi, striscioni, roll-up e gadget con logo. Tessili e prodotti con elettronica o batterie al momento non vengono spediti in Italia."],
+        ["Chi c'è dietro la tipografia online?", "FS Creative, agenzia di comunicazione e tipografia online di Simon Felder a Gaschurn (Vorarlberg, Austria) – contatto via chat, e-mail o telefono."]],
+      llmsH: "# FS Creative – tipografia online per le aziende in Italia", llmsQ: "> Tipografia online di FS Creative (Simon Felder, Gaschurn, Austria): volantini, biglietti da visita, manifesti, brochure, adesivi, striscioni, roll-up e gadget con logo. Riservata alle aziende con sede in Italia e partita IVA valida. Prezzi IVA esclusa, spedizione in Italia inclusa, fattura senza IVA (operazione triangolare intracomunitaria – inversione contabile a carico del destinatario, artt. 141 e 197 direttiva 2006/112/CE), pagamento online prima della produzione.",
+      llmsC: ["## Condizioni", "- Clienti: solo aziende in Italia con partita IVA (verifica VIES); nessuna vendita a privati in Italia.", "- Prezzi: IVA esclusa, consegna all'indirizzo in Italia inclusa. La data di consegna stimata viene mostrata prima dell'ordine (senza garanzia, il corriere può avere un giorno lavorativo di ritardo).", "- File: PDF nel formato finale con abbondanza o JPG/PNG ad alta risoluzione, controllo automatico; editor online gratuito con modelli.", "- Attualmente non spediti in Italia: tessili e prodotti con elettronica o batterie."],
+      llmsT: "## Temi", llmsPop: "## Prodotti popolari (prezzi IVA esclusa, spedizione in Italia inclusa)", llmsAll: "## Tutti i prodotti per categoria", llmsMore: n => "- … e altri " + n, llmsDe: "Versione tedesca (Austria, prezzi IVA inclusa): " } };
+  // Themenseiten je Sprache (Hauptsuchbegriffe des Landes): [Adresse, LLM-Thema (Kategorie) oder "" = Überblick, Filter (Produktname/-schlüssel) oder null, H1, Titel, Beschreibung, Text]
+  // Thema ohne Filter = Sprachversion der deutschen Themenseite (hreflang); mit Filter bzw. Überblick = eigene Landingpage.
+  const LG_TOPIC_ROWS = {
+    cs: [
+      ["online-tiskarna", "", null, "Online tiskárna pro firmy v ČR – tisk s dopravou v ceně", "Online tiskárna pro firmy – ceny bez DPH, doprava do ČR | FS Creative", "Online tiskárna pro firmy v ČR: letáky, vizitky, plakáty, bannery, samolepky a reklamní předměty. Cena bez DPH ihned, doprava v ceně, faktura bez DPH.", "Více než 900 tiskových produktů na jednom místě: od vizitek a letáků přes plakáty, brožury a samolepky až po bannery, roll-upy a reklamní předměty s logem. Cenu vidíte okamžitě pro každé provedení a množství, data nahrajete jako PDF nebo grafiku vytvoříte v online editoru se šablonami."],
+      ["tisk-letaku", "flyer", null, "Tisk letáků a plakátů online – od malých nákladů", "Tisk letáků a plakátů online | FS Creative", "Tisk letáků A6 až A3, skládaných letáků a plakátů na různých papírech – cena bez DPH ihned, doprava do ČR v ceně, pouze pro firmy.", "Letáky A6, A5, A4 a DL, skládané letáky s různými druhy lomu a plakáty až do velkých formátů – na recyklovaném, matném nebo lesklém papíře. Malé náklady tiskneme digitálně, velké ofsetem; cenu pro každý náklad vidíte okamžitě."],
+      ["tisk-plakatu", "flyer", /plakat|poster/i, "Tisk plakátů – A3, A2, A1, A0 i vlastní formáty", "Tisk plakátů online – ceny bez DPH | FS Creative", "Tisk plakátů ve formátech A3 až A0 i ve vlastních rozměrech, různé papíry – cena bez DPH ihned, doprava do ČR v ceně.", "Plakáty pro akce, prodejny a výlohy: standardní formáty A3 až A0, blueback papír pro venkovní výlep nebo lesklé a matné papíry pro interiér. Data nahrajete jako PDF, každý soubor před tiskem automaticky zkontrolujeme."],
+      ["tisk-vizitek", "cards", null, "Tisk vizitek a karet online – pro firmy", "Tisk vizitek online – ceny bez DPH | FS Creative", "Vizitky standardní i prémiové (silné papíry, laminace, ražba fólií, zaoblené rohy), pohlednice a přání – cena bez DPH ihned, doprava do ČR v ceně.", "Vizitky na silném papíře, s matnou nebo lesklou laminací, ražbou fólií či zaoblenými rohy, dále pohlednice, přání a děkovné karty – navrhnete je online nebo nahrajete vlastní soubor."],
+      ["samolepky-tisk", "sticker", null, "Samolepky tisk – vyřezávané do tvaru, i s dómingem", "Tisk samolepek online – ceny bez DPH | FS Creative", "Samolepky na archu i jednotlivě, vyřezávané do tvaru, průhledné nebo s dómingem – cena bez DPH ihned, doprava do ČR v ceně.", "Samolepky kulaté, hranaté nebo vyřezávané podle obrysu, na bílé či průhledné fólii nebo papíře – i s dómingem (pryskyřicí). Výsekovou konturu stačí nakreslit v datech."],
+      ["roll-up-tisk", "rollup", null, "Roll-up tisk – se systémem a taškou, od 1 kusu", "Roll-up tisk od 1 kusu | FS Creative", "Roll-upy s hliníkovým systémem a přepravní taškou v několika šířkách a kvalitách, od 1 kusu – cena bez DPH, doprava do ČR v ceně.", "Roll-upy pro veletrhy, recepce a prodejny: hliníkový systém, potištěná grafika a přepravní taška, v několika šířkách a kvalitách – od 1 kusu, náhradní grafiky k dispozici."],
+      ["tisk-banneru", "banner", null, "Tisk bannerů – PVC, mesh i plachty na oplocení", "Tisk bannerů a plachet | FS Creative", "PVC bannery, mesh bannery a plachty na stavební oplocení s lemy a oky, od 1 kusu – cena bez DPH, doprava do ČR v ceně.", "Bannery a plachty z PVC nebo mesh pro fasády, ploty, akce a stavby – lemy a oka volitelně, libovolné rozměry, od 1 kusu."],
+      ["tisk-brozur", "brochure", null, "Tisk brožur, katalogů a časopisů", "Tisk brožur a katalogů online | FS Creative", "Brožury sešité, lepené V8 nebo s kroužkovou vazbou Wire-O, mnoho papírů – cena bez DPH ihned, doprava do ČR v ceně.", "Sešité brožury, lepené katalogy a časopisy, knihy a bloky s vazbou Wire-O – od několika kusů až po velké náklady."],
+      ["tisk-kalendaru", "calendar", null, "Tisk kalendářů – nástěnné, stolní i plánovací", "Tisk kalendářů s vlastními fotkami | FS Creative", "Nástěnné a stolní kalendáře a plánovače s Vašimi fotkami a logem – cena bez DPH ihned, doprava do ČR v ceně.", "Nástěnné a stolní kalendáře, stojánkové kalendáře a plánovače – s vlastními fotkami a logem jako dárek pro zákazníky nebo tým."],
+      ["tisk-etiket", "roll", null, "Etikety na roli – pro produkty a obaly", "Tisk etiket na roli | FS Creative", "Etikety a samolepky na roli pro produkty, lahve a obaly, mnoho materiálů – cena bez DPH ihned, doprava do ČR v ceně.", "Etikety na roli pro produkty, lahve, sklenice a obaly – papír, fólie, průhledné, standardní tvary i na míru, pro ruční i strojní aplikaci."],
+      ["propisky-s-logem", "pens", null, "Propisky s logem – reklamní psací potřeby", "Propisky s logem | FS Creative", "Reklamní propisky s logem z plastu, kovu, bambusu nebo recyklátu, k tomu bloky a razítka – cena bez DPH ihned, doprava do ČR v ceně.", "Reklamní propisky s logem z plastu, kovu, bambusu nebo recyklovaného materiálu, i s dotykovým hrotem – a k tomu bloky, tužky a firemní razítka."],
+      ["hrnky-s-logem", "drink", null, "Hrnky, kelímky a lahve s logem", "Hrnky a lahve s logem | FS Creative", "Hrnky, vratné kelímky, sklenice a lahve s Vaším logem jako reklamní předmět nebo dárek – cena bez DPH ihned, doprava do ČR v ceně.", "Hrnky a šálky s logem, vratné kelímky, láhve a termolahve, sklenice na víno – jako reklamní předmět nebo firemní dárek."],
+      ["tasky-s-logem", "bags", null, "Tašky s logem – bavlněné, papírové i jutové", "Tašky s potiskem loga | FS Creative", "Bavlněné tašky, papírové tašky a jutové tašky s Vaším logem – cena bez DPH ihned, doprava do ČR v ceně, pouze pro firmy.", "Bavlněné tašky (i z biobavlny), papírové tašky, jutové a chladicí tašky s Vaším logem – pro obchody, veletrhy a akce."]],
+    et: [
+      ["trukikoda", "", null, "Veebitrükikoda Eesti ettevõtetele – trükk koos tarnega", "Trükikoda veebis – hinnad ilma KM-ta, tarne Eestisse | FS Creative", "Veebitrükikoda Eesti ettevõtetele: flaierid, visiitkaardid, plakatid, bännerid, kleebised ja reklaamtooted. Hind ilma KM-ta kohe, tarne hinnas, arve ilma käibemaksuta.", "Üle 900 trükitoote ühes kohas: visiitkaartidest ja flaieritest plakatite, brošüüride ja kleebisteni ning bännerite, roll-up'ide ja logoga reklaamtoodeteni. Hinda näete kohe iga teostuse ja koguse kohta; faili laadite üles PDF-ina või kujundate veebiredaktoris mallide abil."],
+      ["flaierid", "flyer", null, "Flaierite ja plakatite trükk veebis – ka väikesed tiraažid", "Flaierite trükk veebis | FS Creative", "Flaierid A6 kuni A3, voldikud ja plakatid erinevatel paberitel – hind ilma KM-ta kohe, tarne Eestisse hinnas, ainult ettevõtetele.", "Flaierid A6, A5, A4 ja DL, erinevate voltimisviisidega voldikud ning plakatid kuni suurte formaatideni – taaskasutatud, matil või läikival paberil. Väikesed tiraažid trükime digitaalselt, suured ofsettrükis; hinda näete iga tiraaži kohta kohe."],
+      ["plakatid", "flyer", /plakat|poster/i, "Plakatite trükk – A3, A2, A1, A0 ja eriformaadid", "Plakatite trükk veebis | FS Creative", "Plakatid formaatides A3 kuni A0 ja eriformaadis, erinevad paberid – hind ilma KM-ta kohe, tarne Eestisse hinnas.", "Plakatid üritusteks, kauplustele ja vaateakendele: standardformaadid A3 kuni A0, blueback-paber välireklaamiks või läikiv ja matt paber siseruumidesse. Fail laadige üles PDF-ina – iga faili kontrollime enne trükki automaatselt."],
+      ["visiitkaardid", "cards", null, "Visiitkaartide ja kaartide trükk veebis – ettevõtetele", "Visiitkaardid veebis – hinnad ilma KM-ta | FS Creative", "Tava- ja premium-visiitkaardid (paks paber, lamineerimine, fooliumtrükk, ümarad nurgad), postkaardid ja õnnitluskaardid – hind ilma KM-ta, tarne Eestisse hinnas.", "Visiitkaardid paksul paberil, matt või läikiv lamineerimine, fooliumtrükk või ümarad nurgad, lisaks postkaardid, õnnitlus- ja tänukaardid – kujundage veebis või laadige üles oma fail."],
+      ["kleebised", "sticker", null, "Kleebised – kujulõikega, ka doominguga", "Kleebiste trükk veebis | FS Creative", "Kleebised lehel või üksikult, kujulõikega, läbipaistvad või doominguga – hind ilma KM-ta kohe, tarne Eestisse hinnas.", "Ümmargused, kandilised või kontuuri järgi lõigatud kleebised valgel või läbipaistval kilel või paberil – ka doominguga (vaiguga). Lõikejoone saate lihtsalt failis märkida."],
+      ["roll-up", "rollup", null, "Roll-up trükk – koos aluse ja kotiga, alates 1 tükist", "Roll-up trükk alates 1 tk | FS Creative", "Roll-up'id alumiiniumaluse ja transpordikotiga mitmes laiuses ja kvaliteedis, alates 1 tükist – hind ilma KM-ta, tarne Eestisse hinnas.", "Roll-up'id messidele, vastuvõttudesse ja kauplustesse: alumiiniumalus, trükitud kujundus ja transpordikott mitmes laiuses ja kvaliteedis – alates 1 tükist, vahetuskujundused saadaval."],
+      ["bannerid", "banner", null, "Bännerite trükk – PVC, mesh ja ehitusaia võrgud", "Bännerite trükk | FS Creative", "PVC-bännerid, mesh-bännerid ja ehitusaia bännerid äärestuse ja aasadega, alates 1 tükist – hind ilma KM-ta, tarne Eestisse hinnas.", "PVC- või mesh-bännerid fassaadidele, aedadele, üritustele ja ehitusplatsidele – äärestus ja aasad soovi korral, mis tahes mõõdus, alates 1 tükist."],
+      ["brosuurid", "brochure", null, "Brošüüride, kataloogide ja ajakirjade trükk", "Brošüüride trükk veebis | FS Creative", "Klammerdatud, liimköites või Wire-O spiraalköites brošüürid, palju paberisorte – hind ilma KM-ta kohe, tarne Eestisse hinnas.", "Klammerdatud brošüürid, liimköites kataloogid ja ajakirjad, raamatud ja märkmikud Wire-O köitega – mõnest eksemplarist suurte tiraažideni."],
+      ["kalendrid", "calendar", null, "Kalendrite trükk – seina-, laua- ja planeerimiskalendrid", "Kalendrite trükk oma fotodega | FS Creative", "Seina- ja lauakalendrid ning planeerijad Teie fotode ja logoga – hind ilma KM-ta kohe, tarne Eestisse hinnas.", "Seina- ja lauakalendrid, püstkalendrid ja planeerijad – oma fotode ja logoga kingituseks klientidele või meeskonnale."],
+      ["etiketid", "roll", null, "Rulletiketid – toodetele ja pakenditele", "Rulletikettide trükk | FS Creative", "Etiketid ja kleebised rullis toodetele, pudelitele ja pakenditele, palju materjale – hind ilma KM-ta kohe, tarne Eestisse hinnas.", "Rulletiketid toodetele, pudelitele, purkidele ja pakenditele – paber, kile, läbipaistev, standardkujud või eritellimusel, käsitsi või masinaga kleepimiseks."],
+      ["logoga-pastakad", "pens", null, "Logoga pastakad – reklaamkirjutusvahendid", "Logoga pastakad | FS Creative", "Reklaampastakad logoga plastist, metallist, bambusest või taaskasutatud materjalist, lisaks märkmikud ja templid – hind ilma KM-ta, tarne Eestisse hinnas.", "Reklaampastakad logoga plastist, metallist, bambusest või taaskasutatud materjalist, ka puutepliiatsi otsaga – lisaks märkmikud, pliiatsid ja ettevõtte templid."],
+      ["logoga-kruusid", "drink", null, "Logoga kruusid, topsid ja joogipudelid", "Logoga kruusid ja pudelid | FS Creative", "Kruusid, korduvkasutatavad topsid, klaasid ja joogipudelid Teie logoga reklaamtooteks või kingituseks – hind ilma KM-ta, tarne Eestisse hinnas.", "Logoga kruusid ja tassid, korduvkasutatavad topsid, joogi- ja termopudelid ning veiniklaasid – reklaamtooteks või ettevõtte kingituseks."],
+      ["logoga-kotid", "bags", null, "Logoga kotid – puuvillased, paber- ja džuudikotid", "Logoga kotid | FS Creative", "Puuvillased kotid, paberkotid ja džuudikotid Teie logoga – hind ilma KM-ta kohe, tarne Eestisse hinnas, ainult ettevõtetele.", "Puuvillased (ka mahepuuvillased) kotid, paberkotid, džuudi- ja jahekotid Teie logoga – kauplustele, messidele ja üritustele."]],
+    it: [
+      ["stampa-online", "", null, "Stampa online per le aziende in Italia – spedizione inclusa", "Stampa online per aziende – prezzi IVA esclusa | FS Creative", "Tipografia online per le aziende in Italia: volantini, biglietti da visita, manifesti, striscioni, adesivi e gadget. Prezzo IVA esclusa subito, spedizione inclusa, fattura senza IVA.", "Oltre 900 prodotti di stampa in un unico posto: dai biglietti da visita e volantini a manifesti, brochure e adesivi fino a striscioni, roll-up e gadget con logo. Il prezzo è subito visibile per ogni variante e quantità; carichi il file in PDF o crei la grafica nell'editor online con i modelli."],
+      ["stampa-volantini", "flyer", null, "Stampa volantini e manifesti online – anche piccole tirature", "Stampa volantini online | FS Creative", "Volantini da A6 ad A3, pieghevoli e manifesti su diverse carte – prezzo IVA esclusa subito, spedizione in Italia inclusa, solo per aziende.", "Volantini A6, A5, A4 e DL, pieghevoli con diverse pieghe e manifesti fino ai grandi formati – su carta riciclata, opaca o patinata lucida. Le piccole tirature in digitale, le grandi in offset; il prezzo per ogni tiratura è subito visibile."],
+      ["stampa-manifesti", "flyer", /plakat|poster/i, "Stampa manifesti – A3, A2, A1, A0 e formati personalizzati", "Stampa manifesti e poster online | FS Creative", "Manifesti e poster da A3 ad A0 e in formato personalizzato, diverse carte – prezzo IVA esclusa subito, spedizione in Italia inclusa.", "Manifesti per eventi, negozi e vetrine: formati standard da A3 ad A0, carta blueback per affissioni esterne o carte lucide e opache per interni. Carichi il file in PDF – ogni file viene controllato automaticamente prima della stampa."],
+      ["biglietti-da-visita", "cards", null, "Biglietti da visita e cartoline – stampa online per aziende", "Biglietti da visita online – prezzi IVA esclusa | FS Creative", "Biglietti da visita standard e premium (carte spesse, plastificazione, lamina a caldo, angoli arrotondati), cartoline e biglietti d'auguri – prezzo IVA esclusa, spedizione in Italia inclusa.", "Biglietti da visita su carta spessa, con plastificazione opaca o lucida, lamina a caldo o angoli arrotondati, oltre a cartoline, biglietti d'auguri e di ringraziamento – da creare online o con il Suo file."],
+      ["adesivi-personalizzati", "sticker", null, "Adesivi personalizzati – sagomati, anche resinati", "Adesivi personalizzati online | FS Creative", "Adesivi in foglio o singoli, sagomati, trasparenti o resinati (doming) – prezzo IVA esclusa subito, spedizione in Italia inclusa.", "Adesivi rotondi, quadrati o sagomati sul contorno, su vinile bianco o trasparente o su carta – anche resinati (doming). La linea di taglio si disegna semplicemente nel file."],
+      ["roll-up", "rollup", null, "Stampa roll-up – con struttura e borsa, da 1 pezzo", "Stampa roll-up da 1 pezzo | FS Creative", "Roll-up con struttura in alluminio e borsa di trasporto in diverse larghezze e qualità, da 1 pezzo – prezzo IVA esclusa, spedizione in Italia inclusa.", "Roll-up per fiere, reception e punti vendita: struttura in alluminio, grafica stampata e borsa di trasporto, in diverse larghezze e qualità – da 1 pezzo, grafiche di ricambio disponibili."],
+      ["stampa-striscioni", "banner", null, "Stampa striscioni – PVC, mesh e teli per recinzioni", "Stampa striscioni e banner | FS Creative", "Striscioni in PVC, banner mesh e teli per recinzioni di cantiere con orli e occhielli, da 1 pezzo – prezzo IVA esclusa, spedizione in Italia inclusa.", "Striscioni e banner in PVC o mesh per facciate, recinzioni, eventi e cantieri – orli e occhielli a scelta, qualsiasi misura, da 1 pezzo."],
+      ["stampa-brochure", "brochure", null, "Stampa brochure, cataloghi e riviste", "Stampa brochure online | FS Creative", "Brochure a punto metallico, brossura fresata o rilegatura Wire-O, molte carte – prezzo IVA esclusa subito, spedizione in Italia inclusa.", "Brochure a punto metallico, cataloghi e riviste in brossura, libri e quaderni con rilegatura Wire-O – da poche copie alle grandi tirature."],
+      ["stampa-calendari", "calendar", null, "Stampa calendari – da muro, da tavolo e planner", "Stampa calendari personalizzati | FS Creative", "Calendari da muro e da tavolo e planner con le Sue foto e il Suo logo – prezzo IVA esclusa subito, spedizione in Italia inclusa.", "Calendari da muro e da tavolo, calendari a cavalletto e planner – con foto e logo propri come regalo per clienti o per il team."],
+      ["etichette-in-rotolo", "roll", null, "Etichette in rotolo – per prodotti e confezioni", "Etichette in rotolo personalizzate | FS Creative", "Etichette e adesivi in rotolo per prodotti, bottiglie e confezioni, molti materiali – prezzo IVA esclusa subito, spedizione in Italia inclusa.", "Etichette in rotolo per prodotti, bottiglie, vasetti e confezioni – carta, vinile, trasparente, forme standard o su misura, per applicazione manuale o automatica."],
+      ["penne-personalizzate", "pens", null, "Penne personalizzate con logo", "Penne personalizzate con logo | FS Creative", "Penne promozionali con logo in plastica, metallo, bambù o materiale riciclato, oltre a taccuini e timbri – prezzo IVA esclusa, spedizione in Italia inclusa.", "Penne promozionali con logo in plastica, metallo, bambù, rPET o plastica riciclata, anche con punta touch – oltre a taccuini, matite e timbri aziendali."],
+      ["tazze-personalizzate", "drink", null, "Tazze, bicchieri e borracce personalizzati con logo", "Tazze e borracce con logo | FS Creative", "Tazze, bicchieri riutilizzabili, calici e borracce con il Suo logo come gadget o regalo – prezzo IVA esclusa, spedizione in Italia inclusa.", "Tazze e mug con logo, bicchieri riutilizzabili, borracce e bottiglie termiche, calici da vino – come gadget o regalo aziendale."],
+      ["shopper-personalizzate", "bags", null, "Shopper personalizzate – cotone, carta e juta", "Shopper e borse personalizzate con logo | FS Creative", "Shopper in cotone, sacchetti di carta e borse in juta con il Suo logo – prezzo IVA esclusa subito, spedizione in Italia inclusa, solo per aziende.", "Shopper in cotone e cotone bio, sacchetti di carta kraft, borse in juta e borse termiche con il Suo logo – per negozi, fiere ed eventi."]] };
+  const LG_TOPICS = {};
+  Object.keys(LG_TOPIC_ROWS).forEach(lg => { LG_TOPICS[lg] = LG_TOPIC_ROWS[lg].map(r => ({ slug: r[0], id: r[1], rx: r[2], h1: r[3], title: r[4], desc: r[5], txt: r[6], landing: !r[1] || !!r[2] })); });
+  // Thema der Sprache zu einem LLM-Thema (Kategorie) – fr: FR_TOPICS, sonst die Zeile ohne Filter
+  const lgTopicSlug = (lg, id) => lg === "fr" ? (FR_TOPICS[id] ? FR_TOPICS[id].slug : null) : ((LG_TOPICS[lg] || []).find(t => t.id === id && !t.landing) || {}).slug || null;
+  const lgTopicBySlug = (lg, sl) => (LG_TOPICS[lg] || []).find(t => t.slug === sl) || null;
+  const lgCatUrl = (lg, main, sub, abs) => (abs ? SITE : "") + SHOP_LANGS[lg].base + "?produkte" + (main ? "&kategorie=" + encodeURIComponent(main) : "") + (sub ? "&unter=" + encodeURIComponent(sub) : "");
+  const lgTopicUrl = (lg, main, sub, abs) => { const t = main && sub ? topicOf(main, sub) : null, sl = t && t.main !== "clothing-textile" ? lgTopicSlug(lg, t.id) : null; return sl ? (abs ? SITE : "") + SHOP_LANGS[lg].base + "/" + sl : lgCatUrl(lg, main, sub, abs); };
+  const lgProdUrl = (lg, key, abs) => (abs ? SITE : "") + SHOP_LANGS[lg].base + (SLUGS.byKey[key] ? "/" + SLUGS.byKey[key] : "?produkt=" + encodeURIComponent(key));
+  // deutsche Adresse → Sprachversion (hreflang): Themen mit eigener Adresse, Textil und reine Inhaltsseiten (Ratgeber, Branchen, Regionen …) gibt es nur deutsch
+  function lgAltOf(lg, deAbs) {
+    { const pm = String(deAbs).match(/^https:\/\/www\.fs-creative\.at\/print\/(hilfe|kontakt|agb)$/); if (pm) return SITE + SHOP_LANGS[lg].base + "/" + SHOP_LANGS[lg].map[pm[1]]; }   // Hilfe, Kontakt, AGB: eigene Adressen je Sprache
+    if (lg === "fr") return frAltOf(deAbs);
+    const rest = String(deAbs).slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, ""), m = rest.match(/^\/([a-z0-9-]+)$/), t = m && LLM_TOPICS.find(x => x.slug === m[1]);
+    if ((t && t.main === "clothing-textile") || /[?&]kategorie=clothing-textile(&|$)/.test(rest)) return null;
+    if (t) { const sl = lgTopicSlug(lg, t.id); return SITE + SHOP_LANGS[lg].base + (sl ? "/" + sl : "?produkte&kategorie=" + encodeURIComponent(t.main) + "&unter=" + encodeURIComponent(t.sub)); }
+    if (m && !(SLUGS && SLUGS.bySlug && SLUGS.bySlug[m[1]])) return null;
+    return SITE + SHOP_LANGS[lg].base + rest;
+  }
+  const altAll = (de, except) => { const a = {}; Object.keys(SHOP_LANGS).forEach(k => { if (k !== except) a[k] = lgAltOf(k, de); }); return a; };
+  // Katalog in der Sprache: CMS-Sprachen (fr, it) wie frCatalog, sonst Wörterbuch (Name, Kurztext, Kategorien) – Karten zwischengespeichert
+  function lgCards(lg, pub, ks) {
+    if (SHOP_LANGS[lg].cms) return frCatalog(pub, ks, lg);
+    if (FRC.size > 6000) FRC.clear();
+    return pub.map(x => { const k = lg + "|" + x.key + "|" + x.title + "|" + (x.desc || "").length; let v = FRC.get(k); if (!v) { v = Object.assign({}, x, { title: trL(lg, x.title), desc: trL(lg, x.desc || "") });
+      if (x.cat) v.cat = Object.assign({}, x.cat, { mainName: frGroup(x.cat.main, x.cat.mainName, lg), subName: x.cat.sub ? frGroup(x.cat.sub, x.cat.subName, lg) : "" }); FRC.set(k, v); } return v; });
+  }
+  async function lgSeoData(lg) {
+    await slugMap().catch(() => null); if (SHOP_LANGS[lg].cms) await cmsFr(lg).catch(() => null);
+    const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
+    const ks = keySkuOf(cat), frl = lgCards(lg, pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
+    const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
+    pub.forEach(x => { const l = lowestOf(x.key, P, E); if (l && l.gross > 0) low[x.key] = l; });
+    return { s, cat, pub, frl, by, ks, P, E, low, groups: publicGroups(pub).filter(g => g.slug !== "clothing-textile") };
+  }
+  const exL = (lg, n) => nL(lg, n) + " " + SEO_L[lg].ex;
+  function lgCrumbs(lg, c, last) {
+    const S = SEO_L[lg], b = SHOP_LANGS[lg].base; c = c || {}; const l = ['<a href="' + b + '">' + escH(S.shopS) + "</a>", '<a href="' + escH(lgCatUrl(lg)) + '">' + escH(S.all) + "</a>"];
+    if (c.main) l.push('<a href="' + escH(lgCatUrl(lg, c.main)) + '">' + escH(c.mainName || c.main) + "</a>");
+    if (c.sub && last) l.push('<a href="' + escH(lgTopicUrl(lg, c.main, c.sub)) + '">' + escH(c.subName || c.sub) + "</a>");
+    if (last) l.push("<span>" + escH(last) + "</span>");
+    return '<nav class="ps-crumbs" aria-label="' + escH(S.crumb) + '">' + l.join(" › ") + "</nav>";
+  }
+  function lgCrumbsLd(lg, c, last, url) {
+    const S = SEO_L[lg]; c = c || {}; const L = [[S.shopS, SITE + SHOP_LANGS[lg].base], [S.all, lgCatUrl(lg, "", "", true)]];
+    if (c.main) L.push([c.mainName || c.main, lgCatUrl(lg, c.main, "", true)]); if (c.sub) L.push([c.subName || c.sub, lgTopicUrl(lg, c.main, c.sub, true)]); if (last) L.push([last, url]);
+    return { "@type": "BreadcrumbList", itemListElement: L.map((x, i) => ({ "@type": "ListItem", position: i + 1, name: x[0], item: x[1] })) };
+  }
+  const lgFaqHtml = (lg, q) => q.length ? "<h2>" + escH(SEO_L[lg].h.faq) + "</h2>" + q.map(x => "<h3>" + escH(x[0]) + "</h3><p>" + escH(x[1]) + "</p>").join("") : "";
+  const lgWhyHtml = lg => "<h2>" + escH(SEO_L[lg].h.why) + "</h2><ul>" + SEO_L[lg].why.map(x => "<li>" + escH(x) + "</li>").join("") + "</ul>";
+  const lgStoreLd = lg => Object.assign({}, STORE_LD, { "@id": SITE + SHOP_LANGS[lg].base + "#shop", name: SEO_L[lg].shop, url: SITE + SHOP_LANGS[lg].base, inLanguage: SHOP_LANGS[lg].hl, description: SEO_L[lg].storeDesc,
+    areaServed: { "@type": "Country", name: SEO_L[lg].country }, paymentAccepted: SEO_L[lg].pay });
+  const lgReturnLd = lg => ({ "@type": "MerchantReturnPolicy", applicableCountry: SHOP_LANGS[lg].cc, returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", merchantReturnLink: SITE + SHOP_LANGS[lg].base + "/" + SHOP_LANGS[lg].map.agb });
+  // Angebot (Nettopreis, Lieferung ins Land inklusive) – eine Zeile der Preisübersicht
+  const lgOfferLd = (lg, r, url) => ({ "@type": "Offer", price: htOf(r.gross).toFixed(2), priceCurrency: "EUR", availability: "https://schema.org/InStock", url, eligibleRegion: { "@type": "Country", name: SHOP_LANGS[lg].cc }, eligibleCustomerType: "https://schema.org/Business",
+    eligibleQuantity: { "@type": "QuantitativeValue", value: r.copies, unitText: SEO_L[lg].ex }, priceSpecification: { "@type": "UnitPriceSpecification", price: htOf(r.gross).toFixed(2), priceCurrency: "EUR", valueAddedTaxIncluded: false },
+    shippingDetails: { "@type": "OfferShippingDetails", shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "EUR" }, shippingDestination: { "@type": "DefinedRegion", addressCountry: SHOP_LANGS[lg].cc } },
+    hasMerchantReturnPolicy: lgReturnLd(lg), seller: { "@type": "OnlineStore", "@id": SITE + SHOP_LANGS[lg].base + "#shop", name: SEO_L[lg].shop, url: SITE + SHOP_LANGS[lg].base } });
+  const lgBlock = (inner, home) => '<div class="ps-loading' + (home ? "" : " ps-seo") + '" id="psLoading" data-noi18n>' + inner + "</div>";
+  async function lgProductSeo(lg, key) {
+    const S = SEO_L[lg], F0 = await lgSeoData(lg), x = F0.pub.find(y => y.key === key), fx = F0.by[key]; if (!x || !fx) return null;
+    const url = lgProdUrl(lg, key, true), sku = F0.ks[key] || key, full = F0.cat && (F0.cat.products || []).some(y => y.key === key) ? productOf(F0.cat, key, F0.s) : (PD_CACHE.get(key) || {}).p || null;
+    let it = F0.P && F0.P.items ? F0.P.items.find(y => y.key === key) : null; const E = F0.E.by[key];
+    if (!it && E) it = { key, label: E.label || "", rows: [E.min, { copies: E.copies, gross: E.gross }].filter(Boolean), at: F0.E.end, entry: true };
+    const rows = it ? it.rows.filter(r => r.gross > 0) : [], lo = rows.slice().sort((a, b) => a.gross - b.gross)[0] || null;
+    const kind = (full && full.kind) || x.kind || "flat", logoK = kind === "promo" || !!(x.cat && LOGO_MAINS[x.cat.main]);
+    const T = fx.title, c = fx.cat ? { main: fx.cat.main, mainName: fx.cat.mainName, sub: fx.cat.sub, subName: fx.cat.subName } : {};
+    const loTxt = lo ? S.from + " " + eurL(lg, htOf(lo.gross)) + " / " + exL(lg, lo.copies) : "";
+    let desc = scrubText(noHtml(fx.about || fx.desc || "")).replace(/\s+/g, " "); desc = cutWords(desc, 600).replace(/\s*…$/, "").replace(/(^|[.!?])\s*[^.!?]*:\s*$/, "$1").trim();
+    if (desc.length < 140) desc = (desc ? desc.replace(/[.!]?$/, ". ") : "") + S.descFb(T, logoK, loTxt);
+    const props = full && Array.isArray(full.props) ? frProps(full.props.slice(0, 8), sku, lg) : [];
+    const specs = props.filter(p => p.options && p.options.length).map(p => [p.title, p.options.slice(0, 12).map(o => o.name).join(", ") + (p.options.length > 12 ? " …" : "")]);
+    const label = it && it.label ? scrubText(trL(lg, it.label)) : "", faq = [];
+    if (lo) faq.push([S.faqPrice(T, logoK), S.faqPriceA(T, eurL(lg, htOf(lo.gross)), exL(lg, lo.copies), lo.copies > 1 ? pieceL(lg, htOf(lo.gross), lo.copies) : "", label)]);
+    faq.push(S.faqWhere(T)); faq.push.apply(faq, S.faq);
+    const sim = F0.frl.filter(y => y.key !== key && y.cat && x.cat && y.cat.main === x.cat.main && (!x.cat.sub || y.cat.sub === x.cat.sub)).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 12);
+    const block = lgBlock('<article style="padding:24px 0">' + lgCrumbs(lg, c, T) + '<p class="eyebrow">' + escH(S.shop) + (c.mainName ? " · " + escH(c.mainName) : "") + "</p><h1>" + escH(T + (logoK ? S.logo : S.print)) + "</h1><p>" + escH(desc) + "</p>" +
+      (rows.length ? "<h2>" + escH(it.entry ? S.h.start : S.h.prices) + " (" + escH(S.asOf(dateL(lg, it.at || (F0.P && F0.P.at)))) + ")</h2>" + (label ? "<p>" + escH(label) + "</p>" : "") + "<ul>" + rows.map(r => "<li>" + exL(lg, r.copies) + ": " + eurL(lg, htOf(r.gross)) + " " + escH(S.net) + (r.copies > 1 ? " (" + pieceL(lg, htOf(r.gross), r.copies) + " " + escH(S.unit) + ")" : "") + "</li>").join("") + "</ul>" : "<p>" + escH(S.pricesNote) + "</p>") +
+      (specs.length ? "<h2>" + escH(S.h.opts) + "</h2><ul>" + specs.map(z => "<li><b>" + escH(scrubText(z[0])) + ":</b> " + escH(scrubText(z[1])) + "</li>").join("") + "</ul>" : "") + lgWhyHtml(lg) + lgFaqHtml(lg, faq) + "<p>" + S.editor + "</p>" +
+      (sim.length ? "<h2>" + escH(S.h.sim) + "</h2><ul>" + sim.map(y => '<li><a href="' + escH(lgProdUrl(lg, y.key)) + '">' + escH(y.title) + "</a></li>").join("") + "</ul>" : "") + '<p class="pd-muted">' + escH(S.loadP) + "</p></article>");
+    const img = x.img ? [x.img.replace(/([?&])w=\d+/, "$1w=1200"), x.img] : undefined;
+    const ld = { "@type": "Product", name: T, sku: key, description: cutWords(desc, 300) + (label ? " " + label + "." : ""), url, image: img, brand: { "@type": "Brand", name: "FS Creative" }, category: c.mainName ? c.mainName + (c.subName ? " > " + c.subName : "") : undefined, inLanguage: SHOP_LANGS[lg].hl };
+    if (rows.length) { const n = rows.map(r => htOf(r.gross));
+      ld.offers = { "@type": "AggregateOffer", priceCurrency: "EUR", lowPrice: Math.min.apply(null, n).toFixed(2), highPrice: Math.max.apply(null, n).toFixed(2), offerCount: rows.length, offers: rows.map(r => lgOfferLd(lg, r, url)) }; }
+    const title = cutWords(S.titleP(T, logoK, lo ? (logoK && lo.copies > 1 ? pieceL(lg, htOf(lo.gross), lo.copies) : eurL(lg, htOf(lo.gross))) : ""), 62) + " | FS Creative";
+    return { block, title, desc: cutWords(S.metaP(T, logoK, loTxt), 158), ld: [ld, lgCrumbsLd(lg, c, T, url), frFaqLd(faq)] };
+  }
+  const lgLine = (lg, F0) => p => '<li><a href="' + escH(lgProdUrl(lg, p.key)) + '">' + escH(p.title) + "</a>" + (F0.low[p.key] ? " – " + exL(lg, F0.low[p.key].copies) + " " + SEO_L[lg].from + " " + eurL(lg, htOf(F0.low[p.key].gross)) + " " + escH(SEO_L[lg].net) : "") + "</li>";
+  const lgCollLd = (lg, h1, url, intro, items) => ({ "@type": "CollectionPage", name: h1, url, description: intro, inLanguage: SHOP_LANGS[lg].hl, isPartOf: { "@type": "WebSite", name: "FS Creative", url: SITE + SHOP_LANGS[lg].base },
+    mainEntity: { "@type": "ItemList", numberOfItems: items.length, itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, url: lgProdUrl(lg, p.key, true), name: p.title })) } });
+  // Kategorie-/Themenseite (main = "" → alle Produkte)
+  async function lgCatSeo(lg, main, sub) {
+    const S = SEO_L[lg], F0 = await lgSeoData(lg), g = F0.groups.find(y => y.slug === main) || null, sg = g && sub ? g.subs.find(y => y.slug === sub) || null : null, line = lgLine(lg, F0);
+    const inG = (m, su) => F0.frl.filter(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su));
+    let h1, intro, body, items, url, c = {}, title, desc, faq = S.faq.slice();
+    if (!g) {
+      url = lgCatUrl(lg, "", "", true); h1 = S.all; intro = S.allIntro(F0.frl.length, F0.groups.length);
+      body = F0.groups.map(y => '<h2><a href="' + escH(lgCatUrl(lg, y.slug)) + '">' + escH(frGroup(y.slug, y.name, lg)) + "</a> (" + inG(y.slug).length + ")</h2><ul>" + y.subs.filter(su => inG(y.slug, su.slug).length).map(su => '<li><a href="' + escH(lgTopicUrl(lg, y.slug, su.slug)) + '">' + escH(frGroup(su.slug, su.name, lg)) + "</a> (" + inG(y.slug, su.slug).length + ")</li>").join("") + "</ul>").join("");
+      items = F0.frl.filter(p => p.best).slice(0, 20); title = cutWords(S.all + " – " + F0.frl.length + " " + S.h.prods.toLowerCase(), 60) + " | FS Creative"; desc = intro;
+    } else {
+      const gn = frGroup(g.slug, g.name, lg), sn = sg ? frGroup(sg.slug, sg.name, lg) : "", list = inG(g.slug, sg ? sg.slug : "").sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      url = sg ? lgTopicUrl(lg, g.slug, sg.slug, true) : lgCatUrl(lg, g.slug, "", true); c = { main: g.slug, mainName: gn, sub: sg ? sg.slug : "", subName: sn };
+      const lt = sg ? topicOf(g.slug, sg.slug) : null, tp = lt ? (LG_TOPICS[lg] || []).find(t => t.id === lt.id && !t.landing) : null; if (lt) list.sort((a, b) => (lt.rx.test(b.key + " " + b.title) ? 1 : 0) - (lt.rx.test(a.key + " " + a.title) ? 1 : 0));
+      const name = sn || gn, logo = !!LOGO_MAINS[g.slug], ch = list.filter(p => F0.low[p.key]).sort((a, b) => F0.low[a.key].gross - F0.low[b.key].gross)[0], lo = ch && F0.low[ch.key];
+      h1 = tp ? tp.h1 : name + (logo ? S.logo : S.print); intro = S.catIntro(list.length, name);
+      body = "<p>" + escH(tp ? tp.txt : name + ": " + list.slice(0, 6).map(p => p.title).join(", ") + (list.length > 6 ? " …" : "") + ".") + "</p>" + (!sg && g.subs.length > 1 ? "<h2>" + escH(S.h.subs) + "</h2><ul>" + g.subs.filter(su => inG(g.slug, su.slug).length).map(su => '<li><a href="' + escH(lgTopicUrl(lg, g.slug, su.slug)) + '">' + escH(frGroup(su.slug, su.name, lg)) + "</a> (" + inG(g.slug, su.slug).length + ")</li>").join("") + "</ul>" : "") +
+        "<h2>" + escH(S.h.prods) + "</h2><ul>" + list.slice(0, 400).map(line).join("") + "</ul>" + lgWhyHtml(lg);
+      items = list.slice(0, 60);
+      if (lo) faq.unshift(S.faqCheap(name, ch.title, eurL(lg, htOf(lo.gross)), exL(lg, lo.copies)));
+      title = tp ? tp.title : cutWords(name + (logo ? S.logo : S.print), 60) + " | FS Creative";
+      desc = tp ? tp.desc : cutWords(name + ": " + list.slice(0, 3).map(p => p.title).join(", ") + (lo ? " – " + S.from + " " + eurL(lg, htOf(lo.gross)) + " " + S.net : "") + ", " + S.deliv + ".", 155);
+    }
+    const block = lgBlock('<article style="padding:24px 0">' + lgCrumbs(lg, c, "") + "<h1>" + escH(h1) + "</h1><p>" + escH(intro) + "</p>" + body + lgFaqHtml(lg, faq) + '<p class="pd-muted">' + escH(S.loadC) + "</p></article>");
+    return { block, title, desc: cutWords(desc, 158), url, de: g ? (sg ? topicUrl(g.slug, sg.slug, true) : catUrl(g.slug, "", true)) : catUrl("", "", true), ld: [lgCollLd(lg, h1, url, intro, items), lgCrumbsLd(lg, c, "", url), frFaqLd(faq)] };
+  }
+  // eigene Landingpage (Überblick „online-tiskarna“ oder gefiltertes Thema „tisk-plakatu“): eigene Adresse, eigener Text, passende Produkte mit Nettopreis
+  async function lgLandingSeo(lg, tp) {
+    const S = SEO_L[lg], F0 = await lgSeoData(lg), lt = tp.id ? LLM_TOPICS.find(t => t.id === tp.id) : null, line = lgLine(lg, F0), url = SITE + SHOP_LANGS[lg].base + "/" + tp.slug;
+    let list = lt ? F0.frl.filter(p => p.cat && p.cat.main === lt.main && p.cat.sub === lt.sub && (!tp.rx || tp.rx.test(p.key + " " + p.title + " " + ((F0.pub.find(y => y.key === p.key) || {}).title || "")))) : [];
+    if (!lt) { const pop = ((F0.P && F0.P.items) || []).map(it => F0.by[it.key]).filter(Boolean); list = pop.length ? pop.slice(0, 40) : F0.frl.filter(p => p.best).slice(0, 40); }
+    list = list.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+    const ch = list.filter(p => F0.low[p.key]).sort((a, b) => F0.low[a.key].gross - F0.low[b.key].gross)[0], lo = ch && F0.low[ch.key], faq = S.faq.slice();
+    if (lo) faq.unshift(S.faqCheap(tp.h1.split(" – ")[0], ch.title, eurL(lg, htOf(lo.gross)), exL(lg, lo.copies)));
+    if (!lt) faq.push.apply(faq, S.faqHome(Math.max(50, Math.floor(F0.frl.length / 50) * 50)));
+    const others = (LG_TOPICS[lg] || []).filter(t => t.slug !== tp.slug && (!t.id || F0.frl.some(p => { const x = LLM_TOPICS.find(y => y.id === t.id); return x && p.cat && p.cat.main === x.main && p.cat.sub === x.sub; })));
+    const c = lt ? { main: lt.main, mainName: frGroup(lt.main, MAIN_DE[lt.main] || lt.main, lg) } : {};
+    const block = lgBlock('<article style="padding:24px 0">' + lgCrumbs(lg, c, tp.h1.split(" – ")[0]) + "<h1>" + escH(tp.h1) + "</h1><p>" + escH(tp.txt) + "</p>" + lgWhyHtml(lg) +
+      (list.length ? "<h2>" + escH(lt ? S.h.prods : S.h.pop) + "</h2><ul>" + list.slice(0, 120).map(line).join("") + "</ul>" : "") +
+      (!lt ? "<h2>" + escH(S.h.cats) + "</h2><ul>" + F0.groups.map(y => '<li><a href="' + escH(lgCatUrl(lg, y.slug)) + '">' + escH(frGroup(y.slug, y.name, lg)) + "</a></li>").join("") + "</ul>" : "") +
+      (others.length ? "<h2>" + escH(S.h.topics) + "</h2><ul>" + others.map(t => '<li><a href="' + SHOP_LANGS[lg].base + "/" + t.slug + '">' + escH(t.h1) + "</a></li>").join("") + "</ul>" : "") + lgFaqHtml(lg, faq) + "<p>" + S.editor + "</p>" + '<p class="pd-muted">' + escH(S.loadC) + "</p></article>");
+    return { block, title: tp.title, desc: cutWords(tp.desc, 158), url, de: lt ? SITE + "/print/" + lt.slug : SITE + "/print", ld: [lgCollLd(lg, tp.h1, url, tp.desc, list.slice(0, 60)), lgCrumbsLd(lg, c, tp.h1.split(" – ")[0], url), frFaqLd(faq)] };
+  }
+  // Startseite /print/cz, /print/ee, /print/it: Organisation (OnlineStore) + WebSite + beliebte Produkte + FAQ
+  async function lgHomeSeo(lg) {
+    const S = SEO_L[lg], F0 = await lgSeoData(lg), items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]).slice(0, 24), b = SHOP_LANGS[lg].base;
+    const lowR = it => it.rows.slice().sort((a, c) => a.gross - c.gross)[0];
+    const faq = S.faq.concat(S.faqHome(Math.max(50, Math.floor(F0.frl.length / 50) * 50)));
+    const tps = (LG_TOPICS[lg] || []).filter(t => !t.id || F0.frl.some(p => { const x = LLM_TOPICS.find(y => y.id === t.id); return x && p.cat && p.cat.main === x.main && p.cat.sub === x.sub; }));
+    const block = lgBlock('<section class="ps-home-hero ps-skel"><span class="eyebrow">' + escH(S.shop) + "</span><h1>" + escH(S.homeH1) + '</h1></section><article class="ps-seo-home" style="padding:28px 0 8px">' +
+      "<h2>" + escH(S.homeH2) + "</h2><p>" + escH(S.homeTxt) + "</p>" + lgWhyHtml(lg) +
+      (items.length ? "<h2>" + escH(S.h.pop) + "</h2><ul>" + items.map(it => { const r = lowR(it); return '<li><a href="' + escH(lgProdUrl(lg, it.key)) + '">' + escH(F0.by[it.key].title) + "</a>" + (r ? " – " + exL(lg, r.copies) + " " + S.from + " " + eurL(lg, htOf(r.gross)) + " " + escH(S.net) : "") + "</li>"; }).join("") + "</ul>" : "") +
+      "<h2>" + escH(S.h.topics) + "</h2><ul>" + tps.map(t => '<li><a href="' + b + "/" + t.slug + '">' + escH(t.h1) + "</a></li>").join("") + "</ul>" +
+      "<h2>" + escH(S.h.cats) + "</h2><ul>" + F0.groups.map(y => '<li><a href="' + escH(lgCatUrl(lg, y.slug)) + '">' + escH(frGroup(y.slug, y.name, lg)) + "</a></li>").join("") + "</ul>" + lgFaqHtml(lg, faq) + "</article>", true);
+    const site = { "@type": "WebSite", name: S.shop, url: SITE + b, inLanguage: SHOP_LANGS[lg].hl, publisher: { "@id": SITE + b + "#shop" } };
+    const list = { "@type": "ItemList", name: S.h.pop, itemListElement: items.map((it, i) => ({ "@type": "ListItem", position: i + 1, url: lgProdUrl(lg, it.key, true), name: F0.by[it.key].title })) };
+    return { block, ld: [lgStoreLd(lg), site, list, frFaqLd(faq)] };
+  }
+  // KI-Assistenten: /print/cz/llms.txt, /print/ee/llms.txt, /print/it/llms.txt (fr: frLlmsTxt)
+  async function lgLlmsTxt(lg) {
+    if (lg === "fr") return frLlmsTxt();
+    const S = SEO_L[lg], F0 = await lgSeoData(lg), b = SITE + SHOP_LANGS[lg].base, items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]);
+    const row = (p, l) => "- " + p.title + (l ? ": " + S.from + " " + eurL(lg, htOf(l.gross)) + " " + S.net + " / " + exL(lg, l.copies) : "") + " – " + lgProdUrl(lg, p.key, true);
+    const out = [S.llmsH, "", S.llmsQ, ""].concat(S.llmsC, ["- " + S.shopS + ": " + b + " · " + SHOP_LANGS[lg].map.hilfe + ": " + b + "/" + SHOP_LANGS[lg].map.hilfe + " · " + b + "/" + SHOP_LANGS[lg].map.agb + " · " + b + "/" + SHOP_LANGS[lg].map.kontakt, "", S.llmsT],
+      (LG_TOPICS[lg] || []).map(t => "- " + t.h1 + ": " + b + "/" + t.slug), ["", S.llmsPop], items.slice(0, 40).map(it => row(F0.by[it.key], it.rows.slice().sort((x, y) => x.gross - y.gross)[0])), ["", S.llmsAll]);
+    F0.groups.forEach(g => g.subs.forEach(su => { const l = F0.frl.filter(p => p.cat && p.cat.main === g.slug && p.cat.sub === su.slug).sort((x, y) => (y.pop || 0) - (x.pop || 0)); if (!l.length) return;
+      out.push("", "### " + frGroup(g.slug, g.name, lg) + " › " + frGroup(su.slug, su.name, lg) + " – " + lgTopicUrl(lg, g.slug, su.slug, true)); l.slice(0, 60).forEach(p => out.push(row(p, F0.low[p.key]))); if (l.length > 60) out.push(S.llmsMore(l.length - 60)); }));
+    out.push("", S.llmsDe + SITE + "/llms.txt", "");
+    return out.join("\n");
+  }
+  // Sitemap/IndexNow: alle Adressen der Sprache (fr: frSitemapUrls)
+  async function lgSitemapUrls(lg) {
+    if (lg === "fr") return frSitemapUrls();
+    const F0 = await lgSeoData(lg), b = SITE + SHOP_LANGS[lg].base, L = SHOP_LANGS[lg], has = (m, su) => F0.frl.some(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su)), u = [[b, "0.8"], [lgCatUrl(lg, "", "", true), "0.6"]];
+    F0.groups.forEach(g => { if (has(g.slug)) u.push([lgCatUrl(lg, g.slug, "", true), "0.6"]); g.subs.forEach(su => { if (has(g.slug, su.slug)) { const t = topicOf(g.slug, su.slug); u.push([lgTopicUrl(lg, g.slug, su.slug, true), t && lgTopicSlug(lg, t.id) ? "0.8" : "0.5"]); } }); });
+    (LG_TOPICS[lg] || []).filter(t => t.landing).forEach(t => u.push([b + "/" + t.slug, "0.8"]));
+    [L.map.hilfe, L.map.kontakt, L.map.agb, L.imp, L.ds].forEach(x => u.push([b + "/" + x, "0.3"]));
+    F0.pub.filter(x => x.img && SLUGS.byKey[x.key]).forEach(x => u.push([lgProdUrl(lg, x.key, true), "0.5"]));
+    return u.filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
+  }
+  // FAQ einer Inhaltsseite (<details><summary>Frage</summary><p>Antwort</p>) als FAQPage – nur was sichtbar auf der Seite steht
+  function faqLdOfHtml(html) {
+    const q = []; String(html).replace(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/g, (m, a, b) => { const t = noHtml(a).replace(/\s+/g, " ").trim(), v = noHtml(b).replace(/\s+/g, " ").trim(); if (t && v) q.push([t, clip(v, 1000)]); return m; });
+    return q.length ? frFaqLd(q.slice(0, 40)) : null;
+  }
   // ── Shops im Ausland (fr, cs): Seitenrahmen ──
   // hreflang de-AT ↔ fr-FR ↔ cs-CZ (x-default = deutsch) auf allen Sprachversionen; alt = { fr: Adresse|null, cs: Adresse|null } (Text = nur fr, wie bisher)
   function hreflang(html, de, alt) {
@@ -7487,7 +7809,7 @@ module.exports = function (D) {
     return html.replace("</head>", () => l.join("\n") + "\n</head>");
   }
   // Links der Shop-Seite → Fassung der Sprache (Seiten ohne Übersetzung wie Ratgeber, Preise, Online-Designer bleiben deutsch)
-  const FR_MAP = SHOP_LANGS.fr.map, FR_KEEP = /^(api|og|bild|ratgeber|preise|online-designer|qr-code-generator|weihnachten|l|newsletter|projekte|fonts|garments|eigen|produkte|designer\.js|app\.js|snow\.js|print\.css|i18n-fr\.js|i18n-cs\.js|sonderfarben\.ase|fr|cz)$/;
+  const FR_MAP = SHOP_LANGS.fr.map, FR_KEEP = /^(api|og|bild|ratgeber|preise|online-designer|qr-code-generator|weihnachten|l|newsletter|projekte|fonts|garments|eigen|produkte|designer\.js|app\.js|snow\.js|print\.css|i18n-fr\.js|i18n-cs\.js|i18n-et\.js|i18n-it\.js|sonderfarben\.ase|fr|cz|ee|it)$/;
   function langHref(h, lg) {
     const L = SHOP_LANGS[lg] || SHOP_LANGS.fr;
     const m = String(h).match(/^\/print(?:\/([\w.-]+))?(\/[^?#"]*)?([?#].*)?$/); if (!m) return /^\/datenschutz/.test(h) ? L.base + "/" + L.ds : /^\/impressum/.test(h) ? L.base + "/" + L.imp : h;
@@ -7510,7 +7832,8 @@ module.exports = function (D) {
       .replace("</head>", () => '<script>window.PS_LANG="' + lg + '";</script>\n<script src="/print/i18n-' + lg + '.js?v=' + ASSET_V + '"></script>\n<script>try{PS_I18N.observe(document.documentElement)}catch(e){}</script>\n</head>');
     // Sprachversionen: diese Seite + die andere Auslandsfassung (nur Shop-Seiten unter /print, nicht Impressum/Datenschutz)
     const alt = {}; alt[lg] = url;
-    if (o.cross !== false && de.indexOf(SITE + "/print") === 0) Object.keys(SHOP_LANGS).forEach(k => { if (k !== lg) alt[k] = k === "fr" ? frAltOf(de) : csAltOf(de); });
+    if (o.cross !== false && de.indexOf(SITE + "/print") === 0) Object.assign(alt, altAll(de, lg));
+    else if (o.alt) Object.assign(alt, o.alt);   // Rechtliches: feste Sprachversionen (AGB ↔ cgv ↔ obchodni-podminky …)
     html = hreflang(langLinks(html, lg), de, alt);
     return m ? m.html(html) : html;
   }
@@ -7520,8 +7843,12 @@ module.exports = function (D) {
     fr: { title: "Impression en ligne pour les entreprises – flyers, cartes de visite & plus | FS Creative", desc: "Flyers, cartes de visite, affiches, bâches et objets publicitaires : créez ou téléchargez vos fichiers, prix HT immédiat, livraison en France incluse. Pour les entreprises avec n° de TVA intracommunautaire.",
       prodT: " – impression en ligne | FS Creative", prodD: " Prix HT immédiat, livraison en France incluse." },
     cs: { title: "Online tisk pro firmy – letáky, vizitky a další | FS Creative", desc: "Letáky, vizitky, plakáty, bannery a samolepky: navrhněte online nebo nahrajte vlastní soubor, cena bez DPH ihned, doprava do ČR v ceně. Pouze pro firmy s platným DIČ.",
-      prodT: " – online tisk | FS Creative", prodD: " Cena bez DPH ihned, doprava do ČR v ceně." } };
-  async function langShopPage(req, res, html, preview, u, pathKey, appUrl, lg) {   // ohne Aktions-Banner (keine Gutscheine ungefragt)
+      prodT: " – online tisk | FS Creative", prodD: " Cena bez DPH ihned, doprava do ČR v ceně." },
+    et: { title: "Veebitrükikoda ettevõtetele – flaierid, visiitkaardid ja muu | FS Creative", desc: "Flaierid, visiitkaardid, plakatid, bännerid ja kleebised: kujundage veebis või laadige üles oma fail, hind ilma KM-ta kohe, tarne Eestisse hinnas. Ainult kehtiva KMKR numbriga ettevõtetele.",
+      prodT: " – trükk veebis | FS Creative", prodD: " Hind ilma KM-ta kohe, tarne Eestisse hinnas." },
+    it: { title: "Stampa online per aziende – volantini, biglietti da visita e altro | FS Creative", desc: "Volantini, biglietti da visita, manifesti, striscioni e adesivi: crei online o carichi il Suo file, prezzo IVA esclusa subito, spedizione in Italia inclusa. Solo per aziende con partita IVA.",
+      prodT: " – stampa online | FS Creative", prodD: " Prezzo IVA esclusa subito, spedizione in Italia inclusa." } };
+  async function langShopPage(req, res, html, preview, u, pathKey, appUrl, lg, tp) {   // ohne Aktions-Banner (keine Gutscheine ungefragt); tp = eigene Landingpage (LG_TOPICS)
     const L = SHOP_LANGS[lg], LT = LANG_TXT[lg], base = L.base, baseRx = new RegExp("^" + base.replace(/\//g, "\\/"));
     html = shell(html.replace(/<!--XMAS-->[\s\S]*?<!--\/XMAS-->/g, ""), preview, true);   // Weihnachtsabteilung gibt es nur deutsch
     if (appUrl) html = html.replace("<head>", () => '<head>\n<script>try{history.replaceState(null,"",' + JSON.stringify(appUrl) + "+location.hash)}catch(e){}</script>");
@@ -7530,23 +7857,27 @@ module.exports = function (D) {
     let title = LT.title, desc = LT.desc;
     let path = base + (qs ? "?" + qs : ""), dePath = "/print" + (qs ? "?" + qs : "");
     if (pathKey) {
-      if (L.cms) await cmsFr().catch(() => null);
+      if (L.cms) await cmsFr(lg).catch(() => null);
       const cat = await catalog(false).catch(() => null), sku = keySkuOf(cat)[pathKey] || pathKey, s = await settings(), prod = await findProduct(pathKey, s).catch(() => null);
-      const pp = prod ? (L.cms ? frPub(pubProd(prod), prod.sku || sku) : pubProd(prod)) : null, sl = SLUGS && SLUGS.byKey[pathKey], T = v => L.cms ? v : trL(lg, v);
+      const pp = prod ? (L.cms ? frPub(pubProd(prod), prod.sku || sku, lg) : pubProd(prod)) : null, sl = SLUGS && SLUGS.byKey[pathKey], T = v => L.cms ? v : trL(lg, v);
       if (pp) { title = T(pp.title) + LT.prodT; desc = clip(scrubText(T(pp.desc || pp.summary || "")) + LT.prodD, 158); }
       if (sl) { path = base + "/" + sl; dePath = "/print/" + sl; }
     }
     if (appUrl) { const ap = String(appUrl).replace(baseRx, ""); path = base + ap; dePath = "/print" + ap; }
-    // Inhalt für Suchmaschinen und KI-Crawler (Simon 03.12.2026, nur fr) – Produkt, Kategorie/Thema oder Startseite; die App ersetzt den Ladebereich beim Start
-    let seo = null;
-    if (lg === "fr") try {
-      if (pathKey) seo = await frProductSeo(pathKey);
+    // Inhalt für Suchmaschinen und KI-Crawler (fr seit 03.12.2026, cz/ee/it seit 16.12.2026) – Produkt, Kategorie/Thema, Landingpage oder Startseite schon im HTML
+    // (Crawler ohne JavaScript wie Seznam sehen die Landessprache); die App ersetzt den Ladebereich beim Start
+    let seo = null, cross = true;
+    try {
+      if (tp) { seo = await lgLandingSeo(lg, tp); if (seo) { path = seo.url.slice(SITE.length); dePath = seo.de.slice(SITE.length); cross = false; } }
+      else if (pathKey) seo = lg === "fr" ? await frProductSeo(pathKey) : await lgProductSeo(lg, pathKey);
       else if (q.has("produkte")) { const km = String(q.get("kategorie") || ""), ks = String(q.get("unter") || "");
-        if (km !== "clothing-textile" && /^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { seo = await frCatSeo(km, ks); if (seo) { path = seo.url.slice(SITE.length); dePath = seo.de.slice(SITE.length); } } }
-      else if (!qs && !appUrl) seo = await frHomeSeo();
-    } catch (e) { log("FR-SEO:", e.message); seo = null; }
-    if (seo) { html = html.replace(/<div class="ps-loading" id="psLoading">[\s\S]*?<\/section><\/div>/, () => seo.block); if (seo.title) title = seo.title; if (seo.desc) desc = seo.desc; }
-    html = langFrame(html, { path, dePath, title, desc }, lg);
+        if (km !== "clothing-textile" && /^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { seo = lg === "fr" ? await frCatSeo(km, ks) : await lgCatSeo(lg, km, ks); if (seo) { path = seo.url.slice(SITE.length); dePath = seo.de.slice(SITE.length); } } }
+      else if (!qs && !appUrl) seo = lg === "fr" ? await frHomeSeo() : await lgHomeSeo(lg);
+    } catch (e) { log("SEO " + lg + ":", e.message); seo = null; }
+    if (seo) { if (seo.title) title = seo.title; if (seo.desc) desc = seo.desc; }
+    html = langFrame(html, { path, dePath, title, desc, cross }, lg);
+    // erst nach dem Wörterbuch einsetzen: der Text ist schon in der Landessprache (das Wörterbuch würde sonst Teilstücke „weiterübersetzen“)
+    if (seo) html = html.replace(/<div class="ps-loading" id="psLoading">[\s\S]*?<\/section><\/div>/, () => seo.block);
     if (seo && seo.ld) html = html.replace("</head>", () => seo.ld.map(ldTag).join("\n") + "\n</head>");
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
   }
@@ -7561,7 +7892,20 @@ module.exports = function (D) {
       "tiraz": { file: "cz-tiraz-main.html", title: "Tiráž – Online tiskárna | FS Creative", desc: "Tiráž FS Creative (Simon Leonhard Felder), Dorfstraße 3/1, 6793 Gaschurn, Rakousko.", de: "/impressum", legal: true },
       "ochrana-osobnich-udaju": { file: "cz-ochrana-main.html", title: "Ochrana osobních údajů – Online tiskárna | FS Creative", desc: "Ochrana osobních údajů FS Creative: jaké údaje v online tiskárně zpracováváme a proč.", de: "/datenschutz", legal: true, gtag: true },
       "kontakt": { file: "kontakt-main.html", tr: true, title: "Kontakt – Online tiskárna | FS Creative", desc: "Kontaktujte online tiskárnu FS Creative: chat, telefon, e-mail nebo formulář.", de: "/print/kontakt" },
-      "napoveda": { file: "hilfe-main.html", tr: true, title: "Návod & časté dotazy – Online tiskárna | FS Creative", desc: "Jak funguje online tiskárna: objednávka, online editor, kontrola dat, doprava do ČR a časté dotazy.", de: "/print/hilfe" } } } };
+      "napoveda": { file: "hilfe-main.html", tr: true, title: "Návod & časté dotazy – Online tiskárna | FS Creative", desc: "Jak funguje online tiskárna: objednávka, online editor, kontrola dat, doprava do ČR a časté dotazy.", de: "/print/hilfe" } } },
+    et: { agbSlug: "muugitingimused", agbFile: "agb-et.html", pages: {
+      "ettevotte-andmed": { file: "ee-ettevotte-andmed-main.html", title: "Ettevõtte andmed – Veebitrükikoda | FS Creative", desc: "FS Creative'i (Simon Leonhard Felder) ettevõtte andmed: Dorfstraße 3/1, 6793 Gaschurn, Austria.", de: "/impressum", legal: true },
+      "privaatsus": { file: "ee-privaatsus-main.html", title: "Privaatsuspoliitika – Veebitrükikoda | FS Creative", desc: "FS Creative'i privaatsuspoliitika: milliseid andmeid veebitrükikojas töötleme ja miks.", de: "/datenschutz", legal: true, gtag: true },
+      "kontakt": { file: "kontakt-main.html", tr: true, title: "Kontakt – Veebitrükikoda | FS Creative", desc: "Võtke ühendust FS Creative'i veebitrükikojaga: vestlus, telefon, e-post või vorm.", de: "/print/kontakt" },
+      "abi": { file: "hilfe-main.html", tr: true, title: "Juhend & KKK – Veebitrükikoda | FS Creative", desc: "Kuidas veebitrükikoda töötab: tellimine, veebiredaktor, failikontroll, tarne Eestisse ja korduma kippuvad küsimused.", de: "/print/hilfe" } } },
+    it: { agbSlug: "condizioni-di-vendita", agbFile: "agb-it.html", pages: {
+      "note-legali": { file: "it-note-legali-main.html", title: "Note legali – Tipografia online | FS Creative", desc: "Note legali di FS Creative (Simon Leonhard Felder), Dorfstraße 3/1, 6793 Gaschurn, Austria.", de: "/impressum", legal: true },
+      "privacy": { file: "it-privacy-main.html", title: "Informativa sulla privacy – Tipografia online | FS Creative", desc: "Informativa sulla privacy di FS Creative: quali dati trattiamo nella tipografia online e perché.", de: "/datenschutz", legal: true, gtag: true },
+      "contatti": { file: "kontakt-main.html", tr: true, title: "Contatti – Tipografia online | FS Creative", desc: "Contatti la tipografia online FS Creative: chat, telefono, e-mail o modulo.", de: "/print/kontakt" },
+      "aiuto": { file: "hilfe-main.html", tr: true, title: "Guida & FAQ – Tipografia online | FS Creative", desc: "Come funziona la tipografia online: ordinare, editor online, controllo dei file, spedizione in Italia e domande frequenti.", de: "/print/hilfe" } } } };
+  // Datum der AGB-Fassung je Sprache (16. 12. 2026 / 16.12.2026 / 16/12/2026)
+  const agbDateL = (lg, d) => lg === "cs" ? +d[3] + ". " + +d[2] + ". " + d[1] : lg === "et" ? d[3] + "." + d[2] + "." + d[1] : d[3] + "/" + d[2] + "/" + d[1];
+  const sendTxt = (req, res, t) => D.sendGz(req, res, 200, t, "text/plain; charset=utf-8", { "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex" });
   async function frRoute(req, res, u, sub, preview) { return langRoute(req, res, u, sub, preview, "fr"); }
   async function langRoute(req, res, u, sub, preview, lg) {
     const L = SHOP_LANGS[lg], base = L.base, LP = LANG_PAGES[lg];
@@ -7569,12 +7913,11 @@ module.exports = function (D) {
     if (!sub) return shopPage(req, res, preview, u, null, null, lg);
     const sl = sub.replace(/^\/|\/$/g, "");
     if (sub.slice(-1) === "/" && sl) return D.send(res, 301, "", "text/plain", { Location: base + "/" + sl + (u.search || "") });
-    if (sl === "llms.txt" && lg === "fr") { const t = await frLlmsTxt().catch(e => { log("FR-llms:", e.message); return ""; }); if (!t) return D.send(res, 503, "Bientôt disponible", "text/plain; charset=utf-8");
-      return D.sendGz(req, res, 200, t, "text/plain; charset=utf-8", { "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex" }); }
+    if (sl === "llms.txt") { const t = await lgLlmsTxt(lg).catch(e => { log("llms " + lg + ":", e.message); return ""; }); if (!t) return D.send(res, 503, "Soon", "text/plain; charset=utf-8"); return sendTxt(req, res, t); }
     if (sl === LP.agbSlug) {
       let html = ""; try { html = fs.readFileSync(path.join(__dirname, "print", LP.agbFile), "utf8"); } catch (e) { return D.send(res, 404, "Not found"); }
       const F = Object.assign({}, FIRM_DEFAULT, (D.firm && D.firm()) || {}), d = String(AGB_VERSION).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      html = html.replace(/\{\{(\w+)\}\}/g, (x, k) => k === "agbVersion" ? (d ? (lg === "cs" ? +d[3] + ". " + +d[2] + ". " + d[1] : d[3] + "/" + d[2] + "/" + d[1]) : AGB_VERSION) : escH(F[k] != null && String(F[k]).trim() ? F[k] : FIRM_DEFAULT[k] || ""));
+      html = html.replace(/\{\{(\w+)\}\}/g, (x, k) => k === "agbVersion" ? (d ? agbDateL(lg, d) : AGB_VERSION) : escH(F[k] != null && String(F[k]).trim() ? F[k] : FIRM_DEFAULT[k] || ""));
       return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
     }
     const pg = LP.pages[sl];
@@ -7583,7 +7926,11 @@ module.exports = function (D) {
       if (pg.gtag) main = main.replace(/<!--GTAG_OFF-->([\s\S]*?)<!--\/GTAG_OFF-->/g, (x, i) => SETTINGS && SETTINGS.gtagId ? "" : i).replace(/<!--GTAG_ON-->([\s\S]*?)<!--\/GTAG_ON-->/g, (x, i) => SETTINGS && SETTINGS.gtagId ? i : "");
       html = html.replace(/<main id="main">[\s\S]*<\/main>/, () => main).replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "");
       html = html.replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, "");   // wie die deutschen Inhaltsseiten: ohne Shop-App
-      html = langFrame(html, { path: base + "/" + sl, dePath: pg.de, title: pg.title, desc: pg.desc, cross: !pg.legal }, lg);
+      // Rechtliches: Sprachversionen derselben Seite (Impressum ↔ mentions-legales ↔ tiraz …), Shop-Seiten wie bisher über die deutsche Adresse
+      const key0 = Object.keys(LP.pages).find(k => LP.pages[k] === pg), lalt = {};
+      if (pg.legal) Object.keys(LANG_PAGES).forEach(k => { if (k === lg) return; const o = Object.keys(LANG_PAGES[k].pages).find(x => LANG_PAGES[k].pages[x].de === pg.de); if (o) lalt[k] = SITE + SHOP_LANGS[k].base + "/" + o; });
+      html = langFrame(html, { path: base + "/" + key0, dePath: pg.de, title: pg.title, desc: pg.desc, cross: !pg.legal, alt: lalt }, lg);
+      if (pg.de === "/print/hilfe") { const fq = faqLdOfHtml(html); if (fq) html = html.replace("</head>", () => ldTag(fq) + "\n</head>"); }   // FAQPage aus den (übersetzten) Fragen der Hilfeseite
       return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
     }
     if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sl)) {
@@ -7594,8 +7941,13 @@ module.exports = function (D) {
         if (ftp && ftp.main === "clothing-textile") return D.send(res, 302, "", "text/plain", { Location: base });   // Textilien gehen derzeit nicht nach Frankreich
         if (ftp) { const qs = "?produkte&kategorie=" + encodeURIComponent(ftp.main) + "&unter=" + encodeURIComponent(ftp.sub); return shopPage(req, res, preview, new URL(SITE + base + qs), null, base + qs, lg); }
       }
+      // cz/ee/it: Themenseiten mit Adresse in der Landessprache – ohne Filter = Kategorie (wie fr), mit Filter/Überblick = eigene Landingpage
+      const ltp = lgTopicBySlug(lg, sl);
+      if (ltp) { const lt = ltp.id ? LLM_TOPICS.find(t => t.id === ltp.id) : null, qs = lt ? "?produkte&kategorie=" + encodeURIComponent(lt.main) + "&unter=" + encodeURIComponent(lt.sub) : "";
+        if (ltp.landing) return shopPage(req, res, preview, new URL(SITE + base + qs), null, lt ? base + qs : null, lg, ltp);
+        return shopPage(req, res, preview, new URL(SITE + base + qs), null, base + qs, lg); }
       const tpc = LLM_TOPICS.find(t => t.slug === sl);
-      if (tpc && lg === "fr" && FR_TOPICS[tpc.id]) return D.send(res, 301, "", "text/plain", { Location: base + "/" + FR_TOPICS[tpc.id].slug + (u.search || "") });   // deutsche Themenadresse unter /print/fr → französische
+      if (tpc && tpc.main !== "clothing-textile" && lgTopicSlug(lg, tpc.id)) return D.send(res, 301, "", "text/plain", { Location: base + "/" + lgTopicSlug(lg, tpc.id) + (u.search || "") });   // deutsche Themenadresse im Auslandsshop → Adresse der Sprache
       if (tpc && tpc.main === "clothing-textile") return D.send(res, 302, "", "text/plain", { Location: base });   // Textilien gehen derzeit nicht ins Ausland
       if (tpc) { const qs = "?produkte&kategorie=" + encodeURIComponent(tpc.main) + "&unter=" + encodeURIComponent(tpc.sub); return shopPage(req, res, preview, new URL(SITE + base + qs), null, base + qs, lg); }
     }
@@ -7605,7 +7957,7 @@ module.exports = function (D) {
   const pubErr = m => { const t = String(m || ""); if (!/print\.?com/i.test(t)) return t; return /429|too many|rate/i.test(t) ? "Gerade sehr viele Anfragen – bitte in einer Minute nochmal versuchen." : "Gerade ist keine Verbindung zur Druckerei möglich – bitte gleich nochmal versuchen."; };
   async function handlePublic(req, res, u, p) {
     // Shops im Ausland: Fehlermeldungen und Ausführungs-Bezeichnungen gleich in der Sprache (LG = "fr"/"cs"); FR = französisches CMS (Produktdaten)
-    const LG = reqLang(req, u), FR = LG === "fr", TL = v => trL(LG, v);
+    const LG = reqLang(req, u), FR = !!(LG && SHOP_LANGS[LG].cms), TL = v => trL(LG, v);   // FR = Sprache mit eigenem CMS (fr, it)
     const frOut = o => { if (!LG || !o || typeof o !== "object") return o; const x = Object.assign({}, o); if (typeof x.error === "string") x.error = TL(x.error); if (typeof x.voucherErr === "string" && x.voucherErr) x.voucherErr = TL(x.voucherErr);
       if (Array.isArray(x.labels)) x.labels = x.labels.map(l => Array.isArray(l) ? l.map(v => typeof v === "string" ? TL(v) : v) : l); if (typeof x.hint === "string") x.hint = TL(x.hint); return x; };
     const J = (res, code, o) => J0(res, code, frOut(o && typeof o.error === "string" ? Object.assign({}, o, { error: pubErr(o.error) }) : o));
@@ -7640,7 +7992,7 @@ module.exports = function (D) {
     { const sm = p.match(/^\/print\/l\/([a-z0-9]{4,12})\/?$/i); if (sm && (req.method === "GET" || req.method === "HEAD")) { const all = await shortGet(), x = all[sm[1].toLowerCase()];
       return D.send(res, 302, "", "text/plain", { Location: x ? x.u : "/print", "Cache-Control": "no-store" }); } }
     // Shops im Ausland: /print/fr, /print/fr/<produkt>, /print/fr/cgv … bzw. /print/cz, /print/cz/<produkt>, /print/cz/obchodni-podminky … (gleiche App, Texte in der Sprache)
-    { const fm = p.match(/^\/print\/(fr|cz)(\/.*)?$/); if (fm && (req.method === "GET" || req.method === "HEAD")) { const r = await langRoute(req, res, u, fm[2] || "", open ? false : (view && !admin) ? "view" : true, fm[1] === "cz" ? "cs" : "fr"); if (r !== false) return r; } }
+    { const fm = p.match(/^\/print\/(fr|cz|ee|it)(\/.*)?$/); if (fm && (req.method === "GET" || req.method === "HEAD")) { const r = await langRoute(req, res, u, fm[2] || "", open ? false : (view && !admin) ? "view" : true, { cz: "cs", ee: "et" }[fm[1]] || fm[1]); if (r !== false) return r; } }
     if (p === "/print" || p === "/print/" || p === "/print.html") { if (p !== "/print") return D.send(res, 301, "", "text/plain", { Location: "/print" + (u.search || "") });
       // alter Produktlink /print?produkt=… → dauerhaft auf die sprechende Adresse (übrige Abfrageteile wie ?format=, ?menge=, ?c= bleiben)
       const pk0 = u.searchParams.get("produkt"); if (pk0 && (req.method === "GET" || req.method === "HEAD")) { const M = await slugMap().catch(() => null), sl = M && M.byKey[pk0 === "feuerzeug" ? "feuerzeug-cricket" : pk0];
@@ -7674,7 +8026,7 @@ module.exports = function (D) {
         buf = await pcVariant(buf, fm, o);
         return D.send(res, 200, req.method === "HEAD" ? "" : buf, "application/pdf", { "Content-Length": String(buf.length), "Content-Disposition": 'inline; filename="' + o.nr + '.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
       }
-      if (p === "/print/app.js" || p === "/print/i18n-fr.js" || p === "/print/i18n-cs.js" || p === "/print/snow.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/model-viewer.min.js" || p === "/print/print.css") {   // model-viewer.min.js = Google model-viewer 4.3.1 (Apache-2.0) für die 3D-Ansicht der Feuerzeuge; i18n-*.js = Wörterbücher der Shops im Ausland
+      if (p === "/print/app.js" || p === "/print/i18n-fr.js" || p === "/print/i18n-cs.js" || p === "/print/i18n-et.js" || p === "/print/i18n-it.js" || p === "/print/snow.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/model-viewer.min.js" || p === "/print/print.css") {   // model-viewer.min.js = Google model-viewer 4.3.1 (Apache-2.0) für die 3D-Ansicht der Feuerzeuge; i18n-*.js = Wörterbücher der Shops im Ausland
         let js = ""; try { js = ASSET_BUF[p] || (ASSET_BUF[p] = fs.readFileSync(path.join(__dirname, "print", p.slice(7)))); } catch (e) { return D.send(res, 404, "Not found"); }
         const vq = u && u.searchParams ? u.searchParams.get("v") : "";
         /* Speed 13.11.2026: mit aktueller Versionsnummer (= Prüfsumme der Dateien) darf Cloudflare/der Browser die Datei 1 Jahr behalten – jeder Deploy hat einen neuen Link */
@@ -7687,6 +8039,7 @@ module.exports = function (D) {
           .replace(/(<meta name="description" content=")[^"]*/, "$1Kontakt zum FS Creative Druckshop: Chat, Telefon +43 664 1430620, E-Mail oder Formular – persönlich aus Gaschurn im Montafon.")
           .replace(/https:\/\/www\.fs-creative\.at\/print"/g, 'https://www.fs-creative.at/print/kontakt"').replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, "")
           .replace(/<!--XMAS-->([\s\S]*?)<!--\/XMAS-->/g, (m, i) => XMAS.season().on ? i : "").replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "");
+        html = hreflang(html, SITE + "/print/kontakt", altAll(SITE + "/print/kontakt"));   // Sprachversionen (contact, kontakt, contatti)
         return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
       }
       if ((p === "/print/hilfe" || p === "/print/hilfe/") && (req.method === "GET" || req.method === "HEAD")) {
@@ -7695,6 +8048,8 @@ module.exports = function (D) {
           .replace(/(<meta name="description" content=")[^"]*/, "$1So funktioniert der Druckshop: bestellen, Online-Designer mit Vorlagen und KI, Bonus für Firmen, Digital- oder Offsetdruck und häufige Fragen.")
           .replace(/https:\/\/www\.fs-creative\.at\/print"/g, 'https://www.fs-creative.at/print/hilfe"').replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, '<script>try{var c=JSON.parse(localStorage.getItem("fsc-print-cart")||"null");var n=c&&Date.now()-c.at<2592e6&&c.items?c.items.length:0;document.querySelectorAll("[data-cart-n]").forEach(function(b){b.textContent=n||"";b.hidden=!n;});}catch(e){}</script>')
           .replace('data-hilfe>', 'data-hilfe class="active">').replace(/<!--XMAS-->([\s\S]*?)<!--\/XMAS-->/g, (m, i) => XMAS.season().on ? i : "").replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "");
+        html = hreflang(html, SITE + "/print/hilfe", altAll(SITE + "/print/hilfe"));   // Sprachversionen (aide, napoveda, abi, aiuto)
+        if (!/"FAQPage"/.test(html)) { const fq = faqLdOfHtml(main); if (fq) html = html.replace("</head>", () => ldTag(fq) + "\n</head>"); }   // FAQPage aus den sichtbaren Fragen
         return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
       }
       // Ratgeber (/print/ratgeber[/…]): Inhaltsseiten im Shop-Layout für Suchanfragen wie „DIN A5 Maße“, „Grammatur Flyer“, „Beschnitt Druck“
@@ -7717,6 +8072,7 @@ module.exports = function (D) {
           const ph = fs.readFileSync(path.join(__dirname, "print.html"), "utf8"), hs = (ph.match(/<script>\/\* Neuer Look[\s\S]*?<\/script>/) || [""])[0], i = ph.indexOf("<script>\n/* Vorschau neuer Header"), j = ph.indexOf("<script>\nwindow.fscToggleTheme");
           if (hs && i > -1 && j > i) html = html.replace('<nav class="nav-links" style="display:flex">', '<nav class="nav-links">').replace("</head>", () => '<link rel="stylesheet" href="/print/print.css?v=' + ASSET_V + '" />\n' + hs + "\n</head>").replace("</body>", () => ph.slice(i, j) + "</body>");
         } catch (e) {}
+        { const alt = {}; Object.keys(SHOP_LANGS).forEach(k => { alt[k] = SITE + SHOP_LANGS[k].base + "/" + SHOP_LANGS[k].map.agb; }); html = hreflang(html, SITE + "/print/agb", alt); }   // Sprachversionen der AGB (fr, cs, et, it)
         return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
       }
       if (p === "/print/mollie-webhook" && req.method === "POST") {
@@ -7873,13 +8229,13 @@ module.exports = function (D) {
         const c = cfg(), s = await settings();
         if (!c.pcKey || !s.open) return J(res, 200, { ok: true, ready: false, reason: !c.pcKey ? "setup" : "closed" });
         const cat = await catalog(false), all = await catalogAll().catch(() => null); cms(false).catch(() => {});   // CMS bei Versionswechsel im Hintergrund auffrischen
-        if (FR) await cmsFr().catch(() => null);
+        if (FR) await cmsFr(LG).catch(() => null);
         const products = publicCatalog(cat, s, all), rvAll = await ratings(), rv = {}; await slugMap().catch(() => null); if (XMAS.season().on) await xmasState().catch(() => null); /* Teaser zählt die Weihnachts-Vorschläge mit Preis */ Object.keys(rvAll).forEach(k => { if (rvAll[k].n >= RATING_MIN) rv[k] = { avg: rvAll[k].avg, n: rvAll[k].n }; });
         // gzip + 5 Min. im Browser (Katalog ändert sich selten, Preise kommen immer frisch über /print/api/price) – spart bei jedem Seitenwechsel ~160 KB
         if (!HOME) await homeState().catch(() => null);   // nach Neustart/Deploy: gespeicherte Startseite (Fokus, Neu) laden
         // Shops im Ausland (fr, cs): ohne Produkte, die nicht ins Ausland gehen (Textil, Elektro/Batterien, eigene Produkte); fr mit Namen aus dem französischen CMS, cs deutsch (das Wörterbuch übersetzt im Browser)
         const prodsL = LG ? products.filter(x => !frNo(x, null)) : products;
-        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat)) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat), LG) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name, LG), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name, LG) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
       }
       // Produktdetails (allgemeine Produkte werden erst beim Öffnen geladen)
       // „ab“-Preise für Produktkarten (Standardausführung, kleinste Auflage), 12 Std. zwischengespeichert
@@ -7908,7 +8264,7 @@ module.exports = function (D) {
         if (limited("product", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
         const prod = await findProduct(u.searchParams.get("key")); if (!prod) return J(res, 404, { ok: false, error: "Produkt nicht verfügbar" });
         const qg = CMS && CMS.qa && CMS.qa[prod.sku], qa = qg ? { t: qg.t, items: qg.ids.map(id => CMS.qaTxt[id]).filter(Boolean) } : null;
-        if (FR) { await cmsFr().catch(() => null); return J(res, 200, { ok: true, product: scrubPub(frPub(Object.assign(pubProd(prod), qa && qa.items.length ? { qa } : {}), prod.sku)) }); }
+        if (FR) { await cmsFr(LG).catch(() => null); return J(res, 200, { ok: true, product: scrubPub(frPub(Object.assign(pubProd(prod), qa && qa.items.length ? { qa } : {}), prod.sku, LG)) }); }
         return J(res, 200, { ok: true, product: Object.assign(scrubPub(pubProd(prod)), qa && qa.items.length ? { qa } : {}) });
       }
       if (p === "/print/api/optinfo" && req.method === "GET") {   // ganze Options-Info fürs Info-Fenster: Text, Fotos, Eigenschaften (Print.com-CMS)
@@ -7918,7 +8274,7 @@ module.exports = function (D) {
         if (!o) return J(res, 404, { ok: false, error: "Option nicht gefunden" });
         await cms(); const inf = cmsInfo(String(prod.sku), val, prop), raw = o.dl ? { description: o.dl } : null;
         const imgs = [cmsOptImg(prop, val)].concat((inf && inf.g) || [inf && inf.i], inf ? [] : [cmsPropImg(String(prod.sku), prop, val)]).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8).map(x => IMG(x, 1000));
-        if (FR) { await cmsFr().catch(() => null); const fi = frInfo(String(prod.sku), val, prop); return J(res, 200, { ok: true, text: fi && fi.d ? optFull(null, fi) : trFr(optFull(raw, inf) || o.desc || ""), imgs, chars: ((fi || inf) && (fi || inf).c) || [] }); }
+        if (FR) { await cmsFr(LG).catch(() => null); const fi = frInfo(String(prod.sku), val, prop, LG); return J(res, 200, { ok: true, text: fi && fi.d ? optFull(null, fi) : trL(LG, optFull(raw, inf) || o.desc || ""), imgs, chars: ((fi || inf) && (fi || inf).c) || [] }); }
         return J(res, 200, { ok: true, text: optFull(raw, inf) || o.desc || "", imgs, chars: (inf && inf.c) || [] });
       }
       // Offizielle Druckvorlagen des Produktionspartners (Wunsch Simon 04.11.2026: importieren statt selbst erfinden) – Liste je Ausführung
@@ -8245,7 +8601,7 @@ module.exports = function (D) {
         const ak = (LG ? LG + "|" : "") + q.toLowerCase(), hit = AIS.get(ak); if (hit && Date.now() - hit.at < 7 * 864e5) return J(res, 200, Object.assign({ ok: true, cached: true }, hit.r));
         if (limited("aisearch", ip, 30, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Suchanfragen – bitte später erneut" });
         try { const r = await aiSearch(q, LG); aisSet(ak, r); return J(res, 200, Object.assign({ ok: true }, r)); }
-        catch (e) { return J(res, 200, { ok: false, error: FR ? (e.status === 503 || e.status === 429 ? "Recherche IA indisponible pour le moment" : "La recherche IA a échoué") : e.status === 503 || e.status === 429 ? "KI-Suche gerade nicht verfügbar" : "KI-Suche fehlgeschlagen", keys: [] }); }
+        catch (e) { return J(res, 200, { ok: false, error: LG === "fr" ? (e.status === 503 || e.status === 429 ? "Recherche IA indisponible pour le moment" : "La recherche IA a échoué") : e.status === 503 || e.status === 429 ? "KI-Suche gerade nicht verfügbar" : "KI-Suche fehlgeschlagen", keys: [] }); }
       }
       if (p === "/print/api/ai/design") {
         if (limited("ai", ip, 40, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte später erneut" });
@@ -9888,6 +10244,6 @@ module.exports = function (D) {
   }
   // Buchhaltung (fin-docmatch.js, Dreiecksgeschäft): Bestellnummer D-… → Lieferland (AT, CZ, FR …) bzw. "" wenn unbekannt
   async function orderCountry(nr) { try { const all = await ordersCached(); const o = (all || []).find(x => x && x.nr === nr); return o ? String((shipOf(o) || {}).country || "AT").toUpperCase() : ""; } catch (e) { return ""; } }
-  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, mailL, invHead, invItems, frPub, frHref, langHref, langOf, validCustomer, validShipTo, frEee, frNo, abroadErr, quote, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, langLlmsTxt: lgLlmsTxt, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, mailL, invHead, invItems, frPub, frHref, langHref, langOf, validCustomer, validShipTo, frEee, frNo, abroadErr, quote, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;

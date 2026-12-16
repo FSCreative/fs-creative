@@ -184,6 +184,74 @@
         marketing: ['Marketing', 'Slouží k zobrazování relevantnější reklamy na jiných platformách a k měření jejího úspěchu.']
       },
       listCat: { media: 'externí média', analytics: 'statistické služby', marketing: 'marketingové služby' }
+    },
+    // Estnisch (Druckshop /print/ee, 16.12.2026)
+    et: {
+      title: 'Küpsised ja väline sisu',
+      text: 'Kasutame tehniliselt vajalikke küpsiseid, et see veebisait toimiks. Teie nõusolekul laadime ka {list}. Seejuures võidakse vastavatele teenusepakkujatele edastada andmeid, näiteks Teie IP-aadress. Oma valikut saate igal ajal muuta jaotises „Küpsiste seaded“.',
+      infoTitle: 'Küpsised',
+      infoText: 'See veebisait kasutab ainult tehniliselt vajalikke küpsiseid või kohalikku salvestusruumi. Reklaami- ega analüüsiküpsiseid ei kasutata.',
+      acceptAll: 'Nõustu kõigiga',
+      necessaryOnly: 'Ainult vajalikud',
+      settings: 'Seaded',
+      save: 'Salvesta valik',
+      ok: 'Selge',
+      back: 'Tagasi',
+      privacy: 'Privaatsuspoliitika',
+      imprint: 'Ettevõtte andmed',
+      settingsTitle: 'Küpsiste seaded',
+      settingsText: 'Valige, millist sisu tohime laadida. Vajalikud küpsised on alati aktiivsed.',
+      always: 'Alati aktiivne',
+      services: 'Teenusepakkujad',
+      includes: 'Hõlmab',
+      phText: 'Siin kuvatakse teenuse {service} sisu. Selle laadimisel edastatakse andmed, näiteks Teie IP-aadress, ettevõttele {provider}.',
+      phRemember: 'Luba väline meedia alati',
+      loadMap: 'Laadi kaart',
+      loadVideo: 'Laadi video',
+      loadForm: 'Aktiveeri vorm',
+      loadOther: 'Laadi sisu',
+      and: 'ja',
+      cat: {
+        necessary: ['Vajalikud', 'Vajalikud veebisaidi toimimiseks, nt selle valiku meelespidamiseks, vormide, ostukorvi või sisselogimise jaoks.'],
+        media: ['Väline meedia', 'Sisu teistelt platvormidelt, näiteks kaardid, videod või sotsiaalmeedia postitused.'],
+        analytics: ['Statistika', 'Aitab meil mõista, kuidas külastajad veebisaiti kasutavad, et saaksime seda paremaks muuta.'],
+        marketing: ['Turundus', 'Kasutatakse asjakohasema reklaami kuvamiseks teistel platvormidel ja selle tulemuslikkuse mõõtmiseks.']
+      },
+      listCat: { media: 'välist meediat', analytics: 'statistikateenuseid', marketing: 'turundusteenuseid' }
+    },
+    // Italienisch (Druckshop /print/it, 16.12.2026)
+    it: {
+      title: 'Cookie e contenuti esterni',
+      text: 'Utilizziamo cookie tecnicamente necessari per il funzionamento di questo sito. Con il Suo consenso carichiamo anche {list}. In tal caso dati come il Suo indirizzo IP possono essere trasmessi ai rispettivi fornitori. Può modificare la Sua scelta in qualsiasi momento tramite «Impostazioni cookie».',
+      infoTitle: 'Cookie',
+      infoText: 'Questo sito utilizza esclusivamente cookie tecnicamente necessari o la memoria locale del browser. Non vengono installati cookie pubblicitari né di analisi.',
+      acceptAll: 'Accetta tutto',
+      necessaryOnly: 'Solo necessari',
+      settings: 'Impostazioni',
+      save: 'Salva selezione',
+      ok: 'Ho capito',
+      back: 'Indietro',
+      privacy: 'Privacy',
+      imprint: 'Note legali',
+      settingsTitle: 'Impostazioni cookie',
+      settingsText: 'Scelga quali contenuti possiamo caricare. I cookie necessari sono sempre attivi.',
+      always: 'Sempre attivi',
+      services: 'Fornitori',
+      includes: 'Comprende',
+      phText: 'Qui viene visualizzato un contenuto di {service}. Caricandolo, dati come il Suo indirizzo IP vengono trasmessi a {provider}.',
+      phRemember: 'Consenti sempre i media esterni',
+      loadMap: 'Carica la mappa',
+      loadVideo: 'Carica il video',
+      loadForm: 'Attiva il modulo',
+      loadOther: 'Carica il contenuto',
+      and: 'e',
+      cat: {
+        necessary: ['Necessari', 'Indispensabili per il funzionamento del sito, ad es. per memorizzare questa scelta, per i moduli, il carrello o l’accesso.'],
+        media: ['Media esterni', 'Contenuti di altre piattaforme come mappe, video o post dei social network.'],
+        analytics: ['Statistiche', 'Ci aiutano a capire come i visitatori utilizzano il sito, per poterlo migliorare.'],
+        marketing: ['Marketing', 'Servono a mostrare annunci più pertinenti su altre piattaforme e a misurarne l’efficacia.']
+      },
+      listCat: { media: 'media esterni', analytics: 'servizi statistici', marketing: 'servizi di marketing' }
     }
   };
 
@@ -205,12 +273,12 @@
 
   var cfg = readConfig();
   var htmlLang = (document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
-  var lang = cfg.lang || (htmlLang === 'en' || htmlLang === 'nl' || htmlLang === 'fr' || htmlLang === 'cs' ? htmlLang : 'de');
+  var lang = cfg.lang || (htmlLang === 'en' || htmlLang === 'nl' || htmlLang === 'fr' || htmlLang === 'cs' || htmlLang === 'et' || htmlLang === 'it' ? htmlLang : 'de');
   var txt = {};
   (function () {
     var k;
     for (k in T.sie) txt[k] = T.sie[k];               // Fallback für fehlende Schlüssel
-    if (lang === 'en' || lang === 'nl' || lang === 'fr' || lang === 'cs') for (k in T[lang]) txt[k] = T[lang][k];
+    if (lang === 'en' || lang === 'nl' || lang === 'fr' || lang === 'cs' || lang === 'et' || lang === 'it') for (k in T[lang]) txt[k] = T[lang][k];
     else if (cfg.tone === 'du') for (k in T.du) txt[k] = T.du[k];
     var over = cfg.texts || {};
     for (k in over) txt[k] = over[k];
@@ -461,7 +529,7 @@
   function placeholder(el, cat, onLoad) {
     var service = el.getAttribute('data-service') || 'externen Anbietern';
     var provider = el.getAttribute('data-provider') || PROVIDERS[service.toLowerCase()] || service;
-    if (lang !== 'de') provider = provider.replace(/^die /, lang === 'nl' ? 'de ' : lang === 'fr' ? 'la ' : lang === 'cs' ? '' : 'the ');
+    if (lang !== 'de') provider = provider.replace(/^die /, lang === 'nl' ? 'de ' : lang === 'fr' ? 'la ' : lang === 'cs' || lang === 'et' ? '' : lang === 'it' ? 'la ' : 'the ');
     var kind = kindOf(el, service);
     var label = { map: txt.loadMap, video: txt.loadVideo, form: txt.loadForm }[kind] || txt.loadOther;
     var remember = h('input', { type: 'checkbox' });
