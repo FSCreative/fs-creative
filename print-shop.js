@@ -1420,6 +1420,9 @@ module.exports = function (D) {
   const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/, EE: /^EE\d{9}$/ };
   function abroadErr(cust, shipCountry) {
     const c = cust || {}, cc = String(c.country || "AT").toUpperCase(), sc = String(shipCountry || cc).toUpperCase();
+    // Simon 16.12.2026: eine angegebene UID muss immer zum Rechnungs- UND Lieferland passen (auch in Österreich: ATU…)
+    const u0 = c.type === "company" ? String(c.uid || "").replace(/[\s.\-]/g, "").toUpperCase() : "";
+    if (u0 && !ABROAD[cc] && !ABROAD[sc] && (u0.slice(0, 2) !== cc || u0.slice(0, 2) !== sc)) return "Die UID-Nummer (" + u0.slice(0, 2) + ") passt nicht zum Land der " + (u0.slice(0, 2) !== cc ? "Rechnungsadresse (" + (COUNTRIES[cc] || cc) + ")" : "Lieferadresse (" + (COUNTRIES[sc] || sc) + ")") + " – UID, Rechnungs- und Lieferland müssen übereinstimmen.";
     if (!ABROAD[cc] && !ABROAD[sc]) return "";
     if (cc !== sc) return "Bei Lieferung ins Ausland müssen Rechnungs- und Lieferadresse im selben Land liegen.";
     const T = ABROAD_ERR[cc] || ABROAD_ERR.CZ;
@@ -3499,6 +3502,7 @@ module.exports = function (D) {
     // Intern (Simon 17.11.2026): nur mit Cockpit-Anmeldung – ohne Bezahlung, ohne Rechnung und Kundenmails, geht direkt an Print.com
     const method = input.payment === "intern" && input.__admin === true ? "intern" : input.payment === "invoice" ? "invoice" : "mollie";
     // Ausland (CZ, FR): nur Firmen mit gültiger UID des Landes, nur Vorkasse – Kauf auf Rechnung stellt Simon bei Bedarf je Bestellung im Cockpit um („Auf Rechnung umstellen“)
+    if (!ABROAD[cust.country] && !(shipTo && ABROAD[shipTo.country])) { const ae0 = abroadErr(cust, shipTo ? shipTo.country : cust.country); if (ae0) throw Object.assign(new Error(ae0), { status: 400, fields: ["UID"] }); }   // UID passt nicht zum Land (auch Inland)
     if (ABROAD[cust.country] || (shipTo && ABROAD[shipTo.country])) {
       if (uidRes && uidRes.unreachable) throw Object.assign(new Error("Die UID kann gerade nicht geprüft werden (EU-Prüfung VIES nicht erreichbar) – bitte in ein paar Minuten erneut versuchen"), { status: 503 });
       const ae = abroadErr(cust, shipTo ? shipTo.country : cust.country); if (ae) throw Object.assign(new Error(ae), { status: 400, fields: ["UID"] });

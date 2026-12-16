@@ -9,6 +9,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Die UID-Nummer (": "Le n° de TVA (",
+") passt nicht zum Land der ": ") ne correspond pas au pays de l'",
+"Rechnungsadresse (": "adresse de facturation (",
+"Lieferadresse (": "adresse de livraison (",
+") – UID, Rechnungs- und Lieferland müssen übereinstimmen.": ") – le n° de TVA, le pays de facturation et le pays de livraison doivent correspondre.",
 "ex. aufgerundet": "ex. (arrondi au-dessus)",
 "ex. abgerundet": "ex. (arrondi en dessous)",
 "Diese Menge gibt es nur in festen Schritten – auf ": "Cette quantité n'existe que par paliers fixes – ajustée à ",
