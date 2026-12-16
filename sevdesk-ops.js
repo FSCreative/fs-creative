@@ -270,8 +270,8 @@ module.exports = function (D) {
       // Steuerliche Regel (Ausgaben): 9 Vorsteuer, 10 keine Vorsteuer, 8 ig. Erwerb, 14/12 Reverse Charge EU/Drittland (Vorsteuer und Steuerschuld je 20 %, UVA KZ 066/057), 13 RC ohne Vorsteuer.
       // ig. Erwerb und Reverse Charge: Rechnung ohne österr. USt → Position mit 0 %, netto = brutto
       const rule = String(pl.taxRule || "");
-      if (["8", "9", "10", "12", "13", "14"].indexOf(rule) > -1 && amount < 0) { body.voucher.taxRule = { id: rule, objectName: "TaxRule" }; delete body.voucher.taxType;
-        if (["8", "12", "13", "14"].indexOf(rule) > -1) { body.voucherPosSave[0].taxRate = 0; body.voucherPosSave[0].sumNet = g; }
+      if (["8", "9", "10", "12", "13", "14", "16"].indexOf(rule) > -1 && amount < 0) { body.voucher.taxRule = { id: rule, objectName: "TaxRule" }; delete body.voucher.taxType;
+        if (["8", "12", "13", "14", "16"].indexOf(rule) > -1) { body.voucherPosSave[0].taxRate = 0; body.voucherPosSave[0].sumNet = g; }
         if (["12", "13", "14"].indexOf(rule) > -1) body.voucher.reverseCharge = true; }
       const j = await sev("POST", "/Voucher/Factory/saveVoucher", { body, timeout: 40000 });
       const v = j && j.objects && (j.objects.voucher || j.objects) || {};
@@ -351,9 +351,9 @@ module.exports = function (D) {
       };
       // Steuerliche Regel: neu gewählt (pl.taxRule, nur Ausgaben) oder die bisherige beibehalten (Update 1.0: taxType/taxSet, Update 2.0: taxRule).
       // ig. Erwerb / Reverse Charge: keine österr. USt auf der Rechnung → alle Positionen 0 % (netto = brutto), die UVA rechnet die 20 %.
-      const nr = String(pl.taxRule || ""), newRule = ["8", "9", "10", "12", "13", "14"].indexOf(nr) > -1 && String(cur.creditDebit || "C") === "C" ? nr : "";
+      const nr = String(pl.taxRule || ""), newRule = ["8", "9", "10", "12", "13", "14", "16"].indexOf(nr) > -1 && String(cur.creditDebit || "C") === "C" ? nr : "";
       if (newRule) { body.voucher.taxRule = { id: newRule, objectName: "TaxRule" }; body.voucher.reverseCharge = ["12", "13", "14"].indexOf(newRule) > -1;
-        if (["8", "12", "13", "14"].indexOf(newRule) > -1) body.voucherPosSave.forEach(x => { x.taxRate = 0; x.sumNet = x.sumGross; }); }
+        if (["8", "12", "13", "14", "16"].indexOf(newRule) > -1) body.voucherPosSave.forEach(x => { x.taxRate = 0; x.sumNet = x.sumGross; }); }
       else if (cur.taxRule && cur.taxRule.id) body.voucher.taxRule = { id: String(cur.taxRule.id), objectName: "TaxRule" };
       else { body.voucher.taxType = cur.taxType || "default"; if (cur.taxSet && cur.taxSet.id) body.voucher.taxSet = { id: String(cur.taxSet.id), objectName: "TaxSet" }; }
       if (iso(pl.deliveryDate)) body.voucher.deliveryDate = sevDateDE(pl.deliveryDate);

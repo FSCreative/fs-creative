@@ -8,6 +8,7 @@
 // jedem Lauf erneut gegen die Belege geprüft (der Beleg aus dem Bankumsatz entsteht oft erst Tage nach der Mail).
 module.exports = function (D) {
   const { L, getMeta, setMeta, snapshot, fetchAtt, kiReady, kiExtract, onChange } = D;
+  const orderCountry = D.orderCountry || null;   // Bestellnummer D-… → Lieferland (Druckshop), für das Dreiecksgeschäft
   const P = () => (typeof D.P === "function" ? D.P() : D.P) || null;   // Vorschläge (fin-proposals.js)
   const DAYS = 60, KEEP_DAYS = 75;
   const r2 = n => Math.round((+n || 0) * 100) / 100;
@@ -199,7 +200,12 @@ module.exports = function (D) {
       const wl = w.toLowerCase(); if (kinds.some(k => { const kl = k.toLowerCase(); return kl === wl || (Math.min(kl.length, wl.length) >= 4 && (kl.indexOf(wl) === 0 || wl.indexOf(kl) === 0)); })) continue;   // Foto/Fotos, Banner/Plane(n)
       kinds.push(w);
     }
-    return { nr: id, date, gross: r2(pay), kinds: kinds.slice(0, 6), lines: (x.match(/<cac:InvoiceLine>/g) || []).length };
+    // je Rechnungszeile: Betrag (LineExtensionAmount) + unsere Bestellnummer (Note „<Print.com-ID>,D-YYMMDD-XXXX,…“) – für das Dreiecksgeschäft (Lieferung ins EU-Ausland)
+    const items = [];
+    for (const m of x.matchAll(/<cac:InvoiceLine>([\s\S]*?)<\/cac:InvoiceLine>/g)) {
+      const seg = m[1], note = (seg.match(/<cbc:Note>([^<]*)<\/cbc:Note>/) || [])[1] || "", amt = +((seg.match(/<cbc:LineExtensionAmount[^>]*>(-?[\d.]+)</) || [])[1] || NaN);
+      const on = (note.match(/\bD-\d{6}-[A-Z0-9]{4}\b/) || [])[0] || ""; items.push({ order: on, net: isFinite(amt) ? r2(amt) : null }); }
+    return { nr: id, date, gross: r2(pay), kinds: kinds.slice(0, 6), lines: (x.match(/<cac:InvoiceLine>/g) || []).length, items };
   }
   async function printcomRun(msgs) {
     const since = Date.now() - DAYS * 864e5; ST.pc = ST.pc || {}; let made = 0;
@@ -217,9 +223,20 @@ module.exports = function (D) {
         const xf = await fetchAtt(mailInfo(m, xa)); const p = parsePrintcomXml(xf && xf.buf ? xf.buf.toString("utf8") : "", nr);
         if (p.err) { rec.err = p.err; continue; }
         const mon = p.date.slice(5, 7) + "/" + p.date.slice(0, 4);
-        const body = { voucher: { supplierName: "Print.com B.V.", description: ("Print.com Druckerzeugnisse" + (p.kinds.length ? " (" + p.kinds.join(", ") + ")" : "") + " " + mon + " · Nr. " + p.nr).slice(0, 250), voucherDate: p.date, creditDebit: "C", status: "100", voucherType: "VOU", taxType: "default", taxRule: { id: "8", objectName: "TaxRule" }, fromPrintcom: p.nr },
-          voucherPosSave: [{ accountingType: { id: "19", objectName: "AccountingType" }, taxRate: "0", sumGross: String(p.gross), net: "false", comment: ("Print.com Druckerzeugnisse " + mon + " · Nr. " + p.nr + " · ig. Erwerb 20 % (Art. 1 UStG)").slice(0, 250) }] };
-        const v = (await L.request("POST", "/Voucher/Factory/saveVoucher", { body })).objects.voucher;
+        // Dreiecksgeschäft (Simon 16.12.2026): Zeilen von Bestellungen mit Lieferung an Firmen im EU-Ausland (z. B. CZ) → eigener Beleg, Steuerregel 16 (nur KZ 077);
+        // der Rest wie bisher ig. Erwerb (8). Nur wenn alle Zeilenbeträge lesbar sind und zusammen den Rechnungsbetrag ergeben – sonst alles als ig. Erwerb + Hinweis.
+        const abroad = {}; let tri = 0, sumL = 0, okL = p.items && p.items.length > 0;
+        if (okL && typeof orderCountry === "function") for (const it of p.items) { if (it.net == null) { okL = false; break; } sumL = r2(sumL + it.net); const cc = it.order ? await orderCountry(it.order) : ""; if (cc && cc !== "AT") { tri = r2(tri + it.net); (abroad[cc] = abroad[cc] || []).indexOf(it.order) < 0 && abroad[cc].push(it.order); } }
+        if (tri > 0 && !(okL && Math.abs(sumL - p.gross) < 0.02)) { rec.note = "Dreiecksgeschäft erkannt, Zeilenbeträge passen nicht zur Summe – bitte Beleg prüfen"; tri = 0; }
+        const parts = tri > 0 ? [{ gross: r2(p.gross - tri), rule: "8" }, { gross: tri, rule: "16", cc: Object.keys(abroad).join("/"), orders: [].concat(...Object.values(abroad)) }].filter(x => x.gross > 0.004) : [{ gross: p.gross, rule: "8" }];
+        let v = null;
+        for (const pt of parts) {
+          const tri3 = pt.rule === "16", what = tri3 ? " · Dreiecksgeschäft " + pt.cc + " (" + pt.orders.join(", ") + ")" : "";
+          const body = { voucher: { supplierName: "Print.com B.V.", description: ("Print.com Druckerzeugnisse" + (p.kinds.length ? " (" + p.kinds.join(", ") + ")" : "") + " " + mon + " · Nr. " + p.nr + what).slice(0, 250), voucherDate: p.date, creditDebit: "C", status: "100", voucherType: "VOU", taxType: "default", taxRule: { id: pt.rule, objectName: "TaxRule" }, fromPrintcom: p.nr },
+            voucherPosSave: [{ accountingType: { id: "19", objectName: "AccountingType" }, taxRate: "0", sumGross: String(pt.gross), net: "false", comment: ("Print.com Druckerzeugnisse " + mon + " · Nr. " + p.nr + (tri3 ? " · ig. Erwerb im Dreiecksgeschäft (Art. 25 UStG) – Lieferung direkt an Firmenkunden " + pt.cc + " · nur KZ 077" : " · ig. Erwerb 20 % (Art. 1 UStG)")).slice(0, 250) }] };
+          const vx = (await L.request("POST", "/Voucher/Factory/saveVoucher", { body })).objects.voucher;
+          if (!v) v = vx; else { rec.voucherIds = (rec.voucherIds || []).concat([String(vx.id)]); ST.log.push({ at: new Date().toISOString(), voucherId: String(vx.id), printcom: p.nr, gross: pt.gross, auto: true, dreieck: true }); if (pa) { const mail = mailInfo(m, pa), key = mailKey(mail) + "|d", it = ST.items[key] = ST.items[key] || { key, mail, tries: 0 }; if (!it.usedBy) await attachFromMail(vx.id, it, true).catch(() => {}); } }
+        }
         rec.voucherId = String(v.id); rec.at = new Date().toISOString(); delete rec.err; made++;
         if (pa) { const mail = mailInfo(m, pa), key = mailKey(mail), it = ST.items[key] = ST.items[key] || { key, mail, tries: 0 }; if (!it.usedBy) await attachFromMail(v.id, it, true); }
         ST.log.push({ at: rec.at, voucherId: String(v.id), printcom: p.nr, gross: p.gross, auto: true });

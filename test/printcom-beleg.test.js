@@ -52,6 +52,23 @@ const ubl = (nr, date, pay, tax, lines) => '<?xml version="1.0" encoding="UTF-8"
     assert.strictEqual(String(L.get("CheckAccountTransaction", "7001").status), "200");
     L.all("Voucher").filter(v => /Print\.com/.test(v.supplierName || "")).forEach(v => assert.strictEqual(String(v.status), "1000"));
   });
+  await t("Dreiecksgeschäft: Zeile einer CZ-Bestellung → eigener Beleg Regel 16 (KZ 077), Rest ig. Erwerb 8; Summe bleibt gleich", async () => {
+    const fin2 = memFin([["AccountingType", { id: "19", name: "Wareneinkauf", status: "100" }]]);
+    const L2 = require(path.join(ROOT, "fin-local.js"))({ fin: fin2, renderPdf: async () => ({}), mailSend: async () => ({}) }); await L2.load();
+    const lineX = (i, ord, amt, txt) => '<cac:InvoiceLine>\n<cbc:ID>' + i + '</cbc:ID>\n<cbc:Note>70000000' + i + '-1,' + ord + ',1 ' + txt + '</cbc:Note>\n<cbc:LineExtensionAmount currencyID="EUR">' + amt + '</cbc:LineExtensionAmount>\n</cac:InvoiceLine>';
+    const x = '<?xml version="1.0"?>\n<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">\n<cbc:ID>26070399010</cbc:ID>\n<cbc:IssueDate>2026-12-21</cbc:IssueDate>\n<cbc:DocumentCurrencyCode>EUR</cbc:DocumentCurrencyCode>\n<cac:TaxTotal>\n<cbc:TaxAmount currencyID="EUR">0</cbc:TaxAmount>\n</cac:TaxTotal>\n<cac:LegalMonetaryTotal>\n<cbc:PayableAmount currencyID="EUR">2300.00</cbc:PayableAmount>\n</cac:LegalMonetaryTotal>\n' +
+      lineX(1, "D-261220-AAAA", "200.00", "Flyer - A5") + "\n" + lineX(2, "D-261220-CZ01", "2086.20", "Klebeband bedruckt - 50 mm") + "\n" + lineX(3, "D-261220-CZ01", "13.80", "Versand") + '\n</Invoice>';
+    const ms = [Object.assign(mail(21, "26070399010"), {})];
+    const fa = async m2 => /\.xml$/.test(m2.filename) ? { buf: Buffer.from(x, "utf8"), fname: m2.filename, ctype: "application/xml" } : { buf: Buffer.from("%PDF-1.4 test"), fname: m2.filename, ctype: "application/pdf" };
+    const DM2 = require(path.join(ROOT, "fin-docmatch.js"))({ L: L2, getMeta: fin2.getMeta, setMeta: fin2.setMeta, snapshot: async () => ({ messages: ms }), fetchAtt: fa, kiReady: () => false, kiExtract: async () => { throw new Error("aus"); }, onChange: null, P: () => null,
+      orderCountry: async nr => nr === "D-261220-CZ01" ? "CZ" : nr === "D-261220-AAAA" ? "AT" : "" });
+    await DM2.run(true);
+    const vs = L2.all("Voucher").filter(v => /26070399010/.test(v.description || ""));
+    assert.strictEqual(vs.length, 2, JSON.stringify(vs.map(v => v.description)));
+    const v8 = vs.find(v => String((v.taxRule && v.taxRule.id) || v.taxRule) === "8"), v16 = vs.find(v => String((v.taxRule && v.taxRule.id) || v.taxRule) === "16");
+    assert.ok(v8 && v16, "Regeln 8 und 16"); assert.strictEqual(+v8.sumGross, 200); assert.strictEqual(+v16.sumGross, 2100); assert.ok(/Dreiecksgeschäft CZ \(D-261220-CZ01\)/.test(v16.description), v16.description);
+    await DM2.run(true); assert.strictEqual(L2.all("Voucher").filter(v => /26070399010/.test(v.description || "")).length, 2, "nicht doppelt");
+  });
   console.log((fail ? "FEHLER" : "OK") + ": Print.com-Belege " + pass + " bestanden, " + fail + " fehlgeschlagen");
   fails.forEach(f => console.log(" ✗ " + f));
   process.exit(fail ? 1 : 0);

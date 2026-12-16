@@ -2241,7 +2241,8 @@ async function fetchMailAttachment(m) {
 }
 // Steuerliche Regel eines Ausgaben-Belegs (IDs wie sevDesk Update 2.0): 9 Vorsteuer, 10 keine Vorsteuer, 8 ig. Erwerb, 14/12 Reverse Charge EU/Drittland, 13 RC ohne Vorsteuer.
 // Bei ig. Erwerb und Reverse Charge steht auf der Rechnung keine österr. USt → Positionen mit 0 % (netto = brutto), die 20 % rechnet die UVA selbst.
-const VOU_RULES = ["8", "9", "10", "12", "13", "14"], VOU_RULES_ZERO = ["8", "12", "13", "14"];
+// 16 = ig. Erwerb im Dreiecksgeschäft (Print.com liefert direkt an CZ-Firmenkunden, Simon 16.12.2026) → nur KZ 077
+const VOU_RULES = ["8", "9", "10", "12", "13", "14", "16"], VOU_RULES_ZERO = ["8", "12", "13", "14", "16"];
 let SEV_RULES_OK = null;
 async function sevRulesOk() {   // eigene Buchhaltung: immer; echtes sevDesk nur mit Update 2.0
   if (FIN_STATE.local) return true;
@@ -5851,7 +5852,9 @@ const FIN_RULES = require("./fin-bankrules.js")({ L: FIN_LOCAL, P: () => FIN_PRO
 // Belegdateien aus Rechnungsmails automatisch an Belege ohne Datei hängen: alle 15 Minuten (Postfach nur lesen)
 const FIN_DOCMATCH = require("./fin-docmatch.js")({ L: FIN_LOCAL, P: () => FIN_PROP, getMeta: k => FIN.init().then(() => FIN.getMeta(k)), setMeta: (k, v) => FIN.init().then(() => FIN.setMeta(k, v)),
   snapshot: () => mailSnapshot(), fetchAtt: m => KI.fetchAttachment(m), kiReady: () => KI.docmatchReady(), kiExtract: (m, info) => KI.extractForDocmatch(m, info),
-  onChange: () => { SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches(); } });
+  onChange: () => { SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches(); },
+  // Dreiecksgeschäft: Bestellnummer → Lieferland (PRINT ist eine const weiter unten – erst zur Laufzeit aufgerufen)
+  orderCountry: nr => { try { return PRINT && PRINT.orderCountry ? PRINT.orderCountry(nr) : Promise.resolve(""); } catch (e) { return Promise.resolve(""); } } });
 // Railway-Rechnungen (PDF) holen und als Beleg ablegen – Verbindung mit der Kartenzahlung bestätigst du in „Zur Prüfung“
 const FIN_RAILWAY = require("./fin-railway.js")({ L: FIN_LOCAL, gql: (q, v) => rwGQL(q, v), workspace: () => RW.workspace, getMeta: k => FIN.init().then(() => FIN.getMeta(k)), setMeta: (k, v) => FIN.init().then(() => FIN.setMeta(k, v)), onChange: () => { SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches(); } });
 // Railway-Rechnungen: täglich statt alle 6 h, letzter Lauf gemerkt, Start gestaffelt (Simon 16.11.2026)

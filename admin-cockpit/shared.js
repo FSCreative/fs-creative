@@ -458,10 +458,11 @@ F.addTodo=function(t){ t=t||{}; var task={title:String(t.text||"Aufgabe").slice(
 F.TAXRULES=[["9","Vorsteuer abziehbar","Rechnung mit österr. USt – der Normalfall · UVA: Vorsteuer KZ 060"],
   ["10","Keine Vorsteuer","USt nicht abziehbar, z. B. Pkw, privat mitveranlasst, Eigenbeleg, Kleinunternehmer · UVA: keine Kennzahl"],
   ["8","Innergemeinschaftlicher Erwerb","Ware aus der EU ohne USt (z. B. Print.com, Geiger) – Erwerbsteuer und Vorsteuer je 20 % · UVA: KZ 070/072 + Vorsteuer 065, Zahllast unverändert"],
+  ["16","ig. Erwerb im Dreiecksgeschäft","Print.com liefert direkt an eine Firma in einem anderen EU-Land (z. B. Tschechien) – du bist Mittelunternehmer, keine Erwerbsteuer in Österreich · UVA: nur KZ 077, ZM mit Kennzeichen D"],
   ["14","Reverse Charge EU","Dienstleistung einer EU-Firma ohne USt (z. B. Google, Meta, Canva) – Steuer und Vorsteuer je 20 % · UVA: KZ 057 + Vorsteuer 066"],
   ["12","Reverse Charge Drittland","Dienstleistung aus Nicht-EU ohne USt (z. B. USA, Schweiz) – Steuer und Vorsteuer je 20 % · UVA: KZ 057 + Vorsteuer 066"],
   ["13","Reverse Charge ohne Vorsteuer","Steuerschuld geht auf dich über, Vorsteuer nicht abziehbar · UVA: nur KZ 057"]];
-F.taxRuleZero=function(r){ return ["8","12","13","14"].indexOf(String(r||""))>-1; };
+F.taxRuleZero=function(r){ return ["8","12","13","14","16"].indexOf(String(r||""))>-1; };
 F.taxRuleName=function(r){ var x=F.TAXRULES.filter(function(t){ return t[0]===String(r); })[0]; return x?x[1]:""; };
 F.taxRuleHint=function(r){ var x=F.TAXRULES.filter(function(t){ return t[0]===String(r); })[0]; return x?x[2]+(F.taxRuleZero(r)?" · Beleg mit 0 % USt":""):""; };
 F.taxRuleOk=function(r){ return F.TAXRULES.some(function(t){ return t[0]===String(r||""); }); };

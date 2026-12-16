@@ -17,9 +17,11 @@ const PRINT_BILD = require("./print-bild.js");   // Bild-Proxy /print/bild/… (
 const OWN = require("./print-own.js");   // eigene Produkte ohne Print.com (Werbefeuerzeuge, Simon 04.12.2026): Daten, Einkauf, Bilder, Bestelltext
 
 const MM_PT = 72 / 25.4;
-// nur Österreich: Print.com liefert direkt aus den NL – bei Lieferung nach DE wäre es kein ig. Erwerb in AT mehr (Dreiecksgeschäft bzw. DE-Registrierung)
-const COUNTRIES = { AT: "Österreich" };
-const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/ };
+// Österreich + Tschechien (Simon 16.12.2026: nur Firmen mit CZ-UID). Print.com liefert direkt aus den NL; bei Lieferung nach CZ ist es ein
+// innergemeinschaftliches Dreiecksgeschäft (Print.com NL → FS Creative AT → Firma CZ): Print.com liefert steuerfrei, wir verrechnen netto 0 %.
+const COUNTRIES = { AT: "Österreich", CZ: "Tschechien" };
+const ABROAD = { CZ: true };   // nur Firmen mit gültiger UID dieses Landes, nur Vorkasse (Simon: „im Ausland zuerst zahlen, dann produzieren“)
+const PLZ = { AT: /^\d{4}$/, DE: /^\d{5}$/, CZ: /^\d{3} ?\d{2}$/ };
 const MAX_UPLOAD = 500 * 1000 * 1000;   // Druckdateien max. 500 MB (Simon 13.11.2026) – über 16 MB kommen sie in Stücken (/print/api/chunk), weil Cloudflare je Anfrage höchstens 100 MB annimmt
 const CHUNK_MAX = 16 * 1048576;          // ein Stück (der Browser schickt 8 MB)
 const FIRM_DEFAULT = { name: "FS Creative", owner: "Simon Leonhard Felder", street: "Dorfstraße 3/1", zip: "6793", city: "Gaschurn", uid: "ATU82622967", email: "simon@fs-creative.at", phone: "+43 664 1430620" };
@@ -1320,9 +1322,23 @@ module.exports = function (D) {
   // Immer österreichische USt 20 % – auch bei Firmen (Wunsch Simon, 19.10.2026): Anzeige für Firmen netto, Rechnung und Zahlung
   // immer brutto mit ausgewiesener USt; Firmen holen sie sich über den Vorsteuerabzug zurück. Keine steuerfreie ig. Lieferung.
   // (Hinweis bei späterer EU-Lieferung: Fernverkäufe an Private ggf. OSS, an Firmen mit UID wäre die ig. Lieferung gesetzlich steuerfrei.)
+  // Tschechien (Simon 16.12.2026): nur Firmen mit CZ-UID → Dreiecksgeschäft, netto 0 % (Preise = AT-netto). Die Pflicht zur gültigen UID prüft der Checkout.
+  const DREIECK_NOTE = { CZ: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Třístranný obchod (§ 17 zákona o DPH) – daň odvede příjemce plnění." };
   function taxFor(country, cust) {
     const uid = String(cust && cust.uid || "").replace(/[\s.\-]/g, "").toUpperCase();
+    if (ABROAD[country]) return { case: "eu3", rate: 0, uid: uid || "", note: DREIECK_NOTE[country] + (uid ? " UID Leistungsempfänger: " + uid + "." : "") };
     return { case: "at20", rate: 20, uid: uid || "", note: "" };
+  }
+  // Auslandskunde: nur Firma mit gültiger UID des Lieferlands, Rechnungs- = Lieferland (Dreiecksgeschäft braucht die UID im Bestimmungsland)
+  function abroadErr(cust, shipCountry) {
+    const c = cust || {}, cc = String(c.country || "AT").toUpperCase(), sc = String(shipCountry || cc).toUpperCase();
+    if (!ABROAD[cc] && !ABROAD[sc]) return "";
+    if (cc !== sc) return "Bei Lieferung ins Ausland müssen Rechnungs- und Lieferadresse im selben Land liegen.";
+    if (c.type !== "company") return "Lieferung nach " + COUNTRIES[cc] + " nur an Firmen mit gültiger UID (keine Privatkunden).";
+    const uid = String(c.uid || "").replace(/[\s.\-]/g, "").toUpperCase();
+    if (uid.slice(0, 2) !== cc) return "Bitte die UID (DIČ) Ihrer Firma in " + COUNTRIES[cc] + " angeben (beginnt mit " + cc + ").";
+    if (!c.uidValid) return "Die UID " + uid + " ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach " + COUNTRIES[cc] + " nur mit gültiger UID.";
+    return "";
   }
   async function uidCheck(uid) {
     const v = D.uidValid ? D.uidValid(uid) : { ok: /^[A-Z]{2}[A-Z0-9]{8,12}$/.test(String(uid || "").replace(/\s+/g, "").toUpperCase()), uid: String(uid || "").replace(/\s+/g, "").toUpperCase() };
@@ -1447,7 +1463,8 @@ module.exports = function (D) {
     // Print.com ist maßgeblich: lehnt Print.com ab (oder Preis 0) und greift eine Ausschlussregel → „nicht lieferbar“
     const lo = n.low ? { low: true } : undefined;
     // Versandmöglichkeiten gleichzeitig mit dem Preis anfragen (halbe Wartezeit); schlägt der Preis fehl, wird das Ergebnis verworfen
-    const shipP = pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country, postcode: postcode || (country === "DE" ? "10115" : "6793") }, numberOfDays: 21 }, lo); shipP.catch(() => {});
+    const pcZip = c => String(c || "").replace(/\s+/g, ""), defZip = { DE: "10115", CZ: "11000" };
+    const shipP = pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country, postcode: pcZip(postcode) || defZip[country] || "6793" }, numberOfDays: 21 }, lo); shipP.catch(() => {});
     let pr; try { pr = await pcApi("POST", "/products/" + encodeURIComponent(prod.sku) + "/price", { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, lo); }
     catch (e) { priceFail(prod, n, e.status, e.message); if (n.excluded || e.status === 400 || e.status === 422) { const noPrice = !n.excluded && /no supplier prices/i.test(String(e.message)), e2 = Object.assign(new Error(n.excluded ? "Diese Kombination ist leider nicht lieferbar" : "Für diese Auswahl gibt es gerade keinen Preis"), { status: 400, noPrice });
       if (noPrice) { NOPRICE.set(key, { at: Date.now(), e: e2 }); if (NOPRICE.size > 3000) NOPRICE.clear(); } throw e2; } throw e; }
@@ -1465,7 +1482,7 @@ module.exports = function (D) {
     let sp = await shipP, poss = []; ((sp && sp.results) || []).forEach(r => (r.possibilities || []).forEach(x => poss.push(x)));
     if (!poss.length) {   // leere Versandantwort ist bei Print.com manchmal nur eine kurze Störung → einmal neu anfragen
       await new Promise(r => setTimeout(r, 800));
-      sp = await pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country, postcode: postcode || (country === "DE" ? "10115" : "6793") }, numberOfDays: 21 }, lo).catch(() => null);
+      sp = await pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country, postcode: pcZip(postcode) || defZip[country] || "6793" }, numberOfDays: 21 }, lo).catch(() => null);
       ((sp && sp.results) || []).forEach(r => (r.possibilities || []).forEach(x => poss.push(x)));
     }
     const same = poss.filter(x => !x.urgency || x.urgency === n.urgency); if (same.length) poss = same;
@@ -3285,7 +3302,8 @@ module.exports = function (D) {
     if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x.email)) bad.push("E-Mail");
     if (!/^[+0-9 ()\/-]{6,40}$/.test(x.phone) || x.phone.replace(/[^\d+]/g, "").length > 15) bad.push("Telefon");
     if (!x.street || !/\d/.test(x.street)) bad.push("Straße und Hausnummer");
-    if (!COUNTRIES[x.country]) bad.push("Land (nur Österreich)"); else if (!PLZ[x.country].test(x.zip)) bad.push("PLZ");
+    if (!COUNTRIES[x.country]) bad.push("Land (nur Österreich oder Tschechien)"); else if (!PLZ[x.country].test(x.zip)) bad.push("PLZ");
+    if (x.country === "CZ") x.zip = x.zip.replace(/\s+/g, "").replace(/^(\d{3})(\d{2})$/, "$1 $2");
     if (!x.city) bad.push("Ort");
     if (x.type === "company" && !x.company) bad.push("Firmenname");
     if (x.type !== "company") { x.company = ""; x.uid = ""; }
@@ -3300,7 +3318,8 @@ module.exports = function (D) {
     const bad = [];
     if (!x.firstName) bad.push("Vorname (Lieferadresse)"); if (!x.lastName) bad.push("Nachname (Lieferadresse)");
     if (!x.street || !/\d/.test(x.street)) bad.push("Straße und Hausnummer (Lieferadresse)");
-    if (!COUNTRIES[x.country]) bad.push("Land der Lieferadresse (nur Österreich)"); else if (!PLZ[x.country].test(x.zip)) bad.push("PLZ (Lieferadresse)");
+    if (!COUNTRIES[x.country]) bad.push("Land der Lieferadresse (nur Österreich oder Tschechien)"); else if (!PLZ[x.country].test(x.zip)) bad.push("PLZ (Lieferadresse)");
+    if (x.country === "CZ") x.zip = x.zip.replace(/\s+/g, "").replace(/^(\d{3})(\d{2})$/, "$1 $2");
     if (!x.city) bad.push("Ort (Lieferadresse)");
     if (x.phone && (!/^[+0-9 ()\/-]{6,40}$/.test(x.phone) || x.phone.replace(/[^\d+]/g, "").length > 15)) bad.push("Telefon vor Ort");
     if (bad.length) throw Object.assign(new Error("Bitte prüfen: " + bad.join(", ")), { status: 400, fields: bad });
@@ -3341,6 +3360,12 @@ module.exports = function (D) {
     if (cust.type === "company" && cust.uid) { uidRes = await uidCheck(cust.uid); cust.uidValid = !!uidRes.valid; if (uidRes.uid) cust.uid = uidRes.uid; }
     // Intern (Simon 17.11.2026): nur mit Cockpit-Anmeldung – ohne Bezahlung, ohne Rechnung und Kundenmails, geht direkt an Print.com
     const method = input.payment === "intern" && input.__admin === true ? "intern" : input.payment === "invoice" ? "invoice" : "mollie";
+    // Ausland (CZ): nur Firmen mit gültiger UID des Landes, nur Vorkasse – Kauf auf Rechnung stellt Simon bei Bedarf je Bestellung im Cockpit um („Auf Rechnung umstellen“)
+    if (ABROAD[cust.country] || (shipTo && ABROAD[shipTo.country])) {
+      if (uidRes && uidRes.unreachable) throw Object.assign(new Error("Die UID kann gerade nicht geprüft werden (EU-Prüfung VIES nicht erreichbar) – bitte in ein paar Minuten erneut versuchen"), { status: 503 });
+      const ae = abroadErr(cust, shipTo ? shipTo.country : cust.country); if (ae) throw Object.assign(new Error(ae), { status: 400 });
+      if (method === "invoice") throw Object.assign(new Error("Bei Lieferung ins Ausland bitte online bezahlen – die Produktion startet nach Zahlungseingang."), { status: 400 });
+    }
     if (method === "invoice" && !(cust.type === "company" && cust.uidValid)) throw Object.assign(new Error(uidRes && uidRes.unreachable ? "Die UID kann gerade nicht geprüft werden – bitte online bezahlen oder später erneut versuchen" : "Kauf auf Rechnung nur für Firmen mit gültiger UID"), { status: 400 });
     if (method === "mollie" && !cfg().mollieKey) throw Object.assign(new Error("Online-Zahlung ist noch nicht eingerichtet – bitte Rechnung wählen oder uns kontaktieren"), { status: 503 });
     const prepared = [];
@@ -3527,7 +3552,7 @@ module.exports = function (D) {
       header: (many ? "Rechnung Druckbestellung " : "Rechnung Druckauftrag ") + nrs[0] + (many ? " (+" + (nrs.length - 1) + ")" : ""), reference: nrs[0],
       headText: "Vielen Dank für Ihre Bestellung im FS Creative Druckshop (" + (many ? "Bestellungen " + nrs.join(", ") : "Bestellung " + nrs[0]) + ")." + (paidOnline(o) ? " Bezahlt online – Mollie " + o.payment.mollieId + "." : ""),
       footText: (o.price.taxNote ? o.price.taxNote + "\n" : "") + (paidOnline(o) ? "Der Betrag wurde bereits online bezahlt." : "Zahlbar innerhalb von 14 Tagen ohne Abzug."),
-      timeToPay: paidOnline(o) ? 0 : 14, taxRule: o.price.taxCase === "igl" ? cfg().taxRuleIgl : "" };
+      timeToPay: paidOnline(o) ? 0 : 14, taxRule: o.price.taxCase === "igl" || o.price.taxCase === "eu3" ? cfg().taxRuleIgl : "" };   // eu3 = Dreiecksgeschäft: Regel ig. Lieferung + Hinweistext → UVA/ZM erkennen „Dreieck“ (nur ZM mit Kennzeichen)
   }
   // Rechnungs-ENTWURF in der eigenen Buchhaltung (fertiggestellt und gesendet wird erst beim Bestellen bei Print.com)
   async function makeInvoice(o) {
@@ -3851,7 +3876,9 @@ module.exports = function (D) {
     const c = o.customer, base = cfg().publicUrl;
     let big = !!(fm && fm.bytes > BIG_FILE); if (!big && Array.isArray(o.motifs)) for (const m of o.motifs) { const mm = m.fileId && await store.fileMeta(m.fileId).catch(() => null); if (mm && mm.bytes > BIG_FILE) { big = true; break; } }
     const fbase = big ? "https://" + (process.env.PRINT_FILES_HOST || process.env.RAILWAY_PUBLIC_DOMAIN || "fs-creative-production.up.railway.app") : base;   // RAILWAY_PUBLIC_DOMAIN ist live nicht gesetzt (13.11.2026)
-    const sh = shipOf(o), addr = { companyName: sh.company || undefined, firstName: sh.firstName, lastName: sh.lastName, ...pcStreet(sh.street), postcode: sh.zip, city: sh.city, country: sh.country, telephone: pcPhone(sh.phone || c.phone), email: c.email };   // nur die Lieferadresse geht an Print.com
+    // Ausland (CZ, Simon 16.12.2026): UID des Empfängers in der Lieferadresse (vatNr) – Print.com liefert dann steuerfrei; PLZ ohne Leerzeichen
+    const sh = shipOf(o), rUid = ABROAD[sh.country] && c.uidValid && c.uid ? String(c.uid).replace(/\s+/g, "") : "";
+    const addr = Object.assign({ companyName: sh.company || c.company || undefined, firstName: sh.firstName, lastName: sh.lastName, ...pcStreet(sh.street), postcode: sh.country === "CZ" ? String(sh.zip || "").replace(/\s+/g, "") : sh.zip, city: sh.city, country: sh.country, telephone: pcPhone(sh.phone || c.phone), email: c.email }, rUid ? { vatNr: rUid } : {});   // nur die Lieferadresse geht an Print.com
     const sender = o.neutral ? neutralSender(o) : Object.assign({}, billingFs(), { vatNr: undefined, stickySlipImageUrl: senderLogo(base) });
     const mx = Array.isArray(o.motifs) && o.motifs.length > 1 && !motifSplit(o) ? await maxDesignsOf(o.product.sku).catch(() => null) : null;
     if (mx && o.motifs.length > mx) {
@@ -9282,6 +9309,8 @@ module.exports = function (D) {
     return pub.filter(p => p.img).map((p, i) => [p, i]).sort((a, b) => (b[0].best ? 1 : 0) - (a[0].best ? 1 : 0) || (b[0].pop || 0) - (a[0].pop || 0) || a[1] - b[1]).slice(0, n || 30)
       .map(x => ({ key: x[0].key, title: x[0].title, desc: x[0].desc || "", img: x[0].img.replace(/fm=webp/, "fm=jpg&q=85").replace(/([?&])w=\d+/, "$1w=1080") }));
   }
-  return { mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  // Buchhaltung (fin-docmatch.js, Dreiecksgeschäft): Bestellnummer D-… → Lieferland (AT, CZ …) bzw. "" wenn unbekannt
+  async function orderCountry(nr) { try { const all = await ordersCached(); const o = (all || []).find(x => x && x.nr === nr); return o ? String((shipOf(o) || {}).country || "AT").toUpperCase() : ""; } catch (e) { return ""; } }
+  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;

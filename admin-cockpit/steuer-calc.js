@@ -74,7 +74,7 @@ var AT_RATES=[20,13,10,4.9,0];
 /* ---------- sevDesk-Steuerregeln: Bedeutung aus der ReceiptGuidance des Kontos ableiten, sonst Standard (sevDesk-Doku Update 2.0) ---------- */
 // Primär zählt der Text (Name/Beschreibung) der Regeln DEINES Kontos (ReceiptGuidance), danach eine im Cockpit gespeicherte
 // Zuordnung Regel → Klasse (st.ruleMap), erst zuletzt die Standard-IDs aus der sevDesk-Doku. Unbekannte Regeln werden gemeldet.
-var RULE_IN_DEFAULT={"8":"ige","9":"060","10":"none","12":"rc","13":"rcnv","14":"rc"};
+var RULE_IN_DEFAULT={"8":"ige","9":"060","10":"none","12":"rc","13":"rcnv","14":"rc","16":"ige3"};   /* 16 = ig. Erwerb im Dreiecksgeschäft (Print.com liefert direkt an CZ-Firmenkunden, Simon 16.12.2026) → nur KZ 077 */
 var RULE_OUT_DEFAULT={"1":"inl","2":"011","3":"igl","4":"020","5":"rcout","11":"016","17":"nsout","18":"oss","19":"oss","20":"oss","21":"rcout"};
 var RULE_IN_CLASSES=["060","rc","rcnv","ige","ige3","ige0","eust","none"], RULE_OUT_CLASSES=["inl","igl","zm","zmd","011","nsout","rcout","020","016","oss"];
 var RULES=null, RULEMAP={};   // id → {in, out, txt, src} aus raw.taxRules · RULEMAP: Cockpit-Zuordnung je Regel
@@ -238,7 +238,7 @@ var OUT_OPTS=[["auto","automatisch"],["inl","Inland steuerpflichtig (Satz laut R
 var IN_OPTS=[["auto","automatisch"],["060","österr. Vorsteuer laut Beleg – KZ 060"],["rc","Reverse Charge mit Vorsteuer – KZ 057/066"],["rcnv","Reverse Charge ohne Vorsteuer – nur KZ 057"],["ige","ig. Erwerb Ware aus der EU – KZ 070/072/065"],["ige3","ig. Erwerb im Dreiecksgeschäft – nur KZ 077 (gilt als besteuert)"],["ige0","steuerfreier ig. Erwerb – KZ 070/071"],["eust","Einfuhrumsatzsteuer – KZ 061"],["fx","ausländische USt – keine Vorsteuer (Erstattungsverfahren)"],["none","keine Vorsteuer (z. B. Pkw, privat, Versicherung)"],["ignore","nicht berücksichtigen"]];
 var RATE_KZ={"20":"022","13":"006","10":"029","4.9":"124","19":"037"};
 var IGE_KZ={"20":"072","13":"008","10":"073","4.9":"125","19":"088"};
-var TAXRULE_TXT={"1":"steuerpflichtig","2":"Ausfuhr","3":"ig. Lieferung","4":"steuerfrei","5":"Reverse Charge","8":"ig. Erwerb","9":"Vorsteuer abziehbar","10":"keine Vorsteuer","11":"Kleinunternehmer","12":"RC mit Vorsteuer (Drittland)","13":"RC ohne Vorsteuer","14":"RC mit Vorsteuer (EU)","17":"nicht im Inland steuerbar","18":"OSS Waren","19":"OSS elektron.","20":"OSS sonstige","21":"Reverse Charge"};
+var TAXRULE_TXT={"1":"steuerpflichtig","2":"Ausfuhr","3":"ig. Lieferung","4":"steuerfrei","5":"Reverse Charge","8":"ig. Erwerb","16":"ig. Erwerb Dreiecksgeschäft","9":"Vorsteuer abziehbar","10":"keine Vorsteuer","11":"Kleinunternehmer","12":"RC mit Vorsteuer (Drittland)","13":"RC ohne Vorsteuer","14":"RC mit Vorsteuer (EU)","17":"nicht im Inland steuerbar","18":"OSS Waren","19":"OSS elektron.","20":"OSS sonstige","21":"Reverse Charge"};
 
 // Ausgangsrechnung (oder Einnahmebeleg): Klasse je Position, mit Begründung
 function outWhy(doc,line,st){
@@ -262,7 +262,7 @@ function outWhy(doc,line,st){
     return {c:"pruefen",at:cc==="AT",why:(cc==="AT"?"0 % an Kunden in Österreich – steuerfrei, durchlaufender Posten oder 20 % nachversteuern?":"0 % bei steuerpflichtiger Regel – Land/UID unklar")+land,sure:false};
   }
   if(sem==="011") return {c:"011",why:"Ausfuhr laut Steuerregel",sure:true};
-  if(sem==="igl") return {c:"017",why:"ig. Lieferung laut Steuerregel → KZ 017 + ZM (Lieferung)"+land,sure:true};
+  if(sem==="igl") return drei?{c:"zmd",why:"Dreiecksgeschäft (Mittelunternehmer, Hinweis im Rechnungstext) → nur ZM mit Kennzeichen, nicht KZ 017"+land,sure:true}:{c:"017",why:"ig. Lieferung laut Steuerregel → KZ 017 + ZM (Lieferung)"+land,sure:true};
   if(sem==="zm") return {c:drei?"zmd":"zm",why:"ig. sonstige Leistung laut Steuerregel → nur ZM"+land,sure:true};
   if(sem==="zmd") return {c:"zmd",why:"Dreiecksgeschäft laut Steuerregel → ZM mit Kennzeichen"+land,sure:true};
   if(sem==="020") return {c:"020",why:"steuerfrei laut Steuerregel",sure:true};
