@@ -5157,7 +5157,7 @@ module.exports = function (D) {
     await slugMap().catch(() => null);
     const st = await settings();
     const qOf = (P, n) => { if (opt.low) n.low = true; return quote(P, n, CC, "", { company: out.company }); };   // Chat: niedrige Priorität bei Print.com
-    const mkLink = async long => { const lo = locLink(long, lg); let link = lo; try { link = await shortMake(lo); } catch (e) {} return { link, long: lo }; };
+    const mkLink = async long => { if (lg) await lgSlugMap(lg).catch(() => null); const lo = locLink(long, lg); let link = lo; try { link = await shortMake(lo); } catch (e) {} return { link, long: lo }; };
     const slots = [];
     // Einträge parallel rechnen (Chat wartet höchstens ~40 s) – Reihenfolge bleibt die der Anfrage
     await Promise.all((j1.items || []).slice(0, 4).map(async (it, idx) => {
@@ -5558,7 +5558,7 @@ module.exports = function (D) {
       "Der FS Creative Online-Designer ist gratis (kein Abo, keine Installation, keine Wasserzeichen) und ganz auf den Druck ausgelegt – man bezahlt nur die Drucksache inkl. Versand in Österreich. Vergleich mit Canva: " + SITE + "/print/canva-alternative · Vergleich mit Photoshop: " + SITE + "/print/photoshop-alternative",
       "Alle Funktionen:"], DFEATURES.map(f => "- " + f[0] + ": " + f[1]), ["", "Kostenlos online gestalten (je Drucksache):"], GEST.map(g => "- " + g.h1 + ": " + SITE + "/print/" + g.slug), ["",
       "## Drucksachen für Betriebe und Vereine (Branchenseiten mit typischen Produkten und Preisen)"], BRANCHEN.map(b => "- " + b.h1 + ": " + SITE + "/print/" + b.slug), TEX_PAGES.map(t => "- " + t.h + ": " + SITE + "/print/" + t.slug), ["", "## Online-Druckerei für ganz Österreich (Lieferung in jedes Bundesland inklusive)"], REGIONS.map(x => "- " + x.h1 + ": " + SITE + "/print/" + x.slug), ["",
-      "## Weitere Seiten", "- Druckshop auf einen Blick (Fakten, Preisbeispiele, Antworten): " + SITE + "/print/fakten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt", "- Česká verze (firmy v ČR, ceny bez DPH): " + SITE + "/print/cz/llms.txt", "- Eestikeelne versioon (ettevõtted Eestis, hinnad ilma KM-ta): " + SITE + "/print/ee/llms.txt", "- Versione italiana (aziende in Italia, prezzi IVA esclusa): " + SITE + "/print/it/llms.txt","- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
+      "## Weitere Seiten", "- Druckshop auf einen Blick (Fakten, Preisbeispiele, Antworten): " + SITE + "/print/fakten", "- Alle Produkte mit Einstiegspreis: " + SITE + "/llms-full.txt", "- So geht’s & FAQ zum Druckshop: " + SITE + "/print/hilfe", "- Ratgeber Druckformate, Papier, Druckdaten: " + SITE + "/print/ratgeber", "- AGB Druckshop: " + SITE + "/print/agb", "- Version française (entreprises en France, prix HT) : " + SITE + "/print/fr/llms.txt", "- Česká verze (firmy v ČR, ceny bez DPH): " + SITE + "/print/cz/llms.txt", "- Eestikeelne versioon (ettevõtted Eestis, hinnad ilma KM-ta): " + SITE + "/print/ee/llms.txt", "- Versione italiana (aziende in Italia, prezzi IVA esclusa): " + SITE + "/print/it/llms.txt", "- Alle Produkte je Sprache (Beschreibung, Optionen, Nettopreis): " + ["fr", "cz", "ee", "it"].map(c => SITE + "/print/" + c + "/llms-full.txt").join(" · "), "- Ratgeber übersetzt: " + Object.keys(SHOP_LANGS).filter(k => lgGuides(k)).map(k => lgGuideUrl(k, "", true)).join(" · "), "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
   }
   async function llmsFull() {
     const { pub, groups, P, E, rows } = await llmsData(), stand = [P && P.at, E && E.end].filter(Boolean).sort().pop(), out = [];
@@ -6144,6 +6144,7 @@ module.exports = function (D) {
       .replace(/<!--XMAS-->([\s\S]*?)<!--\/XMAS-->/g, (m, i) => XMAS.season().on ? i : "").replace("</head>", () => ld.map(ldTag).join("\n") + '\n<style>.ps-guide .pp-t{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 6px}.ps-guide .pp-t th{text-align:left;font-weight:600;font-size:13px;color:var(--text-dim);padding:6px 8px 6px 0}.ps-guide .pp-t td{padding:8px 8px 8px 0;border-top:1px solid var(--border,rgba(255,255,255,.08));vertical-align:top}.ps-crumbs{font-size:13px;color:var(--text-dim);margin-bottom:8px}.ps-crumbs a{color:inherit}.ps-help-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}.ps-help-cards .ps-help-card{display:block;text-decoration:none;color:inherit}.ps-help-cards h2{font-size:19px;margin:0 0 6px}@media (max-width:600px){.ps-guide .pp-t{font-size:14px}}' +
         '.pb-hero{margin:0 0 18px}.pb-hero img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:16px;background:#fff}.pb-card img{display:block;width:100%;height:150px;object-fit:contain;border-radius:12px;margin:0 0 10px;background:#fff}.pb-card h3{font-size:17px;margin:0 0 4px}.pb-post .sect ul{padding-left:20px;margin:6px 0 12px}.pb-post .sect li{margin:4px 0}</style>\n</head>')
       .replace(/(<meta property="og:image" content=")[^"]*/, (m, a) => pg && pg.image ? a + escH(pg.image) : m);
+    if (!preview) html = hreflang(html, url, guideAlts(g ? g.slug : ""));   // übersetzte Fassungen (cz/ee/it/fr)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
   }
   const GUIDE_V = "2026-10-31", DESIGNER_V = "2026-11-03";
@@ -6646,6 +6647,8 @@ module.exports = function (D) {
     // so meldet IndexNow (Bing, Seznam, Yandex …) neue Sprach-Adressen einmal und danach nur echte Änderungen, nicht täglich alle
     for (const lg of Object.keys(SHOP_LANGS)) {
       try { const base = SITE + SHOP_LANGS[lg].base, deOf = {}; LLM_TOPICS.forEach(t => { const sl = lgTopicSlug(lg, t.id); if (sl) deOf[base + "/" + sl] = SITE + "/print/" + t.slug; });
+        const LS = await lgSlugMap(lg, true).catch(() => null); if (LS) Object.keys(LS.byKey).forEach(k => { deOf[base + "/" + LS.byKey[k]] = prodUrl(k, true); });   // Produkt in der Landessprache ↔ deutsche Produktseite
+        (await lgGuideUrls(lg)).forEach(x => { deOf[x[0]] = x[2]; });
         (await lgSitemapUrls(lg)).forEach(x => { const de = deOf[x[0]] || x[0].replace(base, SITE + "/print"); out[x[0]] = h([lg, SEO_V, out[de] || x[0]]); }); } catch (e) { log("IndexNow " + lg + ":", e.message); } }
     return out;
   }
@@ -7334,7 +7337,7 @@ module.exports = function (D) {
       if (/^[\w-]{0,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks)) { try { html = await catSeo(html, km, ks); } catch (e) { log("Kategorie-SEO:", e.message); } } }
     { const km = u && u.searchParams ? String(u.searchParams.get("kategorie") || "") : "", ks = u && u.searchParams ? String(u.searchParams.get("unter") || "") : "";
       html = ogTag(html, pk && /^[\w-]+$/.test(pk) ? "/print/og/p/" + pk + ".jpg" : km && /^[\w-]{1,80}$/.test(km) && /^[\w-]{0,80}$/.test(ks) ? "/print/og/c/" + km + (ks ? "~" + ks : "") + ".jpg" : "/print/og/all.jpg"); }
-    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { const out = pk && (await frOutKeys().catch(() => new Set())).has(pk); html = out ? html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, "") : hreflang(html, de, altAll(de)); } }   // Sprachversionen (de-AT ↔ fr-FR ↔ cs-CZ ↔ et-EE ↔ it-IT)
+    { const cm = html.match(/<link rel="canonical" href="([^"]*)"/), de = cm && cm[1]; if (de && de.indexOf(SITE + "/print") === 0) { await allLgSlugs(); const out = pk && (await frOutKeys().catch(() => new Set())).has(pk); html = out ? html.replace(/\n?<link rel="alternate" hreflang="[^"]*" href="[^"]*" \/>/g, "") : hreflang(html, de, altAll(de)); } }   // Sprachversionen (de-AT ↔ fr-FR ↔ cs-CZ ↔ et-EE ↔ it-IT)
     return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache", "X-Robots-Tag": preview ? "noindex, nofollow" : "index, follow" });
   }
   // ── Französische Seiten für Google & KI-Assistenten (Simon 03.12.2026: „mach frankreich google und ki fertig“) ──
@@ -7409,11 +7412,12 @@ module.exports = function (D) {
   const frTopicBySlug = sl => { const t = LLM_TOPICS.find(x => FR_TOPICS[x.id] && FR_TOPICS[x.id].slug === sl); return t ? frTopicOf(t.main, t.sub) : null; };
   const frCatUrl = (main, sub, abs) => (abs ? SITE : "") + "/print/fr?produkte" + (main ? "&kategorie=" + encodeURIComponent(main) : "") + (sub ? "&unter=" + encodeURIComponent(sub) : "");
   const frTopicUrl = (main, sub, abs) => { const t = main && sub ? frTopicOf(main, sub) : null; return t ? (abs ? SITE : "") + "/print/fr/" + t.slug : frCatUrl(main, sub, abs); };
-  const frProdUrl = (key, abs) => (abs ? SITE : "") + (SLUGS.byKey[key] ? "/print/fr/" + SLUGS.byKey[key] : "/print/fr?produkt=" + encodeURIComponent(key));
+  const frProdUrl = (key, abs) => lgProdUrl("fr", key, abs);
   // deutsche Adresse → französische Sprachversion (hreflang): Themen haben eigene französische Adressen
   function frAltOf(deAbs) {
     const rest = String(deAbs).slice((SITE + "/print").length).replace(/^\/(?=\?|$)/, ""), m = rest.match(/^\/([a-z0-9-]+)$/), t = m && LLM_TOPICS.find(x => x.slug === m[1]);
     if (t && t.main === "clothing-textile") return null;
+    if (!t && m && SLUGS.bySlug && SLUGS.bySlug[m[1]]) return SITE + "/print/fr/" + lgSlugOf("fr", SLUGS.bySlug[m[1]]);   // Produkt: Adresse auf Französisch
     return SITE + "/print/fr" + (t && FR_TOPICS[t.id] ? "/" + FR_TOPICS[t.id].slug : rest);
   }
   // cz/ee/it: deutsche Adresse → Sprachversion über lgAltOf, Sitemap über lgSitemapUrls (weiter unten)
@@ -7423,7 +7427,7 @@ module.exports = function (D) {
     const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)); FR_OUT = { at: Date.now(), keys: new Set(pub.filter(x => frNo(x, null)).map(x => x.key)) }; return FR_OUT.keys; }
   // gemeinsame Daten: öffentlicher Katalog ohne Frankreich-Sperren, französische Namen (CMS + Wörterbuch), günstigster Preis je Produkt
   async function frSeoData() {
-    await slugMap().catch(() => null); await cmsFr().catch(() => null);
+    await slugMap().catch(() => null); await cmsFr().catch(() => null); await lgSlugMap("fr", true).catch(() => null);
     const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
     const ks = keySkuOf(cat), frl = frCatalog(pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
     const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
@@ -7705,7 +7709,7 @@ module.exports = function (D) {
   const lgTopicBySlug = (lg, sl) => (LG_TOPICS[lg] || []).find(t => t.slug === sl) || null;
   const lgCatUrl = (lg, main, sub, abs) => (abs ? SITE : "") + SHOP_LANGS[lg].base + "?produkte" + (main ? "&kategorie=" + encodeURIComponent(main) : "") + (sub ? "&unter=" + encodeURIComponent(sub) : "");
   const lgTopicUrl = (lg, main, sub, abs) => { const t = main && sub ? topicOf(main, sub) : null, sl = t && t.main !== "clothing-textile" ? lgTopicSlug(lg, t.id) : null; return sl ? (abs ? SITE : "") + SHOP_LANGS[lg].base + "/" + sl : lgCatUrl(lg, main, sub, abs); };
-  const lgProdUrl = (lg, key, abs) => (abs ? SITE : "") + SHOP_LANGS[lg].base + (SLUGS.byKey[key] ? "/" + SLUGS.byKey[key] : "?produkt=" + encodeURIComponent(key));
+  const lgProdUrl = (lg, key, abs) => (abs ? SITE : "") + SHOP_LANGS[lg].base + (SLUGS.byKey[key] ? "/" + lgSlugOf(lg, key) : "?produkt=" + encodeURIComponent(key));   // Produktadresse in der Landessprache
   // deutsche Adresse → Sprachversion (hreflang): Themen mit eigener Adresse, Textil und reine Inhaltsseiten (Ratgeber, Branchen, Regionen …) gibt es nur deutsch
   function lgAltOf(lg, deAbs) {
     { const pm = String(deAbs).match(/^https:\/\/www\.fs-creative\.at\/print\/(hilfe|kontakt|agb)$/); if (pm) return SITE + SHOP_LANGS[lg].base + "/" + SHOP_LANGS[lg].map[pm[1]]; }   // Hilfe, Kontakt, AGB: eigene Adressen je Sprache
@@ -7714,6 +7718,7 @@ module.exports = function (D) {
     if ((t && t.main === "clothing-textile") || /[?&]kategorie=clothing-textile(&|$)/.test(rest)) return null;
     if (t) { const sl = lgTopicSlug(lg, t.id); return SITE + SHOP_LANGS[lg].base + (sl ? "/" + sl : "?produkte&kategorie=" + encodeURIComponent(t.main) + "&unter=" + encodeURIComponent(t.sub)); }
     if (m && !(SLUGS && SLUGS.bySlug && SLUGS.bySlug[m[1]])) return null;
+    if (m) return SITE + SHOP_LANGS[lg].base + "/" + lgSlugOf(lg, SLUGS.bySlug[m[1]]);   // Produkt: Adresse in der Landessprache
     return SITE + SHOP_LANGS[lg].base + rest;
   }
   const altAll = (de, except) => { const a = {}; Object.keys(SHOP_LANGS).forEach(k => { if (k !== except) a[k] = lgAltOf(k, de); }); return a; };
@@ -7724,8 +7729,58 @@ module.exports = function (D) {
     return pub.map(x => { const k = lg + "|" + x.key + "|" + x.title + "|" + (x.desc || "").length; let v = FRC.get(k); if (!v) { v = Object.assign({}, x, { title: trL(lg, x.title), desc: trL(lg, x.desc || "") });
       if (x.cat) v.cat = Object.assign({}, x.cat, { mainName: frGroup(x.cat.main, x.cat.mainName, lg), subName: x.cat.sub ? frGroup(x.cat.sub, x.cat.subName, lg) : "" }); FRC.set(k, v); } return v; });
   }
+  // ── Produktadressen in der Landessprache (Simon 16.12.2026: „dass die KI crawlen kann in der Sprache, wie die Leute da sprechen“) ──
+  // /print/cz/letaky statt /print/cz/flyer: Slug aus dem übersetzten Produktnamen (fr/it: Print.com-CMS der Sprache, cs/et: Wörterbuch), ohne Akzente, je Sprache eindeutig.
+  // Deterministisch berechnet (gleiche Reihenfolge wie die deutschen Slugs); gespeichert in Meta „print_lslug_<lang>“ { byKey, old } – ändert sich ein Name,
+  // leitet die alte Adresse (old) dauerhaft weiter. Die deutsche Adresse unter dem Sprachpfad (/print/cz/flyer) leitet mit 301 auf die Landessprache.
+  // Nie gleich wie: deutscher Slug eines anderen Produkts, Themen-/Inhaltsseiten der Sprache, Ratgeber-Pfad, reservierte Wörter.
+  const LSL = {};
+  const slugLoc = t => String(t || "").toLowerCase().replace(/ß/g, "ss").replace(/æ/g, "ae").replace(/œ/g, "oe").replace(/ø/g, "o").replace(/ł/g, "l").replace(/&/g, " ").replace(/[®™©]/g, "")
+    .normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/, "");
+  function lgSlugReserved(lg) {
+    const r = new Set(["llms-txt", "llms-full-txt", "llms", "llms-full", "ratgeber", "og", "api", "bild", "l", "eigen", "produkte"]), LP = LANG_PAGES[lg];
+    if (LP) { r.add(LP.agbSlug); Object.keys(LP.pages).forEach(k => r.add(k)); }
+    (LG_TOPICS[lg] || []).forEach(t => r.add(t.slug)); if (lg === "fr") Object.keys(FR_TOPICS).forEach(k => r.add(FR_TOPICS[k].slug));
+    LLM_TOPICS.forEach(t => r.add(t.slug)); const G = lgGuides(lg); if (G) r.add(G.path);
+    return r;
+  }
+  function lgSlugsCompute(lg, cards, prevBy) {
+    const byKey = {}, bySlug = {}, cur = new Set(CURATED.map(c => c.key)), res = lgSlugReserved(lg), de = SLUGS.bySlug || {};
+    const free = (sl, key) => sl && !SLUG_RES.test(sl) && !res.has(sl) && !bySlug[sl] && (!de[sl] || de[sl] === key);
+    cards.filter(x => SLUGS.byKey[x.key]).sort((a, b) => (cur.has(b.key) - cur.has(a.key)) || ((+b.pop || 0) - (+a.pop || 0)) || String(a.key).localeCompare(String(b.key))).forEach(x => {
+      let sl = slugLoc(scrubText(x.title).replace(/\s*\([^)]*\)/g, "")) || slugLoc(x.title);
+      if (!free(sl, x.key) && prevBy && free(prevBy[x.key], x.key) && String(prevBy[x.key]).indexOf(sl + "-") === 0) sl = prevBy[x.key];   // gleiche Kollision wie zuletzt → gleiche Adresse
+      if (!free(sl, x.key)) sl = (sl ? sl + "-" : "") + crypto.createHash("sha1").update(lg + "|" + x.key).digest("hex").slice(0, 4);
+      if (!free(sl, x.key)) sl = SLUGS.byKey[x.key];
+      if (!free(sl, x.key)) return;
+      byKey[x.key] = sl; bySlug[sl] = x.key; });
+    return { byKey, bySlug };
+  }
+  // wait = CMS der Sprache abwarten (fr/it); sonst gilt bis zum Laden der gespeicherte Stand (deutsche Slugs als Rückfall in den Links)
+  async function lgSlugMap(lg, wait) {
+    if (!SHOP_LANGS[lg]) return null;
+    let X = LSL[lg];
+    if (!X) { const p = await store.getMeta("print_lslug_" + lg).catch(() => null) || {}; if (LSL[lg]) X = LSL[lg];
+      else { X = LSL[lg] = { byKey: Object.assign({}, p.byKey || {}), bySlug: {}, old: Object.assign({}, p.old || {}), src: null, cms: null }; Object.keys(X.byKey).forEach(k => { X.bySlug[X.byKey[k]] = k; }); } }
+    await slugMap().catch(() => null); if (!SLUGS || !SLUGS.cat) return X;
+    if (SHOP_LANGS[lg].cms) { if (wait) await cmsFr(lg).catch(() => null); else if (!cmsOf(lg)) { cmsFr(lg).catch(() => null); return X; } }
+    const C = cmsOf(lg), cv = C ? C.at || "1" : "";
+    if (X.src === SLUGS && X.cms === cv) return X;
+    const s = await settings(), cat = await catalog(false).catch(() => null); if (!cat) return X;
+    const pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), N = lgSlugsCompute(lg, lgCards(lg, pub, keySkuOf(cat)), X.byKey);
+    let ch = false; const old = Object.assign({}, X.old);
+    Object.keys(X.byKey).forEach(k => { const a = X.byKey[k], b = N.byKey[k]; if (b && a !== b && !N.bySlug[a]) { old[a] = k; ch = true; } });
+    Object.keys(N.byKey).forEach(k => { if (X.byKey[k] !== N.byKey[k]) ch = true; });
+    Object.keys(old).forEach(sl => { if (N.bySlug[sl]) delete old[sl]; });   // wieder vergeben → keine Weiterleitung mehr
+    const ok = Object.keys(old); if (ok.length > 5000) ok.slice(0, ok.length - 5000).forEach(k => { delete old[k]; });
+    Object.assign(X, { byKey: N.byKey, bySlug: N.bySlug, old, src: SLUGS, cms: cv });
+    if (ch) store.setMeta("print_lslug_" + lg, { at: nowIso(), byKey: N.byKey, old }).catch(e => log("Slugs " + lg + ":", e.message));
+    return X;
+  }
+  const allLgSlugs = () => Promise.all(Object.keys(SHOP_LANGS).map(k => lgSlugMap(k).catch(() => null)));
+  const lgSlugOf = (lg, key) => (LSL[lg] && LSL[lg].byKey[key]) || SLUGS.byKey[key] || "";
   async function lgSeoData(lg) {
-    await slugMap().catch(() => null); if (SHOP_LANGS[lg].cms) await cmsFr(lg).catch(() => null);
+    await slugMap().catch(() => null); if (SHOP_LANGS[lg].cms) await cmsFr(lg).catch(() => null); await lgSlugMap(lg, true).catch(() => null);
     const s = await settings(), cat = await catalog(false).catch(() => null), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)).filter(x => !frNo(x, null));
     const ks = keySkuOf(cat), frl = lgCards(lg, pub, ks), by = {}; frl.forEach(x => { by[x.key] = x; });
     const P = await pubState(), E = await entryState().catch(() => ({ by: {} })), low = {};
@@ -7846,25 +7901,118 @@ module.exports = function (D) {
   }
   // KI-Assistenten: /print/cz/llms.txt, /print/ee/llms.txt, /print/it/llms.txt (fr: frLlmsTxt)
   async function lgLlmsTxt(lg) {
-    if (lg === "fr") return frLlmsTxt();
+    if (lg === "fr") return (await frLlmsTxt()).replace(/\n(Version allemande[^\n]*\n?)$/, () => "\n" + lgLlmsExtra("fr").join("\n").replace(/^\n/, "") + "\n\n" + "Version allemande (Autriche, prix TTC) : " + SITE + "/llms.txt\n");
     const S = SEO_L[lg], F0 = await lgSeoData(lg), b = SITE + SHOP_LANGS[lg].base, items = ((F0.P && F0.P.items) || []).filter(it => F0.by[it.key]);
     const row = (p, l) => "- " + p.title + (l ? ": " + S.from + " " + eurL(lg, htOf(l.gross)) + " " + S.net + " / " + exL(lg, l.copies) : "") + " – " + lgProdUrl(lg, p.key, true);
     const out = [S.llmsH, "", S.llmsQ, ""].concat(S.llmsC, ["- " + S.shopS + ": " + b + " · " + SHOP_LANGS[lg].map.hilfe + ": " + b + "/" + SHOP_LANGS[lg].map.hilfe + " · " + b + "/" + SHOP_LANGS[lg].map.agb + " · " + b + "/" + SHOP_LANGS[lg].map.kontakt, "", S.llmsT],
       (LG_TOPICS[lg] || []).map(t => "- " + t.h1 + ": " + b + "/" + t.slug), ["", S.llmsPop], items.slice(0, 40).map(it => row(F0.by[it.key], it.rows.slice().sort((x, y) => x.gross - y.gross)[0])), ["", S.llmsAll]);
     F0.groups.forEach(g => g.subs.forEach(su => { const l = F0.frl.filter(p => p.cat && p.cat.main === g.slug && p.cat.sub === su.slug).sort((x, y) => (y.pop || 0) - (x.pop || 0)); if (!l.length) return;
       out.push("", "### " + frGroup(g.slug, g.name, lg) + " › " + frGroup(su.slug, su.name, lg) + " – " + lgTopicUrl(lg, g.slug, su.slug, true)); l.slice(0, 60).forEach(p => out.push(row(p, F0.low[p.key]))); if (l.length > 60) out.push(S.llmsMore(l.length - 60)); }));
-    out.push("", S.llmsDe + SITE + "/llms.txt", "");
+    out.push.apply(out, lgLlmsExtra(lg)); out.push("", S.llmsDe + SITE + "/llms.txt", "");
     return out.join("\n");
   }
   // Sitemap/IndexNow: alle Adressen der Sprache (fr: frSitemapUrls)
   async function lgSitemapUrls(lg) {
-    if (lg === "fr") return frSitemapUrls();
+    const gu = (await lgGuideUrls(lg)).map(x => [x[0], x[1]]);   // Ratgeber in der Landessprache
+    if (lg === "fr") return (await frSitemapUrls()).concat(gu);
     const F0 = await lgSeoData(lg), b = SITE + SHOP_LANGS[lg].base, L = SHOP_LANGS[lg], has = (m, su) => F0.frl.some(p => p.cat && p.cat.main === m && (!su || p.cat.sub === su)), u = [[b, "0.8"], [lgCatUrl(lg, "", "", true), "0.6"]];
     F0.groups.forEach(g => { if (has(g.slug)) u.push([lgCatUrl(lg, g.slug, "", true), "0.6"]); g.subs.forEach(su => { if (has(g.slug, su.slug)) { const t = topicOf(g.slug, su.slug); u.push([lgTopicUrl(lg, g.slug, su.slug, true), t && lgTopicSlug(lg, t.id) ? "0.8" : "0.5"]); } }); });
     (LG_TOPICS[lg] || []).filter(t => t.landing).forEach(t => u.push([b + "/" + t.slug, "0.8"]));
     [L.map.hilfe, L.map.kontakt, L.map.agb, L.imp, L.ds].forEach(x => u.push([b + "/" + x, "0.3"]));
     F0.pub.filter(x => x.img && SLUGS.byKey[x.key]).forEach(x => u.push([lgProdUrl(lg, x.key, true), "0.5"]));
+    u.push.apply(u, gu);
     return u.filter((x, i, a) => a.findIndex(y => y[0] === x[0]) === i);
+  }
+  // ── Ratgeber in der Landessprache (Simon 16.12.2026): die deutschen Ratgeber (/print/ratgeber/…) einmal übersetzt und als Datei gespeichert
+  // (print/ratgeber-<lang>.json – keine KI zur Laufzeit), für Firmen im jeweiligen Land angepasst (Nettopreise, Lieferung ins Land, Dreiecksgeschäft).
+  // Adressen: /print/cz/radce/<slug>, /print/ee/nouanded/<slug>, /print/it/guida/<slug>, /print/fr/guide/<slug>; hreflang ↔ deutsches Original, Sitemap, llms.txt.
+  // Neue deutsche Beiträge erscheinen hier erst, wenn ihre Übersetzung in der Datei ergänzt wird.
+  const LG_GUIDES = {};
+  function lgGuides(lg) {
+    if (LG_GUIDES[lg] === undefined) { try { const j = JSON.parse(fs.readFileSync(path.join(__dirname, "print", "ratgeber-" + lg + ".json"), "utf8")); LG_GUIDES[lg] = j && j.path && Array.isArray(j.articles) ? j : null; } catch (e) { LG_GUIDES[lg] = null; } }
+    return LG_GUIDES[lg];
+  }
+  const lgGuideUrl = (lg, slug, abs) => { const G = lgGuides(lg); return G ? (abs ? SITE : "") + SHOP_LANGS[lg].base + "/" + G.path + (slug ? "/" + slug : "") : null; };
+  // deutsches Original eines Ratgebers (fest oder veröffentlichter Beitrag), sonst null
+  async function deGuideOf(de) { if (!de) return SITE + "/print/ratgeber"; if (GUIDES.some(g => g.slug === de)) return SITE + "/print/ratgeber/" + de; const bp = await blogMod().bySlug(de).catch(() => null); return bp ? SITE + "/print/ratgeber/" + de : null; }
+  // Sitemap/IndexNow: [Adresse, Priorität, deutsches Original]
+  async function lgGuideUrls(lg) {
+    const G = lgGuides(lg); if (!G) return [];
+    const out = [[lgGuideUrl(lg, "", true), "0.5", SITE + "/print/ratgeber"]];
+    for (const a of G.articles) out.push([lgGuideUrl(lg, a.slug, true), "0.5", await deGuideOf(a.de)]);
+    return out;
+  }
+  // Sprachversionen eines Ratgebers (de = deutscher Slug, "" = Übersicht) für hreflang
+  function guideAlts(de) {
+    const a = {}; Object.keys(SHOP_LANGS).forEach(k => { const G = lgGuides(k); if (!G) return; if (!de) { a[k] = lgGuideUrl(k, "", true); return; } const x = G.articles.find(y => y.de === de); if (x) a[k] = lgGuideUrl(k, x.slug, true); });
+    return a;
+  }
+  // Links im übersetzten Text: Ratgeber → Fassung der Sprache, übrige Shop-Links wie überall (Produkte mit Adresse in der Landessprache)
+  function lgGuideLinks(html, lg) {
+    const G = lgGuides(lg);
+    return String(html).replace(/(<a\b[^>]*?\bhref=")([^"]*)"/g, (x, a, h) => { const m = h.match(/^\/print\/ratgeber(?:\/([a-z0-9-]+))?(#.*)?$/);
+      if (m) { const t = m[1] ? G.articles.find(y => y.de === m[1]) : null; return a + (m[1] && !t ? h : lgGuideUrl(lg, t ? t.slug : "") + (m[2] || "")) + '"'; }
+      return a + langHref(h, lg) + '"'; });
+  }
+  const GUIDE_CSS = "<style>.ps-guide .pp-t{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 6px}.ps-guide .pp-t th{text-align:left;font-weight:600;font-size:13px;color:var(--text-dim);padding:6px 8px 6px 0}.ps-guide .pp-t td{padding:8px 8px 8px 0;border-top:1px solid var(--border,rgba(255,255,255,.08));vertical-align:top}.ps-crumbs{font-size:13px;color:var(--text-dim);margin-bottom:8px}.ps-crumbs a{color:inherit}.ps-help-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:18px}.ps-help-cards .ps-help-card{display:block;text-decoration:none;color:inherit}.ps-help-cards h2{font-size:19px;margin:0 0 6px}@media (max-width:600px){.ps-guide .pp-t{font-size:14px}}" +
+    ".pb-hero{margin:0 0 18px}.pb-hero img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:16px;background:#fff}.pb-card img{display:block;width:100%;height:150px;object-fit:contain;border-radius:12px;margin:0 0 10px;background:#fff}.pb-card h3{font-size:17px;margin:0 0 4px}.pb-post .sect ul{padding-left:20px;margin:6px 0 12px}.pb-post .sect li{margin:4px 0}</style>";
+  async function lgGuidePage(req, res, lg, slug) {
+    const G = lgGuides(lg), L = SHOP_LANGS[lg], I = G.index, base = L.base;
+    let art = null;
+    if (slug) { art = G.articles.find(a => a.slug === slug) || null;
+      if (!art) { const d = G.articles.find(a => a.de === slug); if (d) return D.send(res, 301, "", "text/plain", { Location: lgGuideUrl(lg, d.slug), "Cache-Control": "public, max-age=3600" }); return D.send(res, 404, "Not found"); } }
+    let html = ""; try { html = printHtmlRaw(); } catch (e) { return D.send(res, 404, "Not found"); }
+    html = html.replace(/<main id="main">[\s\S]*<\/main>/, () => '<main id="main"></main>').replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "").replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, "");
+    const url = lgGuideUrl(lg, art ? art.slug : "", true), de = await deGuideOf(art ? art.de : ""), alt = {};
+    Object.assign(alt, guideAlts(art ? art.de : "")); delete alt[lg];
+    const title = (art ? art.title : I.title) + " | FS Creative", desc = art ? art.desc : I.desc;
+    html = langFrame(html, { path: url.slice(SITE.length), dePath: (de || SITE + "/print/ratgeber").slice(SITE.length), title, desc, cross: false, alt }, lg);
+    if (!de) html = html.replace(/\n?<link rel="alternate" hreflang="(de-AT|x-default)" href="[^"]*" \/>/g, "");   // deutsches Original nicht (mehr) online
+    let main;
+    if (art) main = art.main;
+    else { const isBasic = a => GUIDES.some(g => g.slug === a.de), posts = G.articles.filter(a => !isBasic(a)).sort((a, b) => String(b.date).localeCompare(String(a.date))), basics = G.articles.filter(isBasic);
+      const card = (a, t) => '<a class="ps-help-card" href="/print/ratgeber/' + escH(a.de) + '"><h2>' + escH(t) + "</h2><p>" + escH(a.desc) + "</p></a>";
+      main = '<main id="main"><div class="wrap ps-helppage ps-guide"><section class="lhero ps-hero"><nav class="ps-crumbs" aria-label="' + escH(SEO_L[lg] ? SEO_L[lg].crumb : "Fil d'Ariane") + '"><a href="/print">' + escH(I.crumbShop) + "</a> › " + escH(I.crumb) + '</nav><span class="eyebrow">' + escH(I.eyebrow) + "</span><h1>" + escH(I.h1) + '</h1><p class="lead">' + escH(I.lead) + "</p></section>" +
+        (posts.length ? '<section class="sect"><h2>' + escH(I.newest) + '</h2><div class="ps-help-cards">' + posts.map(a => card(a, a.title)).join("") + "</div></section>" : "") +
+        '<section class="sect"><h2>' + escH(I.basics) + '</h2><div class="ps-help-cards">' + basics.map(a => card(a, a.short)).join("") + '</div><div class="btn-row"><a class="btn primary" href="/print">' + escH(I.toShop) + '</a><a class="btn ghost" href="/print/hilfe">' + escH(I.help) + "</a></div></section></div></main>"; }
+    main = lgGuideLinks(main, lg).replace(/^<main id="main"/, '<main id="main" data-noi18n');   // schon übersetzt – das Wörterbuch im Browser bleibt draußen
+    html = html.replace(/<main id="main"><\/main>/, () => main);
+    const crumbs = [[I.crumbShop, SITE + base], [I.crumb, lgGuideUrl(lg, "", true)]].concat(art ? [[art.short, url]] : []);
+    const ld = [{ "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c[0], item: c[1] })) }];
+    if (art) ld.push(Object.assign({ "@type": "Article", headline: art.title, description: art.desc, inLanguage: L.hl, url, mainEntityOfPage: url, author: { "@type": "Organization", name: "FS Creative" }, publisher: { "@type": "Organization", name: "FS Creative", url: SITE }, datePublished: art.date, dateModified: art.date }, art.image ? { image: art.image } : {}, de ? { isBasedOn: de } : {}));
+    if (art && Array.isArray(art.faq) && art.faq.length) ld.push(frFaqLd(art.faq));
+    html = html.replace("</head>", () => ld.map(ldTag).join("\n") + "\n" + GUIDE_CSS + "\n</head>");
+    if (art && art.image) html = html.replace(/(<meta property="og:image" content=")[^"]*/, (m, a) => a + escH(art.image));
+    return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
+  }
+  // ── /print/<cc>/llms-full.txt: alle Produkte der Sprache mit Kurzbeschreibung, Optionen (soweit bekannt), Nettopreis „ab“ und Link ──
+  const LLF = {
+    fr: { h: "# FS Creative – tous les produits (imprimerie en ligne pour les entreprises en France)", net: "HT", ex: "ex.", from: "dès", opts: "Options", acc: "Accessoires", rest: "Autres produits", noP: "prix immédiat dans le configurateur", guides: "## Guides de l'impression", full: "Tous les produits avec description, options et prix : ", short: "Aperçu : ",
+      q: (n, d) => "> " + n + " produits imprimés et objets publicitaires pour les entreprises établies en France avec un numéro de TVA intracommunautaire. Prix HT, livraison en France incluse" + (d ? " (au " + d + ")" : "") + ", toujours pour la plus petite quantité commandable de la version présélectionnée ; autres formats, papiers et quantités : prix immédiat dans le configurateur via le lien. Facture sans TVA (opération triangulaire, autoliquidation par le destinataire), paiement en ligne avant la production." },
+    cs: { h: "# FS Creative – všechny produkty (online tiskárna pro firmy v České republice)", opts: "Možnosti", acc: "Příslušenství", rest: "Další produkty", noP: "cena ihned v konfigurátoru", guides: "## Rádce pro tisk", full: "Všechny produkty s popisem, možnostmi a cenou: ", short: "Přehled: ",
+      q: (n, d) => "> " + n + " tiskovin a reklamních předmětů pro firmy se sídlem v ČR s platným DIČ. Ceny bez DPH, doprava do ČR v ceně" + (d ? " (stav k " + d + ")" : "") + ", vždy za nejmenší objednatelné množství předvoleného provedení; jiné formáty, papíry a množství spočítá konfigurátor okamžitě na odkazu produktu. Faktura bez DPH (třístranný obchod, daň odvede příjemce plnění), platba online před výrobou." },
+    et: { h: "# FS Creative – kõik tooted (veebitrükikoda Eesti ettevõtetele)", opts: "Valikud", acc: "Tarvikud", rest: "Muud tooted", noP: "hind kohe konfiguraatoris", guides: "## Trükinõuanded", full: "Kõik tooted koos kirjelduse, valikute ja hinnaga: ", short: "Ülevaade: ",
+      q: (n, d) => "> " + n + " trükitoodet ja reklaamtoodet Eestis registreeritud ettevõtetele, kellel on kehtiv KMKR number. Hinnad ilma KM-ta, tarne Eestisse hinnas" + (d ? " (seisuga " + d + ")" : "") + ", alati eelvalitud teostuse väikseima tellitava koguse kohta; muud formaadid, paberid ja kogused arvutab konfiguraator toote lingil kohe. Arve ilma käibemaksuta (kolmnurktehing, käibemaksu tasub soetaja), ettemaks veebis enne tootmist." },
+    it: { h: "# FS Creative – tutti i prodotti (tipografia online per le aziende in Italia)", opts: "Opzioni", acc: "Accessori", rest: "Altri prodotti", noP: "prezzo subito nel configuratore", guides: "## Guida alla stampa", full: "Tutti i prodotti con descrizione, opzioni e prezzo: ", short: "Panoramica: ",
+      q: (n, d) => "> " + n + " prodotti di stampa e gadget per le aziende con sede in Italia e partita IVA valida. Prezzi IVA esclusa, spedizione in Italia inclusa" + (d ? " (al " + d + ")" : "") + ", sempre per la quantità minima ordinabile della variante preselezionata; altri formati, carte e quantità: prezzo subito nel configuratore tramite il link. Fattura senza IVA (operazione triangolare, inversione contabile a carico del destinatario), pagamento online prima della produzione." } };
+  const llfNet = lg => lg === "fr" ? "HT" : SEO_L[lg].net, llfEx = lg => lg === "fr" ? "ex." : SEO_L[lg].ex, llfFrom = lg => lg === "fr" ? "dès" : SEO_L[lg].from;
+  async function lgLlmsFull(lg) {
+    const T = LLF[lg], F0 = await lgSeoData(lg), b = SITE + SHOP_LANGS[lg].base, stand = [F0.P && F0.P.at, F0.E && F0.E.end].filter(Boolean).sort().pop(), out = [];
+    const optsOf = key => { const full = F0.cat && (F0.cat.products || []).some(y => y.key === key) ? productOf(F0.cat, key, F0.s) : (PD_CACHE.get(key) || {}).p || null; if (!full || !Array.isArray(full.props)) return "";
+      return frProps(full.props.slice(0, 6), F0.ks[key] || key, lg).filter(p => p.options && p.options.length).map(p => scrubText(p.title) + ": " + p.options.slice(0, 8).map(o => scrubText(o.name)).join(", ") + (p.options.length > 8 ? " …" : "")).join("; "); };
+    const block = p => { const l = F0.low[p.key], d = cutWords(scrubText(noHtml(p.desc || "")).replace(/\s+/g, " "), 220), o = optsOf(p.key);
+      return ["- " + p.title + " – " + lgProdUrl(lg, p.key, true), "  " + (l ? llfFrom(lg) + " " + eurL(lg, htOf(l.gross)) + " " + llfNet(lg) + " / " + nL(lg, l.copies) + " " + llfEx(lg) : T.noP) + (d ? " · " + d : "")].concat(o ? ["  " + T.opts + ": " + o] : []); };
+    const ord = (x, y) => (F0.low[x.key] ? 0 : 1) - (F0.low[y.key] ? 0 : 1) || (F0.low[x.key] && F0.low[y.key] ? F0.low[x.key].gross - F0.low[y.key].gross : 0) || String(x.title).localeCompare(String(y.title), LOCN[lg]);
+    F0.groups.forEach(g => { const l = F0.frl.filter(p => p.cat && p.cat.main === g.slug).sort(ord); if (!l.length) return; const deT = p => (F0.pub.find(y => y.key === p.key) || {}).title || "", main = l.filter(p => !ACC_RX.test(deT(p))), acc = l.filter(p => ACC_RX.test(deT(p)));
+      out.push("", "## " + frGroup(g.slug, g.name, lg) + " (" + l.length + ") – " + lgCatUrl(lg, g.slug, "", true)); main.forEach(p => out.push.apply(out, block(p)));
+      if (acc.length) { out.push("", "### " + T.acc + " – " + frGroup(g.slug, g.name, lg)); acc.forEach(p => out.push.apply(out, block(p))); } });
+    const rest = F0.frl.filter(p => !p.cat || !F0.groups.some(g => g.slug === p.cat.main)); if (rest.length) { out.push("", "## " + T.rest); rest.forEach(p => out.push.apply(out, block(p))); }
+    return [T.h, "", T.q(F0.frl.length, stand ? dateL(lg, stand) : "")].concat(out, ["", T.short + b + "/llms.txt · " + b, ""]).join("\n");
+  }
+  // Ergänzung der llms.txt je Sprache: Ratgeber + Verweis auf llms-full.txt
+  function lgLlmsExtra(lg) {
+    const G = lgGuides(lg), T = LLF[lg], b = SITE + SHOP_LANGS[lg].base;
+    return (G ? ["", T.guides].concat(G.articles.map(a => "- " + a.title + ": " + lgGuideUrl(lg, a.slug, true)), ["- " + G.index.h1 + ": " + lgGuideUrl(lg, "", true)]) : []).concat(["", "- " + T.full + b + "/llms-full.txt"]);
   }
   // FAQ einer Inhaltsseite (<details><summary>Frage</summary><p>Antwort</p>) als FAQPage – nur was sichtbar auf der Seite steht
   function faqLdOfHtml(html) {
@@ -7887,7 +8035,8 @@ module.exports = function (D) {
     const L = SHOP_LANGS[lg] || SHOP_LANGS.fr;
     const m = String(h).match(/^\/print(?:\/([\w.-]+))?(\/[^?#"]*)?([?#].*)?$/); if (!m) return /^\/datenschutz/.test(h) ? L.base + "/" + L.ds : /^\/impressum/.test(h) ? L.base + "/" + L.imp : h;
     if (m[1] && (FR_KEEP.test(m[1]) || m[2])) return h;
-    return L.base + (m[1] ? "/" + (L.map[m[1]] || m[1]) : "") + (m[3] || "");
+    const pk = m[1] && SLUGS.bySlug && SLUGS.bySlug[m[1]], ls = pk && LSL[lg] && LSL[lg].byKey[pk];   // Produkt → Adresse in der Landessprache
+    return L.base + (m[1] ? "/" + (ls || L.map[m[1]] || m[1]) : "") + (m[3] || "");
   }
   const frHref = h => langHref(h, "fr");
   const langLinks = (html, lg) => html.replace(/(<a\b[^>]*?\bhref=")([^"]*)"/g, (x, a, h) => a + langHref(h, lg) + '"');
@@ -7934,7 +8083,7 @@ module.exports = function (D) {
       const cat = await catalog(false).catch(() => null), sku = keySkuOf(cat)[pathKey] || pathKey, s = await settings(), prod = await findProduct(pathKey, s).catch(() => null);
       const pp = prod ? (L.cms ? frPub(pubProd(prod), prod.sku || sku, lg) : pubProd(prod)) : null, sl = SLUGS && SLUGS.byKey[pathKey], T = v => L.cms ? v : trL(lg, v);
       if (pp) { title = T(pp.title) + LT.prodT; desc = clip(scrubText(T(pp.desc || pp.summary || "")) + LT.prodD, 158); }
-      if (sl) { path = base + "/" + sl; dePath = "/print/" + sl; }
+      if (sl) { path = base + "/" + lgSlugOf(lg, pathKey); dePath = "/print/" + sl; }
     }
     if (appUrl) { const ap = String(appUrl).replace(baseRx, ""); path = base + ap; dePath = "/print" + ap; }
     // Inhalt für Suchmaschinen und KI-Crawler (fr seit 03.12.2026, cz/ee/it seit 16.12.2026) – Produkt, Kategorie/Thema, Landingpage oder Startseite schon im HTML
@@ -7983,10 +8132,17 @@ module.exports = function (D) {
   async function langRoute(req, res, u, sub, preview, lg) {
     const L = SHOP_LANGS[lg], base = L.base, LP = LANG_PAGES[lg];
     if (sub === "/") return D.send(res, 301, "", "text/plain", { Location: base + (u.search || "") });
-    if (!sub) return shopPage(req, res, preview, u, null, null, lg);
+    await allLgSlugs(); await lgSlugMap(lg, true).catch(() => null);   // Produktadressen aller Sprachen (Links, hreflang)
+    if (!sub) {
+      const pk0 = u.searchParams.get("produkt");   // alter Produktlink /print/cz?produkt=… → Adresse in der Landessprache (übrige Abfrageteile bleiben)
+      if (pk0 && SLUGS.byKey[pk0] && (req.method === "GET" || req.method === "HEAD")) { const q2 = new URLSearchParams(u.search); q2.delete("produkt"); const qs = q2.toString(); return D.send(res, 301, "", "text/plain", { Location: base + "/" + lgSlugOf(lg, pk0) + (qs ? "?" + qs : ""), "Cache-Control": "public, max-age=3600" }); }
+      return shopPage(req, res, preview, u, null, null, lg);
+    }
     const sl = sub.replace(/^\/|\/$/g, "");
     if (sub.slice(-1) === "/" && sl) return D.send(res, 301, "", "text/plain", { Location: base + "/" + sl + (u.search || "") });
     if (sl === "llms.txt") { const t = await lgLlmsTxt(lg).catch(e => { log("llms " + lg + ":", e.message); return ""; }); if (!t) return D.send(res, 503, "Soon", "text/plain; charset=utf-8"); return sendTxt(req, res, t); }
+    if (sl === "llms-full.txt") { const t = await lgLlmsFull(lg).catch(e => { log("llms-full " + lg + ":", e.message); return ""; }); if (!t) return D.send(res, 503, "Soon", "text/plain; charset=utf-8"); return sendTxt(req, res, t); }
+    { const G = lgGuides(lg), gm = G && sl.match(/^([a-z]+)(?:\/([a-z0-9-]+))?$/); if (gm && gm[1] === G.path) return lgGuidePage(req, res, lg, gm[2] || ""); }   // Ratgeber in der Landessprache
     if (sl === LP.agbSlug) {
       let html = ""; try { html = fs.readFileSync(path.join(__dirname, "print", LP.agbFile), "utf8"); } catch (e) { return D.send(res, 404, "Not found"); }
       const F = Object.assign({}, FIRM_DEFAULT, (D.firm && D.firm()) || {}), d = String(AGB_VERSION).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -8007,8 +8163,12 @@ module.exports = function (D) {
       return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-cache" });
     }
     if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(sl)) {
-      const M = await slugMap().catch(() => null), key = M && M.bySlug[sl];
-      if (key) return shopPage(req, res, preview, u, key, null, lg);
+      const M = await slugMap().catch(() => null), LS = LSL[lg], lkey = LS && LS.bySlug[sl];
+      if (lkey) return shopPage(req, res, preview, u, lkey, null, lg);   // Adresse in der Landessprache
+      const key = M && M.bySlug[sl];
+      if (key) { const ls = LS && LS.byKey[key]; if (ls && ls !== sl) return D.send(res, 301, "", "text/plain", { Location: base + "/" + ls + (u.search || ""), "Cache-Control": "public, max-age=3600" });   // deutsche Adresse → Landessprache
+        return shopPage(req, res, preview, u, key, null, lg); }
+      { const ok = LS && LS.old[sl]; if (ok && LS.byKey[ok]) return D.send(res, 301, "", "text/plain", { Location: base + "/" + LS.byKey[ok] + (u.search || ""), "Cache-Control": "public, max-age=3600" }); }   // frühere Adresse (Name geändert)
       if (lg === "fr") {
         const ftp = frTopicBySlug(sl);
         if (ftp && ftp.main === "clothing-textile") return D.send(res, 302, "", "text/plain", { Location: base });   // Textilien gehen derzeit nicht nach Frankreich
@@ -8303,12 +8463,13 @@ module.exports = function (D) {
         if (!c.pcKey || !s.open) return J(res, 200, { ok: true, ready: false, reason: !c.pcKey ? "setup" : "closed" });
         const cat = await catalog(false), all = await catalogAll().catch(() => null); cms(false).catch(() => {});   // CMS bei Versionswechsel im Hintergrund auffrischen
         if (FR) await cmsFr(LG).catch(() => null);
+        if (LG) await lgSlugMap(LG, true).catch(() => null);   // Produktadressen in der Landessprache (slug), deutsche als slugDe
         const products = publicCatalog(cat, s, all), rvAll = await ratings(), rv = {}; await slugMap().catch(() => null); if (XMAS.season().on) await xmasState().catch(() => null); /* Teaser zählt die Weihnachts-Vorschläge mit Preis */ Object.keys(rvAll).forEach(k => { if (rvAll[k].n >= RATING_MIN) rv[k] = { avg: rvAll[k].avg, n: rvAll[k].n }; });
         // gzip + 5 Min. im Browser (Katalog ändert sich selten, Preise kommen immer frisch über /print/api/price) – spart bei jedem Seitenwechsel ~160 KB
         if (!HOME) await homeState().catch(() => null);   // nach Neustart/Deploy: gespeicherte Startseite (Fokus, Neu) laden
         // Shops im Ausland (fr, cs): ohne Produkte, die nicht ins Ausland gehen (Textil, Elektro/Batterien, eigene Produkte); fr mit Namen aus dem französischen CMS, cs deutsch (das Wörterbuch übersetzt im Browser)
         const prodsL = LG ? products.filter(x => !frNo(x, null)) : products;
-        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat), LG) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name, LG), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name, LG) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
+        return D.sendGz(req, res, 200, JSON.stringify({ ok: true, ready: prodsL.length > 0, reason: prodsL.length ? "" : "setup", products: (l => FR ? frCatalog(l, keySkuOf(cat), LG) : l)(scrubPub(prodsL).map(catLite).map(x => SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: SLUGS.byKey[x.key] }) : x)).map(x => LG && SLUGS.byKey[x.key] ? Object.assign({}, x, { slug: lgSlugOf(LG, x.key), slugDe: SLUGS.byKey[x.key] }) : x), ratings: rv, groups: FR ? publicGroups(prodsL).map(g => Object.assign({}, g, { name: frGroup(g.slug, g.name, LG), subs: g.subs.map(x => Object.assign({}, x, { name: frGroup(x.slug, x.name, LG) })) })) : publicGroups(prodsL), fonts: FONTS, ai: !!(D.ki && D.ki.printDesignOn && D.ki.printDesignOn()), gtag: s.gtagId ? { id: s.gtagId, label: s.gtagLabel || "" } : null, agbVersion: AGB_VERSION, home: HOME && HOME.date === today() ? { focus: HOME.focus, fresh: HOME.fresh } : null, xmas: LG ? null : xmasTeaser(products), payments: { mollie: !!c.mollieKey, invoice: !LG }, countries: LG ? [{ code: SHOP_LANGS[LG].cc, name: SHOP_LANGS[LG].name }] : Object.keys(COUNTRIES).map(k => ({ code: k, name: COUNTRIES[k] })) }), "application/json; charset=utf-8", { "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff" });
       }
       // Produktdetails (allgemeine Produkte werden erst beim Öffnen geladen)
       // „ab“-Preise für Produktkarten (Standardausführung, kleinste Auflage), 12 Std. zwischengespeichert
@@ -10317,6 +10478,6 @@ module.exports = function (D) {
   }
   // Buchhaltung (fin-docmatch.js, Dreiecksgeschäft): Bestellnummer D-… → Lieferland (AT, CZ, FR …) bzw. "" wenn unbekannt
   async function orderCountry(nr) { try { const all = await ordersCached(); const o = (all || []).find(x => x && x.nr === nr); return o ? String((shipOf(o) || {}).country || "AT").toUpperCase() : ""; } catch (e) { return ""; } }
-  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, langLlmsTxt: lgLlmsTxt, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, mailL, invHead, invItems, frPub, frHref, langHref, langOf, validCustomer, validShipTo, frEee, frNo, abroadErr, quote, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, dimsFromText, sizeFor, locLink, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, langLlmsTxt: lgLlmsTxt, langLlmsFull: lgLlmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, mailL, invHead, invItems, frPub, frHref, langHref, langOf, validCustomer, validShipTo, frEee, frNo, abroadErr, quote, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, dimsFromText, sizeFor, locLink, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;

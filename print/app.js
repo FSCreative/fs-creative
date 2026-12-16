@@ -122,7 +122,7 @@
     if (q.get("wk") && q.get("t")) return cartRestore(q.get("wk"), q.get("t"), q.get("wkop"));
     if (q.get("team")) teamInvStart(q.get("team"));   // Einladung ins Firmen-Team (Link aus der Mail)
     if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("thema") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
-    var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug>
+    var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || c.products.filter(function (p) { return p.slugDe === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug> (Ausland: Slug der Landessprache, slugDe = deutscher)
     if (pk && c.products.some(function (p) { return p.key === pk; })) { pickProduct(pk, function () { if (q.get("c") && cfgApply(q.get("c"))) { if (!q.get("angebot")) toast("Gespeicherte Konfiguration geladen"); loadPrice(); } else { setFormat(q.get("format")); setColor(q.get("farbe")); setCopies(q.get("menge")); } S.step = 2; render(); if (q.get("angebot")) offerLoad(q.get("angebot"));
       // Direkteinstieg ?gestalten (Startseite, Landingpages): gleich in Schritt 3 und Designer öffnen – Textil im Shirt-Designer
       if (q.has("gestalten") && (kind() === "textile" || S.prod.designer)) { S.step = 3; if (kind() !== "textile") S.mode = "design"; render(); setTimeout(function () { if (kind() === "textile") openTexDesigner(); else openDesigner(); }, 400); try { history.replaceState(history.state, "", location.pathname); } catch (e) {} } }); }
@@ -150,7 +150,7 @@
     if (c.lg) Object.keys(c.lg).forEach(function (k) { jobs.push(get(c.lg[k]).then(function (f) { if (f) { S.logos = S.logos || {}; S.logos[k] = f; } })); });
     if (!jobs.length) return; Promise.all(jobs).then(function () { if (S.file || Object.keys(S.logos || {}).length) { S.step = 3; render(); if (S.file) pollPreflight(); toast("Konfiguration mit Druckdaten geladen ✓"); } });
   }
-  function cfgLink(p, code) { var x = prodByKey(p); return location.origin + (x && x.slug ? "/print/" + x.slug + "?c=" : "/print?produkt=" + encodeURIComponent(p) + "&c=") + code; }
+  function cfgLink(p, code) { var x = prodByKey(p); return location.origin + (x && x.slug ? HOME + "/" + x.slug + "?c=" : HOME + "?produkt=" + encodeURIComponent(p) + "&c=") + code; }   // Ausland: Adresse der Sprache
   function cfgApply(code) {
     var c; try { c = JSON.parse(b64d(code)); } catch (e) { return false; } if (!c || typeof c !== "object") return false;
     var p = S.prod; (p.props || []).forEach(function (pr) { var v = c.s && c.s[pr.slug]; if (v != null && pr.options.some(function (o) { return String(o.slug) === String(v); })) S.sel[pr.slug] = String(v); });

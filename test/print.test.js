@@ -2223,15 +2223,21 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
   });
   await t("FR-Shop: Produktseite /print/fr/<slug> mit französischem Namen (CMS), canonical und hreflang zur deutschen Produktseite", async () => {
     const c = await (await fetch(B + "/print/api/catalog")).json(), fl = c.products.find(p => p.key === "flyer"); assert.ok(fl && fl.slug, "Slug");
-    const h = await (await fetch(B + "/print/fr/" + fl.slug)).text();
+    // Produktadresse auf Französisch (Simon 16.12.2026): Slug aus dem französischen Namen, deutsche Adresse unter /print/fr leitet um
+    const fc = await (await fetch(B + "/print/api/catalog?lang=fr", { headers: { "x-print-lang": "fr" } })).json(), ff = fc.products.find(p => p.key === "flyer");
+    assert.ok(ff && ff.slug === "flyers" && ff.slugDe === fl.slug, "FR-Slug: " + JSON.stringify(ff && [ff.slug, ff.slugDe]));
+    const rd = await fetch(B + "/print/fr/" + fl.slug + "?format=a5", { redirect: "manual" }); assert.strictEqual(rd.status, 301); assert.strictEqual(rd.headers.get("location"), "/print/fr/" + ff.slug + "?format=a5", "deutscher Slug → französischer (301, Abfrage bleibt)");
+    assert.strictEqual((await fetch(B + "/print/fr?produkt=flyer", { redirect: "manual" })).headers.get("location"), "/print/fr/" + ff.slug, "alter ?produkt-Link → französische Adresse");
+    const h = await (await fetch(B + "/print/fr/" + ff.slug)).text();
+    assert.ok(!new RegExp('href="/print/fr/' + fl.slug + '"').test(h), "keine deutschen Produktadressen in Links der FR-Seite");
     assert.ok(/<html lang="fr">/.test(h)); assert.ok(/<title>Flyers – (impression en ligne|impression dès [\d,\s\u00a0]+€ HT) \| FS Creative<\/title>/.test(h), (h.match(/<title>[^<]*/) || [])[0]);
-    assert.ok(h.indexOf('<link rel="canonical" href="https://www.fs-creative.at/print/fr/' + fl.slug + '"') > -1, "canonical FR-Produkt");
+    assert.ok(h.indexOf('<link rel="canonical" href="https://www.fs-creative.at/print/fr/' + ff.slug + '"') > -1, "canonical FR-Produkt");
     assert.ok(h.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print/' + fl.slug + '"') > -1, "hreflang zur deutschen Produktseite");
     const dh = await (await fetch(B + "/print/" + fl.slug)).text();
-    assert.ok(dh.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr/' + fl.slug + '"') > -1, "deutsche Produktseite verweist auf FR");
+    assert.ok(dh.indexOf('hreflang="fr-FR" href="https://www.fs-creative.at/print/fr/' + ff.slug + '"') > -1, "deutsche Produktseite verweist auf FR");
   });
   await t("FR-SEO (Simon 03.12.2026): Produkt-, Themen- und Startseite mit französischem Inhalt, HT-Angeboten und FAQ; Themen mit französischer Adresse; Sitemap und llms.txt", async () => {
-    const c = await (await fetch(B + "/print/api/catalog")).json(), fl = c.products.find(p => p.key === "flyer");
+    const c = await (await fetch(B + "/print/api/catalog?lang=fr", { headers: { "x-print-lang": "fr" } })).json(), fl = c.products.find(p => p.key === "flyer");   // fl.slug = französische Adresse
     const h = await (await fetch(B + "/print/fr/" + fl.slug)).text(), art = (h.match(/<article[\s\S]*?<\/article>/) || [""])[0];
     assert.ok(/<h1>Flyers – impression en ligne<\/h1>/.test(art), "H1 französisch: " + (art.match(/<h1>[^<]*/) || [])[0]);
     assert.ok(/Questions fréquentes/.test(art) && /autoliquidation/.test(art) && /Boutique d&#39;impression|Boutique d'impression/.test(art), "FAQ + Brotkrumen französisch");
@@ -2440,6 +2446,37 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const root = await (await fetch(B + "/llms.txt")).text(); assert.ok(/\/print\/ee\/llms\.txt/.test(root) && /\/print\/it\/llms\.txt/.test(root) && /\/print\/cz\/llms\.txt/.test(root), "llms.txt verweist auf alle Sprachen");
     const agb = await (await fetch(B + "/print/agb")).text(); assert.ok(agb.indexOf('hreflang="et-EE" href="https://www.fs-creative.at/print/ee/muugitingimused"') > -1 && agb.indexOf('hreflang="it-IT"') > -1, "AGB hreflang");
     const hi = await (await fetch(B + "/print/hilfe")).text(); assert.ok(/"FAQPage"/.test(hi) && hi.indexOf('hreflang="et-EE" href="https://www.fs-creative.at/print/ee/abi"') > -1, "Hilfe: FAQPage + hreflang");
+  });
+  // ── KI in der Landessprache (Simon 16.12.2026): Produktadressen je Sprache, llms-full.txt je Sprache, übersetzte Ratgeber ──
+  await t("Ausland: Produktadressen in der Landessprache (301 von deutschen), llms-full.txt je Sprache, Ratgeber übersetzt mit hreflang", async () => {
+    const de = await (await fetch(B + "/print/api/catalog")).json();
+    const sm = await (await fetch(B + "/sitemap.xml")).text();
+    for (const [lg, b, hl, gp, gsl, pk] of [["cs", "/print/cz", "cs-CZ", "radce", "papir-a-gramaz", "flyer"], ["et", "/print/ee", "et-EE", "nouanded", "paber-ja-grammaaz", "flyer"], ["it", "/print/it", "it-IT", "guida", "carta-e-grammatura", "plakate"], ["fr", "/print/fr", "fr-FR", "guide", "papier-et-grammage", "flyer"]]) {   // it: „Flyer“ heißt auch italienisch so → Plakate (Manifesti)
+      const dfl = de.products.find(p => p.key === pk), c = await (await fetch(B + "/print/api/catalog?lang=" + lg, { headers: { "x-print-lang": lg } })).json(), fl = c.products.find(p => p.key === pk);
+      assert.ok(fl && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fl.slug) && fl.slug !== dfl.slug && fl.slugDe === dfl.slug, lg + ": Slug " + JSON.stringify(fl && [fl.slug, fl.slugDe]));
+      const sl = c.products.filter(p => p.slug).map(p => p.slug); assert.strictEqual(new Set(sl).size, sl.length, lg + ": Slugs eindeutig");
+      const r = await fetch(B + b + "/" + dfl.slug, { redirect: "manual" }); assert.strictEqual(r.status, 301, lg + ": deutscher Slug"); assert.strictEqual(r.headers.get("location"), b + "/" + fl.slug, lg + ": 301-Ziel");
+      const h = await (await fetch(B + b + "/" + fl.slug)).text();
+      assert.ok(new RegExp('<html lang="' + lg + '">').test(h) && h.indexOf('<link rel="canonical" href="https://www.fs-creative.at' + b + "/" + fl.slug + '"') > -1, lg + ": canonical " + (h.match(/<link rel="canonical"[^>]*>/) || [])[0]);
+      assert.ok(h.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print/' + dfl.slug + '"') > -1, lg + ": hreflang deutsch");
+      const ld = (h.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g) || []).map(x => JSON.parse(x.replace(/^<script[^>]*>|<\/script>$/g, ""))).find(x => x["@type"] === "Product");
+      assert.ok(ld && ld.url === "https://www.fs-creative.at" + b + "/" + fl.slug, lg + ": Product-LD-URL");
+      assert.ok(sm.indexOf("<loc>https://www.fs-creative.at" + b + "/" + fl.slug + "</loc>") > -1 && sm.indexOf("<loc>https://www.fs-creative.at" + b + "/" + dfl.slug + "</loc>") < 0, lg + ": Sitemap mit Adresse der Sprache");
+      // llms-full.txt der Sprache
+      const lf = await fetch(B + b + "/llms-full.txt"); const lft = await lf.text(); assert.strictEqual(lf.status, 200, lg + ": llms-full " + lft.slice(0, 200));
+      assert.ok(/^# FS Creative/.test(lft) && lft.indexOf(b + "/" + fl.slug) > -1 && lft.indexOf(b + "/" + dfl.slug + "\n") < 0 && !/print\.com/i.test(lft), lg + ": llms-full Inhalt " + lft.slice(0, 300));
+      const ll = await (await fetch(B + b + "/llms.txt")).text(); assert.ok(ll.indexOf(b + "/llms-full.txt") > -1 && ll.indexOf(b + "/" + gp + "/" + gsl) > -1 && ll.indexOf(b + "/" + fl.slug) > -1, lg + ": llms.txt verweist auf llms-full, Ratgeber, Produktadresse");
+      // Ratgeber in der Sprache
+      const g = await fetch(B + b + "/" + gp + "/" + gsl); const gh = await g.text(); assert.strictEqual(g.status, 200, lg + ": Ratgeber " + gh.slice(0, 200));
+      assert.ok(new RegExp('<html lang="' + lg + '">').test(gh) && gh.indexOf('<link rel="canonical" href="https://www.fs-creative.at' + b + "/" + gp + "/" + gsl + '"') > -1, lg + ": Ratgeber canonical");
+      assert.ok(gh.indexOf('hreflang="de-AT" href="https://www.fs-creative.at/print/ratgeber/papier"') > -1 && gh.indexOf('hreflang="' + hl + '" href="https://www.fs-creative.at' + b + "/" + gp + "/" + gsl + '"') > -1, lg + ": Ratgeber hreflang");
+      assert.ok(/"@type":"Article"/.test(gh) && /<main id="main" data-noi18n>/.test(gh) && !/Grammatur: was bedeutet|Unsere Empfehlungen/.test(gh) && gh.indexOf('href="' + b + "/" + gp + '"') > -1, lg + ": Ratgeber übersetzt, Links in der Sprache");
+      assert.strictEqual((await fetch(B + b + "/" + gp + "/papier", { redirect: "manual" })).headers.get("location"), b + "/" + gp + "/" + gsl, lg + ": deutscher Ratgeber-Slug → Sprache");
+      assert.strictEqual((await fetch(B + b + "/" + gp)).status, 200, lg + ": Ratgeber-Übersicht");
+      assert.ok(sm.indexOf("<loc>https://www.fs-creative.at" + b + "/" + gp + "/" + gsl + "</loc>") > -1, lg + ": Ratgeber in der Sitemap");
+    }
+    const dg = await (await fetch(B + "/print/ratgeber/papier")).text(); assert.ok(dg.indexOf('hreflang="cs-CZ" href="https://www.fs-creative.at/print/cz/radce/papir-a-gramaz"') > -1 && dg.indexOf('hreflang="x-default" href="https://www.fs-creative.at/print/ratgeber/papier"') > -1, "deutscher Ratgeber verweist auf Übersetzungen");
+    const root = await (await fetch(B + "/llms.txt")).text(); assert.ok(/\/print\/cz\/llms-full\.txt/.test(root) && /\/print\/it\/guida/.test(root), "Haupt-llms.txt verweist auf llms-full je Sprache + Ratgeber");
   });
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
