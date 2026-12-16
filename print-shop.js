@@ -4842,6 +4842,41 @@ module.exports = function (D) {
       log("Shopping-Feed erweitert: " + ok + " Produkte neu gerechnet, " + bad + " ohne Preis/Link – insgesamt " + Object.keys(items).length + " zusätzliche Produkte");
     } finally { fextRun = false; }
   }
+  /* Google-Shopping-Feeds der Auslandsshops (Simon 16.12.2026: „perfekte bezahlte Werbung für die aktuellen Länder“): Preise je Land weichen ab (Versand aus den NL),
+     Google verlangt aber genau den Preis der Zielseite → je Land eigene Abfrage der Ausführung/Menge, die der Feed-Link vorwählt (kleinste verlinkbare Zeile aus
+     Preisübersicht + Feed-Erweiterung). Schrittweise: AB_N Abfragen je Lauf (stündlich, niedrige Priorität, Pause), Stand 7 Tage gültig, Fehlschlag nach 2 Tagen neu. */
+  let ABP = null, abRun = false, lastAb = 0; const AB_N = 90;
+  async function abState() { if (!ABP) ABP = (await store.getMeta("print_feed_abroad").catch(() => null)) || { at: null, c: {} }; if (!ABP.c) ABP.c = {}; return ABP; }
+  const abRowOf = it => ((it && it.rows) || []).filter(r => r && r.link === true && r.gross > 0 && r.copies > 0).sort((a, b) => a.copies - b.copies)[0] || null;
+  async function abBuild() {
+    if (abRun) return; abRun = true;
+    try {
+      const s = await settings(), cat = await catalog(false), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), byKey = {}; pub.forEach(x => { byKey[x.key] = x; });
+      const P = await pubState(), X = await fextState().catch(() => null), inP = {}; ((P && P.items) || []).forEach(x => { inP[x.key] = 1; });
+      const src = ((P && P.items) || []).concat(Object.values((X && X.items) || {}).filter(x => x && !inP[x.key]));
+      const st = await abState(), C = st.c, now0 = Date.now(), ccs = Object.values(SHOP_LANGS).map(l => l.cc), cand = [];
+      src.forEach((it, i) => { const x = byKey[it.key]; if (!x || isInternal(it.key, x.title) || it.start == null || !abRowOf(it)) return;
+        ccs.forEach(cc => { if (frNo(x, null, cc)) return; const e = (C[cc] || {})[it.key], age = e ? now0 - Date.parse(e.at || 0) : Infinity;
+          if (!e || age > (e.fail ? 2 : 7) * 864e5 || (!e.fail && e.copies !== abRowOf(it).copies)) cand.push({ cc, it, i, t: e ? Date.parse(e.at || 0) : 0 }); }); });
+      cand.sort((a, b) => a.t - b.t || a.i - b.i);
+      let ok = 0, bad = 0;
+      for (const c of cand.slice(0, AB_N)) {
+        if (pcLow.length > 24 || pcWait.length > 6) await new Promise(r => setTimeout(r, 30e3));   // Andrang: Besucher zuerst
+        const row = abRowOf(c.it), slot = C[c.cc] || (C[c.cc] = {});
+        try {
+          const p = await findProduct(c.it.key, s), base = p && stdInput(p); if (!base || p.own) { slot[c.it.key] = { at: nowIso(), fail: true }; bad++; continue; }
+          const inp = JSON.parse(JSON.stringify(base)); if (p.kind !== "textile") inp.copies = row.copies;
+          const n = normalizeSel(p, inp); n.low = true; if (n.copies !== row.copies) { slot[c.it.key] = { at: nowIso(), fail: true }; bad++; continue; }
+          const qt = await quote(p, n, c.cc, "", {});
+          slot[c.it.key] = { at: nowIso(), copies: n.copies, net: qt.net, gross: qt.gross }; ok++;
+        } catch (e) { if (e && (e.status === 429 || e.busy)) break; slot[c.it.key] = { at: nowIso(), fail: true }; bad++; }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+      Object.keys(C).forEach(cc => Object.keys(C[cc]).forEach(k => { if (!byKey[k] || now0 - Date.parse(C[cc][k].at || 0) > 14 * 864e5) delete C[cc][k]; }));
+      ABP = { at: nowIso(), c: C }; await store.setMeta("print_feed_abroad", ABP).catch(() => {});
+      log("Shopping-Feeds Ausland: " + ok + " Preise gerechnet, " + bad + " ohne Preis, offen " + Math.max(0, cand.length - ok - bad) + " – " + ccs.map(cc => cc + " " + Object.values(C[cc] || {}).filter(e => !e.fail).length).join(", "));
+    } finally { abRun = false; }
+  }
   // Ausführung in Worten (wie in der Preisübersicht): Format · Papier · Druck … ohne Verfahren/Zuschnitt/„ohne“
   const cfgLabel = n => clip(scrubText((n.labels || []).filter(l => !/Druckverfahren|Zuschnitt|^Bündelung/i.test(l[0]) && !/^(ohne|nein|keine?)$/i.test(String(l[1]).trim())).map(l => l[1]).slice(0, 5).join(" · ")), 180);
   // Einstiegspreise ALLER Produkte aus der wöchentlichen Sortiments-Prüfung (Preis der Startausführung, dazu die kleinste Auflage als günstigste
@@ -6810,6 +6845,57 @@ module.exports = function (D) {
     const r = feedBuild(s, cat, all, P); if (r.skipped.length && (!MF || MF.pat !== pat)) log("Shopping-Feed: " + r.n + " Produkte, ausgelassen: " + r.skipped.join(", "));
     MF = Object.assign(r, { s, cat, all, pat, t: Date.now() }); return MF;
   }
+  // ── Shopping-Feeds der Auslandsshops /print/merchant-fr.xml, -cz, -ee, -it: Landessprache, Nettopreis für Firmen (Dreiecksgeschäft) laut abBuild, Link in den Landesshop ──
+  const AB_TXT = {
+    fr: { loc: "fr-FR", pcs: "pièces", own: "imprimé selon vos fichiers", logo: "personnalisé avec votre logo",
+      b2b: "Réservé aux entreprises disposant d'un numéro de TVA intracommunautaire valide. Prix HT, livraison en France incluse (opération triangulaire : TVA autoliquidée par le destinataire).",
+      hl: ["Livraison en France incluse", "Contrôle automatique des fichiers avant impression", "Pour les professionnels avec numéro de TVA"], head: "Impression en ligne pour les entreprises – prix HT, livraison incluse" },
+    cs: { loc: "cs-CZ", pcs: "ks", own: "tisk podle vašich dat", logo: "s potiskem vašeho loga",
+      b2b: "Pouze pro firmy s platným DIČ (VAT ID). Ceny bez DPH, doprava do Česka v ceně (třístranný obchod: DPH odvádí příjemce).",
+      hl: ["Doprava do Česka v ceně", "Automatická kontrola tiskových dat", "Pro firmy s DIČ"], head: "Online tisk pro firmy – ceny bez DPH, doprava v ceně" },
+    et: { loc: "et-EE", pcs: "tk", own: "trükitud teie failide järgi", logo: "teie logoga",
+      b2b: "Ainult ettevõtetele, kellel on kehtiv KMKR number. Hinnad ilma käibemaksuta, transport Eestisse hinna sees (kolmnurktehing: käibemaksu tasub saaja).",
+      hl: ["Transport Eestisse hinna sees", "Trükifailide automaatne kontroll", "Ettevõtetele KMKR numbriga"], head: "Veebitrükk ettevõtetele – hinnad ilma käibemaksuta, transport hinna sees" },
+    it: { loc: "it-IT", pcs: "pezzi", own: "stampato con i tuoi file", logo: "personalizzato con il tuo logo",
+      b2b: "Solo per aziende con partita IVA comunitaria valida. Prezzi IVA esclusa, spedizione in Italia inclusa (operazione triangolare: IVA a carico del destinatario).",
+      hl: ["Spedizione in Italia inclusa", "Controllo automatico dei file prima della stampa", "Per aziende con partita IVA"], head: "Stampa online per aziende – prezzi IVA esclusa, spedizione inclusa" } };
+  const AB_CC = { fr: "fr", cz: "cs", ee: "et", it: "it" };   // Adresse → Sprache
+  const MFA = {};
+  async function abFeed(lg) {
+    const L = SHOP_LANGS[lg], T = AB_TXT[lg], cc = L.cc;
+    await slugMap().catch(() => null); if (L.cms) await cmsFr(lg).catch(() => null); await lgSlugMap(lg, true).catch(() => null);
+    const s = await settings(), cat = await catalog(false).catch(() => null), all = await catalogAll().catch(() => null), P = await pubState(), X = await fextState().catch(() => null), A = await abState();
+    const pat = ((P && P.at) || "") + "|" + ((X && X.at) || "") + "|" + ((A && A.at) || "");
+    const M0 = MFA[lg]; if (M0 && M0.s === s && M0.cat === cat && M0.pat === pat && Date.now() - M0.t < 3600e3) return M0;
+    const pub = cat ? publicCatalog(cat, s, all) : [], byKey = {}; pub.forEach(x => { byKey[x.key] = x; });
+    const inP = {}; ((P && P.items) || []).forEach(x => { inP[x.key] = 1; });
+    const src = ((P && P.items) || []).concat(Object.values((X && X.items) || {}).filter(x => x && !inP[x.key])), ks = keySkuOf(cat), prices = (A.c || {})[cc] || {};
+    const tag = (k, v) => v ? "<g:" + k + ">" + xmlEsc(v) + "</g:" + k + ">" : "", items = [];
+    for (const it of src) {
+      const x = byKey[it.key]; if (!x || isInternal(it.key, x.title) || frNo(x, null, cc)) continue;
+      const row = abRowOf(it), pr = prices[it.key]; if (!row || !pr || pr.fail || !(pr.gross > 0) || pr.copies !== row.copies) continue;
+      const slug = lgSlugOf(lg, it.key); if (!slug) continue;
+      const imgs = [x.img].concat(x.images || []).map(feedImg).filter((v, i, a) => v && a.indexOf(v) === i); if (!imgs.length) continue;
+      const y = lgCards(lg, [x], ks)[0] || x, kind = it.kind || x.kind || "flat", a = it.attrs || {}, n = row.copies, logo = kind === "textile" || kind === "promo";
+      const fmt = logo ? "" : fmtNice(a.fmt || ""), name = scrubText(y.title || x.title);
+      const title = clip(name + (fmt && name.indexOf(fmt) < 0 ? " " + fmt : "") + " – " + Math.round(n).toLocaleString(T.loc) + " " + T.pcs, 150);
+      const about = scrubText(noHtml(y.about || y.desc || "")).replace(/\s+/g, " ").trim();
+      const desc = clip([name + " – " + (logo ? T.logo : T.own) + ".", about, it.label ? trL(lg, scrubText(it.label)) + "." : "", T.b2b].filter(Boolean).join(" "), 4900);
+      const link = SITE + L.base + "/" + slug + (n !== it.start ? "?menge=" + n : "");
+      const gpc = gpcOf(it.key, x.title, x.group || (x.cat && x.cat.main), kind), ptype = scrubText([y.cat && y.cat.mainName, y.cat && y.cat.subName].filter(Boolean).join(" > "));
+      const mb = BRANDS.find(r => r[0].test(x.title + " " + it.key)), brand = mb ? mb[1] : "FS Creative";
+      const apparel = gpc === 212 || gpc === 1604 ? tag("gender", "unisex") + tag("age_group", "adult") + tag("color", trL(lg, a.color || "")) + tag("size", a.size || "M") : "";
+      const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
+      const xml = "<item>" + tag("id", (it.key.length <= 46 ? it.key : it.key.slice(0, 37) + "-" + crypto.createHash("sha1").update(it.key).digest("hex").slice(0, 8)) + "-" + cc.toLowerCase()) +
+        tag("title", title) + tag("description", desc) + tag("link", link) + tag("image_link", imgs[0]) + imgs.slice(1, 6).map(u => tag("additional_image_link", u)).join("") +
+        tag("availability", "in_stock") + tag("condition", "new") + tag("price", pr.gross.toFixed(2) + " EUR") + (n > 1 ? tag("unit_pricing_measure", n + " ct") + tag("unit_pricing_base_measure", "1 ct") : "") +
+        T.hl.map(h => tag("product_highlight", h)).join("") + tag("custom_label_0", lbl) + tag("custom_label_1", cc.toLowerCase()) + tag("brand", brand) + tag("identifier_exists", "no") +
+        tag("google_product_category", String(gpc)) + tag("product_type", ptype) + apparel + "<g:shipping><g:country>" + cc + "</g:country><g:service>Standard</g:service><g:price>0.00 EUR</g:price></g:shipping></item>\n";
+      if (!SUPPLIER_RX.test(xml)) items.push(xml);
+    }
+    const head = '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">\n<channel>\n<title>FS Creative – ' + xmlEsc(L.name) + "</title>\n<link>" + SITE + L.base + "</link>\n<description>" + xmlEsc(T.head) + "</description>\n";
+    MFA[lg] = { xml: head + items.join("") + "</channel>\n</rss>\n", n: items.length, s, cat, pat, t: Date.now() }; return MFA[lg];
+  }
   // ── Weihnachtsabteilung /print/weihnachten (Themen/Texte/Bilder: print-xmas.js) ──
   // Preis je Vorschlag = Startausführung des Konfigurators (wie die Shop-Karten, „ab … für N Stk.“), Liefertermin = frühester Tag aus derselben Preisberechnung
   // (Standard-Produktion, Versand nach Österreich). Alle 12 h im Hintergrund, nacheinander mit Pause und niedriger Priorität (Print.com-Limit) – nie je Seitenaufruf.
@@ -6916,6 +7002,7 @@ module.exports = function (D) {
         const pb = await pubState().catch(() => null); lastPub = Math.max(lastPub, Date.parse((pb && pb.at) || 0) || 0); }   // Preisübersicht: Stand aus print_pub
       if (Date.now() - lastPub > 6 * 3600e3) { lastPub = Date.now(); setTimeout(() => pubBuild().catch(e => log("Preisübersicht:", e.message)), 5 * 60e3); }   // nach dem Vorwärmen (Cache)
       if (Date.now() - lastFext > 2 * 3600e3) { lastFext = Date.now(); setTimeout(() => fextBuild().catch(e => log("Feed-Erweiterung:", e.message)), 20 * 60e3); }   // weitere Produkte für Google Shopping, schonend
+      if (Date.now() - lastAb > 3600e3) { lastAb = Date.now(); setTimeout(() => abBuild().catch(e => log("Feeds Ausland:", e.message)), 35 * 60e3); }   // Preise der Auslands-Feeds, schonend
       if (VISIT_AT > lastWarm && Date.now() - lastWarm > (warmedHere ? 6 : 1) * 3600e3) { lastWarm = Date.now(); warmedHere = true; store.setMeta("print_warm", { at: nowIso() }).catch(() => {}); warmPrices().catch(e => log("Vorwärmen:", e.message)); }
     }
     syncTasks().catch(e => log("Aufträge:", e.message));   // Druckaufträge ↔ Aufträge im Cockpit
@@ -8256,6 +8343,11 @@ module.exports = function (D) {
       const f = await merchantFeed();
       return D.sendGz(req, res, 200, f.xml, "application/xml; charset=utf-8", { "Cache-Control": open ? "public, max-age=3600" : "no-store", "X-Robots-Tag": "noindex" });
     }
+    { const mfa = p.match(/^\/print\/merchant-(fr|cz|ee|it)\.xml$/);
+      if (mfa && (req.method === "GET" || req.method === "HEAD")) {
+        if (!open && !admin) return D.send(res, 404, "Not found", "text/plain; charset=utf-8", { "X-Robots-Tag": "noindex" });
+        const f = await abFeed(AB_CC[mfa[1]]);
+        return D.sendGz(req, res, 200, f.xml, "application/xml; charset=utf-8", { "Cache-Control": open ? "public, max-age=3600" : "no-store", "X-Robots-Tag": "noindex" }); } }
     if ((p === "/print/weihnachten" || p === "/print/weihnachten/") && (req.method === "GET" || req.method === "HEAD")) { if (p !== "/print/weihnachten") return D.send(res, 301, "", "text/plain", { Location: "/print/weihnachten" + (u.search || "") }); return xmasPage(req, res, open ? false : (view && !admin) ? "view" : true); }
     try {
       // Druckdatei für Print.com: nur mit Signatur und nur für echte, freigegebene Bestellungen
