@@ -9,6 +9,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Die UID-Nummer (": "DIČ (",
+") passt nicht zum Land der ": ") neodpovídá zemi ",
+"Rechnungsadresse (": "fakturační adresy (",
+"Lieferadresse (": "dodací adresy (",
+") – UID, Rechnungs- und Lieferland müssen übereinstimmen.": ") – DIČ, země fakturace a země dodání se musí shodovat.",
 "ks aufgerundet": "ks (zaokrouhleno nahoru)",
 "ks abgerundet": "ks (zaokrouhleno dolů)",
 "wird 30 dnů gespeichert": "uložen po dobu 30 dnů",
