@@ -24,7 +24,7 @@ const PURCHASE = {
    Stückpreis inkl. 1 Farbe auf 1 Position (Siebdruck), jede weitere Farbe und/oder Position + Aufpreis je Stück, keine Druckvorkosten laut Preisliste,
    3 % Webrabatt bei Online-Erfassung (auf Stück- und Druckpreis), Versand je Auftrag: < 110 € 13,80 €, 110–1.100 € 20,60 €, darüber frei; Lieferung direkt an Kunden möglich.
    Neukunden: die ersten 3 Aufträge Vorauskasse (Kreditkarte oder Überweisung), danach Rechnung. */
-const BIC_DIRECT = false;   // true, sobald das BIC-Händlerkonto (Webzugang) aktiv ist – dann rechnen J26/J23 mit BIC-Einkauf
+const BIC_DIRECT = true;   // Simon 17.12.2026: BIC-Händlerkonto (Webzugang) aktiv – J26/J23 rechnen mit BIC-Einkauf
 const BIC_WEB = 0.97, BIC_T = [300, 600, 1200, 3000, 5100], BIC_EX = [0.088, 0.0825, 0.0825, 0.0825, 0.066];
 const BIC = { j26: { u: [1.1443, 0.9988, 0.948, 0.9029, 0.8583], code: "2320-01" }, j23: { u: [0.9517, 0.8747, 0.8182, 0.7731, 0.7461], code: "2340-01" } };
 const bicShip = v => v < 110 ? 13.8 : v < 1100 ? 20.6 : 0;
