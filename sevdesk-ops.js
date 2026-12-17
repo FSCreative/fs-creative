@@ -122,7 +122,7 @@ module.exports = function (D) {
       const t = ["VPR", "VP", "VM", "VPDF"].indexOf(String(pl.sendType)) > -1 ? String(pl.sendType) : "VPDF";
       await sev("PUT", "/Invoice/" + id + "/sendBy", { body: { sendType: t, sendDraft: false } });
     } else if (op === "cancel") {
-      const j = await sev("POST", "/Invoice/" + id + "/cancelInvoice", { timeout: 40000 });
+      const j = await sev("POST", "/Invoice/" + id + "/cancelInvoice", { body: pl.note ? { note: String(pl.note).slice(0, 300) } : undefined, timeout: 40000 });
       const s = first(j); out.storno = { id: String(s.id || ""), nr: s.invoiceNumber || "" };
     } else if (op === "reminder") {
       const j = await sev("POST", "/Invoice/Factory/createInvoiceReminder", { query: { "invoice[id]": id, "invoice[objectName]": "Invoice" }, body: { invoice: { id: Number(id), objectName: "Invoice" }, dunningFee: Math.max(0, Math.round((parseFloat(String(pl.fee || 0).replace(",", ".")) || 0) * 100) / 100), timeToPay: parseInt(pl.days, 10) || 7 }, timeout: 40000 });

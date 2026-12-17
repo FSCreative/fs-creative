@@ -577,11 +577,11 @@ module.exports = function (D) {
   }
   async function resetToDraft(t, id) { const o = need(t, id); if (isLocked(t, o)) throw err(400, "Festgeschrieben – Korrektur nur per Storno, Gutschrift oder Gegenbuchung"); if (+o.paidAmount > 0) throw err(400, "Bereits bezahlt – zuerst die Zahlung lösen");
     if (t === "Invoice" && String(o.status) !== "200") throw err(400, "Nur offene Rechnungen können auf Entwurf gesetzt werden"); o.status = t === "Voucher" ? "50" : "100"; await save(t, o); return { objects: o }; }
-  async function cancelInvoice(id) {
+  async function cancelInvoice(id, b) {   // b.note: Vermerk auf der Stornorechnung (z. B. „Kunde hat Bestellung storniert“)
     const o = need("Invoice", id); if (String(o.invoiceType) === "SR") throw err(400, "Stornorechnung kann nicht storniert werden");
     if (o.cancelled) throw err(400, "Bereits storniert");
     if (String(o.status) !== "200") throw err(400, String(o.status) === "100" ? "Entwürfe werden nicht storniert, sondern gelöscht" : "Bezahlte oder teilbezahlte Rechnungen werden per Gutschrift (Minderleistung) korrigiert, nicht storniert");
-    const sr = Object.assign({}, o, { id: newId("Invoice"), invoiceType: "SR", invoiceNumber: await nextNumber("Invoice", "RE", "invoiceNumber", "RE-"), invoiceDate: iso(today()), status: "1000", origin: ref("Invoice", o.id), header: "Stornorechnung zu " + (o.invoiceNumber || ""), sendDate: null, enshrined: settings().autoEnshrine ? nowIso() : null });
+    const sr = Object.assign({}, o, { id: newId("Invoice"), invoiceType: "SR", invoiceNumber: await nextNumber("Invoice", "RE", "invoiceNumber", "RE-"), invoiceDate: iso(today()), status: "1000", origin: ref("Invoice", o.id), header: "Stornorechnung zu " + (o.invoiceNumber || ""), headText: (b && b.note ? String(b.note).slice(0, 300).trim() + (o.headText ? "\n\n" + o.headText : "") : o.headText), sendDate: null, enshrined: settings().autoEnshrine ? nowIso() : null });
     for (const p of positionsOf("Invoice", id)) { const x = Object.assign({}, p, { id: newId("InvoicePos"), invoice: ref("Invoice", sr.id), quantity: String(-(+p.quantity || 0)) }); posSums(x); await save("InvoicePos", x); }
     docSums(sr, positionsOf("Invoice", sr.id)); sr.paidAmount = sr.sumGross; sr.payDate = iso(today());
     await save("Invoice", sr);
@@ -1024,7 +1024,7 @@ module.exports = function (D) {
         if (act === "sendBy") return invoiceSendBy(id, b);
         if (act === "sendViaEmail") return invoiceSendMail(id, b || {});
         if (act === "bookAmount") return bookAmount("Invoice", id, b || {});
-        if (act === "cancelInvoice") return cancelInvoice(id);
+        if (act === "cancelInvoice") return cancelInvoice(id, b || {});
         if (act === "resetToDraft") return resetToDraft("Invoice", id);
         if (act === "resetToOpen") return resetToOpen("Invoice", id);
         if (act === "enshrine") { const o = need("Invoice", id); if (+o.status < 200) throw err(400, "Entwürfe können nicht festgeschrieben werden"); if (!o.enshrined) { o.enshrined = nowIso(); await save("Invoice", o); } return { objects: o }; }

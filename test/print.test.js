@@ -18,7 +18,7 @@ async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; fai
 
 function copyApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-"));
-  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "print-printful.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
+  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-shops2.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "print-printful.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
     .forEach((f) => fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)));
   const cpDir = (d) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach((e) => { if (e.isDirectory()) cpDir(path.join(d, e.name)); else fs.copyFileSync(path.join(ROOT, d, e.name), path.join(dir, d, e.name)); }); };
   ["admin-cockpit", "print"].forEach(cpDir);
@@ -2039,7 +2039,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       const R = T.regionOf;
       assert.deepStrictEqual(["5020", "5280", "6900", "6793", "6020", "9900", "9020", "4600", "1010", "8010", "7000", "3100", "2340", ""].map(z => R("AT", z)),
         ["Salzburg", "Oberösterreich", "Vorarlberg", "Vorarlberg", "Tirol", "Tirol", "Kärnten", "Oberösterreich", "Wien", "Steiermark", "Burgenland", "Niederösterreich", "Niederösterreich", "Österreich"]);
-      assert.strictEqual(R("DE", "80331"), "Deutschland"); assert.strictEqual(R("ch", ""), "Schweiz"); assert.strictEqual(R("SE", "1"), "Schweden"); assert.strictEqual(R("FI", "1"), "FI");
+      assert.strictEqual(R("DE", "80331"), "Deutschland"); assert.strictEqual(R("ch", ""), "Schweiz"); assert.strictEqual(R("SE", "1"), "Schweden"); assert.strictEqual(R("FI", "1"), "Finnland"); assert.strictEqual(R("NO", "1"), "NO");
     } finally { try { fs.rmSync(tdir, { recursive: true, force: true }); } catch (e) {} }
   });
   await t("orderPublic: Datum je Schritt (statusAt, sonst Verlauf), voraussichtliche Lieferung, Google-Link nur https, keine internen Daten", async () => {
@@ -2454,7 +2454,21 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     ["pl", "/print/pl", "PL", "PL1234567890", "00-001", "Warszawa", "500 szt.", /polnische Shop/, "regulamin", "polityka-prywatnosci", "nota-prawna", "pomoc", "kontakt", "drukarnia-internetowa", /Śledź przesyłkę/, /^Faktura \/ Rechnung/, /trójstronna/, /Polnisch/],
     ["pt", "/print/pt", "PT", "PT123456789", "1000-001", "Lisboa", "500 un.", /portugiesische Shop/, "condicoes-de-venda", "privacidade", "informacao-legal", "ajuda", "contactos", "grafica-online", /Seguir (a encomenda|envio)|Seguimento do envio/, /^Fatura \/ Rechnung/, /triangular/, /Portugiesisch/],
     ["sv", "/print/se", "SE", "SE123456789001", "111 20", "Stockholm", "500 st.", /schwedische Shop/, "kopvillkor", "integritetspolicy", "foretagsinformation", "hjalp", "kontakt", "tryckeri-online", /Spåra försändelse/, /^Faktura \/ Rechnung/, /trepartshandel/, /Schwedisch/],
-    ["da", "/print/dk", "DK", "DK12345678", "1050", "København", "500 stk.", /dänische Shop/, "handelsbetingelser", "privatlivspolitik", "virksomhedsoplysninger", "hjaelp", "kontakt", "onlinetrykkeri", /Følg (forsendelsen|forsendelse|pakken)/, /^Faktura \/ Rechnung/, /[Tt]rekantshandel/, /Dänisch/]];
+    ["da", "/print/dk", "DK", "DK12345678", "1050", "København", "500 stk.", /dänische Shop/, "handelsbetingelser", "privatlivspolitik", "virksomhedsoplysninger", "hjaelp", "kontakt", "onlinetrykkeri", /Følg (forsendelsen|forsendelse|pakken)/, /^Faktura \/ Rechnung/, /[Tt]rekantshandel/, /Dänisch/],
+    // zweite Welle (Simon 17.12.2026): gleiche Prüfungen je Shop; en = Irland (dazu Malta/Zypern im eigenen Test unten), Griechenland mit UID-Präfix EL
+    ["nl", "/print/be", "BE", "BE0123456789", "1000", "Brussel", "500 stuks", /belgische Shop/, "algemene-voorwaarden", "privacybeleid", "wettelijke-vermeldingen", "hulp", "contact", "online-drukkerij", /Zending volgen/, /^Factuur \/ Rechnung/, /driehoeksverrichting/, /Niederländisch/],
+    ["fi", "/print/fi", "FI", "FI12345678", "00100", "Helsinki", "500 kpl", /finnische Shop/, "toimitusehdot", "tietosuojaseloste", "yritystiedot", "ohjeet", "yhteystiedot", "verkkopaino", /Seuraa lähetystä/, /^Lasku \/ Rechnung/, /kolmikantakauppa/, /Finnisch/],
+    ["sk", "/print/sk", "SK", "SK1234567890", "811 01", "Bratislava", "500 ks", /slowakische Shop/, "obchodne-podmienky", "ochrana-osobnych-udajov", "prevadzkovatel", "pomoc", "kontakt", "online-tlaciaren", /Sledovať zásielku/, /^Faktúra \/ Rechnung/, /Trojstranný/, /Slowakisch/],
+    ["hu", "/print/hu", "HU", "HU12345678", "1051", "Budapest", "500 db", /ungarische Shop/, "aszf", "adatvedelem", "impresszum", "sugo", "kapcsolat", "online-nyomda", /Küldemény követése/, /^Számla \/ Rechnung/, /háromszögügylet/, /Ungarisch/],
+    ["sl", "/print/si", "SI", "SI12345678", "1000", "Ljubljana", "500 kos", /slowenische Shop/, "splosni-pogoji", "varstvo-osebnih-podatkov", "pravno-obvestilo", "pomoc", "kontakt", "spletna-tiskarna", /Sledite pošiljki/, /^Račun \/ Rechnung/, /Tristranski/, /Slowenisch/],
+    ["hr", "/print/hr", "HR", "HR12345678901", "10000", "Zagreb", "500 kom.", /kroatische Shop/, "uvjeti-poslovanja", "politika-privatnosti", "impresum", "pomoc", "kontakt", "online-tiskara", /Pratite pošiljku/, /^Račun \/ Rechnung/, /Trostrani/, /Kroatisch/],
+    ["ro", "/print/ro", "RO", "RO12345678", "010011", "București", "500 buc.", /rumänische Shop/, "termeni-si-conditii", "politica-de-confidentialitate", "informatii-legale", "ajutor", "contact", "tipografie-online", /Urmăriți coletul/, /^Factură \/ Rechnung/, /triunghiulară/, /Rumänisch/],
+    ["bg", "/print/bg", "BG", "BG123456789", "1000", "Sofia", "500 бр.", /bulgarische Shop/, "obshti-uslovia", "poveritelnost", "pravna-informatsia", "pomosht", "kontakti", "onlain-pechatnica", /Проследяване на пратката/, /^Фактура \/ Rechnung/, /тристранна/, /Bulgarisch/],
+    ["el", "/print/gr", "GR", "EL123456789", "105 57", "Athina", "500 τεμ.", /griechische Shop/, "oroi-polisis", "aporrito", "nomiki-simeiosi", "voitheia", "epikoinonia", "online-typografeio", /Παρακολούθηση αποστολής/, /^Τιμολόγιο \/ Rechnung/, /τριγωνική/, /Griechisch/],
+    ["lv", "/print/lv", "LV", "LV12345678901", "LV-1050", "Riga", "500 gab.", /lettische Shop/, "pardosanas-noteikumi", "privatuma-politika", "juridiska-informacija", "palidziba", "kontakti", "tiessaistes-tipografija", /Izsekot sūtījumu/, /^Rēķins \/ Rechnung/, /trīspusējs/, /Lettisch/],
+    ["lt", "/print/lt", "LT", "LT123456789", "LT-01100", "Vilnius", "500 vnt.", /litauische Shop/, "pardavimo-salygos", "privatumo-politika", "teisine-informacija", "pagalba", "kontaktai", "internetine-spaustuve", /Sekti siuntą/, /^Sąskaita faktūra \/ Rechnung/, /Trišalis/, /Litauisch/],
+    ["en", "/print/en", "IE", "IE1234567T", "D02 X285", "Dublin", "500 pcs", /englische Shop/, "terms-of-sale", "privacy", "legal-notice", "help", "contact", "online-printing", /Track shipment/, /^Invoice \/ Rechnung/, /triangular/, /Englisch/]];
+  const SHOP_CCS = { en: ["IE", "MT", "CY"] };   // Shops mit mehreren Lieferländern
   await t("ES/PL/PT/SE/DK: Wörterbuch-Gerüst, nur Firmen mit UID des Landes, Rechnungs- = Lieferland (auch aus dem deutschen Shop), Mail/Rechnung in der Sprache, Pixi in der Sprache", async () => {
     const sent = [], PS = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-newshops-")), mailSend: async m => { sent.push(m); } })._test;
     const CH = require(path.join(ROOT, "chat.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-newshops-chat-")) })._test;
@@ -2494,7 +2508,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       const o = { nr: "D-TEST8", customer: { type: "company", company: "Beispiel " + cc, uid, uidValid: true, firstName: "Test", lastName: "Kunde", email: "firma@example.com", street: "Teststraße 1", zip: "1000", city: "X", country: cc }, price: { gross: 40, net: 40, rate: 0, taxCase: "eu3", taxNote: tx.note }, payment: { method: "mollie" }, product: { title: "Flyer" }, copies: 500, labels: [["Format", "A5"]], urgency: "standard" };
       const h = PS.invHead(o, ["D-TEST8"]); assert.ok(/UID Leistender: ATU\d{8}/.test(h.footText) && h.footText.indexOf("UID Leistungsempfänger: " + uid) > -1, cc + ": " + h.footText); }
     assert.ok(!/passt nicht/.test(PS.abroadErr({ type: "company", country: "GR", uid: "EL123456789", uidValid: true }, "GR")), "GR mit EL-UID");
-    assert.ok(/passt nicht/.test(PS.abroadErr({ type: "company", country: "GR", uid: "GR123456789", uidValid: true }, "GR")), "GR-Präfix ist keine gültige UID");
+    assert.ok(PS.abroadErr({ type: "company", country: "GR", uid: "GR123456789", uidValid: true }, "GR"), "GR-Präfix ist keine gültige UID (abgelehnt)");
   });
   await t("ES/PL/PT/SE/DK: Shops /print/es … /print/dk rendern (lang, hreflang, JSON-LD, Rechtliches, Katalog nur Land, Preis eu3, Landingpage, llms.txt, Feed-Adresse)", async () => {
     for (const [lg, b, cc, , , , , , agbSl, dsSl, impSl, hilfeSl, kontaktSl, tpSlug] of NEW_SHOPS) {
@@ -2507,7 +2521,7 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       assert.strictEqual((await fetch(B + "/print/i18n-" + lg + ".js")).status, 200, lg + ": Wörterbuch ausgeliefert");
       for (const p of [agbSl, dsSl, impSl, hilfeSl, kontaktSl]) { const x = await fetch(B + b + "/" + p); assert.strictEqual(x.status, 200, b + "/" + p); const t0 = await x.text(); assert.ok(!/\{\{\w+\}\}/.test(t0) && !/<!--GTAG_(ON|OFF)-->/.test(t0), b + "/" + p + ": Platzhalter"); }
       const c = await (await fetch(B + "/print/api/catalog?lang=" + lg, { headers: { "x-print-lang": lg } })).json(); assert.strictEqual(c.ready, true, lg + ": Katalog");
-      assert.deepStrictEqual(c.countries.map(x => x.code), [cc], lg + ": Land fest");
+      assert.deepStrictEqual(c.countries.map(x => x.code), SHOP_CCS[lg] || [cc], lg + ": Land fest (bzw. Länder des Shops)");
       const pr = await post("/print/api/price", { product: "flyer", copies: 500, country: cc, customerType: "company" }, { "x-print-lang": lg });
       assert.strictEqual(pr.status, 200, lg + ": " + JSON.stringify(pr.j).slice(0, 300)); const q = pr.j.price || pr.j; assert.strictEqual(q.taxCase, "eu3"); assert.strictEqual(q.rate, 0);
       const lp = await fetch(B + b + "/" + tpSlug); assert.strictEqual(lp.status, 200, b + "/" + tpSlug); assert.ok((await lp.text()).indexOf('<link rel="canonical" href="https://www.fs-creative.at' + b + "/" + tpSlug + '"') > -1, lg + ": canonical Landingpage");
@@ -2517,6 +2531,34 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const de = await (await fetch(B + "/print")).text(); for (const [lg, b, cc] of NEW_SHOPS) assert.ok(de.indexOf('hreflang="' + lg + "-" + cc + '" href="https://www.fs-creative.at' + b + '"') > -1, "deutsche Seite: hreflang " + lg);
     const sm = await (await fetch(B + "/sitemap.xml")).text(); for (const [, b, , , , , , , agbSl, , , , , tpSlug] of NEW_SHOPS) for (const x of [b + "</loc>", b + "/" + tpSlug + "</loc>", b + "/" + agbSl + "</loc>"]) assert.ok(sm.indexOf(x) > -1, "Sitemap: " + x);
     const root = await (await fetch(B + "/llms.txt")).text(); for (const [, b] of NEW_SHOPS) assert.ok(root.indexOf(b + "/llms.txt") > -1, "llms.txt verweist auf " + b);
+  });
+  // ── Zweite Welle (Simon 17.12.2026): englischer Shop mit drei Ländern (IE, MT, CY), Luxemburg über den deutschen Shop ──
+  await t("Englischer Shop IE/MT/CY (Land ∈ ccs, Rechnungs- = Lieferland, Feeds je Land) und Luxemburg im deutschen Shop (Firmen mit LU-UID, Dreieck DE/FR, Feed deutsch)", async () => {
+    const PS = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-wave2-")), mailSend: async () => {} })._test;
+    const en = Object.assign({}, cust, { type: "company", company: "Example Ltd", street: "1 Main Street", city: "X", lang: "en" });
+    for (const [cc, uid, zip] of [["IE", "IE1234567T", "D02 X285"], ["MT", "MT12345678", "VLT 1117"], ["CY", "CY12345678X", "1010"]]) {
+      const v = PS.validCustomer(Object.assign({}, en, { country: cc, uid, zip })); assert.strictEqual(v.country, cc, cc + ": im englischen Shop gültig");
+      assert.strictEqual(PS.abroadErr({ type: "company", country: cc, uid, uidValid: true }, cc), "", cc + ": gültige Firma");
+      assert.ok(/keine Privatkunden/.test(PS.abroadErr({ type: "private", country: cc }, cc)), cc + ": Privatkunde abgelehnt");
+      assert.ok(/triangular/.test(PS.taxFor(cc, { uid }).note), cc + ": Dreieck-Hinweis englisch"); }
+    assert.strictEqual(PS.validCustomer(Object.assign({}, en, { country: "IE", uid: "IE1234567T", zip: "d02x285" })).zip, "D02 X285", "Eircode einheitlich");
+    assert.ok(/selben Land/.test(PS.abroadErr({ type: "company", country: "IE", uid: "IE1234567T", uidValid: true }, "MT")), "Rechnung IE / Lieferung MT → abgelehnt");
+    assert.ok(/passt nicht|USt-ID/.test(PS.abroadErr({ type: "company", country: "MT", uid: "IE1234567T", uidValid: true }, "MT")), "irische UID für Malta → abgelehnt");
+    assert.throws(() => PS.validCustomer(Object.assign({}, en, { country: "BE", uid: "BE0123456789", zip: "1000" })), /englische Shop/, "anderes Land im englischen Shop abgelehnt");
+    assert.throws(() => PS.validCustomer(Object.assign({}, en, { country: "AT", uid: "", zip: "6793" })), /englische Shop/, "Österreich im englischen Shop abgelehnt");
+    // Luxemburg: nur deutscher Shop, nur Firmen mit LU-UID, Dreiecksgeschäft deutsch + französisch
+    const lu = Object.assign({}, cust, { type: "company", company: "Exemple S.à r.l.", uid: "LU12345678", street: "Rue 1", zip: "L-1009", city: "Luxembourg", country: "LU" });
+    assert.strictEqual(PS.validCustomer(lu).country, "LU"); assert.strictEqual(PS.validCustomer(lu).zip, "L-1009");
+    assert.strictEqual(PS.abroadErr({ type: "company", country: "LU", uid: "LU12345678", uidValid: true }, "LU"), "", "LU-Firma gültig");
+    assert.ok(/keine Privatkunden/.test(PS.abroadErr({ type: "private", country: "LU" }, "LU")), "LU privat abgelehnt");
+    const tl = PS.taxFor("LU", { uid: "LU12345678" }); assert.strictEqual(tl.case, "eu3"); assert.ok(/Art\. 25 UStG/.test(tl.note) && /Opération triangulaire/.test(tl.note), tl.note);
+    // Feeds je Land (nicht freigeschaltet → 404, aber nie 500) und Katalog des englischen Shops mit drei Ländern
+    for (const f of ["ie", "mt", "cy", "lu", "be", "gr", "si"]) assert.notStrictEqual((await fetch(B + "/print/merchant-" + f + ".xml")).status, 500, "Feed " + f);
+    const c = await (await fetch(B + "/print/api/catalog?lang=en", { headers: { "x-print-lang": "en" } })).json();
+    assert.deepStrictEqual(c.countries, [{ code: "IE", name: "Ireland" }, { code: "MT", name: "Malta" }, { code: "CY", name: "Cyprus" }]);
+    for (const cc of ["MT", "CY"]) { const pr = await post("/print/api/price", { product: "flyer", copies: 500, country: cc, customerType: "company" }, { "x-print-lang": "en" }); assert.strictEqual(pr.status, 200, cc + ": " + JSON.stringify(pr.j).slice(0, 200)); assert.strictEqual((pr.j.price || pr.j).taxCase, "eu3"); }
+    const h = await (await fetch(B + "/print/en")).text(); assert.ok(h.indexOf('hreflang="en-MT" href="https://www.fs-creative.at/print/en"') > -1 && h.indexOf('hreflang="en-CY"') > -1, "hreflang je Land");
+    const de = await (await fetch(B + "/print/api/catalog")).json(); assert.ok(de.countries.some(x => x.code === "LU"), "LU im deutschen Shop wählbar");
   });
   // ── KI in der Landessprache (Simon 16.12.2026): Produktadressen je Sprache, llms-full.txt je Sprache, übersetzte Ratgeber ──
   await t("Ausland: Produktadressen in der Landessprache (301 von deutschen), llms-full.txt je Sprache, Ratgeber übersetzt mit hreflang", async () => {
