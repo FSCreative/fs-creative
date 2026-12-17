@@ -666,7 +666,7 @@ function famProduct(key, group) {
     dims: null, dimsArea: false, sizeLabel: "", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
     defaults: dsel, white: null, cat: { main: group, sub: "" }, start: { copies: MODELS[dv.key].qty[0], sel: Object.assign({}, dsel) },
     img: bicThumb(dv.key, MODELS[dv.key].def), images: bicGallery(dv.key, MODELS[dv.key].def), bicImgs: imgs, bicTh: th, bicView: "/print/bic/" + dv.key + "/{c}-{v}.png?v=" + BICV, about, summary: M.desc, mock: null, glb: null,
-    vars: F.vars.map(v => ({ slug: v.slug, name: v.name, key: v.key })) };
+    vars: F.vars.map(v => ({ slug: v.slug, name: v.name, key: v.key })), varAbout: Object.fromEntries(F.vars.map(v => [v.slug, bicProduct(v.key, group).about])) };   // „Mehr zum Produkt“ je Ausführung
 }
 function famDefaults(key, v) { const F = FAM[key], it = BICAPI[v.key], d0 = bicDefaults(v.key), d = { ausfuehrung: v.slug, color: d0.color };
   F.props.forEach(pr => { d[pr.slug] = "ohne"; }); it.pos.forEach(p => { d[v.pmap[p.id]] = d0[p.slug]; }); return d; }

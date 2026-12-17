@@ -235,7 +235,7 @@
     if (q.get("entwurf") && q.get("t")) return loadDraft(q.get("entwurf"), q.get("t"));
     if (q.get("wk") && q.get("t")) return cartRestore(q.get("wk"), q.get("t"), q.get("wkop"));
     if (q.get("team")) teamInvStart(q.get("team"));   // Einladung ins Firmen-Team (Link aus der Mail)
-    if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("marke") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("marke") ? "marke-" + q.get("marke") : q.get("thema") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
+    if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("marke") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("marke") ? "marke-" + q.get("marke") : q.get("thema") || ""; S.bkat = q.get("kat") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
     var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || c.products.filter(function (p) { return p.slugDe === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug> (Ausland: Slug der Landessprache, slugDe = deutscher)
     if (pk && c.products.some(function (p) { return p.key === pk; })) { pickProduct(pk, function () { if (q.get("c") && cfgApply(q.get("c"))) { if (!q.get("angebot")) toast("Gespeicherte Konfiguration geladen"); loadPrice(); } else { setFormat(q.get("format")); setAusf(q.get("ausfuehrung")); setColor(q.get("farbe")); setCopies(q.get("menge")); } S.step = 2; render(); if (q.get("angebot")) offerLoad(q.get("angebot"));
       // Direkteinstieg ?gestalten (Startseite, Landingpages): gleich in Schritt 3 und Designer öffnen – Textil im Shirt-Designer
@@ -1874,13 +1874,13 @@
   }
   function setPage(pg, push) {
     S.view = ""; S.page = pg; S.step = 1; S.dd = "";
-    if (push !== false) try { history.pushState({ pg: pg }, "", pg === "produkte" && S.theme ? (S.theme === "*" ? "/print?themen" : /^marke-/.test(S.theme) ? "/print?produkte&marke=" + encodeURIComponent(S.theme.slice(6)) : "/print?produkte&thema=" + encodeURIComponent(S.theme)) : pg === "produkte" ? "/print?produkte" + (S.group ? "&kategorie=" + encodeURIComponent(S.group) + (S.sub ? "&unter=" + encodeURIComponent(S.sub) : "") : "") : "/print"); } catch (e) {}
+    if (push !== false) try { history.pushState({ pg: pg }, "", pg === "produkte" && S.theme ? (S.theme === "*" ? "/print?themen" : /^marke-/.test(S.theme) ? "/print?produkte&marke=" + encodeURIComponent(S.theme.slice(6)) + (S.bkat ? "&kat=" + encodeURIComponent(S.bkat) : "") : "/print?produkte&thema=" + encodeURIComponent(S.theme)) : pg === "produkte" ? "/print?produkte" + (S.group ? "&kategorie=" + encodeURIComponent(S.group) + (S.sub ? "&unter=" + encodeURIComponent(S.sub) : "") : "") : "/print"); } catch (e) {}
     render(); window.scrollTo({ top: 0 });
   }
   window.addEventListener("popstate", function () { if (!S.cat) return; var st = history.state;
     if (st && st.psStep && S.prod) { closeSheet(); S.view = ""; S.dd = ""; if (st.psStep === 3) S.mode = S.file ? S.mode : st.psMode || ""; go(st.psStep, true); return; }   // Schritt zurück/vor
     if (XMP() && XM_HTML) { if (S.view !== "xmas" || S.step !== 1) { closeSheet(); S.view = "xmas"; S.step = 1; S.dd = ""; render(); } return; }   // zurück zur Weihnachtsabteilung (auch Sprungmarken #…)
-    var qq = new URLSearchParams(location.search); if (qq.has("konto")) { S.view = "konto"; render(); return; } if (qq.has("warenkorb")) { S.view = ""; go(4, true); return; } S.theme = qq.has("themen") ? "*" : qq.get("marke") ? "marke-" + qq.get("marke") : qq.get("thema") || ""; S.group = qq.get("kategorie") || ""; S.sub = qq.get("unter") || ""; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(qq.get("auswahl")); S.q = qq.get("q") || ""; setPage(qq.has("produkte") || qq.has("themen") || qq.get("thema") || qq.get("marke") ? "produkte" : "home", false); });
+    var qq = new URLSearchParams(location.search); if (qq.has("konto")) { S.view = "konto"; render(); return; } if (qq.has("warenkorb")) { S.view = ""; go(4, true); return; } S.theme = qq.has("themen") ? "*" : qq.get("marke") ? "marke-" + qq.get("marke") : qq.get("thema") || ""; S.bkat = qq.get("kat") || ""; S.group = qq.get("kategorie") || ""; S.sub = qq.get("unter") || ""; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(qq.get("auswahl")); S.q = qq.get("q") || ""; setPage(qq.has("produkte") || qq.has("themen") || qq.get("thema") || qq.get("marke") ? "produkte" : "home", false); });
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("[data-nav]"); if (!a || !S.cat) return; e.preventDefault();
     var pg = a.getAttribute("data-nav"); S.group = a.getAttribute("data-navgroup") || ""; S.sub = a.getAttribute("data-navsub") || ""; S.q = ""; S.cg = ""; S.theme = "";
@@ -2013,13 +2013,34 @@
     return '<a class="ps-tht" href="' + esc(brandHref(b)) + '" data-marke="' + esc(b.s) + '"><span class="im"><img src="' + esc(img) + '" alt="' + esc(brandName(b)) + '" loading="lazy"></span><b>' + esc(brandName(b)) + " <small>(" + n + ")</small></b></a>"; }
   function brandsHomeHtml() { var t = BRANDS.map(brandTile).filter(Boolean); if (t.length < 2) return "";
     return '<section class="ps-hsec ps-brands"><div class="ps-hsec-h"><h2>Shoppen nach Marken</h2></div><div class="ps-thg br">' + t.join("") + "</div></section>"; }
+  /* BIC-Markenseite mit Vormenü (Simon 17.12.2026): erst 5 Kategorien, dann die Produkte der Kategorie, im Produkt die Ausführung.
+     Zuordnung nach Schlüssel/Titel (neue BIC-Produkte aus dem Abgleich landen über die Produktart automatisch richtig); alles andere – auch Marker/Textmarker und Tipp-Ex –
+     unter „Kugelschreiber“, ans Ende sortiert. Adresse /print?produkte&marke=bic&kat=<slug> */
+  var BIC_KAT = [["feuerzeuge", "Feuerzeuge", /feuerzeug/i], ["kids-buntstifte", "Kids Buntstifte", /buntstift/i], ["kugelschreiber", "Kugelschreiber", null], ["bleistifte", "Bleistifte", /bleistift/i], ["notizbuch", "Notizbuch", /notizbuch|partner/i]];
+  var bicKatOf = function (p) { var t = p.key + " " + p.title, k = BIC_KAT.filter(function (x) { return x[2] && x[2].test(t); })[0]; return k ? k[0] : "kugelschreiber"; };
+  var bicKatTail = function (p) { return /marker|tipp-ex|korrektur/i.test(p.key + " " + p.title) ? 1 : 0; };
   function vBrand(b) {
     var ks = brandKeys(b), l = sorted(S.cat.products.filter(function (p) { return ks.indexOf(p.key) > -1; })); try { document.title = b.n + " mit deinem Logo – alle Produkte | FS Creative Druckshop"; } catch (e) {}
+    if (b.s === "bic") {
+      var kat = BIC_KAT.filter(function (x) { return x[0] === S.bkat; })[0], head = '<div class="ps-th-head"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg" alt="' + esc(b.n) + '"><div><h1>' + esc(kat ? b.n + " " + kat[1] : b.n) + '</h1><p class="sub">';
+      if (!kat) return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <span>' + esc(b.n) + "</span></nav>" + head + esc(b.d) + " Wähle eine Kategorie.</p></div></div>" +
+        '<div class="ps-thg br">' + BIC_KAT.map(function (k) { var lk = l.filter(function (p) { return bicKatOf(p) === k[0]; }); if (!lk.length) return "";
+          return '<a class="ps-tht" href="/print?produkte&amp;marke=bic&amp;kat=' + esc(k[0]) + '" data-bkat="' + esc(k[0]) + '"><span class="im"><img src="' + esc(lk[0].img || "") + '" alt="' + esc(k[1]) + '" loading="lazy" style="object-fit:contain;background:#f3f3f5"></span><b>' + esc(k[1]) + " <small>(" + lk.length + ")</small></b></a>"; }).join("") + "</div></div>";
+      var lk2 = l.filter(function (p) { return bicKatOf(p) === kat[0]; }).sort(function (x, y) { return bicKatTail(x) - bicKatTail(y); });
+      try { document.title = b.n + " " + kat[1] + " mit deinem Logo | FS Creative Druckshop"; } catch (e) {}
+      return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <a class="ps-link" href="/print?produkte&amp;marke=bic" data-bkat="">' + esc(b.n) + "</a> › <span>" + esc(kat[1]) + "</span></nav>" + head +
+        lk2.length + " Produkt" + (lk2.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p></div></div>" + '<div class="ps-pcs">' + lk2.map(cardSm).join("") + "</div></div>";
+    }
     return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <span>' + esc(b.n) + "</span></nav>" +
       '<div class="ps-th-head"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg" alt="' + esc(b.n) + '"><div><h1>' + esc(b.n) + '</h1><p class="sub">' + esc(b.d) + " " + l.length + " Produkt" + (l.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p></div></div>" +
       '<div class="ps-pcs">' + l.map(cardSm).join("") + "</div></div>";
   }
-  function goBrand(s) { var b = brandOf(s); if (!b) return false; S.q = ""; S.flt = {}; S.sub = "";
+  // BIC-Kategorie wählen (Vormenü) – eigene Adresse, Zurück-Taste über popstate
+  document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("[data-bkat]"); if (!a || !S.cat) return; e.preventDefault();
+    S.bkat = a.getAttribute("data-bkat") || ""; S.theme = "marke-bic"; S.group = ""; S.cg = ""; S.q = "";
+    try { history.pushState({ pg: "produkte" }, "", "/print?produkte&marke=bic" + (S.bkat ? "&kat=" + encodeURIComponent(S.bkat) : "")); } catch (er) {}
+    setPage("produkte", false); });
+  function goBrand(s) { var b = brandOf(s); if (!b) return false; S.q = ""; S.flt = {}; S.sub = ""; S.bkat = "";
     if (b.cg) { S.theme = ""; S.group = "clothing-textile"; S.cg = "brand:" + b.s; setPage("produkte", false); }
     else { S.theme = "marke-" + b.s; S.group = ""; S.cg = ""; setPage("produkte", false); }
     try { history.pushState({ pg: "produkte" }, "", brandHref(b)); } catch (e) {}
@@ -2407,7 +2428,8 @@
     document.addEventListener("keydown", key); document.documentElement.classList.add("ps-noscroll"); document.body.appendChild(m); draw();
   }
   function aboutHtml(p) {
-    var t = txt(p.about) || (/\n/.test(String(p.summary || "")) ? txt(p.summary) : "") || (/\n/.test(String(p.desc || "")) ? txt(p.desc) : ""); if (!t && !p.summary) return "";
+    var va = p.bicFam && p.varAbout && S.prod === p && S.sel ? p.varAbout[S.sel.ausfuehrung] : "";   // BIC-Familie (17.12.2026): Beschreibung der gewählten Ausführung
+    var t = (va ? txt(va) : "") || txt(p.about) || (/\n/.test(String(p.summary || "")) ? txt(p.summary) : "") || (/\n/.test(String(p.desc || "")) ? txt(p.desc) : ""); if (!t && !p.summary) return "";
     var lines = t.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean), bul = lines.filter(function (x) { return /^[-*•]/.test(x); });
     var body = (lines.filter(function (x) { return !/^[-*•]/.test(x); }).map(function (x) { return "<p>" + esc(x.replace(/[#*_]+/g, "")) + "</p>"; }).join("")) + (bul.length ? "<ul>" + bul.map(function (x) { return "<li>" + esc(x.replace(/^[-*•]\s*/, "").replace(/[#*_]+/g, "")) + "</li>"; }).join("") + "</ul>" : "");
     // Produkttext immer sichtbar (Anfang), alles Weitere von Print.com eingeklappt darunter
