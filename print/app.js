@@ -2017,7 +2017,8 @@
      Zuordnung nach Schlüssel/Titel (neue BIC-Produkte aus dem Abgleich landen über die Produktart automatisch richtig); alles andere – auch Marker/Textmarker und Tipp-Ex –
      unter „Kugelschreiber“, ans Ende sortiert. Adresse /print?produkte&marke=bic&kat=<slug> */
   var BIC_KAT = [["feuerzeuge", "Feuerzeuge", /feuerzeug/i], ["kids-buntstifte", "Kids Buntstifte", /buntstift/i], ["kugelschreiber", "Kugelschreiber", null], ["bleistifte", "Bleistifte", /bleistift/i], ["notizbuch", "Notizbuch", /notizbuch|partner/i]];
-  var bicKatOf = function (p) { var t = p.key + " " + p.title, k = BIC_KAT.filter(function (x) { return x[2] && x[2].test(t); })[0]; return k ? k[0] : "kugelschreiber"; };
+  /* bkat vom Server: Auslandsshops haben übersetzte Titel (17.12.2026) */
+  var bicKatOf = function (p) { if (p.bkat) return p.bkat; var t = p.key + " " + (p.slugDe || "") + " " + p.title, k = BIC_KAT.filter(function (x) { return x[2] && x[2].test(t); })[0]; return k ? k[0] : "kugelschreiber"; };
   var bicKatTail = function (p) { return /marker|tipp-ex|korrektur/i.test(p.key + " " + p.title) ? 1 : 0; };
   function vBrand(b) {
     var ks = brandKeys(b), l = sorted(S.cat.products.filter(function (p) { return ks.indexOf(p.key) > -1; })); try { document.title = b.n + " mit deinem Logo – alle Produkte | FS Creative Druckshop"; } catch (e) {}

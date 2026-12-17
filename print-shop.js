@@ -1169,7 +1169,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: p.own && p.added ? p.added : addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: p.summaryFix ? p.desc : shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: p.imgsFix ? p.imgsFix[0].replace(/\.jpg$/, "-600.jpg") : cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: p.imgsFix ? p.imgsFix.slice() : cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: p.aboutFix ? p.aboutFix : cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: p.summaryFix ? p.summaryFix : cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",   // kuratierter Text geht vor (z. B. Gutscheinhülle auf Flyer-Basis)
-      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined, bic: p.bic || undefined, bicFam: p.bicFam || undefined, bicImgs: p.own ? p.bicImgs : undefined, bicTh: p.own ? p.bicTh : undefined, varAbout: p.bicFam ? p.varAbout : undefined, bicView: p.own ? p.bicView : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined, bic: p.bic || undefined, bkat: p.bic || p.bicFam ? OWN.bicKat(p.key) : undefined, bicFam: p.bicFam || undefined, bicImgs: p.own ? p.bicImgs : undefined, bicTh: p.own ? p.bicTh : undefined, varAbout: p.bicFam ? p.varAbout : undefined, bicView: p.own ? p.bicView : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null, flipEven: FLIP_EVEN.has(p.key) || undefined }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -5998,7 +5998,9 @@ module.exports = function (D) {
   const BIC_LG_NAME = { fr: "Französisch (Frankreich)", cs: "Tschechisch", et: "Estnisch", it: "Italienisch", es: "Spanisch (Spanien)", pl: "Polnisch", pt: "Portugiesisch (Portugal)", sv: "Schwedisch",
     da: "Dänisch", nl: "Niederländisch (Belgien/Flämisch)", fi: "Finnisch", sk: "Slowakisch", hu: "Ungarisch", sl: "Slowenisch", hr: "Kroatisch", ro: "Rumänisch", bg: "Bulgarisch", el: "Griechisch", lv: "Lettisch", lt: "Litauisch", en: "Englisch (Irland)" };
   const BIC_UI = ["Feuerzeuge", "Kids Buntstifte", "Kugelschreiber", "Bleistifte", "Notizbuch", "Notizbücher", "Ausführung", "Ausführungen", "BIC Werbeartikel mit deinem Logo", "BIC mit deinem Logo – alle Produkte",
-    "Kugelschreiber, Feuerzeuge, Bleistifte und mehr – Original BIC mit deinem Logo bedruckt", "Marker und Korrekturroller"];
+    "Kugelschreiber, Feuerzeuge, Bleistifte und mehr – Original BIC mit deinem Logo bedruckt", "Marker und Korrekturroller", "Marken", "Shoppen nach Marken",
+    "Original BIC Werbeartikel mit deinem Logo: Feuerzeuge, Kugelschreiber, Bleistifte, Marker und mehr. Wähle eine Kategorie.", "BIC mit deinem Logo – alle Produkte | FS Creative Druckshop"]
+    .concat(["Feuerzeuge", "Kids Buntstifte", "Kugelschreiber", "Bleistifte", "Notizbuch"].map(k => "BIC " + k + " mit deinem Logo | FS Creative Druckshop"), ["Feuerzeuge", "Kids Buntstifte", "Kugelschreiber", "Bleistifte", "Notizbuch"].map(k => "BIC " + k));   // Vormenü (print/app.js vBrand)
   let BTR = null, BU = null, btrRun = false, lastBtr = 0, btrN = 0; const BTRD = {}, BTR_INJ = new WeakMap();
   const btrNorm = s => String(s == null ? "" : s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim();
   const btrLine = l => btrNorm(String(l).replace(/^\s*[-*•]\s*/, "").replace(/[#*_]+/g, ""));
@@ -6013,7 +6015,7 @@ module.exports = function (D) {
     for (const x of pub) {
       let p = null; try { const prod = await findProduct(x.key, s); if (prod) p = scrubPub(pubProd(prod)); } catch (e) {} if (!p) continue;
       add(p.title); add(p.desc); multi(p.summary); multi(p.about); Object.values(p.varAbout || {}).forEach(multi);
-      (p.props || []).forEach(pr => { add(pr.name); add(pr.hint); (pr.options || []).forEach(o => { add(o.name); add(o.desc); add(o.hint); }); });
+      (p.props || []).forEach(pr => { add(pr.title); add(pr.name); add(pr.hint); (pr.groups || []).forEach(g => add(g && g.name)); (pr.options || []).forEach(o => { add(o.name); add(o.desc); add(o.hint); add(o.file); }); });
       (p.specs || []).forEach(sp => { if (Array.isArray(sp)) { add(sp[0]); if (typeof sp[1] === "string") add(sp[1]); } });
       (p.positions || []).forEach(q => add(q.title));
       if (OWN.isFam(x.key)) (OWN.FAM[x.key].vars || []).forEach(v => add(v.name));
@@ -7460,7 +7462,9 @@ module.exports = function (D) {
     const M0 = MFA[mKey]; if (M0 && M0.s === s && M0.cat === cat && M0.pat === pat && Date.now() - M0.t < 3600e3) return M0;
     const pub = cat ? publicCatalog(cat, s, all) : [], byKey = {}; pub.forEach(x => { byKey[x.key] = x; });
     const inP = {}; ((P && P.items) || []).forEach(x => { inP[x.key] = 1; });
-    const src = ((P && P.items) || []).concat(Object.values((X && X.items) || {}).filter(x => x && !inP[x.key])), ks = keySkuOf(cat), prices = (A.c || {})[cc] || {};
+    const src0 = ((P && P.items) || []).concat(Object.values((X && X.items) || {}).filter(x => x && !inP[x.key])), ks = keySkuOf(cat), prices = (A.c || {})[cc] || {};
+    // BIC-Produkte auch ohne Eintrag in der Preisübersicht (neu im Sortiment): Preis rechnen wir unten selbst (17.12.2026)
+    const inS = new Set(src0.map(x => x.key)), src = src0.concat(pub.filter(x => !inS.has(x.key) && OWN.isOwn(x.key) && (OWN.isBic(x.key) || OWN.isFam(x.key))).map(x => ({ key: x.key, kind: x.kind, start: null, rows: [] })));
     const tag = (k, v) => v ? "<g:" + k + ">" + xmlEsc(v) + "</g:" + k + ">" : "", items = [];
     for (const it of src) {
       const x = byKey[it.key]; if (!x || isInternal(it.key, x.title) || frNo(x, null, cc)) continue;
@@ -10451,7 +10455,8 @@ module.exports = function (D) {
         const pb = await readJson(req, 2000).catch(() => ({}));
         if (pb.op === "i18n") {   // BIC-Übersetzungen der Auslandsshops jetzt (im Hintergrund) bzw. Stand abfragen
           const st = await btrState(); if (pb.run && !btrRun) bicI18nRun({ max: Math.max(1, Math.min(600, +pb.max || 300)) }).catch(e => log("BIC-Übersetzungen:", e.message));
-          return J(res, 200, { ok: true, running: btrRun, at: st.at, eur: st.eur || 0, units: BU ? BU.units.length : 0, langs: Object.keys(SHOP_LANGS).map(lg => ({ lg, ki: Object.keys(st.L[lg] || {}).length, total: BTRD[lg] ? Object.keys(BTRD[lg].C).length : 0 })) });
+          return J(res, 200, { ok: true, running: btrRun, at: st.at, eur: st.eur || 0, units: BU ? BU.units.length : 0, api: BU ? Object.keys(BU.api).length : 0, comp: BU ? Object.keys(BU.comp).length : 0, apiHits: BU ? BU.units.filter(x => BU.api[x]).length : 0,
+            descL: OWN.KEYS.filter(k => { const it = OWN.bicOf(k); return it && it.descL && Object.keys(it.descL).length; }).length, langs: Object.keys(SHOP_LANGS).map(lg => ({ lg, ki: Object.keys(st.L[lg] || {}).length, total: BTRD[lg] ? Object.keys(BTRD[lg].C).length : 0 })) });
         }
         let cat; try { cat = pb.op === "sync" ? await bicSync(true) : (await BIC_READY, BICCAT); } catch (e) { return J(res, 200, { ok: false, error: e.message }); }
         const s0 = await settings();
