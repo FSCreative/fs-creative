@@ -10090,6 +10090,14 @@ module.exports = function (D) {
         try { return J(res, 200, { ok: true, result: await PF.pf(pb.method || "GET", pb.path, pb.body || null, { headers: pb.storeId ? { "X-PF-Store-Id": String(pb.storeId) } : {} }) }); }
         catch (e) { return J(res, 200, { ok: false, error: e.message, status: e.status || 0, detail: e.detail || null }); }
       }
+      // BIC Graphic API (Feuerzeuge direkt, Simon 17.12.2026): Verbindungsstand + nur lesende Abfragen (Produkte, Preise, Lager, Aufträge) – keine Bestellung über diesen Weg
+      if (p === "/admin/api/print/bicprobe" && req.method === "POST") {
+        const pb = await readJson(req, 20000); const BIC = require("./print-bic.js");
+        if (pb.op === "status") return J(res, 200, { ok: true, connected: BIC.on(), missing: BIC.missing() });
+        if (!BIC.probeAllowed(pb.method || "GET", pb.path || "")) return J(res, 400, { ok: false, error: "Abfrage nicht erlaubt" });
+        try { return J(res, 200, { ok: true, result: await BIC.api("GET", pb.path) }); }
+        catch (e) { return J(res, 200, { ok: false, error: e.message, status: e.status || 0, detail: e.detail || null }); }
+      }
       // QR-Leser für den QR-Check im Cockpit (jsQR 1.4.0 aus npm, fest im Projekt unter vendor/jsqr) – nur angemeldet, nie im Shop
       if (p === "/admin/api/print/jsqr.js" && req.method === "GET") {
         let src; try { src = require("fs").readFileSync(require("path").join(__dirname, "vendor", "jsqr", "jsQR.js")); } catch (e) { return J(res, 404, { ok: false, error: "jsQR fehlt" }); }
