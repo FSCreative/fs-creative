@@ -191,14 +191,14 @@
     aufkleber: { H: "Rankų darbas", S: "Lietuvoje", O: "", B: "", F: "www.studija-pavyzdys.lt", A: "", W: "www.studija-pavyzdys.lt", logo: true },
     rollups: { H: "Jūsų partneris spaudai ir dizainui", S: "Asmeniškai. Patikimai. Greitai.", O: "", B: "• Asmeninė konsultacija\n• Individualus dizainas\n• Pristatymas visoje Lietuvoje", F: "+370 612 34567\nwww.imone-pavyzdys.lt", A: "", W: "www.imone-pavyzdys.lt", img: true, logo: true },
   };
-  // englischer Shop (Irland, Malta, Zypern, 17.12.2026): Beispieltexte auf Englisch (fiktive Daten)
+  // englischer Shop (Irland, Malta, Zypern + Estland, Lettland, Litauen, Bulgarien, Kroatien, Slowenien, 17.12.2026): Beispieltexte auf Englisch (fiktive Daten)
   if (typeof window !== "undefined" && window.PS_LANG === "en") TXT = {
     visitenkarten: { H: "Aoife Example", S: "Managing Director · Graphic Designer", O: "Example Studio", B: "", F: "+353 1 234 5678\ninfo" + String.fromCharCode(64) + "example-studio.ie\nwww.example-studio.ie", A: "1 Main Street · Dublin D02 XY12", W: "www.example-studio.ie", logo: true },
     flyer: { H: "Summer Festival", S: "Music · Food · Good company", O: "Saturday 12 June · from 5 pm", B: "Celebrate the summer with us: live music, local specialities and a varied programme for the whole family.", F: "Village Square\nwww.example-club.ie", A: "Free admission", W: "www.example-club.ie", img: true, logo: true },
     plakate: { H: "Concert in the Park", S: "Open air · Live · Local", O: "Friday 18 July · 7.30 pm", B: "Three bands, one night under the stars. Food and drink on site.", F: "Town Park\nTickets: www.example-arts.ie", A: "Advance tickets €15", W: "www.example-arts.ie", img: true, logo: true },
     folder: { H: "Menu", S: "Example Restaurant", O: "Local and seasonal", B: "Starters\nHomemade soup of the day · €5.90\nMarket salad · €7.50\n\nMains\nSeafood chowder · €14.90\nChargrilled sirloin steak · €21.50\n\nDesserts\nHomemade apple tart with vanilla ice cream · €6.90", F: "1 Main Street · Dublin D02 XY12\n+353 1 234 5678 · www.example-restaurant.ie", A: "Open daily 12–11 pm", W: "www.example-restaurant.ie", img: true, logo: true },
     aufkleber: { H: "Handmade", S: "with care", O: "", B: "", F: "www.example-studio.ie", A: "", W: "www.example-studio.ie", logo: true },
-    rollups: { H: "Your partner for print and design", S: "Personal. Reliable. Fast.", O: "", B: "• Personal advice\n• Bespoke design\n• Delivery to Ireland, Malta and Cyprus", F: "+353 1 234 5678\nwww.example-company.ie", A: "", W: "www.example-company.ie", img: true, logo: true },
+    rollups: { H: "Your partner for print and design", S: "Personal. Reliable. Fast.", O: "", B: "• Personal advice\n• Bespoke design\n• Delivery included", F: "+353 1 234 5678\nwww.example-company.ie", A: "", W: "www.example-company.ie", img: true, logo: true },
   };
 
   // Grundgrößen (pt) bei Referenzmaß (kürzere Seite bzw. Paneelbreite in mm)

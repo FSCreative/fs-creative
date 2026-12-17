@@ -60,12 +60,17 @@ const SHOP_LANGS = {
   el: { cc: "GR", base: "/print/gr", hl: "el-GR", og: "el_GR", mollie: "en_US", cms: false, name: "Ελλάδα", map: { hilfe: "voitheia", kontakt: "epikoinonia", agb: "oroi-polisis" }, ds: "aporrito", imp: "nomiki-simeiosi" },
   lv: { cc: "LV", base: "/print/lv", hl: "lv-LV", og: "lv_LV", mollie: "lv_LV", cms: false, name: "Latvija", map: { hilfe: "palidziba", kontakt: "kontakti", agb: "pardosanas-noteikumi" }, ds: "privatuma-politika", imp: "juridiska-informacija" },
   lt: { cc: "LT", base: "/print/lt", hl: "lt-LT", og: "lt_LT", mollie: "lt_LT", cms: false, name: "Lietuva", map: { hilfe: "pagalba", kontakt: "kontaktai", agb: "pardavimo-salygos" }, ds: "privatumo-politika", imp: "teisine-informacija" },
-  en: { cc: "IE", ccs: ["IE", "MT", "CY"], ccNames: { IE: "Ireland", MT: "Malta", CY: "Cyprus" }, base: "/print/en", hl: "en-IE", og: "en_IE", mollie: "en_US", cms: true, name: "Ireland · Malta · Cyprus", map: { hilfe: "help", kontakt: "contact", agb: "terms-of-sale" }, ds: "privacy", imp: "legal-notice" } };
+  /* Englisch (Simon 17.12.2026): IE/MT/CY + EE/LV/LT/BG/HR/SI – Merchant Center erlaubt für diese sechs Länder nur Englisch; ihre Landesshops (/print/ee …)
+     bleiben Hauptsprache (LG_BY_CC: erster Shop gewinnt), englische Feeds dort unter /print/merchant-en-<cc>.xml */
+  en: { cc: "IE", ccs: ["IE", "MT", "CY", "EE", "LV", "LT", "BG", "HR", "SI"], ccNames: { IE: "Ireland", MT: "Malta", CY: "Cyprus", EE: "Estonia", LV: "Latvia", LT: "Lithuania", BG: "Bulgaria", HR: "Croatia", SI: "Slovenia" },
+    base: "/print/en", hl: "en-IE", og: "en_IE", mollie: "en_US", cms: true, name: "Ireland · Malta · Cyprus & more", map: { hilfe: "help", kontakt: "contact", agb: "terms-of-sale" }, ds: "privacy", imp: "legal-notice" } };
 // Texte der Shops der zweiten Welle (SEO, Themenseiten, llms-full, Seitentitel, Rechtliches) – eigene Datei, damit print-shop.js nicht weiter wächst
 const SHOPS2 = require("./print-shops2.js");
-// Lieferländer eines Shops (englischer Shop: IE, MT, CY; sonst nur sein Land) und umgekehrt Land → Shop-Sprache
+// Lieferländer eines Shops (englischer Shop: IE, MT, CY, EE, LV, LT, BG, HR, SI; sonst nur sein Land) und umgekehrt Land → Shop-Sprache
 const shopCcs = lg => SHOP_LANGS[lg] ? (SHOP_LANGS[lg].ccs || [SHOP_LANGS[lg].cc]) : [];
-const LG_BY_CC = {}; Object.keys(SHOP_LANGS).forEach(lg => shopCcs(lg).forEach(cc => { LG_BY_CC[cc] = lg; }));
+// Land → Hauptsprache: der eigene Landesshop gewinnt (cc vor ccs, erster Eintrag zählt) – EE bleibt "et", nicht "en"
+const LG_BY_CC = {}; Object.keys(SHOP_LANGS).forEach(lg => { const c = SHOP_LANGS[lg].cc; if (!LG_BY_CC[c]) LG_BY_CC[c] = lg; });
+Object.keys(SHOP_LANGS).forEach(lg => shopCcs(lg).forEach(cc => { if (!LG_BY_CC[cc]) LG_BY_CC[cc] = lg; }));
 // Prüftext je Shop der zweiten Welle (Bestellprüfung validCustomer; Wörterbuch übersetzt ihn) – Länder aus ccs
 const SHOP_DE = {}; [["nl", "belgische", "belgischer USt-ID (BTW-nummer)"], ["fi", "finnische", "finnischer USt-ID (ALV-tunniste)"], ["sk", "slowakische", "slowakischer USt-ID (IČ DPH)"], ["hu", "ungarische", "ungarischer USt-ID (közösségi adószám)"],
   ["sl", "slowenische", "slowenischer USt-ID (ID za DDV)"], ["hr", "kroatische", "kroatischer USt-ID (PDV ID)"], ["ro", "rumänische", "rumänischer USt-ID (cod de TVA)"], ["bg", "bulgarische", "bulgarischer USt-ID (ДДС номер)"],
@@ -77,9 +82,11 @@ const LG_BY_PATH = {}; Object.keys(SHOP_LANGS).forEach(lg => { LG_BY_PATH[SHOP_L
 const LG_PATHS = Object.keys(LG_BY_PATH).join("|");   // "fr|cz|ee|it|es|pl|pt|se|dk"
 const LG_ROUTE_RX = new RegExp("^\\/print\\/(" + LG_PATHS + ")(\\/.*)?$");      // /print/<kürzel>[/…]
 /* Shopping-Feeds je Lieferland: /print/merchant-<kürzel>.xml je Shop; Shops mit mehreren Ländern je Land (englisch: merchant-ie|mt|cy.xml, Preise je Land);
+   Länder mit eigenem Landesshop (EE, LV, LT, BG, HR, SI) behalten merchant-<kürzel>.xml in der Landessprache, der englische Feed dazu heißt
+   merchant-<sprache>-<cc>.xml (merchant-en-ee.xml …, Simon 17.12.2026: Merchant Center erlaubt dort nur Englisch).
    Luxemburg (Simon 17.12.2026) über den deutschen Shop: merchant-lu.xml deutsch mit Links nach /print */
 const FEED_OF = {}; Object.keys(SHOP_LANGS).forEach(lg => { const c = shopCcs(lg);
-  if (c.length > 1) c.forEach(cc => { FEED_OF[cc.toLowerCase()] = { lg, cc }; }); else FEED_OF[SHOP_LANGS[lg].base.slice("/print/".length)] = { lg, cc: c[0] }; });
+  if (c.length > 1) c.forEach(cc => { FEED_OF[LG_BY_CC[cc] === lg ? cc.toLowerCase() : lg + "-" + cc.toLowerCase()] = { lg, cc }; }); else FEED_OF[SHOP_LANGS[lg].base.slice("/print/".length)] = { lg, cc: c[0] }; });
 FEED_OF.lu = { lg: "", cc: "LU" };
 const I18N_PATH_RX = new RegExp("^\\/print\\/i18n-(" + Object.keys(SHOP_LANGS).join("|") + ")\\.js$");   // Wörterbücher aller Auslandsshops
 const LG_FEED_RX = new RegExp("^\\/print\\/merchant-(" + Object.keys(FEED_OF).join("|") + ")\\.xml$");  // /print/merchant-<kürzel>.xml
@@ -3041,7 +3048,7 @@ module.exports = function (D) {
       sl: ["slowenischen", "Slowenien", "slowenisch", "Slowenisch, förmlich (vikanje)"], hr: ["kroatischen", "Kroatien", "kroatisch", "Kroatisch, förmlich (Vi)"],
       ro: ["rumänischen", "Rumänien", "rumänisch", "Rumänisch, förmlich (dumneavoastră)"], bg: ["bulgarischen", "Bulgarien", "bulgarisch", "Bulgarisch, förmlich (Вие)"],
       el: ["griechischen", "Griechenland", "griechisch", "Griechisch, förmlich (εσείς)"], lv: ["lettischen", "Lettland", "lettisch", "Lettisch, förmlich (Jūs)"],
-      lt: ["litauischen", "Litauen", "litauisch", "Litauisch, förmlich (Jūs)"], en: ["englischen", "Irland, Malta und Zypern", "englisch", "Englisch (britische Schreibweise)"] };
+      lt: ["litauischen", "Litauen", "litauisch", "Litauisch, förmlich (Jūs)"], en: ["englischen", "Irland, Malta, Zypern, Estland, Lettland, Litauen, Bulgarien, Kroatien und Slowenien", "englisch", "Englisch (britische Schreibweise)"] };
     const fr = lang === "fr", cs = lang === "cs", sysL = fr ? sys + "\n\nWICHTIG: Der Kunde ist im französischen Shop (Firmen in Frankreich). Die Suchanfrage ist meist französisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Französisch (vouvoiement). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Frankreich nicht."
       : cs ? sys + "\n\nWICHTIG: Der Kunde ist im tschechischen Shop (Firmen in Tschechien). Die Suchanfrage ist meist tschechisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Tschechisch, förmlich (vykání). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Tschechien nicht."
       : lang === "et" ? sys + "\n\nWICHTIG: Der Kunde ist im estnischen Shop (Firmen in Estland). Die Suchanfrage ist meist estnisch oder englisch – ordne sie den deutschen Produktnamen zu. Schreib den hint auf Estnisch (bei englischer Anfrage auf Englisch), höflich (Teie). Textilien sowie Produkte mit Elektronik oder Batterien gibt es für Estland nicht."
@@ -5053,7 +5060,7 @@ module.exports = function (D) {
       const s = await settings(), cat = await catalog(false), pub = publicCatalog(cat, s, await catalogAll().catch(() => null)), byKey = {}; pub.forEach(x => { byKey[x.key] = x; });
       const P = await pubState(), X = await fextState().catch(() => null), inP = {}; ((P && P.items) || []).forEach(x => { inP[x.key] = 1; });
       const src = ((P && P.items) || []).concat(Object.values((X && X.items) || {}).filter(x => x && !inP[x.key]));
-      const st = await abState(), C = st.c, now0 = Date.now(), ccs = Object.values(FEED_OF).map(f => f.cc), cand = [];   // alle Feed-Länder (auch IE/MT/CY je einzeln und LU über den deutschen Shop)
+      const st = await abState(), C = st.c, now0 = Date.now(), ccs = [...new Set(Object.values(FEED_OF).map(f => f.cc))], cand = [];   // alle Feed-Länder (auch IE/MT/CY je einzeln und LU über den deutschen Shop) – je Land einmal: der englische Feed (merchant-en-ee …) nutzt dieselbe Länder-Preisliste C[cc] wie der Landesshop
       src.forEach((it, i) => { const x = byKey[it.key]; if (!x || isInternal(it.key, x.title) || it.start == null || !abRowOf(it)) return;
         ccs.forEach(cc => { if (frNo(x, null, cc)) return; const e = (C[cc] || {})[it.key], age = e ? now0 - Date.parse(e.at || 0) : Infinity;
           if (!e || age > (e.fail ? 2 : 7) * 864e5 || (!e.fail && e.copies !== abRowOf(it).copies)) cand.push({ cc, it, i, t: e ? Date.parse(e.at || 0) : 0 }); }); });
@@ -5807,7 +5814,7 @@ module.exports = function (D) {
       "- Nederlandstalige versie voor België (bedrijven in België, prijzen excl. btw): " + SITE + "/print/be/llms.txt", "- Suomenkielinen versio (yritykset Suomessa, hinnat alv 0 %): " + SITE + "/print/fi/llms.txt", "- Slovenská verzia (firmy na Slovensku, ceny bez DPH): " + SITE + "/print/sk/llms.txt",
       "- Magyar változat (cégek Magyarországon, nettó árak áfa nélkül): " + SITE + "/print/hu/llms.txt", "- Slovenska različica (podjetja v Sloveniji, cene brez DDV): " + SITE + "/print/si/llms.txt", "- Hrvatska verzija (tvrtke u Hrvatskoj, cijene bez PDV-a): " + SITE + "/print/hr/llms.txt",
       "- Versiunea în limba română (firme din România, prețuri fără TVA): " + SITE + "/print/ro/llms.txt", "- Българска версия (фирми в България, цени без ДДС): " + SITE + "/print/bg/llms.txt", "- Ελληνική έκδοση (επιχειρήσεις στην Ελλάδα, τιμές χωρίς ΦΠΑ): " + SITE + "/print/gr/llms.txt",
-      "- Latviešu versija (uzņēmumi Latvijā, cenas bez PVN): " + SITE + "/print/lv/llms.txt", "- Lietuviška versija (įmonės Lietuvoje, kainos be PVM): " + SITE + "/print/lt/llms.txt", "- English version (businesses in Ireland, Malta and Cyprus, prices excl. VAT): " + SITE + "/print/en/llms.txt",
+      "- Latviešu versija (uzņēmumi Latvijā, cenas bez PVN): " + SITE + "/print/lv/llms.txt", "- Lietuviška versija (įmonės Lietuvoje, kainos be PVM): " + SITE + "/print/lt/llms.txt", "- English version (businesses in Ireland, Malta, Cyprus, Estonia, Latvia, Lithuania, Bulgaria, Croatia and Slovenia, prices excl. VAT): " + SITE + "/print/en/llms.txt",
       "- Firmen in Luxemburg mit luxemburgischer USt-ID (LU…) bestellen in diesem Shop: Preise netto ohne USt (Dreiecksgeschäft), Lieferung nach Luxemburg inklusive, nur Vorkasse.", "- Alle Produkte je Sprache (Beschreibung, Optionen, Nettopreis): " + LG_PATHS.split("|").map(c => SITE + "/print/" + c + "/llms-full.txt").join(" · "), "- Ratgeber übersetzt: " + Object.keys(SHOP_LANGS).filter(k => lgGuides(k)).map(k => lgGuideUrl(k, "", true)).join(" · "), "- Leistungen der Agentur: " + SITE + "/leistungen", "- Kontakt: " + SITE + "/kontakt", ""]).join("\n");
   }
   async function llmsFull() {
@@ -7114,11 +7121,11 @@ module.exports = function (D) {
     lt: { loc: "lt-LT", pcs: "vnt.", own: "atspausdinta pagal jūsų failus", logo: "su jūsų logotipu",
       b2b: "Tik įmonėms, turinčioms galiojantį PVM mokėtojo kodą. Kainos be PVM, pristatymas į Lietuvą įskaičiuotas (trišalis sandoris: PVM moka pirkėjas).",
       hl: ["Pristatymas į Lietuvą įskaičiuotas", "Automatinis spaudos failų tikrinimas", "Įmonėms su PVM mokėtojo kodu"], head: "Internetinė spaustuvė įmonėms – kainos be PVM, pristatymas įskaičiuotas" },
-    // englischer Shop: ein Feed je Land (IE, MT, CY) – Lieferland im Text je Feed
+    // englischer Shop: ein Feed je Land (IE, MT, CY, dazu EE, LV, LT, BG, HR, SI als merchant-en-<cc>.xml) – Lieferland im Text je Feed
     en: { loc: "en-IE", pcs: "pcs", own: "printed from your files", logo: "personalised with your logo",
       b2b: "Only for businesses with a valid EU VAT number. Prices excl. VAT, delivery to {land} included (triangular transaction: VAT is accounted for by the recipient).",
       hl: ["Delivery to {land} included", "Automatic check of your print files", "For businesses with a VAT number"], head: "Online printing for businesses – prices excl. VAT, delivery included",
-      land: { IE: "Ireland", MT: "Malta", CY: "Cyprus" } },
+      land: SHOP_LANGS.en.ccNames },
     // Luxemburg über den deutschen Shop (Simon 17.12.2026): deutsch, Links in den deutschen Shop
     "": { loc: "de-AT", pcs: "Stück", own: "gedruckt nach deinen Druckdaten", logo: "mit deinem Logo bedruckt",
       b2b: "Nur für Firmen mit gültiger USt-ID des Lieferlands. Preise netto ohne USt, Lieferung nach {land} inklusive (Dreiecksgeschäft: die Steuer schuldet der Empfänger).",
@@ -7154,7 +7161,7 @@ module.exports = function (D) {
       const mb = BRANDS.find(r => r[0].test(x.title + " " + it.key)), brand = mb ? mb[1] : "FS Creative";
       const apparel = gpc === 212 || gpc === 1604 ? tag("gender", "unisex") + tag("age_group", "adult") + tag("color", tr(a.color || "")) + tag("size", a.size || "M") : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
-      const xml = "<item>" + tag("id", (it.key.length <= 46 ? it.key : it.key.slice(0, 37) + "-" + crypto.createHash("sha1").update(it.key).digest("hex").slice(0, 8)) + "-" + cc.toLowerCase()) +
+      const xml = "<item>" + tag("id", (it.key.length <= 46 ? it.key : it.key.slice(0, 37) + "-" + crypto.createHash("sha1").update(it.key).digest("hex").slice(0, 8)) + "-" + (!de && LG_BY_CC[cc] && LG_BY_CC[cc] !== lg ? lg + "-" : "") + cc.toLowerCase()) +   // englischer Feed für EE/LV/…: eigene ID (…-en-ee)
         tag("title", title) + tag("description", desc) + tag("link", link) + tag("image_link", imgs[0]) + imgs.slice(1, 6).map(u => tag("additional_image_link", u)).join("") +
         tag("availability", "in_stock") + tag("condition", "new") + tag("price", pr.gross.toFixed(2) + " EUR") + (n > 1 ? tag("unit_pricing_measure", n + " ct") + tag("unit_pricing_base_measure", "1 ct") : "") +
         T.hl.map(h => tag("product_highlight", h)).join("") + tag("custom_label_0", lbl) + tag("custom_label_1", cc.toLowerCase()) + tag("brand", brand) + tag("identifier_exists", "no") +
@@ -11192,3 +11199,5 @@ module.exports = function (D) {
 module.exports._bonusCalc = bonusCalc;
 // Pfadkürzel → Sprache der Auslandsshops (server.js, chat.js: Routen/llms/Chat-Sprache aus einer Quelle) und die Sprachdaten selbst
 module.exports.LG_BY_PATH = LG_BY_PATH; module.exports.LG_PATHS = LG_PATHS; module.exports.SHOP_LANGS = SHOP_LANGS;
+// Land → Hauptsprache (eigener Landesshop gewinnt), Feed-Adressen (merchant-<kürzel>.xml) – Tests und server.js-Freigabe der Feeds
+module.exports.LG_BY_CC = LG_BY_CC; module.exports.FEED_OF = FEED_OF; module.exports.LG_FEED_RX = LG_FEED_RX;
