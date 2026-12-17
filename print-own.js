@@ -108,7 +108,8 @@ const KEYS = Object.keys(MODELS);
 const isCap = k => !!(MODELS[k] && MODELS[k].family === "cap");
 const supplierOf = k => (MODELS[k] && MODELS[k].supplier) || SUPPLIER;
 const brandName = k => { const M = MODELS[k]; return !M ? "" : M.brandName || (M.brand === "bic" ? "BIC" : "Cricket"); };
-const colorName = (k, c) => isCap(k) ? ((CAPCOLS[k] || {})[c] || [c])[0] : (COLORS[c] || [c])[0];
+const colorName = (k, c) => isCap(k) ? ((CAPCOLS[k] || {})[c] || [c])[0] : BICAPI[k] ? ((BICAPI[k].colors.find(x => x.slug === c) || {}).name || c) : (COLORS[c] || [c])[0];
+const colorHex = (k, c) => BICAPI[k] ? ((BICAPI[k].colors.find(x => x.slug === c) || {}).hex || "#CCCCCC") : (COLORS[c] || [c, "#CCCCCC"])[1];
 const markupFor = (k, q) => { const M = MODELS[k]; if (!isCap(k)) return M ? M.markup : 0; let m = CAP_MARKUP[0][1]; CAP_MARKUP.forEach(r => { if (+q >= r[0]) m = r[1]; }); return m; };
 const isOwn = k => Object.prototype.hasOwnProperty.call(MODELS, String(k || ""));
 const r2 = n => Math.round((+n || 0) * 100) / 100;
@@ -124,6 +125,7 @@ const CAP_VIEWS = ["hinten", "links", "rechts", "flach"];
 function capViews(key) { const o = {}; (MODELS[key].colors || []).forEach(c => { o[c] = CAP_VIEWS.filter(v => hasPhoto(key, c + "-" + v)); }); return o; }
 function cost(key, q, c, sides, sel) {
   const M = MODELS[key]; if (!M) throw new Error("kein eigenes Produkt: " + key);
+  if (M.family === "bic") return bicCost(key, q, sel);
   if (M.family === "cap") { q = Math.max(1, +q || 1); const dtf = isDtf(key, sel), nx = capExtras(key, sel).length, unit = dtf ? M.dtf.unit : M.unit + (sel && sel.stick === "3d" ? CAP_PUFF : 0) + nx * CAP_EXTRA, goods = unit * q, DIGI = dtf ? 0 : CAP_DIGI, ship = CAP_SHIP.first + CAP_SHIP.add * (q - 1);
     return { tier: q, unit: r2(unit), goods: r2(goods), print: 0, setup: DIGI, ship: r2(ship), product: r2(goods + DIGI), shipping: r2(ship), total: r2(goods + DIGI + ship), raw: goods + DIGI + ship }; }
   const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1;
@@ -157,8 +159,9 @@ function eigFile(name) {
 const hasPhoto = (key, f) => !!eigFile(key + "-" + (f || "multi") + ".jpg");
 // Foto (JPEG) der Farbe f bzw. „multi“, w ≤ 600 → kleine Fassung
 function photo(key, f, w) { return (w && w <= 600 && eigFile(key + "-" + f + "-600.jpg")) || eigFile(key + "-" + f + ".jpg"); }
-const glb = key => eigFile(key + ".glb");
-const imgUrl = (key, f) => hasPhoto(key, f || "multi") ? "/print/eigen/" + key + ".jpg?f=" + encodeURIComponent(f || "multi") + "&v=2" : "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + (f === "mass" ? "&v=2" : "&v=1");   // mass v=2: BIC-Form korrigiert (alte Fassung war bis 7 Tage zwischengespeichert)
+const glb = key => BICAPI[key] ? null : eigFile(key + ".glb");   // BIC aus der API: keine 3D-Ansicht mehr (Fotos von BIC)
+const imgUrl = (key, f) => BICAPI[key] && f !== "mass" ? bicImgUrl(key, f) : BICAPI[key] && isBic(key) ? bicImgUrl(key, "mass") : imgUrl0(key, f);
+const imgUrl0 = (key, f) => hasPhoto(key, f || "multi") ? "/print/eigen/" + key + ".jpg?f=" + encodeURIComponent(f || "multi") + "&v=2" : "/print/eigen/" + key + ".png?f=" + encodeURIComponent(f || "multi") + (f === "mass" ? "&v=2" : "&v=1");   // mass v=2: BIC-Form korrigiert (alte Fassung war bis 7 Tage zwischengespeichert)
 
 // Internes Produkt-Objekt (gleiche Felder wie parseProduct in print-shop.js) – ohne Lieferantennamen und Einkaufspreise
 function capProduct(key, group) {
@@ -184,9 +187,15 @@ function capProduct(key, group) {
 }
 function product(key, group) {
   const M = MODELS[key]; if (!M) return null; if (M.family === "cap") return capProduct(key, M.group || group);
-  const sides = "Logo auf einer Seite – Druckfläche " + mmTxt(M.area), both = "Logo auf beiden Seiten (je " + mmTxt(M.area) + ") – gleiches oder anderes Logo";
+  if (M.family === "bic") return bicProduct(key, group);
+  if (BICAPI[key]) return bicLighter(key, group, product0(key, group));
+  return product0(key, group);
+}
+function product0(key, group) {
+  const M = MODELS[key];
+  const sides ="Logo auf einer Seite – Druckfläche " + mmTxt(M.area), both = "Logo auf beiden Seiten (je " + mmTxt(M.area) + ") – gleiches oder anderes Logo";
   const props = [
-    { slug: "color", title: "Gehäusefarbe", options: M.colors.map(s => ({ slug: s, name: COLORS[s][0], w: null, h: null, color: COLORS[s][1] })) },
+    { slug: "color", title: "Gehäusefarbe", options: M.colors.map(s => ({ slug: s, name: colorName(key, s), w: null, h: null, color: colorHex(key, s) })) },
     { slug: "druck", title: "Druck", options: [{ slug: "vorne", name: "Vorderseite", w: null, h: null, desc: sides }, { slug: "beidseitig", name: "Vorder- und Rückseite", w: null, h: null, desc: both }] },
     { slug: "farben", title: "Druckfarben", options: [1, 2, 3, 4].map(c => ({ slug: String(c), name: c + "-farbig", w: null, h: null,
       desc: c === 1 ? "Eine Druckfarbe je Seite, z. B. Weiß, Schwarz oder deine Firmenfarbe als Sonderfarbe (Pantone)." : c + " Druckfarben je Seite als Sonderfarben (Pantone) – jede Farbe deines Logos zählt (ohne Farbverläufe/Fotos)." })) },
@@ -242,14 +251,14 @@ function mockOf(key) {
   return { cx: Math.round(cx / VW * 1e4) / 1e4, cy: 0.5, w: Math.round(g.M.area[0] * s / VW * 1e4) / 1e4, aw: g.M.area[0], ah: g.M.area[1] };
 }
 function svg(key, f) {
-  const M = MODELS[key]; if (!M || M.family === "cap") return null; if (f === "mass") return massSvg(key);
+  const M = MODELS[key]; if (!M || M.family === "cap" || M.family === "bic") return null; if (f === "mass") return massSvg(key);
   let inner = "";
   if (f === "multi") {   // Übersicht: vier Gehäusefarben, leicht versetzt
-    const pick = [M.def].concat(M.colors.filter(c => c !== M.def && ["weiss", "schwarz", "grau"].indexOf(c) < 0)).slice(0, 3).concat(["schwarz"]);
+    const pick = [COLORS[M.def] ? M.def : "rot"].concat(M.colors.filter(c => COLORS[c] && c !== M.def && ["weiss", "schwarz", "grau"].indexOf(c) < 0)).slice(0, 3).concat(["schwarz"]);
     pick.forEach((c, i) => { inner += '<g transform="rotate(-8 600 400)">' + lighter(key, COLORS[c][1], 600 + (i - 1.5) * 34, 400 + (i - 1.5) * 128, VW * 0.56, "x" + i, false) + "</g>"; });
   } else {
-    const c = COLORS[f] && M.colors.indexOf(f) > -1 ? f : M.def;
-    inner = lighter(key, COLORS[c][1], VW / 2, VH / 2, VW * 0.82, "o", true);
+    const c = M.colors.indexOf(f) > -1 ? f : M.def;
+    inner = lighter(key, colorHex(key, c), VW / 2, VH / 2, VW * 0.82, "o", true);
   }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + VW + " " + VH + '" width="' + VW + '" height="' + VH + '"><rect width="' + VW + '" height="' + VH + '" fill="#f3f3f5"/>' + inner + "</svg>";
 }
@@ -266,7 +275,7 @@ function dimLine(x1, y1, x2, y2, label, vert) {
 }
 function massSvg(key) {
   const M = MODELS[key]; if (!M) return null;
-  const B = M.dims[0], L = M.dims[1], T = M.dims[2], hex = COLORS[M.def][1], len = L * MK, x0 = 110, cy = 330, h = B * MK, y0 = cy - h / 2;
+  const B = M.dims[0], L = M.dims[1], T = M.dims[2], hex = colorHex(key, M.def), len = L * MK, x0 = 110, cy = 330, h = B * MK, y0 = cy - h / 2;
   let o = '<rect width="' + VW + '" height="' + VH + '" fill="#f3f3f5"/>';
   o += '<text x="60" y="84" font-size="46" font-weight="700" fill="#1c1d21">' + M.short + ' – Größe</text>';
   o += '<text x="60" y="128" font-size="26" fill="#555a62">' + L + " × " + B + " × " + T + " mm (Länge × Breite × Tiefe) · Druckfläche " + mmTxt(M.area) + " je Seite</text>";
@@ -308,13 +317,17 @@ function orderInfo(key, n, q) {
     return { key, family: "cap", supplier: "Printful", model: M.model, art: M.art, color: C[col][0], colorSupplier: C[col][4], size: M.sizes ? sz : "", variantId: vid, stick: isDtf(key, n.sel) ? "DTF-Druck vollfarbig (keine Garnfarben)" : (n.sel && n.sel.stick) === "3d" ? "3D-Stick (Puff)" : "Flachstick", extras: capExtras(key, n.sel).map(x => x[2]),
       pf: [isDtf(key, n.sel) ? { title: "Vorne (Druck)", placement: "front_dtf_hat", px: M.dtf.px.slice(), mm: M.dtf.area.slice() } : { title: "Vorne", placement: "embroidery_front_large", px: M.px.slice(), mm: M.area.slice() }].concat(capExtras(key, n.sel).map(x => ({ title: x[2], placement: "embroidery_" + (x[0] === "hinten" ? "back" : x[0] === "links" ? "left" : "right"), px: CAP_EXTRA_PX.slice(), mm: CAP_EXTRA_AREA.slice() }))),
       sides: 1, colors: 1, area: M.area.slice(), lead: M.lead, days: M.days, cost: { goods: c.goods, print: 0, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : markupFor(key, n.copies) }; }
-  const M = MODELS[key], col = colorOf(n.sel && n.sel.color) || colorOf(M.def), sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, +(n.sel && n.sel.farben) || 1));
+  if (isBic(key)) return bicOrderInfo(key, n, q);
+  const M = MODELS[key], sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, +(n.sel && n.sel.farben) || 1));
+  const A = BICAPI[key], ac = A && (A.colors.find(x => x.slug === (n.sel && n.sel.color)) || A.colors.find(x => x.slug === M.def) || A.colors[0]);
+  const col = ac ? { name: ac.name, supplier: ac.name } : colorOf(n.sel && n.sel.color) || colorOf(M.def);
   const c = cost(key, n.copies, colors, sides);
-  return { key, supplier: supplierOf(key), model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
-    cost: { goods: c.goods, print: c.print, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : M.markup };
+  return Object.assign({ key, supplier: supplierOf(key), model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
+    cost: { goods: c.goods, print: c.print, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : M.markup }, A ? { bic: bicLines(key, n.sel, ac) } : {});
 }
 // Bestelltext für den Lieferanten (zum Kopieren im Cockpit)
 function orderText(o, logoUrl) {
+  if ((o.own || {}).family === "bic") return bicOrderText(o, logoUrl);
   if ((o.own || {}).family === "cap") { const w = o.own, a = (o.shipTo || o.customer || {}), c = o.customer || {};
     return ["Printful-Bestellung bestickte Caps – " + o.nr, "", "Artikel: " + w.model + " (Printful-Produkt " + w.art + ", Variante " + w.variantId + ")", "Farbe: " + w.colorSupplier + " (" + w.color + ")" + (w.size ? " · Größe " + w.size : ""),
       "Menge: " + de(o.copies) + " Stück", /DTF/.test(w.stick) ? "Technik: " + w.stick + " – in Printful die Technik „DTF printing“ wählen" : "Stick: " + w.stick + (w.pf && w.pf.length > 1 ? " vorne, Zusatzpositionen immer Flachstick" : "") + " – Garnfarben passend zum Logo wählen (max. 6)",
@@ -333,5 +346,197 @@ function orderText(o, logoUrl) {
     (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : "", o.neutral ? "Bitte neutral versenden (ohne Absender FS Creative)." : ""].filter(Boolean), ["", "Unsere Referenz: " + o.nr])).join("\n");
 }
 
+/* ── Alle BIC-Produkte aus der BIC-API (Simon 17.12.2026) ──
+   Katalog kommt aus print-bic.js (syncCatalog, gespeichert in store-Meta, Abgleich täglich); bicSet() legt je Produkt ein eigenes Produkt „bic-<slug>“ an
+   (J26/J23 behalten ihre Schlüssel feuerzeug-bic-j26/-j23 und ihre Kundenpreisregel, bekommen aber Farben, Fotos und Designer aus der API).
+   Kundenpreis = Einkauf (Händlerpreise der API + Versand nach BIC-Regel) × (1 + Aufschlag, Standard 30 %), Mindestmarge wie bei allen eigenen Produkten (ownQuote).
+   Lieferant und BIC-IDs nur intern (Cockpit/Bestellung) – im Shop nur eigene Schlüssel/Slugs, Marke „BIC“. */
+const BIC_FEUER = { "3460002320": "feuerzeug-bic-j26", "3460002340": "feuerzeug-bic-j23" };
+const BIC_STD = { markup: 30, days: 20, lead: "ca. 15–20 Werktage", maxq: 20000 };
+const BICK = [], BICAPI = {};
+let BICV = "0";
+const isBic = k => !!(MODELS[k] && MODELS[k].family === "bic");
+const bicOf = k => BICAPI[k] || null;
+const isLighter = k => !!MODELS[k] && !isCap(k) && !isBic(k);
+const bad400 = m => Object.assign(new Error(m), { status: 400 });
+const tierAt = (arr, q) => { let v = null; (arr || []).forEach(x => { if (q >= x[0]) v = x[1]; }); return v == null && arr && arr.length ? arr[0][1] : v; };
+// lange, schlanke Produkte (Stifte, Feuerzeuge, Marker): im Shop liegend zeigen, Druckfläche quer (Leserichtung entlang der Länge) wie bisher bei J26/J23
+const longOf = it => { const d = (it.dims || []).filter(x => x > 0).sort((a, b) => b - a); return d.length > 1 && d[0] / d[1] >= 2.5; };
+const bicIcon = it => { const t = (it.name + " " + it.cat.join(" ")).toLowerCase(); return /feuerzeug/.test(t) ? "🔥" : /bleistift|buntstift|druckbleistift/.test(t) ? "✏️" : /marker/.test(t) ? "🖍️" : /notiz|notebook|cover|a5/.test(t) ? "📓" : /stift|pen|kugelschreiber|roller|gel|stylus/.test(t) ? "🖊️" : "🎁"; };
+const bicTitle = it => it.name.replace(/[®™]/g, "").replace(/\s+/g, " ").trim();
+const bicHasBrand = it => /\bBIC\b/.test(it.name);
+function bicDefColor(it, pref) { if (pref && it.colors.some(c => c.slug === pref)) return pref; const ok = it.colors.filter(c => c.stock !== 0); return ((ok.find(c => c.cfg) || ok[0] || it.colors[0]) || {}).slug; }
+function bicQty(it) {
+  const T = []; it.pos.forEach(p => p.tech.forEach(t => (t.pr.length ? t.pr : t.bp).forEach(x => T.push(x[0]))));
+  const min = Math.max(1, Math.round(it.moq || Math.min.apply(null, T.concat([1e9]))) || 1), step = min % 50 === 0 ? 50 : min % 25 === 0 ? 25 : 1;
+  const tiers = T.filter((x, i, a) => a.indexOf(x) === i && x >= min && x <= BIC_STD.maxq).sort((a, b) => a - b); if (tiers[0] !== min) tiers.unshift(min);
+  return { qty: [min, BIC_STD.maxq, step], tiers: tiers.slice(0, 6) };
+}
+function bicSet(cat) {
+  BICK.splice(0).forEach(k => { delete MODELS[k]; const i = KEYS.indexOf(k); if (i > -1) KEYS.splice(i, 1); });
+  Object.keys(BICAPI).forEach(k => { delete BICAPI[k]; });
+  Object.keys(BIC_FEUER).forEach(code => { const M = MODELS[BIC_FEUER[code]]; if (M && M.colors0) { M.colors = M.colors0; M.def = M.def0; } });
+  if (!cat || !Array.isArray(cat.items)) { BICV = "0"; return []; }
+  BICV = require("crypto").createHash("sha1").update(JSON.stringify(cat.items.map(it => [it.slug, it.colors.map(c => [c.slug, c.cfg, c.imp, c.unimp]), it.list, it.imgs, it.layout ? it.layout.crops : 0, it.dims]))).digest("hex").slice(0, 8);
+  cat.items.forEach(it => {
+    if (!it || !Array.isArray(it.colors) || !it.colors.length || !Array.isArray(it.pos) || !it.pos.length) return;
+    const fk = BIC_FEUER[it.code];
+    if (fk && MODELS[fk]) { const M = MODELS[fk]; BICAPI[fk] = it; if (!M.colors0) { M.colors0 = M.colors.slice(); M.def0 = M.def; }
+      M.colors = it.colors.map(c => c.slug); M.def = bicDefColor(it, M.def0); return; }
+    const key = "bic-" + it.slug; if (MODELS[key] || !/^bic-[a-z0-9-]{1,60}$/.test(key)) return;
+    const Q = bicQty(it), p0 = it.pos[0], lg = longOf(it), short = bicTitle(it), d = it.dims.filter(x => x > 0);
+    const feats = [].concat(d.length ? [["Maße", it.dims.filter(x => x > 0).map(x => String(x).replace(".", ",")).join(" × ") + " mm"]] : [], it.materials.length ? [["Material", it.materials.join(", ")]] : []);
+    MODELS[key] = { family: "bic", calc: "bic", brand: "bic", brandName: bicHasBrand(it) ? "BIC" : "", supplier: "BIC Graphic", art: it.code, title: short + " mit Logo", short, icon: bicIcon(it), dims: it.dims.slice(), long: lg,
+      area: lg ? [p0.h, p0.w] : [p0.w, p0.h], markup: BIC_STD.markup, days: BIC_STD.days, lead: BIC_STD.lead, colors: it.colors.map(c => c.slug), def: bicDefColor(it), tiers: Q.tiers, qty: Q.qty, feats,
+      desc: short + " mit deinem Logo – ab " + de(Q.qty[0]) + " Stück.", about: it.desc };
+    KEYS.push(key); BICK.push(key); BICAPI[key] = it;
+  });
+  return BICK.slice();
+}
+// gewählte Druckpositionen (Reihenfolge = Seiten der Logo-PDF): [{ p, t }]
+function bicPick(key, sel) {
+  const it = BICAPI[key]; if (!it) return []; sel = sel || {};
+  if (!isBic(key)) {   // J26/J23: Druck vorne/beidseitig + Druckfarben → Seite A (+ Seite C), Siebdruck n Farben
+    const c = Math.max(1, Math.min(4, +sel.farben || 1)), front = it.pos.find(p => /seite a\b|vorderseite/i.test(p.name)) || it.pos[0], back = it.pos.find(p => p !== front && /seite c\b|r(ü|u)ckseite/i.test(p.name));
+    const tf = p => p && p.tech.find(x => x.slug === "s" + c);
+    return [front].concat(sel.druck === "beidseitig" && back ? [back] : []).map(p => ({ p, t: tf(p) })).filter(x => x.t);
+  }
+  return it.pos.map(p => ({ p, t: p.tech.find(x => x.slug === String(sel[p.slug] || "")) })).filter(x => x.t);
+}
+// Einkauf netto bei BIC: teuerste gewählte Position = Stückpreis inkl. Artikel und erster Position, jede weitere Position + Druckfarben × Aufpreis (Händlerliste: „jede weitere Farbe und/oder Position“)
+function bicCost(key, q, sel) {
+  const ch = bicPick(key, sel); q = Math.round(+q || 0); if (!ch.length) throw bad400("Bitte mindestens eine Druckposition wählen");
+  ch.forEach(x => { if (x.t.moq && q < x.t.moq) throw bad400(x.t.name + " (" + x.p.name + ") ist ab " + de(x.t.moq) + " Stück möglich"); });
+  const pr = x => tierAt(x.t.pr.length ? x.t.pr : x.t.bp, q) || 0, srt = ch.slice().sort((a, b) => pr(b) - pr(a));
+  const base = tierAt(srt[0].t.bp, q) || pr(srt[0]); let unit = pr(srt[0]);
+  srt.slice(1).forEach(x => { const ac = tierAt(x.t.ac, q); unit += ac != null ? Math.max(1, x.t.colours || 1) * ac : pr(x); });   // ohne Aufpreis-Staffel: voller Preis (vorsichtig, kommt durch die Ausschlüsse kaum vor)
+  let tier = 0; (srt[0].t.pr.length ? srt[0].t.pr : srt[0].t.bp).forEach(x => { if (q >= x[0]) tier = x[0]; });
+  const goods = base * q, print = (unit - base) * q, ship = bicShip(goods + print);
+  return { tier, unit: Math.round(unit * 10000) / 10000, goods: r2(goods), print: r2(print), setup: 0, ship: r2(ship), product: r2(goods + print), shipping: r2(ship), total: r2(goods + print + ship), raw: goods + print + ship };
+}
+// Lage einer Druckfläche im Ansichtsbild (Designer): { v: "v0"/"r0" (liegend gedreht)/"s" (Schema), cx, cy, w, h } als Anteile des Bildes
+function bicMk(key, p) {
+  const it = BICAPI[key], lg = isBic(key) ? MODELS[key].long : true, r = it.layout && it.layout.pos && it.layout.pos[p.id];
+  if (r && it.layout.ar && it.layout.ar[r.v]) { const o = { v: (lg ? "r" : "v") + r.v, cx: r.cx, cy: r.cy, w: r.w, h: r.h, ar: lg ? Math.round(1 / it.layout.ar[r.v] * 1e4) / 1e4 : it.layout.ar[r.v] };
+    if (lg) Object.assign(o, { cx: Math.round((1 - r.cy) * 1e4) / 1e4, cy: r.cx, w: r.h, h: r.w }); return o; }
+  const g = schemaGeo(it, lg), aw = Math.min((lg ? p.h : p.w) * g.k, g.bw * 0.96), ah = Math.min((lg ? p.w : p.h) * g.k, g.bh * 0.96);
+  let cx = 0.5, cy = 0.5; if (/\bclip\b/i.test(p.name) && !/verl(ä|a)nger|gegen/i.test(p.name)) { if (lg) cx = (g.x0 + g.bw * 0.8) / SCH; else cy = (g.y0 + g.bh * 0.2) / SCH; }
+  return { v: "s", cx, cy, w: Math.round(aw / SCH * 1e4) / 1e4, h: Math.round(ah / SCH * 1e4) / 1e4, ar: 1 };
+}
+function bicPositions(key, sel) {
+  const ch = bicPick(key, sel), M = MODELS[key], lg = isBic(key) ? M.long : true;
+  return ch.map((x, i) => ({ slug: i ? "area" + (i + 1) : "area", title: isBic(key) ? x.p.name : i ? "Rückseite" : "Vorderseite", area: isBic(key) ? (lg ? [x.p.h, x.p.w] : [x.p.w, x.p.h]) : M.area.slice(), pos: isBic(key) ? x.p.slug : i ? "back" : "front", mk: bicMk(key, x.p) }));
+}
+// Bestell-Zeilen für die BIC-Schnittstelle (nur intern): Farbe + je Position Technik und Anzahl Druckfarben (PMS trägt Simon beim Senden ein)
+function bicLines(key, sel, col) {
+  const it = BICAPI[key]; if (!it) return null; const c = col || it.colors.find(x => x.slug === (sel || {}).color) || it.colors.find(x => x.slug === MODELS[key].def) || it.colors[0];
+  return { productId: it.id, code: it.code, name: it.name, colorId: c.id, color: c.name, long: isBic(key) ? !!MODELS[key].long : true,
+    lines: bicPick(key, sel).map((x, i) => ({ page: i + 1, pos: x.p.name, posId: x.p.id, techId: x.t.id, tech: x.t.name, colours: x.t.colours || 0, full: !!x.t.full, area: [x.p.w, x.p.h] })) };
+}
+function bicOrderInfo(key, n, q) {
+  const M = MODELS[key], b = bicLines(key, n.sel), c = bicCost(key, n.copies, n.sel), pos = bicPositions(key, n.sel);
+  return { key, family: "bic", supplier: supplierOf(key), model: M.short, art: M.art, color: b.color, colorSupplier: b.color, sides: pos.length, colors: b.lines.reduce((s, l) => s + (l.colours || 0), 0),
+    area: pos.length ? pos[0].area.slice() : M.area.slice(), positions: pos.map(p => ({ title: p.title, area: p.area })), lead: M.lead, days: M.days,
+    cost: { goods: c.goods, print: c.print, setup: 0, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : M.markup, bic: b };
+}
+function bicOrderText(o, logoUrl) {
+  const w = o.own || {}, b = w.bic || {}, a = (o.shipTo || o.customer || {}), c = o.customer || {};
+  return ["Bestellung BIC – " + o.nr, "", "Am besten im Cockpit mit „An BIC senden“ (Korrekturabzug ist immer angefordert).", "",
+    "Artikel: " + (b.name || w.model || "") + " (Produkt-Code " + (b.code || w.art || "") + ")", "Farbe: " + (b.color || w.color || ""), "Menge: " + de(o.copies) + " Stück"]
+    .concat((b.lines || []).map(l => "Druck " + l.page + ": " + l.pos + " – " + l.tech + (l.colours ? " (" + l.colours + (l.colours === 1 ? " Farbe" : " Farben") + ", PMS laut Logo)" : "") + ", Fläche " + l.area.join(" × ") + " mm"),
+      ["Logo: Druck-PDF, Seite je Druckposition" + (b.long ? " (liegend angelegt, Leserichtung entlang der Produktlänge)" : "") + (logoUrl ? " – " + logoUrl : ""), "", "Lieferadresse:"],
+      [a.company, ((a.firstName || "") + " " + (a.lastName || "")).trim(), a.street, ((a.zip || "") + " " + (a.city || "")).trim(), a.country === "AT" || !a.country ? "Österreich" : a.country, (a.phone || c.phone) ? "Tel. " + (a.phone || c.phone) : ""].filter(Boolean),
+      ["", "Unsere Referenz: " + o.nr]).join("\n");
+}
+// Bild-Adressen (eigene Route, nie die Lieferanten-Adresse): /print/bic/<key>/<farbe>-<art>.<png|jpg>?v=<Stand>
+// Arten: c = Konfigurator-Foto (beide Seiten), i = bedruckt, u = unbedruckt, s = Schema, v<n> = Ansicht n, r<n> = Ansicht n liegend; Produktbilder x-l (Liste), x-p<n>
+function bicFile(it, c) { return c.cfg ? "c.png" : c.imp ? "i.jpg" : c.unimp ? "u.jpg" : "s.png"; }
+function bicImgUrl(key, f) {
+  const it = BICAPI[key]; if (!it) return ""; const M = MODELS[key], u = x => "/print/bic/" + key + "/" + x + "?v=" + BICV;
+  const c0 = it.colors.find(c => c.slug === M.def) || it.colors[0];
+  if (!f || f === "multi") return it.list ? u("x-l.jpg") : u(c0.slug + "-" + bicFile(it, c0));
+  if (f === "mass") return u(c0.slug + "-s.png");
+  const c = it.colors.find(x => x.slug === f) || c0; return u(c.slug + "-" + bicFile(it, c));
+}
+function bicGallery(key, cs) {
+  const it = BICAPI[key], c = it.colors.find(x => x.slug === cs) || it.colors[0], u = x => "/print/bic/" + key + "/" + x + "?v=" + BICV;
+  return [u(c.slug + "-" + bicFile(it, c))].concat(c.cfg && c.imp ? [u(c.slug + "-i.jpg")] : [], (c.cfg || c.imp) && c.unimp ? [u(c.slug + "-u.jpg")] : [], it.imgs.slice(0, 4).map((x, i) => u("x-p" + i + ".jpg")));
+}
+// Schemazeichnung (Produkte ohne Konfigurator-Foto): Produktumriss in der Farbe, liegend bei langen Produkten
+const SCH = 600;
+function schemaGeo(it, lg) { const d = (it.dims || []).filter(x => x > 0).sort((a, b) => b - a), L = d[0] || 60, Wd = d[1] || L * 0.3, w = lg ? L : Wd, h = lg ? Wd : L, k = 520 / Math.max(w, h), bw = w * k, bh = h * k;
+  return { k, bw, bh, x0: SCH / 2 - bw / 2, y0: SCH / 2 - bh / 2 }; }
+function bicSchemaSvg(key, cs) {
+  const it = BICAPI[key]; if (!it) return null; const lg = isBic(key) ? MODELS[key].long : true, g = schemaGeo(it, lg), c = it.colors.find(x => x.slug === cs) || it.colors[0], hex = c.hex || "#CCCCCC";
+  const r = Math.min(g.bw, g.bh) * 0.35, edge = lum(hex) > 0.8 ? "#c9ccd1" : mix(hex, "#000000", 0.35);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + SCH + " " + SCH + '" width="' + SCH + '" height="' + SCH + '"><defs><linearGradient id="g" x1="0" y1="0" x2="' + (lg ? 0 : 1) + '" y2="' + (lg ? 1 : 0) + '"><stop offset="0" stop-color="' + mix(hex, "#ffffff", 0.25) + '"/><stop offset=".55" stop-color="' + hex + '"/><stop offset="1" stop-color="' + mix(hex, "#000000", 0.2) + '"/></linearGradient></defs>' +
+    '<rect x="' + g.x0.toFixed(1) + '" y="' + g.y0.toFixed(1) + '" width="' + g.bw.toFixed(1) + '" height="' + g.bh.toFixed(1) + '" rx="' + r.toFixed(1) + '" fill="url(#g)" stroke="' + edge + '" stroke-width="3"/></svg>';
+}
+const BIMG = new Map(), BRAW = new Map(), BINF = new Map();
+// Bild ausliefern: von BIC laden (einmal), Konfigurator-Fotos verkleinern/zuschneiden (resvg), im Speicher merken
+async function bicImage(key, file) {
+  const it = BICAPI[key], m = String(file || "").match(/^([a-z0-9-]{1,60})-(c|i|u|s|l|p[0-5]|[vr][0-7])\.(png|jpg)$/); if (!it || !m) return null;
+  const ck = key + "/" + file + "/" + BICV; if (BIMG.has(ck)) return BIMG.get(ck); if (BINF.has(ck)) return BINF.get(ck);
+  const BIC = require("./print-bic.js"), c = it.colors.find(x => x.slug === m[1]) || (m[1] === "x" ? null : undefined), kind = m[2];
+  if (c === undefined) return null;
+  const raw = async url => { if (!url) return null; if (BRAW.has(url)) return BRAW.get(url); const b = await BIC.fetchBuf(url); if (BRAW.size > 12) BRAW.clear(); BRAW.set(url, b); return b; };
+  const job = (async () => {
+    let out = null;
+    if (kind === "l") out = await raw(it.list);
+    else if (/^p\d$/.test(kind)) out = await raw(it.imgs[+kind.slice(1)]);
+    else if (!c) return null;
+    else if (kind === "i") out = await raw(c.imp);
+    else if (kind === "u") out = await raw(c.unimp);
+    else if (kind === "s") { const s = bicSchemaSvg(key, c.slug); if (!s) return null;
+      let Rv; try { Rv = require("@resvg/resvg-js").Resvg; } catch (e) { Rv = null; } if (!Rv) return null; out = Buffer.from(new Rv(s, { fitTo: { mode: "width", value: SCH } }).render().asPng()); }
+    else { const b = await raw(c.cfg); if (!b) return null;
+      if (kind === "c") { const r = BIC.raster(b, 1000); out = r ? Buffer.from(r.png()) : b; }
+      else { const L = it.layout, vi = +kind.slice(1); if (!L || !L.crops || !L.crops[vi]) return null; const cr = L.crops[vi], r = BIC.raster(b, 600, cr.crop, cr.clip); if (!r) return null;
+        out = Buffer.from(r.png());
+        if (kind[0] === "r") { const R = require("@resvg/resvg-js").Resvg, href = "data:image/png;base64," + out.toString("base64");   // 90° im Uhrzeigersinn: oben (Kappe/Spitze) nach rechts
+          out = Buffer.from(new R('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="' + r.h + '" height="' + r.w + '"><g transform="translate(' + r.h + ',0) rotate(90)"><image width="' + r.w + '" height="' + r.h + '" xlink:href="' + href + '" href="' + href + '"/></g></svg>', { background: "rgba(0,0,0,0)" }).render().asPng()); } } }
+    if (!out) return null;
+    const ct = out[0] === 0x89 ? "image/png" : out[0] === 0xFF ? "image/jpeg" : out.slice(0, 4).toString() === "RIFF" ? "image/webp" : "application/octet-stream";
+    const res = { buf: out, ct }; let tot = 0; BIMG.forEach(v => { tot += v.buf.length; }); if (tot > 80e6 || BIMG.size > 400) BIMG.clear(); BIMG.set(ck, res); return res;
+  })().finally(() => BINF.delete(ck));
+  BINF.set(ck, job); return job;
+}
+const techDesc = (t, p, lg) => (t.full ? "Vollfarbig (Fotos und Farbverläufe möglich)" : t.colours ? t.colours + (t.colours === 1 ? " Druckfarbe" : " Druckfarben") + " als Sonderfarbe (Pantone) – jede Farbe deines Logos zählt" : "ohne Druckfarbe") +
+  " · Fläche " + mmTxt(lg ? [p.h, p.w] : [p.w, p.h]) + (t.moq ? " · ab " + de(t.moq) + " Stück" : "");
+function bicExcludes(it) {
+  const P = it.pos, on = p => p.tech.map(t => t.slug), noAc = p => p.tech.filter(t => !t.ac.length).map(t => t.slug), out = [];
+  it.excl.forEach(e => { const A = P.find(p => p.id === e[0]), B = P.find(p => p.id === e[1]); if (A && B) out.push([{ property: A.slug, options: on(A) }, { property: B.slug, options: on(B) }]); });
+  for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const a = noAc(P[i]), b = noAc(P[j]); if (a.length && b.length) out.push([{ property: P[i].slug, options: a }, { property: P[j].slug, options: b }]); }   // zwei Positionen ohne Aufpreis-Staffel nicht kombinieren (Preis unklar)
+  if (P.length > 1) out.push(P.map(p => ({ property: p.slug, options: ["ohne"] })));   // mindestens eine Position bedrucken
+  return out;
+}
+function bicProduct(key, group) {
+  const M = MODELS[key], it = BICAPI[key], lg = M.long, one = it.pos.length === 1;
+  const props = [{ slug: "color", title: "Farbe", options: it.colors.map(c => ({ slug: c.slug, name: c.name, w: null, h: null, color: c.hex })) }]
+    .concat(it.pos.map(p => ({ slug: p.slug, title: "Druck " + p.name, options: (one ? [] : [{ slug: "ohne", name: "Ohne Druck", w: null, h: null }]).concat(p.tech.map(t => ({ slug: t.slug, name: t.name, w: null, h: null, desc: techDesc(t, p, lg) }))) })));
+  const cheap = p => p.tech.slice().sort((a, b) => (tierAt(a.pr.length ? a.pr : a.bp, M.qty[0]) || 9) - (tierAt(b.pr.length ? b.pr : b.bp, M.qty[0]) || 9))[0].slug;
+  const defaults = { color: M.def }; it.pos.forEach((p, i) => { defaults[p.slug] = i ? "ohne" : cheap(p); });
+  const posTxt = it.pos.map(p => p.name + " " + mmTxt(lg ? [p.h, p.w] : [p.w, p.h])).join(", "), techs = []; it.pos.forEach(p => p.tech.forEach(t => { const n = t.name.replace(/ \d+ Farben?$/, ""); if (techs.indexOf(n) < 0) techs.push(n); }));
+  const dimTxt = it.dims.filter(x => x > 0).map(x => String(x).replace(".", ",")).join(" × ");
+  const specs = [].concat(dimTxt ? [["Maße", dimTxt + " mm", "dims"]] : [], [["Druckflächen", posTxt, "area"], ["Druckarten", techs.join(", "), "print"]], M.feats.filter(f => f[0] !== "Maße").map(f => [f[0], f[1], "feat"]),
+    [["Farben", it.colors.length + (it.colors.length === 1 ? " Farbe" : " Farben"), "feat"], ["Mindestmenge", de(M.qty[0]) + " Stück" + (M.qty[2] > 1 ? ", dann in " + M.qty[2] + "er-Schritten" : ""), "qty"], ["Lieferzeit", "voraussichtlich " + M.lead + " ab Bestellung", "lead"]]);
+  const about = (it.desc ? it.desc + "\n" : M.short + " mit deinem Logo.\n") + "- Druckflächen: " + posTxt + "\n- Druckarten: " + techs.join(", ") + "\n- " + it.colors.length + (it.colors.length === 1 ? " Farbe" : " Farben") + "\n- ab " + de(M.qty[0]) + " Stück" +
+    "\n- Lieferung voraussichtlich " + M.lead + " nach der Bestellung – vor dem Druck wird dein Logo mit einem Korrekturabzug geprüft\n\nDie Abbildungen dienen nur zur Visualisierung – Farben und Details können vom Original abweichen." + (bicHasBrand(it) ? " BIC® ist eine eingetragene Marke der Société BIC." : "");
+  const imgs = {}; it.colors.forEach(c => { imgs[c.slug] = bicGallery(key, c.slug); });
+  return { key, title: M.title, icon: M.icon, desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days, bic: true, added: "2026-12-17",
+    bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: bicExcludes(it),
+    dims: null, dimsArea: false, sizeLabel: dimTxt ? dimTxt + " mm" : "", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
+    defaults, white: null, cat: { main: group, sub: "" }, start: { copies: M.qty[0], sel: Object.assign({}, defaults) },
+    img: bicImgUrl(key, M.def), images: imgs[M.def], bicImgs: imgs, bicView: "/print/bic/" + key + "/{c}-{v}.png?v=" + BICV, about, summary: M.desc, mock: null, glb: null };
+}
+// J26/J23 mit API-Daten: gleiche Auswahl (Druck/Druckfarben) und Kundenpreise, aber Farben, Fotos und Designer von BIC
+function bicLighter(key, group, P) {
+  const M = MODELS[key], it = BICAPI[key], imgs = {}; it.colors.forEach(c => { imgs[c.slug] = bicGallery(key, c.slug).concat([imgUrl0(key, "mass")]); });
+  P.props[0] = { slug: "color", title: "Gehäusefarbe", options: it.colors.map(c => ({ slug: c.slug, name: c.name, w: null, h: null, color: c.hex })) };
+  P.defaults = Object.assign({}, P.defaults, { color: M.def }); P.img = bicImgUrl(key, M.def); P.images = imgs[M.def]; P.bicImgs = imgs; P.bicView = "/print/bic/" + key + "/{c}-{v}.png?v=" + BICV;
+  P.mock = null; P.glb = null; P.about = String(P.about || "").replace(/ und die 3D-Ansicht/, "").replace(/\d+ Gehäusefarben/, it.colors.length + " Gehäusefarben");
+  return P;
+}
+
 const capFront = (key, sel) => isDtf(key, sel) ? MODELS[key].dtf.area.slice() : MODELS[key] ? MODELS[key].area.slice() : null;
-module.exports = { CAP_TPL, isDtf, capFront, THREADS, STICK_RULES, CAP_EXTRA_POS, CAP_EXTRA_AREA, capExtras, capViews, SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };
+module.exports = { bicSet, bicOf, isBic, isLighter, bicPick, bicCost, bicPositions, bicLines, bicImage, bicImgUrl, bicSchemaSvg, bicVersion: () => BICV, colorHex, CAP_TPL, isDtf, capFront, THREADS, STICK_RULES, CAP_EXTRA_POS, CAP_EXTRA_AREA, capExtras, capViews, SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };

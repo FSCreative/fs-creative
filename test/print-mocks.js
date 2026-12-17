@@ -161,6 +161,27 @@ module.exports = function createMocks(opts) {
         if (m === "GET" && (mm = q.match(/^\/orders\/(\d+)$/))) { const o = state.pf.orders[mm[1]]; return o ? send(res, 200, { code: 200, result: o }) : send(res, 404, { code: 404, result: "nf" }); }
         return send(res, 404, { code: 404, result: "unknown" });
       }
+      /* BIC-API-Attrappe (Chameleon, Simon 17.12.2026): Token, Produkte (test/bic-fixture.js), Aufträge (POST legt NIE etwas Echtes an), Status/Korrekturabzug per state.bic,
+         Bilder unter /bic/img (Konfigurator-PNG mit zwei Ansichten: grauer Kopf + farbiger Körper) */
+      if (p.indexOf("/bic/") === 0) {
+        const q = p.slice(4), host = "http://" + req.headers.host, F = require("./bic-fixture.js")(host + "/bic/img"); state.bic = state.bic || { posts: [], patches: [], integrations: {}, orders: {} };
+        if (m === "POST" && q === "/oauth/v2/token") return send(res, 200, { access_token: "bic-test-token", refresh_token: "r1", expires_in: 3600, token_type: "bearer" });
+        if (q.indexOf("/img/") === 0) {
+          if (/\.png$/.test(q)) { const { PNG } = require("pngjs"), W = 250, H = 250, im = new PNG({ width: W, height: H }), i = +(q.match(/j26-(\d)/) || [0, 0])[1], col = [[226, 35, 26], [176, 220, 51], [250, 250, 250]][i] || [226, 35, 26];
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4, inV = (x >= 40 && x < 100) || (x >= 150 && x < 210), hood = y >= 20 && y < 60, body = y >= 60 && y < 232;
+              if (inV && (hood || body)) { const c = hood ? [190, 190, 195] : col; im.data[o] = c[0]; im.data[o + 1] = c[1]; im.data[o + 2] = c[2]; im.data[o + 3] = 255; } else im.data[o + 3] = 0; }
+            res.writeHead(200, { "content-type": "image/png" }); return res.end(PNG.sync.write(im)); }
+          res.writeHead(200, { "content-type": "image/jpeg" }); return res.end(Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 16, 0x4A, 0x46, 0x49, 0x46, 0, 1, 0xFF, 0xD9])); }
+        if (req.headers.authorization !== "Bearer bic-test-token") return send(res, 401, { detail: "unauthorized" });
+        if (m === "GET" && q === "/api/products") return send(res, 200, F.list);
+        if (m === "GET" && (mm = q.match(/^\/api\/products\/([\w-]+)$/))) return F.details[mm[1]] ? send(res, 200, F.details[mm[1]]) : send(res, 404, { detail: "not found" });
+        if (m === "POST" && q === "/api/order_integrations") { state.bic.posts.push(body); if (state.bic.failPost) return send(res, state.bic.failPost, { detail: "Fehler in der Attrappe" });
+          const id = "intTEST" + state.bic.posts.length; state.bic.integrations[id] = { id, status: "Received" }; return send(res, 202, { id, path: "/api/order_integrations/" + id }); }
+        if (m === "GET" && (mm = q.match(/^\/api\/order_integrations\/([\w-]+)$/))) return state.bic.integrations[mm[1]] ? send(res, 200, state.bic.integrations[mm[1]]) : send(res, 404, { detail: "nf" });
+        if (m === "GET" && (mm = q.match(/^\/api\/orders\/([\w-]+)$/))) return state.bic.orders[mm[1]] ? send(res, 200, state.bic.orders[mm[1]]) : send(res, 404, { detail: "nf" });
+        if (m === "PATCH" && (mm = q.match(/^\/api\/orders\/([\w-]+)\/order_lines\/([\w-]+)\/artwork\/([\w-]+)\/(approve|refuse)$/))) { state.bic.patches.push({ order: mm[1], line: mm[2], artwork: mm[3], act: mm[4], body }); return send(res, 200, { ok: true }); }
+        return send(res, 404, { detail: "unknown" });
+      }
       if ((mm = p.match(/^\/vies\/(\w\w)\/vat\/(\w+)$/))) { const uid = (mm[1] === "EL" ? "GR" : mm[1]) + mm[2]; return send(res, 200, { isValid: !!state.vies[uid], name: state.vies[uid] ? "Testfirma GmbH" : "", userError: state.vies[uid] ? "VALID" : "INVALID" }); }
       if (p === "/mail/api/send" && m === "POST") { state.mails.push(body); return send(res, 200, { ok: true }); }
       if (p === "/mail/api/attachment" && m === "GET") {   // Anhang: Token nur im Header

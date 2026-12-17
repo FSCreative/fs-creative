@@ -18,7 +18,7 @@ async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; fai
 
 function copyApp() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-print-"));
-  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-shops2.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "print-printful.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
+  ["server.js", "connections.js", "client-ip.js", "passkey.js", "print-bild.js", "fin-pay.js", "viw-cloud.js", "whatsapp.js", "marketing.js", "mkt-render.js", "mkt-brands.json", "mkt-posts.js", "mkt-music.js", "mkt-web.js", "mkt-publish.js", "mkt-skins.js", "mkt-motion.js", "mkt-motion-worker.js", "seo.js", "sevdesk-ops.js", "mail-card.js", "uploads.js", "fin.js", "fin-local.js", "fin-archive.js", "fin-pdf.js", "fin-bank.js", "fin-mollie.js", "fin-paypal.js", "fin-ebank.js", "fin-bankrules.js", "fin-docmatch.js", "fin-proposals.js", "fin-credit.js", "print-shop.js", "print-shops2.js", "print-fileinfo.js", "print-fontfix.js", "print-fold.js", "print-xmas.js", "print-own.js", "print-bic.js", "print-printful.js", "indexnow.js", "nda.js", "fin-railway.js", "print-account.js", "print-newsletter.js", "print-blog.js", "mail-rules.js", "push.js", "admin-sw.js", "ki.js", "chat.js", "claims.js", "chat-widget.js", "admin-cockpit.html", "print.html", "landing.css", "index.html", "start.html", "druck.html", "sitemap.xml"]
     .forEach((f) => fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)));
   const cpDir = (d) => { fs.mkdirSync(path.join(dir, d), { recursive: true }); fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach((e) => { if (e.isDirectory()) cpDir(path.join(d, e.name)); else fs.copyFileSync(path.join(ROOT, d, e.name), path.join(dir, d, e.name)); }); };
   ["admin-cockpit", "print"].forEach(cpDir);
@@ -2635,6 +2635,86 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const dg = await (await fetch(B + "/print/ratgeber/papier")).text(); assert.ok(dg.indexOf('hreflang="cs-CZ" href="https://www.fs-creative.at/print/cz/radce/papir-a-gramaz"') > -1 && dg.indexOf('hreflang="x-default" href="https://www.fs-creative.at/print/ratgeber/papier"') > -1, "deutscher Ratgeber verweist auf Übersetzungen");
     const root = await (await fetch(B + "/llms.txt")).text(); assert.ok(/\/print\/cz\/llms-full\.txt/.test(root) && /\/print\/it\/guida/.test(root), "Haupt-llms.txt verweist auf llms-full je Sprache + Ratgeber");
   });
+  // ── BIC-Sortiment über die BIC-API (Simon 17.12.2026) – eigener Server mit BIC-Zugang auf die Attrappe (BIC_API_BASE), nie die echte API ──
+  srv.kill();
+  srv = await startServer(dir, { PRINT_SHOP_LIVE: "1", PRINTCOM_API_KEY: "pc-test-key", PRINTCOM_BASE: mbase + "/pc", MOLLIE_PRINT_API_KEY: "test_mollie_print", PRINT_MOLLIE_BASE: mbase + "/mollie", VIES_URL: mbase + "/vies", MAIL_API_URL: mbase + "/mail/api/mails", MAIL_API_TOKEN: "mt",
+    SEVDESK_API_KEY: "sev-test-key", SEVDESK_API_BASE: "http://127.0.0.1:" + sport + "/api/v1", PRINT_MARKUP_PCT: "35", PRINT_PUBLIC_URL: "https://www.fs-creative.at", PRINT_CMS_BASE: mbase + "/cms", PRINT_IMPORT_DELAY_MS: "0",
+    BIC_API_BASE: mbase + "/bic", BIC_API_CLIENT_ID: "cid", BIC_API_CLIENT_SECRET: "sec", BIC_API_USER: "u", BIC_API_PASSWORD: "p" });
+  {
+    const B2 = srv.base, H2 = { "content-type": "application/json", "x-print-shop": "1" };
+    const post2 = async (p, body, h) => { const r = await fetch(B2 + p, { method: "POST", headers: Object.assign({}, H2, h || {}), body: JSON.stringify(body) }); return { status: r.status, j: await r.json().catch(() => null) }; };
+    const admin2 = async (p, body) => { const r = await fetch(B2 + p, body ? { method: "POST", headers: { cookie: COOKIE, "content-type": "application/json" }, body: JSON.stringify(body) } : { headers: { cookie: COOKIE } }); return r.json(); };
+    const up2 = async (buf, name, cfg) => { const r = await fetch(B2 + "/print/api/upload", { method: "POST", headers: { "x-print-shop": "1", "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(name), "x-print-config": encodeURIComponent(JSON.stringify(cfg)) }, body: buf }); return { status: r.status, j: await r.json() }; };
+    const KEY = "bic-media-clic-kugelschreiber", RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } catch (e) { return false; } })();
+    await t("BIC: Abgleich im Cockpit, neue Produkte bic-<slug> im Shop, J26 mit API-Farben, keine BIC-IDs/Lieferantennamen öffentlich", async () => {
+      const sy = await admin2("/admin/api/print/bicsync", { op: "sync" }); assert.ok(sy.ok && sy.count === 2, JSON.stringify(sy).slice(0, 400));
+      assert.ok(sy.items.some(x => x.key === KEY) && sy.items.some(x => x.key === "feuerzeug-bic-j26"), "Schlüssel im Cockpit");
+      const c = await (await fetch(B2 + "/print/api/catalog")).json(); assert.ok(c.products.some(p => p.key === KEY), "im Katalog");
+      const pj = await (await fetch(B2 + "/print/api/product?key=" + KEY)).json(), jj = await (await fetch(B2 + "/print/api/product?key=feuerzeug-bic-j26")).json();
+      assert.ok(pj.ok && jj.ok); const s = JSON.stringify([pj, jj, c]);
+      assert.ok(!/TEST(PEN|ASH|BOX)|01tTEST|optTEST|posTEST|techTEST|3460002320|BIC Graphic|\/bic\/img/.test(s), "keine BIC-IDs/Lieferantendaten öffentlich");
+      assert.deepStrictEqual(jj.product.props[0].options.map(o => o.slug), ["rot", "apfelgruen", "weiss"]); assert.ok(!jj.product.glb, "keine 3D-Ansicht mehr");
+      const ph = await (await fetch(B2 + "/print/" + KEY)).text(); assert.ok(/BIC Media Clic Kugelschreiber mit Logo/.test(ph) && !/BIC Graphic/.test(ph), "Produktseite");
+      const feed = await (await fetch(B2 + "/print/merchant.xml")).text(); assert.ok(!/BIC Graphic|01tTEST/.test(feed), "Feed ohne Lieferant");
+      const im = await fetch(B2 + "/print/bic/" + KEY + "/x-l.jpg"); assert.strictEqual(im.status, 200); assert.strictEqual(im.headers.get("content-type"), "image/jpeg");
+      if (RESVG) assert.strictEqual((await fetch(B2 + "/print/bic/" + KEY + "/schwarz-s.png")).headers.get("content-type"), "image/png");
+      assert.strictEqual((await fetch(B2 + "/print/bic/" + KEY + "/rosa-c.png")).status, 404);
+    });
+    let oid;
+    await t("BIC: Preis (Einkauf × 1,3 + Versand nach BIC-Regel, Mindestmenge), Positionen mit Lage, Bestellung bleibt beim Kunden-Checkout lokal", async () => {
+      const L = { product: KEY, sel: { color: "blau", d1: "s2", d2: "s1", d3: "ohne" }, copies: 1000, urgency: "standard" };
+      const pr = await post2("/print/api/price", L); assert.strictEqual(pr.status, 200, JSON.stringify(pr.j));
+      assert.strictEqual(pr.j.price.net, Math.ceil((300 + 140 + 20.6) * 1.3 * 10 - 1e-6) / 10, "Kundenpreis = Einkauf inkl. Versand × 1,3");
+      assert.deepStrictEqual(pr.j.positions.map(p => [p.slug, p.title]), [["area", "in der Clipverlängerung"], ["area2", "Clip"]]); assert.ok(pr.j.positions.every(p => p.mk && p.mk.w > 0));
+      const lo = await post2("/print/api/price", Object.assign({}, L, { copies: 450 })); assert.ok(!lo.j.ok && /500/.test(lo.j.error), JSON.stringify(lo.j));
+      const ex = await post2("/print/api/price", Object.assign({}, L, { sel: { color: "blau", d1: "s1", d2: "ohne", d3: "dig" } })); assert.ok(!ex.j || !ex.j.ok || ex.status !== 200 || /nicht/.test(JSON.stringify(ex.j)), "Ausschluss Digital + Clipverlängerung");
+      const l1 = await up2(png(1200, 400, [0, 0, 0]), "logo.png", Object.assign({}, L, { logo: "area" })), l2 = await up2(png(800, 200, [0, 0, 0]), "logo2.png", Object.assign({}, L, { logo: "area2" }));
+      assert.strictEqual(l1.status, 200, JSON.stringify(l1.j)); assert.strictEqual(l2.status, 200, JSON.stringify(l2.j));
+      const mg = await post2("/print/api/logos", Object.assign({}, L, { logos: { area: { fileId: l1.j.fileId, token: l1.j.token }, area2: { fileId: l2.j.fileId, token: l2.j.token } } })); assert.strictEqual(mg.j.pages, 2, JSON.stringify(mg.j));
+      const base = { customer: Object.assign({}, cust, { email: "bic-test@example.com", phone: "+43 664 0000000" }), payment: "mollie", acceptTerms: true, acceptFagg: true, acceptProof: true, check: "self" };
+      const r = await post2("/print/api/checkout", Object.assign({ items: [Object.assign({}, L, { fileId: mg.j.fileId, fileToken: mg.j.token, expectedGross: pr.j.price.gross })] }, base), { "x-forwarded-for": "203.0.113.90" }); assert.strictEqual(r.status, 200, JSON.stringify(r.j));
+      const pid = r.j.checkoutUrl.split("/").pop(); M.payments[pid].status = "paid"; await fetch(B2 + "/print/mollie-webhook", { method: "POST", body: "id=" + pid }); oid = r.j.orderId;
+      assert.ok(!(M.bic.posts || []).length, "nie automatisch an BIC");
+      const d = await admin2("/admin/api/print/order?id=" + oid); assert.strictEqual(d.order.own.family, "bic"); assert.strictEqual(d.order.own.bic.lines.length, 2); assert.ok(/Clip – Siebdruck 1 Farbe/.test(d.ownText), d.ownText);
+      const st = await admin2("/admin/api/print/state"); assert.strictEqual(st.orders.find(o => o.id === oid).bic, "ready");
+    });
+    await t("BIC: „An BIC senden“ nur mit PMS, immer mit Korrekturabzug, Dateien als Download-Adresse, nicht doppelt; Status, Korrekturabzug, Ablehnen/Freigeben, Versand, Rechnung", async () => {
+      const n0 = M.bic.posts.length;
+      const no = await admin2("/admin/api/print/op", { op: "bicsend", id: oid, confirm: true, pms: [["186 C"], []] }); assert.ok(!no.ok && /PMS/.test(no.error), JSON.stringify(no));
+      const dry = await admin2("/admin/api/print/op", { op: "bicsend", id: oid, confirm: true, dry: true, pms: [["186 C", "Black C"], ["186 C"]] }); assert.ok(dry.ok && dry.dry && dry.body.artworkApprovalRequired === true); assert.strictEqual(M.bic.posts.length, n0, "Vorschau sendet nichts");
+      const ok = await admin2("/admin/api/print/op", { op: "bicsend", id: oid, confirm: true, pms: [["186 C", "Black C"], ["186 C"]], artworkApprovalRequired: false }); assert.ok(ok.ok, JSON.stringify(ok));
+      const body = M.bic.posts[M.bic.posts.length - 1]; assert.strictEqual(M.bic.posts.length, n0 + 1);
+      assert.strictEqual(body.artworkApprovalRequired, true, "Korrekturabzug immer"); assert.strictEqual(body.orderNumber, ok.order.nr); assert.strictEqual(body.orderLines[0].productId, "01tTESTPEN000001"); assert.strictEqual(body.orderLines[0].quantity, 1000);
+      assert.deepStrictEqual(body.orderLines[0].components, [{ id: "optTESTpen1" }]);
+      assert.deepStrictEqual(body.orderLines[0].imprintMethods.map(x => [x.id, x.imprintTechnique.id, (x.imprintTechnique.imprintColours || []).map(c => c.reference).join("+")]), [["posTESTk01", "techTESTk012", "186 C+Black C"], ["posTESTl01", "techTESTl011", "186 C"]]);
+      assert.ok(body.shippingAddress.type === "Customer" && body.shippingAddress.contactPhone && body.shippingAddress.postalCode === cust.zip && !body.shippingAddress.contactEmail, JSON.stringify(body.shippingAddress));
+      const f0 = body.orderLines[0].imprintMethods[0].files[0]; assert.ok(/^https:\/\/www\.fs-creative\.at\/print\/api\/file\/f[a-f0-9]{24}\?t=.*&pdf=1$/.test(f0.data), f0.data);
+      const fr = await fetch(f0.data.replace(/^https?:\/\/[^/]+/, B2)); assert.strictEqual(fr.headers.get("content-type"), "application/pdf"); assert.strictEqual((await require("pdf-lib").PDFDocument.load(Buffer.from(await fr.arrayBuffer()))).getPageCount(), 1, "eine Seite je Position");
+      assert.strictEqual(ok.order.status, "in_production"); assert.ok(ok.order.extern.ordered && ok.order.extern.bic.integrationId === "intTEST" + (n0 + 1));
+      assert.strictEqual((await admin2("/admin/api/print/op", { op: "bicsend", id: oid, confirm: true, pms: [["186 C", "Black C"], ["186 C"]] })).ok, false, "nicht doppelt"); assert.strictEqual(M.bic.posts.length, n0 + 1);
+      // Integration fertig, Auftrag wartet auf Freigabe → Korrekturabzug im Cockpit, „Braucht dich“
+      const iid = ok.order.extern.bic.integrationId; M.bic.integrations[iid] = { id: iid, status: "Finished", orderId: "ordTEST1" };
+      M.bic.orders.ordTEST1 = { id: "ordTEST1", status: { original: "Waiting for artwork approval" }, orderLines: [{ id: "olTEST1", expectedShippingDate: "2027-01-12", artwork: { id: "awTEST1", status: "Pending", url: "https://pim.example/proof1.pdf", approvalDate: null } }], shipments: [], invoices: [] };
+      await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true }); const p2 = await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true });
+      assert.ok(p2.ok && p2.order.extern.bic.proofOpen && p2.order.extern.bic.orderId === "ordTEST1", JSON.stringify(p2.order && p2.order.extern));
+      assert.strictEqual((await admin2("/admin/api/print/state")).orders.find(o => o.id === oid).bic, "proof");
+      const nc = await admin2("/admin/api/print/op", { op: "bicart", id: oid, confirm: true, artworkId: "awTEST1", ok: false }); assert.ok(!nc.ok && /schreiben/.test(nc.error), "Ablehnen nur mit Kommentar");
+      const rf = await admin2("/admin/api/print/op", { op: "bicart", id: oid, confirm: true, artworkId: "awTEST1", ok: false, comments: "Logo bitte größer" }); assert.ok(rf.ok, JSON.stringify(rf));
+      assert.deepStrictEqual(M.bic.patches.map(x => [x.order, x.line, x.artwork, x.act, x.body && x.body.comments]), [["ordTEST1", "olTEST1", "awTEST1", "refuse", "Logo bitte größer"]]);
+      M.bic.orders.ordTEST1.orderLines[0].artwork = { id: "awTEST2", status: "Pending", url: "https://pim.example/proof2.pdf", approvalDate: null };
+      const p3 = await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true }); assert.ok(p3.order.extern.bic.proofOpen && p3.order.extern.bic.proofs.some(x => x.id === "awTEST2" && !x.old), "neuer Abzug nach Ablehnung erkannt");
+      const ap = await admin2("/admin/api/print/op", { op: "bicart", id: oid, confirm: true, artworkId: "awTEST2", ok: true }); assert.ok(ap.ok && !ap.order.extern.bic.proofOpen); assert.strictEqual(M.bic.patches[1].act, "approve");
+      // Versand + Rechnung → Versandmail ohne Lieferantennamen, Einkauf = BIC-Rechnung
+      const mails0 = M.mails.length;
+      Object.assign(M.bic.orders.ordTEST1, { status: { original: "Shipped" }, shipments: [{ trackingUrl: "https://tracking.example/BIC123", trackingNumber: "BIC123", carrier: "UPS" }], invoices: [{ number: "INV-TEST-1", url: "https://pim.example/inv1.pdf", totalAmount: { value: "455.40" } }] });
+      M.bic.orders.ordTEST1.orderLines[0].artwork.status = "Approved";
+      const p4 = await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true }); assert.strictEqual(p4.order.status, "shipped"); assert.strictEqual(p4.order.price.purchase.total, 455.4, "Einkauf = BIC-Rechnung");
+      const sm = M.mails.slice(mails0).find(m => /unterwegs/.test(JSON.stringify(m))); assert.ok(sm && /tracking\.example\/BIC123/.test(JSON.stringify(sm)), "Versandmail mit Sendungsverfolgung");
+      assert.ok(!/BIC Graphic|Chameleon/.test(JSON.stringify(M.mails.slice(mails0))), "Kundenmails ohne Lieferantennamen");
+      // Fehlschlag: errorReview anzeigen, nie automatisch neu senden
+      const o2 = await admin2("/admin/api/print/order?id=" + oid); assert.ok(o2.order.extern.bic.state === "shipped");
+    });
+  }
   srv.kill(); sevMock.server.close(); mocks.server.close();
   if (fail) { console.log(fails.join("\n")); console.log("--- Server-Log ---\n" + srv.out.slice(-3000)); }
   console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen");

@@ -1,0 +1,98 @@
+/* BIC-Sortiment (print-bic.js + print-own.js, Simon 17.12.2026) gegen die BIC-Attrappe (test/print-mocks.js, Daten test/bic-fixture.js) – nie die echte API.
+   Aufruf: node test/print-bic.test.js
+   Geprüft: Katalog-Abgleich (Token, Liste, Details, Überspringen), kompakte Daten, Druckflächen-Lage aus dem Konfigurator-Foto (mit resvg), Shop-Produkte ohne BIC-IDs/Lieferantennamen,
+   Einkauf (Staffeln, weitere Position = Farben × Aufpreis, Versand nach BIC-Regel, Mindestmenge je Technik), Ausschlüsse, Positionen mit Lage, J26/J23 mit API-Farben und alter Preisregel,
+   Bestell-Zeilen, Bilder über die eigene Route. Der ganze Bestellablauf (Senden, Korrekturabzug, Versand, Rechnung) steht in test/print.test.js. */
+"use strict";
+const assert = require("assert"), http = require("http");
+const createMocks = require("./print-mocks.js");
+let pass = 0, fail = 0; const fails = [];
+async function t(name, fn) { try { await fn(); pass++; } catch (e) { fail++; fails.push("✗ " + name + "\n    " + (e && e.stack || e)); } }
+const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } catch (e) { return false; } })();
+
+(async () => {
+  const mocks = createMocks(), port = await new Promise(r => mocks.server.listen(0, "127.0.0.1", () => r(mocks.server.address().port))), M = mocks.state;
+  Object.assign(process.env, { BIC_API_BASE: "http://127.0.0.1:" + port + "/bic", BIC_API_CLIENT_ID: "cid", BIC_API_CLIENT_SECRET: "sec", BIC_API_USER: "u", BIC_API_PASSWORD: "p" });
+  const BIC = require("../print-bic.js"), OWN = require("../print-own.js");
+  let cat;
+  await t("Abgleich: Token + Liste + Details, 10er-Box und Artikel ohne Druck übersprungen, kompakte Daten", async () => {
+    cat = await BIC.syncCatalog(null);
+    assert.deepStrictEqual(cat.items.map(x => x.code).sort(), ["3460002320", "TESTPEN01"], JSON.stringify(cat.errors));
+    assert.ok(M.log.some(l => l.path === "/bic/oauth/v2/token") && M.log.filter(l => /^\/bic\/api\/products\//.test(l.path)).length === 4, "Token + 4 Details");
+    assert.ok(!M.log.some(l => l.method !== "GET" && /order_integrations/.test(l.path)), "kein Auftrag beim Abgleich");
+    const pen = cat.items.find(x => x.code === "TESTPEN01"), j26 = cat.items.find(x => x.code === "3460002320");
+    assert.deepStrictEqual(pen.colors.map(c => [c.slug, c.name, c.hex]), [["schwarz", "Schwarz", "#000000"], ["blau", "Blau", "#0047BB"]]);
+    assert.deepStrictEqual(pen.pos.map(p => [p.slug, p.name, p.w, p.h, p.tech.map(x => x.slug).join(",")]), [["d1", "in der Clipverlängerung", 20, 55, "s1,s2"], ["d2", "Clip", 4, 24, "s1"], ["d3", "vollflächig", 30, 91, "dig"]]);
+    assert.deepStrictEqual(pen.dims, [13, 147, 9]); assert.strictEqual(pen.moq, 500); assert.deepStrictEqual(pen.excl, [["posTESTw01", "posTESTk01"]]);
+    assert.deepStrictEqual(j26.colors.map(c => c.slug), ["rot", "apfelgruen", "weiss"]); assert.ok(!/BIC Graphic/.test(j26.desc) && /Original von BIC/.test(j26.desc), j26.desc);
+    const t2 = j26.pos[0].tech.find(x => x.slug === "s2"); assert.deepStrictEqual(t2.pr[0], [300, 1.232]); assert.deepStrictEqual(t2.ac[0], [300, 0.088]);
+  });
+  await t("Druckflächen-Lage: Ansichten nebeneinander, Körper in Produktfarbe, Seite A vorne / Seite C hinten" + (RESVG ? "" : " (ohne resvg: nur Rechenkern)"), async () => {
+    // Rechenkern mit künstlichem Bild: zwei Ansichten, grauer Kopf (oberes Fünftel), roter Körper
+    const W = 200, H = 200, px = new Uint8Array(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const o = (y * W + x) * 4, v = (x >= 30 && x < 80) || (x >= 120 && x < 170); if (!v || y < 10 || y >= 190) continue; const c = y < 46 ? [190, 190, 195] : [226, 35, 26]; px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = 255; }
+    const L = BIC.analyze(px, W, H, "#5C8E3D", [25, 82, 15], [{ id: "A", name: "Seite A (Vorderseite)", w: 20, h: 50 }, { id: "C", name: "Seite C (Rückseite)", w: 20, h: 50 }, { id: "V", name: "vollflächig", w: 68, h: 67 }]);
+    assert.strictEqual(L.views.length, 2); assert.strictEqual(L.pos.A.v, 0); assert.strictEqual(L.pos.C.v, 1); assert.ok(L.pos.A.body && L.pos.C.body, "Körper erkannt (Hex weicht vom Foto ab)");
+    const cyA = L.pos.A.y + L.pos.A.h / 2; assert.ok(Math.abs(cyA - (46 + 190) / 2) < 3, "mittig auf dem Körper unter dem Kopf: " + cyA);
+    assert.ok(Math.abs(L.pos.A.h - 50 * 180 / 82) < 2, "Maßstab aus der Produktlänge"); assert.ok(L.pos.V.fit && L.pos.V.w <= 50, "Rundumdruck auf sichtbare Breite gekürzt");
+    if (RESVG) { const j26 = cat.items.find(x => x.code === "3460002320"); assert.ok(j26.layout && j26.layout.n === 2, "Layout aus dem Konfigurator-Foto"); assert.strictEqual(j26.layout.pos.posTESTc01.v, 1); }
+  });
+  let keys;
+  await t("Shop-Produkte: bic-<slug>, J26 behält Schlüssel/Preisregel, keine BIC-IDs/Lieferantennamen im Shop", async () => {
+    const old = OWN.cost("feuerzeug-bic-j26", 1000, 2, 2);
+    keys = OWN.bicSet(cat); assert.deepStrictEqual(keys, ["bic-media-clic-kugelschreiber"]);
+    assert.ok(OWN.KEYS.indexOf("bic-media-clic-kugelschreiber") > -1 && OWN.isBic("bic-media-clic-kugelschreiber") && !OWN.isLighter("bic-media-clic-kugelschreiber") && OWN.isLighter("feuerzeug-bic-j26"));
+    const P = OWN.product("bic-media-clic-kugelschreiber", "promotional-items"), J = OWN.product("feuerzeug-bic-j26", "promotional-items"), s = JSON.stringify([P, J]);
+    assert.ok(!/TEST|3460002320|TESTPEN01|BIC Graphic|127\.0\.0\.1|pim\./.test(s), "keine IDs/Lieferantendaten: " + (s.match(/.{40}(TEST|3460002320|BIC Graphic|127\.0\.0\.1).{20}/) || [])[0]);
+    assert.strictEqual(P.title, "BIC Media Clic Kugelschreiber mit Logo"); assert.ok(P.own && P.bic && P.kind === "promo" && !P.glb);
+    assert.deepStrictEqual(P.props.map(x => x.slug), ["color", "d1", "d2", "d3"]); assert.deepStrictEqual(P.defaults, { color: "schwarz", d1: "s1", d2: "ohne", d3: "ohne" });
+    assert.deepStrictEqual(P.qty[0].ranges[0], { min: 500, max: 20000, step: 50 }); assert.deepStrictEqual(P.tiers, [500, 1000]);
+    assert.ok(P.excludes.some(r => r.length === 2 && r[0].property === "d3" && r[1].property === "d1"), "Ausschluss laut API");
+    assert.ok(P.excludes.some(r => r.length === 3 && r.every(x => x.options[0] === "ohne")), "mindestens eine Position");
+    assert.ok(/^\/print\/bic\/bic-media-clic-kugelschreiber\/schwarz-s\.png\?v=/.test(P.img), P.img); assert.ok(P.bicImgs.blau.length >= 1 && /\{c\}-\{v\}/.test(P.bicView));
+    assert.ok(/Lieferzeit/.test(JSON.stringify(P.specs)) && /15–20 Werktage/.test(JSON.stringify(P.specs)));
+    assert.deepStrictEqual(J.props[0].options.map(o => o.slug), ["rot", "apfelgruen", "weiss"]); assert.strictEqual(J.defaults.color, "rot"); assert.strictEqual(J.glb, null); assert.ok(J.bicView && !J.mock);
+    assert.deepStrictEqual(OWN.cost("feuerzeug-bic-j26", 1000, 2, 2), old, "J26: Einkauf/Kundenpreisregel unverändert");
+    assert.strictEqual(OWN.colorName("feuerzeug-bic-j26", "apfelgruen"), "Apfelgrün");
+  });
+  await t("Einkauf: Staffel, weitere Position = Druckfarben × Aufpreis, Versand nach BIC-Regel, Mindestmenge je Technik", async () => {
+    const k = "bic-media-clic-kugelschreiber";
+    const a = OWN.cost(k, 500, 1, 1, { color: "schwarz", d1: "s1", d2: "ohne", d3: "ohne" });
+    assert.strictEqual(a.goods, 171); assert.strictEqual(a.print, 0); assert.strictEqual(a.ship, 20.6); assert.strictEqual(a.total, 191.6); assert.strictEqual(a.tier, 500);
+    const b = OWN.cost(k, 1000, 1, 1, { color: "schwarz", d1: "s2", d2: "s1", d3: "ohne" });
+    assert.strictEqual(b.unit, 0.44); assert.strictEqual(b.goods, 300); assert.strictEqual(b.print, 140); assert.strictEqual(b.ship, 20.6);
+    const c = OWN.cost(k, 500, 1, 1, { color: "blau", d1: "ohne", d2: "s1", d3: "dig" });
+    assert.strictEqual(c.unit, 0.633, "Digital (teuerste) + Clip 1 Farbe × Aufpreis");
+    assert.throws(() => OWN.cost(k, 400, 1, 1, { d1: "s1" }), /ab 500 Stück/); assert.throws(() => OWN.cost(k, 500, 1, 1, { d1: "ohne", d2: "ohne", d3: "ohne" }), /mindestens eine Druckposition/);  });
+  await t("Positionen mit Lage im Foto, Bestell-Zeilen (nur intern) für Kuli und J26", async () => {
+    const k = "bic-media-clic-kugelschreiber", pos = OWN.bicPositions(k, { color: "schwarz", d1: "s2", d2: "s1", d3: "ohne" });
+    assert.deepStrictEqual(pos.map(p => [p.slug, p.title, p.area.join("x"), p.pos]), [["area", "in der Clipverlängerung", "55x20", "d1"], ["area2", "Clip", "24x4", "d2"]], "liegend: Länge waagrecht");
+    pos.forEach(p => assert.ok(p.mk && p.mk.v === "s" && p.mk.w > 0 && p.mk.w <= 1 && p.mk.h > 0, JSON.stringify(p.mk)));
+    const oi = OWN.orderInfo(k, { sel: { color: "blau", d1: "s2", d2: "s1", d3: "ohne" }, copies: 1000, positions: pos }, { markupPct: 30 });
+    assert.strictEqual(oi.family, "bic"); assert.strictEqual(oi.supplier, "BIC Graphic"); assert.strictEqual(oi.bic.productId, "01tTESTPEN000001"); assert.strictEqual(oi.bic.colorId, "optTESTpen1");
+    assert.deepStrictEqual(oi.bic.lines.map(l => [l.page, l.posId, l.techId, l.colours]), [[1, "posTESTk01", "techTESTk012", 2], [2, "posTESTl01", "techTESTl011", 1]]);
+    const jp = OWN.bicPositions("feuerzeug-bic-j26", { color: "apfelgruen", druck: "beidseitig", farben: "3" });
+    assert.deepStrictEqual(jp.map(p => [p.slug, p.title, p.area.join("x")]), [["area", "Vorderseite", "50x20"], ["area2", "Rückseite", "50x20"]]);
+    if (RESVG) assert.deepStrictEqual(jp.map(p => p.mk.v), ["r0", "r1"], "J26 liegend aus dem Foto");
+    const jo = OWN.orderInfo("feuerzeug-bic-j26", { sel: { color: "apfelgruen", druck: "beidseitig", farben: "3" }, copies: 1000, positions: jp });
+    assert.strictEqual(jo.color, "Apfelgrün"); assert.deepStrictEqual(jo.bic.lines.map(l => [l.posId, l.techId, l.colours]), [["posTESTa01", "techTESTa013", 3], ["posTESTc01", "techTESTc013", 3]]);
+    const txt = OWN.orderText({ nr: "D-261217-TEST", copies: 1000, own: oi, customer: { company: "Testfirma GmbH", firstName: "Erika", lastName: "Beispiel", street: "Teststraße 1", zip: "6020", city: "Innsbruck", country: "AT", phone: "+43 1 234" } });
+    assert.ok(/Media Clic/.test(txt) && /Clip – Siebdruck 1 Farbe/.test(txt) && /Korrekturabzug/.test(txt), txt);
+  });
+  await t("Bilder über die eigene Route: Listenbild, Konfigurator-Foto, Ansicht, Schema", async () => {
+    const l = await OWN.bicImage("bic-media-clic-kugelschreiber", "x-l.jpg"); assert.ok(l && l.ct === "image/jpeg");
+    assert.strictEqual(await OWN.bicImage("bic-media-clic-kugelschreiber", "rosa-s.png"), null, "unbekannte Farbe"); assert.strictEqual(await OWN.bicImage("bic-gibtsnicht", "x-l.jpg"), null);
+    if (RESVG) { const s = await OWN.bicImage("bic-media-clic-kugelschreiber", "schwarz-s.png"); assert.ok(s && s.ct === "image/png");
+      const c = await OWN.bicImage("feuerzeug-bic-j26", "rot-c.png"), v = await OWN.bicImage("feuerzeug-bic-j26", "rot-r1.png"); assert.ok(c && c.ct === "image/png" && v && v.ct === "image/png");
+      const sz = BIC.pngSize(v.buf); assert.ok(sz[0] > sz[1], "liegend gedreht: " + sz); }
+    assert.ok(OWN.imgUrl("feuerzeug-bic-j26", "mass").indexOf("/print/eigen/") === 0, "Maßzeichnung bleibt");
+  });
+  await t("Katalog leer → J26 wieder wie vorher (alte Farben), bic-Produkte weg", async () => {
+    OWN.bicSet(null); assert.ok(!OWN.KEYS.some(k => /^bic-/.test(k))); assert.deepStrictEqual(OWN.MODELS["feuerzeug-bic-j26"].colors.slice(0, 2), ["weiss", "gelb"]); assert.ok(/\/print\/eigen\//.test(OWN.imgUrl("feuerzeug-bic-j26", "rot")));
+    OWN.bicSet(cat);
+  });
+  mocks.server.close();
+  if (fail) console.log(fails.join("\n"));
+  console.log((fail ? "FEHLER: " : "OK: ") + pass + " bestanden, " + fail + " fehlgeschlagen" + (RESVG ? "" : " (ohne resvg – Bild-Teile übersprungen)"));
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

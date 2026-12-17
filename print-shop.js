@@ -1040,8 +1040,36 @@ module.exports = function (D) {
     Object.defineProperty(c, "__own", { value: true, enumerable: false, configurable: true });
     return c;
   }
+  /* BIC-Sortiment (Simon 17.12.2026: alle Produkte der BIC-API in den Shop): Katalog aus store-Meta „print_bic_catalog“ (print-bic.js syncCatalog),
+     beim Start geladen, täglich bzw. per Cockpit-Knopf abgeglichen. Neue Produkte „bic-<slug>“ kommen in CURATED (Produkt-Aufschlag im Cockpit) und über ownFill in den Katalog. */
+  let BICCAT = null, bicBusy = null, lastBicTry = 0;
+  function bicApply(cat) {
+    BICCAT = cat || null; const keys = OWN.bicSet(BICCAT);
+    Object.keys(OWN_PROD).forEach(k => { delete OWN_PROD[k]; });
+    for (let i = CURATED.length - 1; i >= 0; i--) if (/^bic-/.test(CURATED[i].key)) CURATED.splice(i, 1);
+    keys.forEach(k => { const M = OWN.MODELS[k]; CURATED.push({ key: k, own: true, group: PROMO, kind: "promo", title: M.title, icon: M.icon, desc: M.desc, skus: [] }); });
+    if (CAT && CAT.__own) { delete CAT.__own; ownFill(CAT); }
+    PD_CACHE.clear();
+    return keys;
+  }
+  const BIC_READY = store.getMeta("print_bic_catalog").then(c => { if (c && Array.isArray(c.items)) bicApply(c); }).catch(e => log("BIC-Katalog laden:", e.message));
+  async function bicSync(force) {
+    const BIC = require("./print-bic.js"); if (!BIC.on()) return BICCAT;
+    if (bicBusy) return bicBusy;
+    bicBusy = (async () => { await BIC_READY;
+      if (!force && BICCAT && BICCAT.at && Date.now() - Date.parse(BICCAT.at) < 20 * 3600e3) return BICCAT;
+      const prev = BICCAT, cat = await BIC.syncCatalog(prev);
+      if (!cat.items.length && prev && prev.items && prev.items.length) { log("BIC-Katalog: Abgleich ohne Produkte – alter Stand bleibt", cat.errors.slice(0, 3).join(" · ")); return prev; }
+      const old = new Set(((prev && prev.items) || []).map(x => x.id)), nw = prev ? cat.items.filter(x => !old.has(x.id)) : [];
+      await store.setMeta("print_bic_catalog", cat); bicApply(cat);
+      log("BIC-Katalog: " + cat.items.length + " Produkte" + (nw.length ? ", neu: " + nw.map(x => x.name).slice(0, 6).join(", ") : "") + (cat.errors.length ? " · " + cat.errors.length + " Fehler: " + cat.errors.slice(0, 3).join(" · ") : ""));
+      if (nw.length && D.push) D.push("lead", { title: "BIC: " + nw.length + " neue Produkte im Shop", body: nw.map(x => x.name).slice(0, 5).join(", "), url: "/admin#print", tag: "bicnew" }).catch(() => {});
+      return cat; })().finally(() => { bicBusy = null; });
+    return bicBusy;
+  }
   async function catalog(force) {
     if (!cfg().pcKey) return null;
+    await BIC_READY;
     if (!CAT) CAT = await store.getMeta("print_catalog").catch(() => null);
     const stale = !CAT || !CAT.at || Date.now() - Date.parse(CAT.at) > 24 * 3600e3 || CAT.cv !== CUR_V;   // kuratierte Auswahl geändert → neu einlesen
     if (force || stale) {
@@ -1127,7 +1155,7 @@ module.exports = function (D) {
   const DESIGN_NO = /envelope|presentation-folder|ring-binder|binder|facade-letters|vinyl-cut|lifesizer|cutlery-pouch|wine-hang|bunting|cardboard|letters/i;
   const designFits = (p, g) => !!p.designer && (!p.generic || !!(DESIGN_OK[g.main] && DESIGN_OK[g.main].test(g.sub || ""))) && !DESIGN_NO.test(p.key + " " + (p.sku || ""));
   // Katalog-Liste schlank (Performance 04.11.2026: vorher 1,1 MB, allein Flyer 142 KB): Optionen, Ausschlussregeln, Texte erst beim Öffnen über /print/api/product
-  const LITE_DROP = ["excludes", "props", "images", "about", "specs", "sizes", "positions", "methods", "implicit", "defaults", "auto", "fixed", "qty", "urgency", "areas", "printArea", "areaProp", "summary"];
+  const LITE_DROP = ["bicImgs", "excludes", "props", "images", "about", "specs", "sizes", "positions", "methods", "implicit", "defaults", "auto", "fixed", "qty", "urgency", "areas", "printArea", "areaProp", "summary"];
   const catLite = x => { if (!x || x.lazy || !x.props) return x; const pr = sl => (x.props || []).find(y => y.slug === sl), o = { lite: true, nSz: ((pr("size") || {}).options || []).length, nMat: ((pr("material") || {}).options || []).length };
     Object.keys(x).forEach(k => { if (LITE_DROP.indexOf(k) < 0) o[k] = x[k]; }); return o; };
   // Vorlage Pflicht (Wunsch Simon 06.11.2026): Produkte mit vorgegebenen Pflichtangaben auf dem Druck (z. B. Inhaltsangaben auf der Dose)
@@ -1140,7 +1168,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: p.own && p.added ? p.added : addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: p.summaryFix ? p.desc : shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: p.imgsFix ? p.imgsFix[0].replace(/\.jpg$/, "-600.jpg") : cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: p.imgsFix ? p.imgsFix.slice() : cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: p.aboutFix ? p.aboutFix : cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: p.summaryFix ? p.summaryFix : cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",   // kuratierter Text geht vor (z. B. Gutscheinhülle auf Flyer-Basis)
-      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined, bic: p.bic || undefined, bicImgs: p.own ? p.bicImgs : undefined, bicView: p.own ? p.bicView : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null, flipEven: FLIP_EVEN.has(p.key) || undefined }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -1450,7 +1478,9 @@ module.exports = function (D) {
     }
     if (kind === "promo") { const a = areaOf(prod, all), two = prod.own ? String(all.druck) === "beidseitig" : /^(44|11)$/.test(String(all.printtype || ""));   // eigene Feuerzeuge: Auswahl „Druck“ (Vorderseite / Vorder- und Rückseite)
       positions = two ? [{ slug: "area", title: "Vorderseite", area: [a.w, a.h] }, { slug: "area2", title: "Rückseite", area: [a.w, a.h] }] : [{ slug: "area", title: prod.own ? "Vorderseite" : "Druckfläche", area: [a.w, a.h] }];
-      if (prod.cap) positions = [{ slug: "area", title: OWN.isDtf(prod.key, all) ? "Vorne (Druck)" : "Vorne", area: OWN.capFront(prod.key, all) || [a.w, a.h] }].concat(OWN.capExtras(prod.key, all).map(x => ({ slug: x[1], title: x[2], area: OWN.CAP_EXTRA_AREA.slice() })));   /* Caps: Stick vorne + gewählte Zusatzpositionen (hinten/Seite) */ fileSel = { pos: positions.map(x => x.slug), area: [a.w, a.h] }; more.push(["Druckfläche", a.w + " × " + a.h + " mm"]); }
+      if (prod.cap) positions = [{ slug: "area", title: OWN.isDtf(prod.key, all) ? "Vorne (Druck)" : "Vorne", area: OWN.capFront(prod.key, all) || [a.w, a.h] }].concat(OWN.capExtras(prod.key, all).map(x => ({ slug: x[1], title: x[2], area: OWN.CAP_EXTRA_AREA.slice() })));   /* Caps: Stick vorne + gewählte Zusatzpositionen (hinten/Seite) */
+      if (prod.own && OWN.bicOf(prod.key)) { positions = OWN.bicPositions(prod.key, all); if (!positions.length) throw bad("Bitte mindestens eine Druckposition wählen"); }   /* BIC (17.12.2026): gewählte Positionen inkl. Lage im Foto (mk) */
+      fileSel = { pos: positions.map(x => x.slug), area: [a.w, a.h] }; more.push(["Druckfläche", a.w + " × " + a.h + " mm"]); }
     const pcOpts = Object.assign({}, all, { copies }); if (prod.urgency.length) pcOpts.urgency = urgency;
     if (prod.white && prod.white.yes && /^5/.test(String(all.printtype || ""))) pcOpts.white_print = prod.white.yes;   // sonst wie bisher nicht senden
     if (kind === "flat" && !size) size = sizeOf(prod, all);
@@ -4867,6 +4897,92 @@ module.exports = function (D) {
       if (o.status === "problem" && D.push) D.push("lead", { title: "Printful-Problem: " + o.nr, body: "Printful-Status " + st + " – bitte im Printful-Dashboard prüfen.", url: "/admin#print", tag: "pfproblem-" + o.id }).catch(() => {}); }
     await shipMails(o, tracks, info); await store.putOrder(o); return o;
   }
+  /* ── BIC-Aufträge über die API (Simon 17.12.2026: „wichtig mit Korrekturabzug“) ──
+     Senden nur auf Simons Klick (op bicsend), artworkApprovalRequired immer true, nie automatisch erneut. Danach Status im Hintergrund mit Backoff je Auftrag:
+     Integration (Received/Started/Finished/Failed) → Auftrag (Status, Korrekturabzug je Position, Versand, Rechnungen). Korrekturabzug → „Braucht dich“ + Mitteilung,
+     Freigeben/Ablehnen nur auf Klick (op bicart). Versand → Sendungsverfolgung + Versandmail (ohne Lieferantennamen), Rechnung → Einkauf (Marge). */
+  const bicOn = () => require("./print-bic.js").on();
+  const bicAmt = v => { const n = parseFloat(v && typeof v === "object" ? v.value : v); return isFinite(n) ? r2(n) : 0; };
+  function bicSched(o, ms) { const b = o.extern.bic; b.nextAt = ms ? new Date(Date.now() + ms).toISOString() : null; }
+  // Logo-PDF → eine PDF je Druckposition (Seite = Position) als signierte Download-Adresse (BIC lädt die Datei selbst)
+  async function bicFiles(o) {
+    const b = (o.own || {}).bic || {}, data = o.fileId && await store.fileData(o.fileId).catch(() => null); if (!data) throw new Error("Logo-PDF fehlt");
+    const { PDFDocument } = require("pdf-lib"), src = await PDFDocument.load(Buffer.from(data), { ignoreEncryption: true }), n = src.getPageCount(), out = [];
+    for (const l of b.lines || []) {
+      if (l.page > n) throw new Error("Logo-PDF hat nur " + n + " Seite(n) – Position " + l.page + " fehlt");
+      const d = await PDFDocument.create(), [pg] = await d.copyPages(src, [l.page - 1]); d.addPage(pg); const buf = Buffer.from(await d.save());
+      const fid = "f" + crypto.randomBytes(12).toString("hex"), name = o.nr + "-" + l.page + ".pdf";
+      await store.putFile({ id: fid, kind: "logo", original: "pdf", name, bytes: buf.length, createdAt: nowIso(), product: o.product.key, orderId: o.id, keepUntil: new Date(Date.now() + 180 * 864e5).toISOString(), bicFor: o.id }, buf);
+      out.push({ name, data: cfg().publicUrl + "/print/api/file/" + fid + "?t=" + encodeURIComponent(sig("file", fid)) + "&pdf=1" });
+    }
+    return out;
+  }
+  // Auftrag für die BIC-Schnittstelle (ohne Senden; auch für die Tests): pms = je Position die PMS-Referenzen der Druckfarben
+  function bicBody(o, pms, files) {
+    const b = (o.own || {}).bic || {}, a = o.shipTo || o.customer || {}, cu = o.customer || {};
+    const name = ((a.firstName || cu.firstName || "") + " " + (a.lastName || cu.lastName || "")).trim() || a.company || cu.company || "Kunde", company = String(a.company || (o.shipTo ? "" : cu.company) || "").trim() || name;
+    const phone = String(a.phone || cu.phone || "").trim();
+    return { orderNumber: o.nr, orderDate: o.createdAt || nowIso(), artworkApprovalRequired: true, sampleOrder: false,
+      comments: clip("Bitte immer mit Korrekturabzug. Lieferung direkt an unseren Kunden, neutral (ohne Preise)." + (b.long ? " Logo-Dateien liegend angelegt: Leserichtung entlang der Produktlänge." : ""), 500),
+      orderLines: [{ productId: b.productId, quantity: +o.copies, orderLineReference: o.nr, components: [{ id: b.colorId }],
+        imprintMethods: (b.lines || []).map((l, i) => ({ id: l.posId, imprintTechnique: Object.assign({ id: l.techId }, l.colours ? { imprintColours: (pms[i] || []).slice(0, l.colours).map(r => ({ reference: clip(r, 40) })) } : {}), files: files[i] ? [files[i]] : [] })) }],
+      shippingAddress: { type: "Customer", companyName: clip(company, 80), address1: clip(a.street || "", 100), city: clip(a.city || "", 60), postalCode: clip(a.zip || "", 12), country: String(a.country || "AT").toUpperCase().slice(0, 2), contactName: clip(name, 60), contactPhone: clip(phone, 30) } };   // keine Kunden-Mail an BIC: der Kunde soll keine Mails des Lieferanten bekommen
+  }
+  // Status abrufen und übernehmen
+  async function bicPoll(o) {
+    const BIC = require("./print-bic.js"), b = o.extern && o.extern.bic; if (!b || !BIC.on()) return o;
+    const before = o.status, st0 = b.state; b.checkedAt = nowIso(); b.tries = (b.tries || 0) + 1;
+    if (!b.orderId) {
+      const it = await BIC.integration(b.integrationId); const st = String((it && it.status) || "");
+      b.integration = st;
+      if (/fail/i.test(st)) { b.state = "failed"; b.error = clip(typeof it.errorReview === "string" ? it.errorReview : JSON.stringify(it.errorReview || it.errors || ""), 1500); o.status = "problem"; bicSched(o, 0);
+        if (st0 !== "failed") { hist(o, "BIC-Auftrag fehlgeschlagen: " + clip(b.error, 300) + " – nicht automatisch neu gesendet"); if (D.push) D.push("lead", { title: "BIC-Auftrag fehlgeschlagen: " + o.nr, body: clip(b.error, 160), url: "/admin#print", tag: "bicfail-" + o.id }).catch(() => {}); } }
+      else if (it && it.orderId) { b.orderId = String(it.orderId); b.state = "ordered"; b.tries = 0; hist(o, "BIC hat den Auftrag angelegt (" + b.orderId + ")"); bicSched(o, 5 * 60e3); }
+      else { b.state = "sent"; bicSched(o, Math.min(30 * 60e3, 2 * 60e3 * Math.pow(2, Math.min(5, b.tries - 1)))); }
+      if (o.status !== before) stamp(o); await store.putOrder(o); return o;
+    }
+    const r = await BIC.order(b.orderId), lines = Array.isArray(r && r.orderLines) ? r.orderLines : [];
+    b.status = clip(String((r && r.status && (r.status.original || r.status.de || r.status.en)) || (r && typeof r.status === "string" ? r.status : "")), 80);
+    // Korrekturabzug je Auftragszeile
+    const proofs = lines.filter(l => l && l.artwork && l.artwork.id).map(l => ({ lineId: String(l.id), id: String(l.artwork.id), status: String(l.artwork.status || ""), url: String(l.artwork.url || ""), approvalDate: l.artwork.approvalDate || null, ship: l.expectedShippingDate || null }));
+    const ship = lines.map(l => l && l.expectedShippingDate).filter(Boolean).sort().pop(); if (ship) b.expectedShipping = String(ship).slice(0, 10);
+    const seen = b.proofs || [];
+    proofs.forEach(p => { const was = seen.find(x => x.id === p.id); p.decided = was ? was.decided || null : null; p.at = was ? was.at : nowIso();
+      if (!was && p.url) { hist(o, "BIC: neuer Korrekturabzug" + (seen.length ? " (nach Ablehnung)" : "") + " – bitte prüfen");
+        if (D.push) D.push("lead", { title: "Korrekturabzug von BIC: " + o.nr, body: (o.product && o.product.title || "") + " – bitte prüfen und freigeben", url: "/admin#print", tag: "bicproof-" + o.id }).catch(() => {}); } });
+    b.proofs = proofs.concat(seen.filter(x => !proofs.some(p => p.id === x.id)).map(x => Object.assign({}, x, { old: true }))).slice(0, 12);
+    const pending = proofs.filter(p => p.url && !/approv|refus|reject/i.test(p.status) && !p.approvalDate && !p.decided);
+    b.proofOpen = pending.length > 0;
+    // Versand
+    const tracks = [], info = [];
+    (Array.isArray(r && r.shipments) ? r.shipments : []).forEach(s => { const url = String((s && (s.trackingUrl || s.trackUrl || s.url)) || ""); if (/^https?:\/\//.test(url) && tracks.indexOf(url) < 0) { tracks.push(url); info.push({ url, code: clip((s && (s.trackingNumber || s.number || s.reference)) || "", 60), carrier: clip((s && (s.carrier || s.carrierName)) || carrierOf(url), 40) }); } });
+    if (tracks.length) { b.tracks = tracks.slice(0, 5); b.trackInfo = info.slice(0, 5); if (["delivered", "rejected"].indexOf(o.status) < 0) o.status = "shipped"; }
+    else if (/cancel/i.test(b.status)) { o.status = "problem"; if (b.state !== "cancelled") { b.state = "cancelled"; hist(o, "BIC: Auftrag storniert (" + b.status + ")"); if (D.push) D.push("lead", { title: "BIC hat storniert: " + o.nr, body: b.status, url: "/admin#print", tag: "bicfail-" + o.id }).catch(() => {}); } }
+    else if (o.status === "problem" && b.state !== "failed") o.status = "in_production";
+    // BIC-Rechnungen → tatsächlicher Einkauf (Marge)
+    const inv = (Array.isArray(r && r.invoices) ? r.invoices : []).map(x => ({ nr: clip(String((x && (x.number || x.invoiceNumber || x.id)) || ""), 40), url: String((x && x.url) || ""), total: bicAmt(x && (x.totalAmount || x.total)) })).filter(x => x.total > 0 || x.url);
+    if (inv.length) { const sum = r2(inv.reduce((s2, x) => s2 + x.total, 0)), had = b.invoices && b.invoices.length ? r2(b.invoices.reduce((s2, x) => s2 + x.total, 0)) : null; b.invoices = inv.slice(0, 6);
+      if (sum > 0 && sum !== had && o.price) { const old = +(o.price.purchase && o.price.purchase.total) || 0; o.price.purchase = Object.assign({}, o.price.purchase, { total: sum, actual: true, source: "BIC-Rechnung" }); o.price.margin = r2((o.price.margin || 0) + old - sum);
+        hist(o, "BIC-Rechnung übernommen: Einkauf " + eur(sum) + (old ? " (geplant " + eur(old) + ")" : "")); } }
+    b.state = tracks.length ? "shipped" : b.proofOpen ? "proof" : b.state === "cancelled" ? "cancelled" : "production";
+    if (b.state !== st0) b.tries = 0;
+    bicSched(o, b.state === "cancelled" || (b.state === "shipped" && b.invoices && b.invoices.length && o.mails && o.mails.shipped) ? 0
+      : b.state === "proof" ? 60 * 60e3 : b.state === "shipped" ? 6 * 3600e3 : b.wake ? Math.min(2 * 3600e3, 5 * 60e3 * Math.pow(2, Math.min(5, b.tries - 1))) : 3 * 3600e3);
+    if (b.state !== "proof") delete b.wake;
+    if (o.status !== before) { stamp(o); hist(o, ({ shipped: "Versendet", problem: "Problem", in_production: "In Produktion" }[o.status] || o.status) + " – BIC-Status: " + (b.status || b.state)); }
+    await shipMails(o, tracks, info); await store.putOrder(o); return o;
+  }
+  let bicPolling = false;
+  async function bicPollDue() {
+    if (bicPolling || !bicOn()) return 0; bicPolling = true; let n = 0;
+    try { const all = await store.listOrders();
+      for (const o of all) { const b = o.own && o.extern && o.extern.bic; if (!b || !b.integrationId || !b.nextAt || Date.parse(b.nextAt) > Date.now()) continue;
+        if (o.status === "delivered" || o.status === "rejected" || Date.now() - Date.parse(b.at || 0) > 90 * 864e5) continue;
+        try { await bicPoll(await store.getOrder(o.id) || o); n++; } catch (e) { log("BIC-Status", o.nr, e.message); const x = await store.getOrder(o.id).catch(() => null); if (x && x.extern && x.extern.bic) { x.extern.bic.lastError = clip(e.message, 200); bicSched(x, 30 * 60e3); await store.putOrder(x); } } }
+    } finally { bicPolling = false; }
+    return n;
+  }
+  const bicTimer = setInterval(() => { bicPollDue().catch(e => log("BIC-Status:", e.message)); }, 5 * 60e3); if (bicTimer.unref) bicTimer.unref();
   async function pfPoll(o) { const PF = require("./print-printful.js"); if (!PF.on() || !o.extern || !o.extern.pf || !o.extern.pf.id) return o; return pfApply(o, await PF.getOrder(o.extern.pf.id)); }
   async function pollAll() {
     const all = await store.listOrders(); let n = 0;
@@ -5864,7 +5980,7 @@ module.exports = function (D) {
   async function litPrices() {
     if (LITP && Date.now() - LITP.at < 6 * 3600e3) return LITP.l;
     const s0 = await settings().catch(() => null), out = [];
-    for (const key of OWN.KEYS.filter(k => !OWN.isCap(k))) { const M = OWN.MODELS[key], rows = [];
+    for (const key of OWN.KEYS.filter(k => OWN.isLighter(k))) { const M = OWN.MODELS[key], rows = [];
       try { const pr = await findProduct(key, s0); if (!pr) continue;
         for (const n of M.tiers) { const inp = stdInput(pr); if (!inp) break; inp.copies = n; const nn = normalizeSel(pr, inp); nn.low = true; const q = await quote(pr, nn, "AT", "", {}); rows.push({ copies: nn.copies, gross: q.gross, net: q.net }); }
       } catch (e) { log("Feuerzeug-Preise " + key + ":", e.message); }
@@ -5876,7 +5992,7 @@ module.exports = function (D) {
   function litCompare() {   // Modellvergleich mit Links (Produktseiten + Vergleichsseite)
     const t = k => OWN.MODELS[k];
     return "BIC J26 Maxi: der große Klassiker (" + t("feuerzeug-bic-j26").dims[1] + " mm lang), Reibrad, Kindersicherung, bis zu 3.000 Zündungen – Druckfläche " + litMm(t("feuerzeug-bic-j26").area) + ". BIC J23 Slim: schlanker und leichter (" + t("feuerzeug-bic-j23").dims[1] + " mm), Druckfläche " + litMm(t("feuerzeug-bic-j23").area) + ". Cricket Original: flaches Kult-Feuerzeug, nachfüllbar, ISO 9994, mit der breitesten Druckfläche (" + litMm(t("feuerzeug-cricket").area) + ") – günstig ab 500 Stück. Cricket Mini: kompakt (" + t("feuerzeug-cricket-mini").dims[1] + " mm) für jede Tasche, Druckfläche " + litMm(t("feuerzeug-cricket-mini").area) + ". Die Modelle: " +
-      OWN.KEYS.filter(k => !OWN.isCap(k)).map(k => t(k).short + " " + SITE + "/print/" + k).join(" · ") + " – Vergleich mit Stückpreisen: " + SITE + "/print/" + LIT_LP;
+      OWN.KEYS.filter(k => OWN.isLighter(k)).map(k => t(k).short + " " + SITE + "/print/" + k).join(" · ") + " – Vergleich mit Stückpreisen: " + SITE + "/print/" + LIT_LP;
   }
   const LIT_USE = "Feuerzeuge mit Logo – auch Werbefeuerzeuge, Logo-Feuerzeuge oder Reibradfeuerzeuge genannt – sind einer der meistgenutzten Werbeartikel: für Gastronomie, Bars, Clubs und Hütten, Trafiken und Tankstellen, als Give-away auf Messen, Zeltfesten und Events, für Vereine, Feuerwehren und Musikkapellen, für Junggesellenabschiede und als Kundengeschenk. Ein Feuerzeug wird monatelang benutzt und weitergegeben – dein Logo ist bei jeder Zündung im Blick.";
   function litFaq(l) {
@@ -6220,9 +6336,9 @@ module.exports = function (D) {
       ld.additionalProperty = OM.feats.concat([["Stick", "vorne bis " + OM.area.map(Math.round).join(" × ") + " mm, Flach- oder 3D-Stick" + (OM.extra ? ", optional hinten/seitlich je bis 51 × 25 mm" : "")], ["Garnfarben", "bis zu 6 aus 15"], ["Mindestmenge", "1 Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
       const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 4), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
       (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
-    else if (OWN.isOwn(key)) { const OM = OWN.MODELS[key]; ld.brand = { "@type": "Brand", name: OM.brand === "bic" ? "BIC" : "Cricket" };
-      ld.image = ["multi", "mass"].concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)); ld.color = OM.colors.map(c => OWN.COLORS[c][0]).join(", ");
-      ld.additionalProperty = [["Maße (B × H × T)", OM.dims.join(" × ") + " mm"], ["Druckfläche", OM.area.join(" × ") + " mm je Seite"], ["Mindestmenge", OM.qty[0] + " Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]].map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
+    else if (OWN.isOwn(key)) { const OM = OWN.MODELS[key], bicG = OWN.isBic(key); ld.brand = { "@type": "Brand", name: OWN.brandName(key) || "FS Creative" };   // BIC-Sortiment (17.12.2026): Marke nur, wenn es ein BIC-Artikel ist
+      ld.image = (bicG ? ["multi"] : ["multi", "mass"]).concat(OM.colors).map(c => SITE + OWN.imgUrl(key, c)).filter((u, i, a) => a.indexOf(u) === i).slice(0, 12); ld.color = OM.colors.map(c => OWN.colorName(key, c)).join(", ");
+      ld.additionalProperty = (bicG ? ((full && full.specs) || []).filter(z => /^(Maße|Druckflächen|Druckarten|Material)$/.test(z[0])).map(z => [z[0], z[1]]) : [["Maße (B × H × T)", OM.dims.join(" × ") + " mm"], ["Druckfläche", OM.area.join(" × ") + " mm je Seite"]]).concat([["Mindestmenge", OM.qty[0] + " Stück"], ["Lieferzeit", "voraussichtlich ca. " + OM.days + " Werktage"]]).map(z => ({ "@type": "PropertyValue", name: z[0], value: z[1] }));
       const dt = { "@type": "ShippingDeliveryTime", handlingTime: { "@type": "QuantitativeValue", minValue: Math.max(1, OM.days - 3), maxValue: OM.days, unitCode: "DAY" }, transitTime: { "@type": "QuantitativeValue", minValue: 1, maxValue: 3, unitCode: "DAY" } };
       (((ld.offers || {}).offers) || []).forEach(o => { if (o.shippingDetails) o.shippingDetails.deliveryTime = dt; }); }
     else {   // Markenartikel (Textil, Süßwaren, Stempel …) mit echter Marke, technische Daten als Eigenschaften – wie im Google-/Bing-Feed (07.12.2026)
@@ -6338,7 +6454,7 @@ module.exports = function (D) {
     // Caps (Simon 10.12.2026 „fürs Netz aufbereiten“): bester Stückpreis statt Einzelpreis, Stick statt Druck, Suchbegriffe Kappe/Basecap/Schildmütze
     const capF = !!(full && full.cap), bpC = capF && it ? it.rows.filter(r => r.copies > 0 && r.gross > 0).sort((a, b) => a.gross / a.copies - b.gross / b.copies)[0] : null;
     // Feuerzeuge (Simon 11.12.2026 „das Gleiche für BIC und Cricket“): bester Stückpreis + Preis bei Mindestmenge, Logodruck statt Datei-/Beschnitt-Texten
-    const litF = !!(full && full.own && !full.cap), bpL = litF && it ? it.rows.filter(r => r.copies > 0 && r.gross > 0).sort((a, b) => a.gross / a.copies - b.gross / b.copies)[0] : null;
+    const litF = !!(full && full.own && !full.cap && !full.bic), bpL = litF && it ? it.rows.filter(r => r.copies > 0 && r.gross > 0).sort((a, b) => a.gross / a.copies - b.gross / b.copies)[0] : null;
     if (capF && bpC) q.push(["Was kostet eine " + Tc + " mit gesticktem Logo?", "Eine " + Tc + " mit deinem gestickten Logo kostet bei FS Creative ab " + eurDe(bpC.gross / bpC.copies) + " pro Stück (" + bpC.copies.toLocaleString("de-AT") + " Stück für " + eurDe(bpC.gross) + ")" + (lo && lo.copies === 1 ? "; eine einzelne Cap gibt es ab " + eurDe(lo.gross) : "") + ". Im Preis enthalten: Stick vorne, Umsetzung deines Logos in eine Stickdatei, 20 % USt und Versand in ganz Österreich – ohne Einrichtungskosten. Je mehr Caps, desto günstiger das Stück; den Preis für jede Menge, Farbe und Stickart zeigt der Konfigurator sofort."]);
     else if (litF && bpL) q.push(["Was kostet ein " + T + "?", "Ein " + T + " kostet bei FS Creative ab " + eurDe(bpL.gross / bpL.copies) + " pro Stück (" + litDe(bpL.copies) + " Stück für " + eurDe(bpL.gross) + ")" + (lo && lo.copies !== bpL.copies ? "; bei der Mindestmenge von " + litDe(lo.copies) + " Stück " + pieceDe(lo.gross, lo.copies) + " pro Stück" : "") + (it && it.label ? " – " + scrubText(it.label) : "") + ". Im Preis enthalten: Logodruck, Druckvorkosten, 20 % USt und Versand in ganz Österreich. Beidseitiger Druck und mehr Druckfarben kosten Aufpreis; den Preis für jede Menge, Gehäusefarbe und Druckart zeigt der Konfigurator sofort."]);
     else if (lo && texK) q.push(["Was kostet " + Tc + (full && full.cap ? " mit gesticktem Logo?" : " mit Logo?"), Tc + (full && full.cap ? " mit deinem gestickten Logo gibt es" : " mit deinem Logo gibt es") + " bei FS Creative ab " + eurDe(lo.gross / lo.copies) + " pro Stück (" + lo.copies.toLocaleString("de-AT") + " Stück für " + eurDe(lo.gross) + ")" + (it && it.label ? " – " + scrubText(it.label) : "") + ", inklusive Logo-Druck, 20 % USt und Versand innerhalb Österreichs. Größere Mengen sind pro Stück günstiger; den Preis für jede Menge, Farbe und Druckposition zeigt der Konfigurator sofort."]);
@@ -6365,12 +6481,15 @@ module.exports = function (D) {
       ["Ist das ein echtes Flexfit?", "Ja – " + ow.model + ". Flexfit® ist eine eingetragene Marke von Yupoong, Inc.; YP Classics ist die Flexfit-Linie für Snapback-, Trucker- und Dad-Caps."],
       ["Flexfit Cap, Trucker oder Snapback – welche Cap passt zu mir?", "Flexfit Cap (6277): geschlossene Rückseite mit Stretchband in 2 Größen, sportlich und formstabil – der Klassiker für Firmen und Teams. Flexfit Trucker Cap (6606): Netzrücken, luftig und verstellbar – ideal für Sommer, Events und Merch. Flexfit Snapback Cap (6089M): hohe Front und flacher Schirm im Streetwear-Look, verstellbar. Alle drei werden vorne bestickt. Die Modelle: " + OWN.KEYS.filter(k => OWN.isCap(k)).map(k => OWN.MODELS[k].title + " " + SITE + "/print/" + k).join(" · ") + " – Vergleich mit Stückpreisen: " + SITE + "/print/flexfit-caps-mit-logo"],
       ["Für wen eignen sich bestickte Caps?", "Bestickte Caps – auch Kappen, Basecaps oder Schildmützen genannt – sind beliebt als Firmenkappen für Mitarbeiter, als Vereinskappen für Sportvereine, Musikkapellen und Feuerwehren, als Merch für Bands und Marken, für Junggesellenabschiede, Skischulen, Hütten und Events sowie als Werbegeschenk für Kunden. Ein Stick hält deutlich länger als ein Aufdruck und wirkt hochwertig."]);
+    else if (oq && full.bic) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück" + (oq.step > 1 ? ", danach in " + oq.step + "er-Schritten" : "") + ". Farbe, Druckposition(en) und Druckart wählst du im Konfigurator – der Preis steht sofort da, inklusive Logodruck, 20 % USt und Versand in Österreich."],
+      ["Wie groß darf mein Logo sein?", "Die Druckflächen: " + ((full.specs || []).find(z => z[2] === "area") || [0, ""])[1] + ". Bei Siebdruck zählt jede Farbe deines Logos als Druckfarbe (Sonderfarben/Pantone), Digitaldruck ist vollfarbig. Am besten ein klares Logo als PDF/SVG oder PNG mit transparentem Hintergrund hochladen – im Shop siehst du sofort eine Vorschau auf dem Produkt."],
+      ["Bekomme ich vor dem Druck einen Korrekturabzug?", "Ja – vor der Produktion wird für dein Logo ein Korrekturabzug erstellt und geprüft; gedruckt wird erst nach der Freigabe."]);
     else if (oq) q.push(["Ab wie vielen Stück kann ich " + x.title + " bestellen?", "Ab " + oq.min.toLocaleString("de-AT") + " Stück, danach in " + oq.step + "er-Schritten bis " + oq.max.toLocaleString("de-AT") + " Stück. Gehäusefarbe, Druck auf einer oder beiden Seiten und 1 bis 4 Druckfarben wählst du im Konfigurator – der Preis steht sofort da."],
       ["Wie groß darf mein Logo auf dem Feuerzeug sein?", "Die Druckfläche ist " + litMm(ow.area) + " je Seite – auf der Vorderseite oder auf Vorder- und Rückseite (auch mit unterschiedlichem Logo). Gedruckt wird 1- bis 4-farbig in Sonderfarben (Pantone), z. B. Weiß auf dunklem Gehäuse oder deine Firmenfarbe. Farbverläufe und Fotos lassen sich nicht drucken; am besten ein klares Logo als PDF/SVG oder PNG mit transparentem Hintergrund hochladen."],
       ["Ist das ein echtes " + OWN.brandName(full.key) + "?", "Ja – ein Original " + ow.short + " (" + ow.dims.join(" × ") + " mm), bedruckt mit deinem Logo. " + OWN.brandName(full.key) + "® ist eine eingetragene Marke ihres Inhabers."],
       ["BIC oder Cricket – welches Feuerzeug passt zu mir?", litCompare()],
       ["Für wen eignen sich Feuerzeuge mit Logo?", LIT_USE]);
-    q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – " + (owCap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
+    q.push(["Wie lange dauert die Lieferung?", ow ? "Voraussichtlich ca. " + ow.days + " Werktage nach der Bestellung – " + (owCap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : full.bic ? "die Artikel werden mit deinem Logo eigens für dich gefertigt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung; die Zustellung kann sich durch den Paketdienst verschieben. Der Versand innerhalb Österreichs ist im Preis enthalten." : "Das voraussichtliche Lieferdatum zeigt der Konfigurator vor der Bestellung – meist 7 bis 12 Werktage nach der Freigabe deiner Daten. Der Versand innerhalb Österreichs ist im Preis enthalten."]);
     q.push(["Kann ich als Firma auf Rechnung bestellen?", "Ja. Firmen können auch auf Rechnung bestellen, Preise werden für Firmen netto angezeigt. Privatkunden bezahlen sicher online."]);
     return own.length ? [q[0]].concat(own, q.slice(1)) : q;
   }
@@ -6936,6 +7055,7 @@ module.exports = function (D) {
   // Produktbild als absolute Adresse über unseren Bild-Proxy (JPEG, 1200 px) – nur gültige Contentful-Pfade, kein SVG, kein Lieferanten-Name im Dateinamen
   function feedImg(u) {
     if (/^\/print\/eigen\/[a-z0-9-]+\.jpg\?/.test(String(u || ""))) return SITE + u;   // eigene Produktfotos (Blender-Renders der Werbefeuerzeuge)
+    if (/^\/print\/bic\/[a-z0-9-]+\/[a-z0-9-]+\.(png|jpg)\?/.test(String(u || ""))) return SITE + u;   // BIC-Sortiment: Fotos über die eigene Route (17.12.2026)
     if (/^\/print\/produkte\/[a-z0-9-]+\.jpg$/.test(String(u || ""))) return SITE + String(u).replace(/-600\.jpg$/, ".jpg");   // eigene Produktbilder (Gutscheinhülle 10.12.2026) – große Fassung
     const m = String(u || "").match(/^https:\/\/images\.ctfassets\.net\/([^?#]+)/); if (!m || /\.svg$/i.test(m[1])) return "";
     const pth = PRINT_BILD.PREFIX + m[1]; if (SUPPLIER_RX.test(pth) || !PRINT_BILD.upstreamUrl(pth, "")) return "";
@@ -6998,6 +7118,7 @@ module.exports = function (D) {
       // echte Marke, wenn das Produkt ein Markenartikel ist (Textil, Süßwaren, Stempel …) – sonst wir als Hersteller der bedruckten Ware
       const OM = OWN.isOwn(it.key) ? OWN.MODELS[it.key] : null, mb = BRANDS.find(r => r[0].test(title + " " + it.key)), brand = OM ? OWN.brandName(it.key) : mb ? mb[1] : "FS Creative", capM = OM && OWN.isCap(it.key);
       if (capM) hl.splice(0, hl.length, "Original " + OM.brandName + " " + OM.short.replace(/^(Trucker Cap|Snapback|Dad Cap)\s*/, "") + " mit deinem Logo bestickt", "Schon ab 1 Stück, " + OM.colors.length + " Farben", "Stick vorne bis " + Math.round(OM.area[0]) / 10 + " × " + String(Math.round(OM.area[1]) / 10).replace(".", ",") + " cm" + (OM.extra ? ", auch hinten/seitlich" : "") + ", Flach- oder 3D-Stick", "Versand innerhalb Österreichs inklusive");
+      else if (OM && OWN.isBic(it.key)) hl.splice(0, hl.length, (OM.brandName ? "Original " : "") + OM.short + " mit deinem Logo bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + (OM.colors.length === 1 ? " Farbe" : " Farben"), "Korrekturabzug vor dem Druck", "Versand innerhalb Österreichs inklusive");
       else if (OM) hl.splice(0, hl.length, "Original " + OM.short + " mit deinem Logo, 1- bis 4-farbig bedruckt", "Ab " + OM.qty[0].toLocaleString("de-AT") + " Stück, " + OM.colors.length + " Gehäusefarben", "Druck auf Vorder- oder Vorder- und Rückseite", "Versand innerhalb Österreichs inklusive");
       const handling = OM ? tag("min_handling_time", String(Math.max(1, OM.days - 3))) + tag("max_handling_time", String(OM.days)) : "";
       const lbl = kind === "textile" ? "textil" : kind === "promo" || (x.group || (x.cat && x.cat.main)) === PROMO ? "werbeartikel" : /banner|bauzaun|roll/i.test(it.key) ? "grossformat" : "druck";
@@ -7019,7 +7140,7 @@ module.exports = function (D) {
       }
       if (OM) {   // je Gehäusefarbe ein Eintrag (Farbfilter und passendes Foto bei Google), Link wählt Farbe und Menge vor (?farbe=…&menge=…); Preis ist für alle Farben gleich
         const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key));
-        [OM.def].concat(OM.colors.filter(c => c !== OM.def)).forEach(c => { const cn = OWN.COLORS[c][0], im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "mass"), SITE + OWN.imgUrl(it.key, "multi")];   // Maßzeichnung gleich als 2. Bild
+        [OM.def].concat(OM.colors.filter(c => c !== OM.def)).slice(0, 40).forEach(c => { const cn = OWN.colorName(it.key, c), im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "mass"), SITE + OWN.imgUrl(it.key, "multi")].filter((u, i, a) => a.indexOf(u) === i);   // Maßzeichnung gleich als 2. Bild
           const ct = clip(title.replace(/ Feuerzeug\b/, " Feuerzeug " + OM.dims[1] + " × " + OM.dims[0] + " mm") + " " + verb + " – " + cn + " – " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);
           const cd = clip(desc.replace(/Ausführung: [^.]*\./, "Ausführung: Gehäuse " + cn + seg.slice(1).map(v => " · " + scrubText(v)).join("") + "."), 4900);
           const cx = itemXml(fid(it.key + "-" + c), ct, cd, prodLink(it.key, true, "farbe=" + c + fm), pk.row.gross, n, { grp: g0, imgs: im, color: cn }); if (!SUPPLIER_RX.test(cx)) items.push(cx); });
@@ -7342,6 +7463,8 @@ module.exports = function (D) {
     nlMod().tick().catch(() => {});
     blogMod().tick().catch(e => log("Ratgeber:", e.message));   // Ratgeber: montags 2 KI-Entwürfe zur Freigabe   // Newsletter: Entwurf bereitstellen, ggf. montags versenden (stündlich)
     if (pollDue()) pollAll().catch(e => log("Sendungsstatus:", e.message));
+    if (Date.now() - lastBicTry > 3600e3) { lastBicTry = Date.now(); bicSync(false).catch(e => log("BIC-Katalog:", e.message)); }   // BIC-Sortiment: täglicher Abgleich (stündlich geprüft)
+    bicPollDue().catch(e => log("BIC-Status:", e.message));   // BIC-Aufträge: Status/Korrekturabzug/Versand mit Backoff je Auftrag
     if (cfg().pcKey) noFileDue().catch(e => log("Datei-Kontrolle:", e.message));   // Druckdatei bei Print.com angekommen? (20 Min. nach dem Bestellen)   // Status/Tracking alle ~2 h als Rückfall (plus Webhook)
     if (Date.now() - lastFb > 55 * 60e3) { lastFb = Date.now(); feedbackMails().catch(e => log("Bewertungsmails:", e.message)); }   // stündlich: Bewertungsbitte 2–3 Tage nach der Zustellung
     try {
@@ -8881,6 +9004,11 @@ module.exports = function (D) {
       const body = em[2] === "svg" ? OWN.svg(k, f) : em[2] === "glb" ? OWN.glb(k) : em[2] === "jpg" ? (OWN.photo(k, f, wq > 0 ? wq : 1200) || OWN.png(k, f, w)) : OWN.png(k, f, w); if (!body) return D.send(res, 404, "Not found");
       const ct = em[2] === "jpg" && body[0] === 0x89 ? "image/png" : CT[em[2]];
       return D.send(res, 200, req.method === "HEAD" ? "" : body, ct, { "Cache-Control": u.searchParams.get("v") ? "public, max-age=604800" : "public, max-age=86400", "X-Content-Type-Options": "nosniff" }); } }
+    // BIC-Sortiment (Simon 17.12.2026): Fotos von BIC über unsere Adresse (kein Lieferanten-Link im Shop), Konfigurator-Fotos verkleinert/je Ansicht zugeschnitten, im Speicher gemerkt
+    { const bm = p.match(/^\/print\/bic\/([a-z0-9-]{1,70})\/([a-z0-9-]{1,70}\.(?:png|jpg))$/); if (bm && (req.method === "GET" || req.method === "HEAD")) {
+      await BIC_READY; let r = null; try { r = await OWN.bicImage(bm[1], bm[2]); } catch (e) { log("BIC-Bild " + bm[1] + "/" + bm[2] + ":", e.message); return D.send(res, 502, "Bild gerade nicht verfügbar"); }
+      if (!r) return D.send(res, 404, "Not found");
+      return D.send(res, 200, req.method === "HEAD" ? "" : r.buf, r.ct, { "Cache-Control": u.searchParams.get("v") ? "public, max-age=604800" : "public, max-age=86400", "X-Content-Type-Options": "nosniff" }); } }
     // eigene Produktfotos für kuratierte Produkte (z. B. Gutscheinhülle, Simon 10.12.2026): Dateien aus print/produkte/
     { const pm = p.match(/^\/print\/produkte\/([a-z0-9-]{1,80})\.jpg$/); if (pm && (req.method === "GET" || req.method === "HEAD")) {
       const buf = await require("fs").promises.readFile(require("path").join(__dirname, "print", "produkte", pm[1] + ".jpg")).catch(() => null); if (!buf) return D.send(res, 404, "Not found");
@@ -9746,7 +9874,7 @@ module.exports = function (D) {
     return { id: o.id, nr: o.nr, createdAt: o.createdAt, updatedAt: o.updatedAt, status: o.status, statusText: o.printcom && o.printcom.noFile && ["ordered", "in_production"].indexOf(o.status) > -1 ? "Druckdatei fehlt bei Print.com" : o.status === "pending_payment" && o.payment && o.payment.transfer ? "Überweisung unterwegs" : stDe(o), review: needsReview(o), product: o.product.title, copies: o.copies,
       // Intern (ohne Bezahlung): kein Umsatz, keine Marge in Kennzahlen/Listen (Simon 17.11.2026) – Einkauf bleibt sichtbar
       customer: o.customer.company || (o.customer.firstName + " " + o.customer.lastName), country: o.customer.country, gross: isIntern(o) ? internRev(o).gross : o.price.gross, net: isIntern(o) ? internRev(o).net : o.price.net, margin: isIntern(o) ? internRev(o).margin : o.price.margin, intern: isIntern(o), internRevenue: isIntern(o) && o.internRevenue ? o.internRevenue : undefined, purchase: o.price.purchase && o.price.purchase.total,
-      protect: !!o.protect, payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), own: !!o.own, pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
+      protect: !!o.protect, payment: o.payment.method, paymentStatus: o.payment.status, payFail: (o.payment.fail && o.payment.fail.text) || "", storno: o.storno || "", pcOrder: o.printcom && o.printcom.orderNumber || "", extern: o.extern ? o.extern.supplier || "extern" : "", externOpen: !!(o.extern && o.extern.ordered === false), own: !!o.own, bic: o.own && o.own.bic ? (o.extern && o.extern.bic ? (o.extern.bic.proofOpen ? "proof" : o.extern.bic.unknown ? "unknown" : o.extern.bic.state || "sent") : "ready") : "", pcNoFile: !!(o.printcom && o.printcom.noFile), redo: o.redo ? (o.redo.status === "open" && !redoOpen(o) ? "replaced" : o.redo.status) : "", redoTries: redoOpen(o) ? (o.redo.tries || []).filter(x => x.at >= (o.redo.sentAt || "")).length : 0, warn: pfNorm(o.fileChecks).some(c => c.level !== "ok"), progress: progressOf(o),
       email: (o.customer && o.customer.email) || "", zip: shipOf(o).zip || "", city: shipOf(o).city || "", region: regionOf(shipOf(o).country, shipOf(o).zip), groupId: o.groupId || "", groupSize: o.groupSize || 1, check: o.check || "review", origin: o.origin || null, found: foundOf(o),
       invoice: o.invoice && o.invoice.id && !o.invoice.deleted ? { id: String(o.invoice.id), nr: o.invoice.nr || "", sentAt: o.invoice.sentAt || "", draft: !!o.invoice.draft, needsStorno: !!o.invoice.needsStorno } : null };
   }
@@ -10097,6 +10225,25 @@ module.exports = function (D) {
         if (!BIC.probeAllowed(pb.method || "GET", pb.path || "")) return J(res, 400, { ok: false, error: "Abfrage nicht erlaubt" });
         try { return J(res, 200, { ok: true, result: await BIC.api("GET", pb.path) }); }
         catch (e) { return J(res, 200, { ok: false, error: e.message, status: e.status || 0, detail: e.detail || null }); }
+      }
+      // BIC-Sortiment (Simon 17.12.2026): Abgleich jetzt (op sync) bzw. Stand; Übersicht aller Produkte mit eingezeichneten Druckflächen zum Prüfen (bicsheet, HTML)
+      if (p === "/admin/api/print/bicsync" && req.method === "POST") {
+        const pb = await readJson(req, 2000).catch(() => ({}));
+        let cat; try { cat = pb.op === "sync" ? await bicSync(true) : (await BIC_READY, BICCAT); } catch (e) { return J(res, 200, { ok: false, error: e.message }); }
+        const s0 = await settings();
+        return J(res, 200, { ok: true, connected: require("./print-bic.js").on(), at: cat && cat.at, count: cat && cat.items ? cat.items.length : 0, errors: (cat && cat.errors) || [],
+          items: ((cat && cat.items) || []).map(it => { const k = OWN.KEYS.find(x => OWN.bicOf(x) === it) || ""; return { key: k, name: it.name, code: it.code, colors: it.colors.length, pos: it.pos.map(q => q.name + " " + q.w + "×" + q.h + " (" + q.tech.map(t => t.name).join(", ") + ")"), photo: !!it.layout, fit: it.layout ? Object.keys(it.layout.pos).filter(x => it.layout.pos[x].fit).length : 0, body: it.layout ? Object.keys(it.layout.pos).every(x => it.layout.pos[x].body) : false, markupPct: k && s0.products[k] && s0.products[k].markupPct != null ? s0.products[k].markupPct : null, enabled: !(k && s0.products[k] && s0.products[k].enabled === false) }; }) });
+      }
+      if (p === "/admin/api/print/bicsheet" && req.method === "GET") {
+        await BIC_READY; const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+        const cards = OWN.KEYS.filter(k => OWN.bicOf(k)).map(k => { const it = OWN.bicOf(k), M = OWN.MODELS[k], c = M.def;
+          const one = q => { const sel = { color: c }; it.pos.forEach(x => { sel[x.slug] = x === q ? x.tech[0].slug : "ohne"; }); return OWN.bicPositions(k, sel)[0]; };
+          const pos = OWN.isBic(k) ? it.pos.map(q => ({ q, mk: one(q) })) : OWN.bicPositions(k, { color: c, druck: "beidseitig", farben: "1" }).map((z, i) => ({ q: { name: z.title, w: z.area[0], h: z.area[1], id: "" }, mk: z }));
+          const byV = {}; pos.forEach(x => { if (!x.mk) return; const v = x.mk.mk.v; (byV[v] = byV[v] || []).push(x); });
+          return '<div class="c"><h3>' + esc(M.title) + ' <small>' + esc(k) + "</small></h3>" + Object.keys(byV).map(v => '<figure><div class="st"><img src="/print/bic/' + esc(k) + "/" + esc(c) + "-" + esc(v) + ".png?v=" + OWN.bicVersion() + '">' +
+            byV[v].map(x => { const m = x.mk.mk; return '<i style="left:' + ((m.cx - m.w / 2) * 100).toFixed(2) + "%;top:" + ((m.cy - m.h / 2) * 100).toFixed(2) + "%;width:" + (m.w * 100).toFixed(2) + "%;height:" + (m.h * 100).toFixed(2) + '%" title="' + esc(x.q.name) + '"></i>'; }).join("") + "</div><figcaption>" + byV[v].map(x => esc(x.q.name) + " " + x.q.w + "×" + x.q.h + (it.layout && it.layout.pos[x.q.id] && it.layout.pos[x.q.id].fit ? " (gekürzt)" : "")).join(" · ") + "</figcaption></figure>").join("") + "</div>"; }).join("");
+        const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BIC Druckflächen</title><style>body{font:14px system-ui;margin:16px;background:#f4f4f6}.c{background:#fff;border-radius:12px;padding:10px 12px;margin:0 0 12px}.c h3{margin:0 0 6px;font-size:15px}.c small{color:#888;font-weight:400}figure{display:inline-block;margin:0 10px 6px 0;vertical-align:top;max-width:300px}.st{position:relative;display:inline-block;background:#eee}.st img{display:block;max-width:300px;max-height:300px}.st i{position:absolute;border:2px dashed #e00;box-sizing:border-box}figcaption{font-size:12px;color:#555}</style><h1>BIC-Sortiment: Druckflächen auf den Fotos</h1><p>Standardfarbe je Produkt, rote Rahmen = Druckfläche laut API (Lage automatisch ermittelt). „gekürzt“ = Rundumdruck, nur der sichtbare Teil.</p>' + cards;
+        return D.send(res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       }
       // QR-Leser für den QR-Check im Cockpit (jsQR 1.4.0 aus npm, fest im Projekt unter vendor/jsqr) – nur angemeldet, nie im Shop
       if (p === "/admin/api/print/jsqr.js" && req.method === "GET") {
@@ -10645,6 +10792,66 @@ module.exports = function (D) {
           if (b.draft === true) { o.extern = Object.assign({}, o.extern, { pf: pfInfo }); hist(o, "Printful-Entwurf " + r.id + " angelegt (noch nicht bestätigt)"); await store.putOrder(o); return J(res, 200, { ok: true, draft: true, pf: pfInfo, order: o }); }
           await ownMarkOrdered(o, String(r.id), buy > 0 ? buy : 0, { supplier: "Printful", pf: pfInfo });
           return J(res, 200, { ok: true, pf: pfInfo, order: await store.getOrder(id) });
+        }
+        /* BIC (Simon 17.12.2026): Auftrag über die API anlegen – nur auf Klick, Korrekturabzug immer verlangt (artworkApprovalRequired fest true), Sperre gegen doppeltes Senden.
+           b.pms = je Position die PMS-Referenzen (Anzahl = Druckfarben), b.phone = Telefon, falls beim Kunden keines steht, b.dry = nur zeigen, was gesendet würde.
+           Fehler ohne klare Ablehnung (Zeitüberschreitung/5xx): Auftrag könnte trotzdem angelegt sein → erneutes Senden nur mit b.force nach Blick ins BIC-Portal. */
+        if (op === "bicsend") {
+          const o = await store.getOrder(id); if (!o) return J(res, 404, { ok: false, error: "Bestellung nicht gefunden" });
+          const w = o.own || {}; if (!o.own || !w.bic || !w.bic.productId) return J(res, 400, { ok: false, error: "Nur für BIC-Produkte aus der Schnittstelle" });
+          const xb = o.extern && o.extern.bic, retry = !!(xb && xb.state === "failed" && b.force === true);   // nach „Failed“ nur bewusst von Hand (force), nie automatisch
+          if (!retry && ((o.extern && o.extern.ordered) || (xb && xb.integrationId))) return J(res, 400, { ok: false, error: xb && xb.state === "failed" ? "BIC-Auftrag ist fehlgeschlagen – erneut senden nur bewusst mit „Erneut senden“" : "Schon an BIC gesendet", failed: !!(xb && xb.state === "failed") });
+          if (xb && xb.unknown && b.force !== true) return J(res, 409, { ok: false, error: "Letzter Versuch ohne klare Antwort von BIC – bitte erst im BIC-Portal prüfen, ob der Auftrag angelegt ist (dann „Beim Lieferanten bestellt“), sonst „Trotzdem senden“", unknown: true });
+          if (retry) hist(o, "BIC-Auftrag wird nach Fehlschlag von Hand erneut gesendet (vorher " + (xb.integrationId || "–") + ")");
+          else if (["paid", "invoice_requested"].indexOf(o.status) < 0) return J(res, 400, { ok: false, error: "Status „" + (STATUS_DE[o.status] || o.status) + "“ – bestellt wird erst nach Zahlung bzw. Freigabe" });
+          if (redoOpen(o)) return J(res, 400, { ok: false, error: "Wartet auf neue Druckdaten vom Kunden" });
+          if (o.check === "graphic" && !(o.proof && o.proof.status === "approved" && !o.proof.stale)) return J(res, 400, { ok: false, error: "Datenaufbereitung gebucht – zuerst die aufbereitete Datei hochladen und vom Kunden freigeben lassen" });
+          if (!bicOn()) return J(res, 400, { ok: false, error: "BIC-Schnittstelle nicht verbunden" });
+          const lines = w.bic.lines || [], pmsIn = Array.isArray(b.pms) ? b.pms : [], pms = [];
+          for (let i = 0; i < lines.length; i++) { const l = lines[i], v = (Array.isArray(pmsIn[i]) ? pmsIn[i] : []).map(x => String(x || "").trim()).filter(Boolean);
+            if (l.colours && v.length < l.colours) return J(res, 400, { ok: false, error: l.pos + ": bitte " + l.colours + (l.colours === 1 ? " PMS-Farbe" : " PMS-Farben") + " eintragen" });
+            if (v.some(x => !/^[\wÄÖÜäöüß .+\/-]{1,40}$/.test(x))) return J(res, 400, { ok: false, error: l.pos + ": PMS-Angabe ungültig" });
+            pms.push(v.slice(0, l.colours || 0)); }
+          if (b.phone && !(o.shipTo || o.customer || {}).phone && !(o.customer || {}).phone) { const ph = clip(String(b.phone).trim(), 30); if (/^[+\d][\d\s/()-]{5,}$/.test(ph)) { o.customer = Object.assign({}, o.customer, { phone: ph }); hist(o, "Telefon für die Zustellung ergänzt"); } }
+          const a = o.shipTo || o.customer || {};
+          if (!a.street || !a.city || !a.zip) return J(res, 400, { ok: false, error: "Lieferadresse unvollständig" });
+          if (!String(a.phone || (o.customer || {}).phone || "").trim()) return J(res, 400, { ok: false, error: "Telefonnummer fehlt (für BIC Pflicht) – bitte eintragen", needPhone: true });
+          const BL = global.__bicSendLock || (global.__bicSendLock = new Map());
+          if (b.dry !== true) { if (BL.has(o.id) && Date.now() - BL.get(o.id) < 300000) return J(res, 409, { ok: false, error: "Wird gerade an BIC gesendet – bitte kurz warten" }); BL.set(o.id, Date.now()); }
+          let files; try { files = await bicFiles(o); } catch (e) { BL.delete(o.id); return J(res, 200, { ok: false, error: e.message }); }
+          const body = bicBody(o, pms, files);
+          if (b.dry === true) return J(res, 200, { ok: true, dry: true, body });
+          let r;
+          try { r = await require("./print-bic.js").createOrder(body); }
+          catch (e) { const sure = e.status && e.status >= 400 && e.status < 500; const msg = clip(e.message, 300);
+            o.extern = Object.assign({}, o.extern, { supplier: "BIC Graphic", ordered: false, bic: sure ? undefined : { unknown: true, at: nowIso(), error: msg } });
+            hist(o, "BIC-Auftrag fehlgeschlagen: " + msg + (sure ? "" : " – unklar, ob BIC ihn angelegt hat: bitte im BIC-Portal prüfen")); await store.putOrder(o); if (sure) BL.delete(o.id);
+            return J(res, 200, { ok: false, error: msg, unknown: !sure, detail: e.detail || null }); }
+          const iid = String((r && (r.id || (String(r.path || "").split("/").pop()))) || "");
+          const info = { integrationId: iid, at: nowIso(), state: "sent", pms, files: files.map(f => f.name), by: "Cockpit", tries: 0 };
+          if (!iid) Object.assign(info, { unknown: true, error: "keine Auftrags-ID in der Antwort" });
+          o.extern = Object.assign({}, o.extern, { bic: info }); bicSched(o, 2 * 60e3);
+          await ownMarkOrdered(o, iid || "", 0, { supplier: "BIC Graphic", bic: info });
+          hist(o, "An BIC gesendet (mit Korrekturabzug)" + (iid ? " – Übermittlung " + iid : " – ohne Auftrags-ID, bitte im BIC-Portal prüfen")); await store.putOrder(o);
+          return J(res, 200, { ok: true, bic: info, order: await store.getOrder(id) });
+        }
+        if (op === "bicpoll") {
+          const o = await store.getOrder(id); if (!o || !o.extern || !o.extern.bic || !o.extern.bic.integrationId) return J(res, 400, { ok: false, error: "Kein BIC-Auftrag" });
+          try { await bicPoll(o); } catch (e) { return J(res, 200, { ok: false, error: e.message }); }
+          return J(res, 200, { ok: true, order: await store.getOrder(id) });
+        }
+        if (op === "bicart") {   // Korrekturabzug freigeben (ok) oder ablehnen (mit Kommentar) – nur auf Simons Klick
+          const o = await store.getOrder(id), bx = o && o.extern && o.extern.bic; if (!bx || !bx.orderId) return J(res, 400, { ok: false, error: "Kein BIC-Auftrag" });
+          const pf = (bx.proofs || []).find(x => x.id === String(b.artworkId || "") && !x.old); if (!pf) return J(res, 400, { ok: false, error: "Korrekturabzug nicht gefunden – bitte Status abrufen" });
+          if (pf.decided) return J(res, 400, { ok: false, error: "Schon " + (pf.decided === "approved" ? "freigegeben" : "abgelehnt") });
+          const yes = b.ok === true, cm = clip(String(b.comments || "").trim(), 1000); if (!yes && !cm) return J(res, 400, { ok: false, error: "Bitte kurz schreiben, was BIC ändern soll" });
+          try { await require("./print-bic.js").artwork(bx.orderId, pf.lineId, pf.id, yes, cm); }
+          catch (e) { return J(res, 200, { ok: false, error: e.message }); }
+          pf.decided = yes ? "approved" : "refused"; pf.decidedAt = nowIso(); if (cm) pf.comments = cm;
+          bx.proofOpen = (bx.proofs || []).some(x => !x.old && x.url && !x.decided && !/approv|refus|reject/i.test(x.status) && !x.approvalDate);
+          bx.wake = true; bx.tries = 0; bicSched(o, 5 * 60e3);
+          hist(o, "BIC-Korrekturabzug " + (yes ? "freigegeben" : "abgelehnt: „" + cm + "“")); await store.putOrder(o);
+          return J(res, 200, { ok: true, order: await store.getOrder(id) });
         }
         if (op === "pfhook") {   // Printful-Webhook einrichten (Versand, Probleme)
           const PF = require("./print-printful.js"); const url = cfg().publicUrl + "/print/api/printful-hook?k=" + encodeURIComponent(sig("pfhook", "printful"));

@@ -48,4 +48,188 @@ const product = id => api("GET", "/api/products/" + encodeURIComponent(id) + "?p
 const products = code => api("GET", "/api/products" + (code ? "?productCode=" + encodeURIComponent(code) : ""));
 const integration = id => api("GET", "/api/order_integrations/" + encodeURIComponent(id));
 const order = id => api("GET", "/api/orders/" + encodeURIComponent(id));
-module.exports = { on, missing, api, probeAllowed, product, products, integration, order };
+// Auftrag anlegen (Simon 17.12.2026): JEDER Aufruf erzeugt einen echten Auftrag bei BIC – nur aus dem Cockpit auf Simons Klick (op bicsend), nie automatisch/testweise
+const createOrder = body => api("POST", "/api/order_integrations", body, { timeout: 60000 });
+// Korrekturabzug freigeben / ablehnen – nur auf Simons Klick im Cockpit
+const artwork = (orderId, lineId, artworkId, ok, comments) => api("PATCH", "/api/orders/" + encodeURIComponent(orderId) + "/order_lines/" + encodeURIComponent(lineId) + "/artwork/" + encodeURIComponent(artworkId) + "/" + (ok ? "approve" : "refuse"), ok ? (comments ? { comments: String(comments).slice(0, 1000) } : null) : { comments: String(comments || "").slice(0, 1000) });
+
+/* ── Katalog (Simon 17.12.2026: alle BIC-Produkte in den Shop) ──
+   Abgleich: GET /api/products?active=true + je Produkt das Detail mit Händlerpreisen → kompakte Form (nur was Shop/Bestellung brauchen) in store-Meta „print_bic_catalog“.
+   BIC-IDs/Artikelnummern bleiben im Server (Bestellung, Cockpit) – der Shop bekommt nur eigene Schlüssel (bic-<slug>, Farb-/Positions-Slugs). */
+const de = o => (o && typeof o === "object" ? o.de || o.original || o.en || "" : String(o || "")).trim();
+const num = v => { const n = parseFloat(v && typeof v === "object" ? v.value : v); return isFinite(n) ? n : 0; };
+const mmOf = v => { const n = num(v), u = String((v && v.unit) || "mm").toLowerCase(); return Math.round((u === "cm" ? n * 10 : u === "m" ? n * 1000 : n) * 10) / 10; };
+const slugify = s => String(s || "").toLowerCase().replace(/[®™©]/g, "").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+const clean = s => String(s || "").replace(/BIC\s*Graphic(\s*Europe)?/gi, "BIC").replace(/\s+/g, " ").trim();
+const noHtml = s => clean(String(s || "").replace(/<\s*(br|\/p|\/li)\s*\/?>/gi, "\n").replace(/<li[^>]*>/gi, "- ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n"));
+const tiers = a => (Array.isArray(a) ? a : []).map(x => [Math.round(+x.minQty || 0), Math.round(num(x.price) * 10000) / 10000]).filter(x => x[0] > 0 && x[1] > 0).sort((a, b) => a[0] - b[0]);
+const imgOf = (list, st) => { const i = (Array.isArray(list) ? list : []).find(x => x && x.subtype === st && x.url); return i ? String(i.url) : ""; };
+// nicht sinnvoll bestellbar: 10er-Box (Weiterverkaufsverpackung) und Produkte ohne Druck oder ohne Farbe
+const SKIP_CODES = ["34600008D1"];
+// Technik → eigener Slug + deutscher Name (Du-Form, ohne Lieferantenbegriffe)
+function techOf(t, maxC, full) {
+  const g = String((t && t.group) || "").toLowerCase(), n = de(t && t.name), c = Math.max(1, Math.round(+maxC || 1));
+  if (/screen/.test(g) || /^siebdruck/i.test(n)) return { slug: "s" + c, name: "Siebdruck " + c + (c === 1 ? " Farbe" : " Farben"), colours: c, full: false };
+  if (/pad/.test(g) || /^tampon/i.test(n)) return { slug: "t" + c, name: "Tampondruck " + c + (c === 1 ? " Farbe" : " Farben"), colours: c, full: false };
+  if (/britepix/i.test(g + n)) return { slug: "bp", name: "britePix™ vollfarbig", colours: 0, full: true };
+  if (/fullwrap|sticker/i.test(g + n)) return { slug: "wrap", name: "Rundum-Aufkleber vollfarbig", colours: 0, full: true };
+  if (/foil/.test(g)) return { slug: "foil", name: "Metallic-Folie", colours: 1, full: false };
+  if (/engraving 360|360/.test(g + " " + n)) return { slug: "laser360", name: "Lasergravur rundum", colours: 0, full: false };
+  if (/laser/i.test(g + n)) return { slug: "laser", name: "Lasergravur", colours: 0, full: false };
+  if (/deboss/i.test(g + n)) return { slug: "deboss", name: "Blindprägung", colours: 0, full: false };
+  if (/hotstamp|heißpräg/i.test(g + n)) return { slug: "hot", name: "Heißprägung", colours: 1, full: false };
+  if (/digital/i.test(g + n) || full) return { slug: "dig", name: "Digitaldruck vollfarbig", colours: 0, full: true };
+  return { slug: slugify(n) || "druck", name: n || "Druck", colours: c, full: !!full };
+}
+// Detail → kompakter Katalog-Eintrag
+function compact(j) {
+  if (!j || !j.id || SKIP_CODES.indexOf(String(j.productCode)) > -1) return null;
+  const comp = (Array.isArray(j.components) ? j.components : []).find(c => c && Array.isArray(c.options) && c.options.length);
+  const ims = Array.isArray(j.imprintMethods) ? j.imprintMethods : [];
+  if (!comp || !ims.length) return null;
+  const name = clean(de(j.name).replace(/\s+/g, " ")), words = name.split(" ");
+  // Farbname = Optionsname ohne den gemeinsamen Anfang (z. B. „BIC® J26 Feuerzeug Apfelgrün“ → „Apfelgrün“)
+  const onames = comp.options.map(o => clean(de(o.name)));
+  let pre = 0; if (onames.length > 1) { const sp = onames.map(s => s.split(" ")); while (sp.every(a => a.length > pre + 1 && a[pre] === sp[0][pre])) pre++; }
+  const colors = [], seen = {};
+  comp.options.forEach((o, i) => {
+    let cn = onames[i]; if (onames.length > 1) cn = cn.split(" ").slice(pre).join(" "); else if (cn.indexOf(name) === 0 && cn.length > name.length) cn = cn.slice(name.length).trim();
+    else { const w2 = cn.split(" "); let k = 0; while (k < w2.length - 1 && w2[k] === words[k]) k++; cn = w2.slice(k).join(" "); }
+    cn = cn.replace(/^[-–,\s]+/, "") || "Standard";
+    let s = slugify(cn) || "farbe"; if (seen[s]) s += "-" + (++seen[s]); else seen[s] = 1;
+    colors.push({ id: String(o.id), slug: s, name: cn.charAt(0).toUpperCase() + cn.slice(1), hex: /^#?[0-9a-f]{6}$/i.test(String((o.colour && o.colour.hex) || "")) ? "#" + String(o.colour.hex).replace("#", "").toUpperCase() : "#CCCCCC",
+      stock: Math.round(num(o.availableStock)), cfg: imgOf(o.images, "Configurator Image"), imp: imgOf(o.images, "Imprinted Image"), unimp: imgOf(o.images, "Unimprinted Image") });
+  });
+  // Druckpositionen (id = Position, je Technik ein Eintrag) – Reihenfolge nach Priorität
+  const pos = [];
+  ims.forEach(m => {
+    if (!m || !m.id || !m.imprintTechnique) return;
+    let p = pos.find(x => x.id === String(m.id));
+    if (!p) { p = { id: String(m.id), name: clean(de(m.position)) || "Druckfläche", part: clean(de(m.component)), w: mmOf(m.width), h: mmOf(m.height), prio: +m.priority || 0, tech: [] }; pos.push(p); }
+    const t = techOf(m.imprintTechnique, m.maxColours, m.isFullColour);
+    let ts = t.slug; let k = 2; while (p.tech.some(x => x.slug === ts)) ts = t.slug + "-" + (k++);
+    p.tech.push({ id: String(m.imprintTechnique.id), slug: ts, name: t.name, colours: t.colours, full: !!(t.full || m.isFullColour), moq: Math.round(+m.minOrderQty || 0), maxq: Math.round(+m.maxOrderQty || 0), bp: tiers(m.basePrices), ac: tiers(m.additionalCharges), pr: tiers(m.prices) });
+  });
+  pos.forEach(p => p.tech = p.tech.filter(t => t.pr.length || t.bp.length));
+  const P = pos.filter(p => p.tech.length).sort((a, b) => b.prio - a.prio);
+  if (!P.length) return null;
+  P.forEach((p, i) => { p.slug = "d" + (i + 1); });
+  const excl = (Array.isArray(j.constraints) ? j.constraints : []).filter(c => c && /exclu/i.test(String(c.type)) && P.some(p => p.id === String(c.constraining)) && P.some(p => p.id === String(c.constrained))).map(c => [String(c.constraining), String(c.constrained)]);
+  const cat = [j.category2, j.category3].map(de).map(clean).filter(x => x && !/^BIC$/i.test(x));
+  const dims = [mmOf(j.width), mmOf(j.height), mmOf(j.depth)], moq = Math.min.apply(null, P.map(p => Math.min.apply(null, p.tech.map(t => t.moq || 1e9))));
+  return { id: String(j.id), code: String(j.productCode || ""), name, slug: slugify(name.replace(/^BIC\s*/i, "")) || slugify(name), desc: noHtml(de(j.description)).slice(0, 3000), cat,
+    dims, diam: mmOf(j.diameter), weight: Math.round(num(j.weight) * 10) / 10, pack: Math.round(num(j.packaging && j.packaging.capacity)) || 0, materials: (Array.isArray(j.materials) ? j.materials : []).map(m => clean(de(m && (m.name || m)))).filter(Boolean).slice(0, 4),
+    colors, pos: P, excl, moq: isFinite(moq) && moq < 1e9 ? moq : 1, imgs: (Array.isArray(j.images) ? j.images : []).filter(i => i && i.url && /Unimprinted|Imprinted/.test(String(i.subtype))).map(i => String(i.url)).slice(0, 6),
+    list: j.listImage && j.listImage.url ? String(j.listImage.url) : "", tpl: j.imprintTemplate && j.imprintTemplate.url ? String(j.imprintTemplate.url) : "" };
+}
+
+/* ── Druckflächen-Lage auf dem Konfigurator-Foto (transparentes PNG, mehrere Ansichten nebeneinander) ──
+   Nachvollziehbar statt geschätzt: 1. Bild klein rastern (resvg), 2. Ansichten = zusammenhängende Spalten mit Deckung, 3. Körper = Zeilen in der Produktfarbe
+   (Farbe der Option, mind. 35 % der Ansichtsbreite), 4. Maßstab px/mm = längste Ansichtsseite / längstes Produktmaß, 5. Druckfläche mittig auf dem Körper,
+   zu breite Flächen (Rundumdruck) auf die sichtbare Breite begrenzt. Ansicht je Position nach Name: Rückseite/„gegenüber“/Seite C → hintere Ansicht. */
+const pngSize = b => b && b.length > 24 && b.readUInt32BE(0) === 0x89504e47 ? [b.readUInt32BE(16), b.readUInt32BE(20)] : null;
+let Resvg;
+function resvg() { if (Resvg === undefined) { try { Resvg = require("@resvg/resvg-js").Resvg; } catch (e) { Resvg = null; } } return Resvg; }
+// Ausschnitt (crop = [x, y, w, h] in Pixeln des Originals, clip = sichtbarer Bereich) als PNG der Breite outW bzw. Rohpixel
+function cropSvg(buf, sz, crop, clip) {
+  const href = "data:image/png;base64," + buf.toString("base64"), c = crop || [0, 0, sz[0], sz[1]];
+  return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + c.join(" ") + '" width="' + c[2] + '" height="' + c[3] + '">' +
+    (clip ? '<defs><clipPath id="k"><rect x="' + clip[0] + '" y="' + clip[1] + '" width="' + clip[2] + '" height="' + clip[3] + '"/></clipPath></defs>' : "") +
+    '<image width="' + sz[0] + '" height="' + sz[1] + '" xlink:href="' + href + '" href="' + href + '"' + (clip ? ' clip-path="url(#k)"' : "") + "/></svg>";
+}
+function raster(buf, outW, crop, clip) {
+  const R = resvg(), sz = pngSize(buf); if (!R || !sz) return null;
+  const img = new R(cropSvg(buf, sz, crop, clip), { fitTo: { mode: "width", value: Math.max(16, Math.round(outW)) }, background: "rgba(0,0,0,0)" }).render();
+  return { w: img.width, h: img.height, px: img.pixels, png: () => img.asPng(), sz };
+}
+const hexRgb = h => [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16) || 0);
+// Pixel-Analyse (reine Funktion, auch für die Tests): px = RGBA, w × h, hex = Produktfarbe, dims = Produktmaße mm, pos = [{ id, name, w, h }]
+function analyze(px, w, h, hex, dims, pos) {
+  const A = (x, y) => px[(y * w + x) * 4 + 3];
+  const col = new Array(w).fill(0); for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (A(x, y) > 60) col[x]++;
+  const runs = []; let s = -1, gap = 0;
+  for (let x = 0; x <= w; x++) { const on = x < w && col[x] > 0;
+    if (on) { if (s < 0) s = x; gap = 0; } else if (s > -1) { gap++; if (gap > Math.max(2, w * 0.006) || x === w) { runs.push([s, x - gap]); s = -1; gap = 0; } } }
+  const tot = col.reduce((a, b) => a + b, 0) || 1;
+  const views = runs.filter(r => r[1] - r[0] >= 2 && col.slice(r[0], r[1] + 1).reduce((a, b) => a + b, 0) > tot * 0.03).map(r => {
+    let y0 = h, y1 = -1; for (let x = r[0]; x <= r[1]; x++) for (let y = 0; y < h; y++) if (A(x, y) > 60) { if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return { x0: r[0], x1: r[1], y0, y1 }; });
+  if (!views.length) return null;
+  /* Körperfarbe je Ansicht: längster senkrechter Block von Zeilen mit gleicher Mittelfarbe (Median des mittleren Streifens) – die Hex-Angabe weicht vom Foto ab
+     (J26 Apfelgrün #5C8E3D, Foto ca. #B0DC33), Metallkappe/Spitze/Clip haben eine andere Farbe und fallen heraus; Hex nur als Rückfall */
+  const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+  const modeOf = v => { const xa = v.x0 + Math.floor((v.x1 - v.x0) * 0.3), xb = v.x1 - Math.floor((v.x1 - v.x0) * 0.3), med = [];
+    for (let y = v.y0; y <= v.y1; y++) { const cs = []; for (let x = xa; x <= xb; x++) { const o = (y * w + x) * 4; if (px[o + 3] >= 220) cs.push([px[o], px[o + 1], px[o + 2]]); }
+      med.push(cs.length >= (xb - xa + 1) * 0.5 ? [0, 1, 2].map(k => cs.map(c => c[k]).sort((p, q) => p - q)[cs.length >> 1]) : null); }
+    let best = null, cur = null;
+    med.forEach((c, i) => { if (c && cur && dist(c, cur.ref) < 70) { cur.n++; cur.sum = cur.sum.map((s, k) => s + c[k]); cur.ref = cur.sum.map(s => s / cur.n); }
+      else { if (cur && (!best || cur.n > best.n)) best = cur; cur = c ? { n: 1, sum: c.slice(), ref: c.slice() } : null; } });
+    if (cur && (!best || cur.n > best.n)) best = cur;
+    return best && best.n >= med.length * 0.2 ? best.ref : hexRgb(hex); };
+  let rgb = hexRgb(hex); const near = (x, y) => { const o = (y * w + x) * 4; if (px[o + 3] < 200) return false; return dist([px[o], px[o + 1], px[o + 2]], rgb) < 110; };
+  views.forEach(v => {   // Körper: längster Zeilenblock in der Produktfarbe
+    rgb = modeOf(v); v.rgb = rgb;
+    const vw = v.x1 - v.x0 + 1; let best = null, cur = null, miss = 0;
+    for (let y = v.y0; y <= v.y1 + 1; y++) { let n = 0, a = w, b = -1; if (y <= v.y1) for (let x = v.x0; x <= v.x1; x++) if (near(x, y)) { n++; if (x < a) a = x; if (x > b) b = x; }
+      if (n >= vw * 0.35) { if (!cur) cur = { y0: y, y1: y, xs: [] }; cur.y1 = y; cur.xs.push([a, b]); miss = 0; }
+      else if (cur && ++miss > 2) { if (!best || cur.y1 - cur.y0 > best.y1 - best.y0) best = cur; cur = null; miss = 0; } }
+    if (cur && (!best || cur.y1 - cur.y0 > best.y1 - best.y0)) best = cur;
+    if (best &&best.y1 - best.y0 >= (v.y1 - v.y0) * 0.2) { const L = best.xs.map(e => e[0]).sort((p, q) => p - q), Rr = best.xs.map(e => e[1]).sort((p, q) => p - q);
+      v.body = { x0: L[L.length >> 1], x1: Rr[Rr.length >> 1], y0: best.y0, y1: best.y1, color: true }; }
+    else v.body = { x0: v.x0, x1: v.x1, y0: v.y0, y1: v.y1, color: false }; });
+  const n = views.length, big = Math.max.apply(null, (dims || []).map(x => +x || 0).concat([0]));
+  const viewOf = nm => { const t = String(nm || "").toLowerCase();
+    if (n > 1 && /r(ü|u)ckseite|seite c\b|gegen(ü|u)ber|hinten|\bback\b/.test(t)) return n >= 4 ? 2 : n - 1;
+    if (n >= 4 && /seite b\b|rechts/.test(t)) return 1; if (n >= 4 && /seite d\b|links/.test(t)) return 3; return 0; };
+  const out = { w, h, views: views.map(v => [v.x0, v.y0, v.x1 - v.x0 + 1, v.y1 - v.y0 + 1]), pos: {} };
+  (pos || []).forEach(p => { const vi = Math.min(viewOf(p.name), n - 1), v = views[vi], b = v.body, vw = v.x1 - v.x0 + 1, vh = v.y1 - v.y0 + 1;
+    const sc = big > 0 ? Math.max(vw, vh) / big : (b.y1 - b.y0 + 1) / Math.max(1, (+p.h || 1) * 1.6);
+    let aw = (+p.w || 10) * sc, ah = (+p.h || 10) * sc; const bw = b.x1 - b.x0 + 1, bh = b.y1 - b.y0 + 1, fit = aw > bw * 1.05 || ah > bh * 1.05;
+    aw = Math.min(aw, bw * 0.96); ah = Math.min(ah, bh * 0.98);
+    let cx = (b.x0 + b.x1 + 1) / 2, cy = (b.y0 + b.y1 + 1) / 2;
+    if (/\bclip\b/i.test(p.name) && !/verl(ä|a)nger|gegen/i.test(p.name)) cy = v.y0 + vh * 0.2;   // auf dem Clip: oberes Fünftel der Ansicht
+    out.pos[p.id] = { v: vi, x: Math.round((cx - aw / 2) * 10) / 10, y: Math.round((cy - ah / 2) * 10) / 10, w: Math.round(aw * 10) / 10, h: Math.round(ah * 10) / 10, fit, body: b.color }; });
+  return out;
+}
+// Ausschnitt je Ansicht (Pixel des Originals): Ansicht + Rand, mind. halb so breit wie hoch; Nachbaransichten werden abgedeckt (clip)
+function viewCrops(L, sz) {
+  const f = sz[0] / L.w;
+  return L.views.map(v => { const x = v[0] * f, y = v[1] * f, vw = v[2] * f, vh = v[3] * f, pad = Math.max(vw, vh) * 0.05;
+    const ch = Math.min(sz[1], vh + 2 * pad), cw = Math.min(sz[0], Math.max(vw + 2 * pad, ch * 0.5)), cx = x + vw / 2, cy = y + vh / 2;
+    const crop = [Math.round(cx - cw / 2), Math.round(cy - ch / 2), Math.round(cw), Math.round(ch)], clip = [Math.round(x - pad * 0.6), Math.round(y - pad * 0.6), Math.round(vw + pad * 1.2), Math.round(vh + pad * 1.2)];
+    return { crop, clip }; });
+}
+// Lage der Druckfläche je Position als Anteil des Ansichts-Ausschnitts { v, cx, cy, w, h } (für den Designer)
+function layoutRel(L, sz) {
+  const f = sz[0] / L.w, C = viewCrops(L, sz), out = {};
+  Object.keys(L.pos).forEach(id => { const p = L.pos[id], c = C[p.v].crop;
+    out[id] = { v: p.v, cx: Math.round(((p.x + p.w / 2) * f - c[0]) / c[2] * 1e4) / 1e4, cy: Math.round(((p.y + p.h / 2) * f - c[1]) / c[3] * 1e4) / 1e4, w: Math.round(p.w * f / c[2] * 1e4) / 1e4, h: Math.round(p.h * f / c[3] * 1e4) / 1e4, fit: p.fit, body: p.body }; });
+  return { n: C.length, crops: C, ar: C.map(c => Math.round(c.crop[2] / c.crop[3] * 1e4) / 1e4), pos: out };
+}
+async function fetchBuf(url, ms) { const r = await fetch(url, { signal: AbortSignal.timeout(ms || 30000) }); if (!r.ok) throw new Error("Bild " + r.status); return Buffer.from(await r.arrayBuffer()); }
+// Layout eines Produkts aus dem Konfigurator-Foto der Standardfarbe (null = kein Konfigurator-Foto → Schemazeichnung)
+async function layoutOf(item, fetcher) {
+  const c = item.colors.find(x => x.cfg); if (!c) return null;
+  const buf = await (fetcher || fetchBuf)(c.cfg), sz = pngSize(buf); if (!sz) return null;
+  const r = raster(buf, 400); if (!r) return null;
+  const L = analyze(r.px, r.w, r.h, c.hex, item.dims, item.pos); if (!L) return null;
+  return Object.assign(layoutRel(L, sz), { sz, from: c.slug, raw: L });
+}
+// ganzer Abgleich: Liste + Details (3 gleichzeitig), Layout neu nur bei neuem/geändertem Konfigurator-Foto
+async function syncCatalog(prev, opt) {
+  opt = opt || {}; const list = await api("GET", "/api/products?active=true"), arr = Array.isArray(list) ? list : (list && (list["hydra:member"] || list.items)) || [];
+  const old = {}; ((prev && prev.items) || []).forEach(x => { old[x.id] = x; });
+  const ids = arr.filter(p => p && p.id && p.active !== false).map(p => String(p.id)), items = [], errors = []; let i = 0;
+  const work = async () => { while (i < ids.length) { const id = ids[i++];
+    try { const it = compact(await product(id)); if (!it) continue;
+      const o = old[id], cfg = (it.colors.find(x => x.cfg) || {}).cfg || "";
+      if (o && o.layout && o.layoutSrc === cfg && JSON.stringify(o.pos.map(p => [p.id, p.w, p.h])) === JSON.stringify(it.pos.map(p => [p.id, p.w, p.h]))) { it.layout = o.layout; it.layoutSrc = o.layoutSrc; }
+      else { try { const L = await layoutOf(it, opt.fetcher); if (L) { delete L.raw; it.layout = L; it.layoutSrc = cfg; } } catch (e) { errors.push(it.name + " (Foto): " + e.message); } }
+      items.push(it); } catch (e) { errors.push(id + ": " + e.message); } } };
+  await Promise.all([work(), work(), work()]);
+  items.sort((a, b) => a.name.localeCompare(b.name, "de"));
+  // eindeutige Slugs
+  const seen = {}; items.forEach(it => { let s = it.slug; if (seen[s]) s = s + "-" + (++seen[s]); else seen[s] = 1; it.slug = s; });
+  return { at: new Date().toISOString(), items, errors, count: arr.length };
+}
+module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };

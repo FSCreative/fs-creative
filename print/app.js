@@ -195,7 +195,7 @@
   // Produktbilder (CMS von Print.com auf images.ctfassets.net) über unseren Server laden: /print/bild/… – keine direkte Verbindung zu Contentful
   var CTF = "https://images.ctfassets.net/";
   var viaUs = function (v) { if (typeof v === "string") return v.indexOf(CTF) === 0 ? "/print/bild/" + v.slice(CTF.length) : v; if (v && typeof v === "object") Object.keys(v).forEach(function (k) { v[k] = viaUs(v[k]); }); return v; };
-  var imgOk = function (u) { return /^(https:\/\/images\.ctfassets\.net\/|\/print\/bild\/|\/print\/eigen\/)/.test(String(u || "")); };   // /print/eigen/ = gezeichnete Bilder der eigenen Produkte (Werbefeuerzeuge)
+  var imgOk = function (u) { return /^(https:\/\/images\.ctfassets\.net\/|\/print\/bild\/|\/print\/eigen\/|\/print\/bic\/)/.test(String(u || "")); };   // /print/eigen/ = gezeichnete Bilder der eigenen Produkte (Werbefeuerzeuge), /print/bic/ = BIC-Fotos über unseren Server (17.12.2026)
   // Warenkorb erst hier laden: cartLoad braucht viaUs – vorher lief es ins Leere und jede neu geladene Seite (z. B. Klick ins Menü) hatte einen leeren Warenkorb (Simon 09.11.2026)
   S.cart = cartLoad(); setTimeout(cartKeep, 2500);
   function api(path, body, method, tries) {
@@ -1992,7 +1992,7 @@
      Kleidungsmarken: die bestehende Auswahl „Kleidung nach Marke“ (CLOTH.brand). */
   var BRANDS = [
     { s: "flexfit", n: "Flexfit", rx: /^flexfit-/, d: "Original Flexfit Caps – mit deinem Logo bestickt, schon ab 1 Stück: Flexfit 6277, Trucker und Snapback." },
-    { s: "bic", n: "BIC", rx: /^(feuerzeug-bic-|bic-)/, d: "Original BIC Werbeartikel mit deinem Logo – direkt vom Hersteller: Feuerzeuge J26 und J23, weitere BIC-Produkte folgen." },
+    { s: "bic", n: "BIC", rx: /^(feuerzeug-bic-|bic-)/, d: "Original BIC Werbeartikel mit deinem Logo: Feuerzeuge, Kugelschreiber, Bleistifte, Marker und mehr." },
     { s: "stanley-stella", cg: 1 }, { s: "fruit-of-the-loom", cg: 1 }, { s: "jack-and-jones", cg: 1 }, { s: "gildan", cg: 1 }];
   function brandCloth(b) { return clothFind("brand:" + b.s); }
   function brandKeys(b) { if (b.cg) { var it = brandCloth(b); return it ? clothKeys(it) : []; } return S.cat.products.filter(function (p) { return b.rx.test(p.key); }).map(function (p) { return p.key; }); }
@@ -2331,6 +2331,7 @@
     document.addEventListener("keydown", k0); document.body.appendChild(m); var tf = q("bfText"); if (tf) tf.focus();
   }
   function galImgs(p) { var im = (p.images || []).filter(imgOk); if (!im.length && imgOk(p.img)) im = [p.img];
+    if (p.bicImgs) { var bc = (S.prod === p && S.sel && S.sel.color) || (p.defaults && p.defaults.color); return ((p.bicImgs[bc] || im) || []).filter(imgOk); }   // BIC (17.12.2026): Fotos der gewählten Farbe
     if (p.cap && p.capViews && im.length) {   // Caps (Simon 07.12.2026): vorne, hinten, Seiten, flach – jeweils in der gewählten Farbe
       var cc = (S.prod === p && S.sel && S.sel.color) || (p.defaults && p.defaults.color), mk = function (f) { return im[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(f)); };
       return [mk(cc)].concat((p.capViews[cc] || []).map(function (v) { return mk(cc + "-" + v); }), im.filter(function (u) { return /[?&]f=multi\b/.test(u); })); }
@@ -3707,7 +3708,23 @@
       if (kind() === "textile" && isLogo() && !S.prod.mock) { texPmk(b2.querySelector(".ps-pmk-c"), L); return; }
       if (S.prod.cap && isLogo()) { var cseq = (S.pmkTx = (S.pmkTx || 0) + 1), dtf = S.sel && S.sel.stick === "druck"; Promise.all(L.map(function (l) { if (dtf) { return new Promise(function (res) { var im = new Image(); im.onload = function () { l.stick = { w: im.naturalWidth || 1, h: im.naturalHeight || 1, src: l.src, colors: [], dtf: true }; res(l); }; im.onerror = function () { l.stick = null; res(l); }; im.src = l.src; }); } return stickify(l.src, S.prod.threads || [], S.sel && S.sel.stick === "3d").then(function (r) { l.stick = r; return l; }); }))
         .then(function () { var b3 = document.getElementById("psPmk"); if (cseq !== S.pmkTx || !b3) return; b3.querySelector(".ps-pmk-c").innerHTML = capMock(L); pmkLayout(); }); return; }
+      if (S.prod.bicView && isLogo()) { b2.querySelector(".ps-pmk-c").innerHTML = bicMock(L); return; }   // BIC: je bedruckbarer Seite das Foto mit Druckfläche (ohne 3D)
       b2.querySelector(".ps-pmk-c").innerHTML = onPhoto() ? photoMock(L) : sheetMock(L[0].pages || [L[0].src]); if (onPhoto()) pmkLayout(); else mount3d(b2.querySelector(".ps-pmk-c"), L[0].all || L[0].pages || [L[0].src]); });
+  }
+  /* BIC-Designer ohne 3D (Simon 17.12.2026): je Ansicht (Vorder-/Rückseite …) das Foto der gewählten Farbe, darauf jede Druckfläche als Rahmen in echter Lage
+     (Lage vom Server: mk = Anteile des Ansichtsbildes, aus dem Foto ermittelt) und das Logo mittig eingepasst – so wird gedruckt. Nur Vorschau. */
+  function bicMock(L) {
+    var p = S.prod, cc = (S.sel && S.sel.color) || (p.defaults && p.defaults.color), pos = logoPositions().filter(function (x) { return x.mk; }), by = {}, order = [];
+    pos.forEach(function (x) { var v = x.mk.v; if (!by[v]) { by[v] = []; order.push(v); } by[v].push(x); });
+    var srcOf = function (slug) { var l = (L || []).filter(function (y) { return y.slug === slug; })[0]; return l ? l.src : ""; }, cm = function (v) { return String(Math.round(v * 10) / 100).replace(".", ","); };
+    return '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start">' + order.map(function (v) {
+      var u = p.bicView.replace("{c}", encodeURIComponent(cc)).replace("{v}", v);
+      return '<figure style="margin:0;flex:1 1 220px;max-width:420px"><div style="position:relative;background:#f3f3f5;border-radius:12px;overflow:hidden"><img src="' + esc(u) + '" alt="' + esc(p.title) + '" style="display:block;width:100%;height:auto" draggable="false">' +
+        by[v].map(function (x) { var m = x.mk, s = srcOf(x.slug);
+          return '<div title="' + esc(x.title) + '" style="position:absolute;left:' + ((m.cx - m.w / 2) * 100).toFixed(2) + "%;top:" + ((m.cy - m.h / 2) * 100).toFixed(2) + "%;width:" + (m.w * 100).toFixed(2) + "%;height:" + (m.h * 100).toFixed(2) + '%;border:1.5px dashed rgba(0,0,0,.45);box-shadow:0 0 0 1px rgba(255,255,255,.6);box-sizing:border-box;display:flex;align-items:center;justify-content:center">' +
+            (s ? '<img src="' + s + '" alt="' + esc(x.title) + '" style="max-width:100%;max-height:100%;object-fit:contain">' : "") + "</div>"; }).join("") + "</div>" +
+        '<figcaption class="pd-muted" style="font-size:13px;margin-top:6px">' + by[v].map(function (x) { return esc(x.title) + " · Druckfläche " + cm(x.area[0]) + " × " + cm(x.area[1]) + " cm"; }).join("<br>") + "</figcaption></figure>"; }).join("") + "</div>" +
+      '<p class="pd-muted ps-pmk-n">Vorschau – dient nur zur Visualisierung. Gedruckt wird dein Logo mittig in der gestrichelten Druckfläche; vor der Produktion wird jedes Logo mit einem Korrekturabzug geprüft.</p>';
   }
   function thumbOf(u) { try { var im = new Image(); im.src = u; if (!im.complete || !im.naturalWidth) return u.length < 90000 ? u : ""; var f = Math.min(1, 320 / im.naturalWidth), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * f); cv.height = Math.round(im.naturalHeight * f); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL("image/jpeg", 0.8); } catch (e) { return ""; } }
   // Gefalzte Vorschau: offenes Blatt in Felder geteilt, im Zickzack angewinkelt – so sieht der Folder halb geöffnet aus
