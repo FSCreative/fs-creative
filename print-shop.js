@@ -5999,7 +5999,9 @@ module.exports = function (D) {
     da: "Dänisch", nl: "Niederländisch (Belgien/Flämisch)", fi: "Finnisch", sk: "Slowakisch", hu: "Ungarisch", sl: "Slowenisch", hr: "Kroatisch", ro: "Rumänisch", bg: "Bulgarisch", el: "Griechisch", lv: "Lettisch", lt: "Litauisch", en: "Englisch (Irland)" };
   const BIC_UI = ["Feuerzeuge", "Kids Buntstifte", "Kugelschreiber", "Bleistifte", "Notizbuch", "Notizbücher", "Ausführung", "Ausführungen", "BIC Werbeartikel mit deinem Logo", "BIC mit deinem Logo – alle Produkte",
     "Kugelschreiber, Feuerzeuge, Bleistifte und mehr – Original BIC mit deinem Logo bedruckt", "Marker und Korrekturroller", "Marken", "Shoppen nach Marken",
-    "Original BIC Werbeartikel mit deinem Logo: Feuerzeuge, Kugelschreiber, Bleistifte, Marker und mehr. Wähle eine Kategorie.", "BIC mit deinem Logo – alle Produkte | FS Creative Druckshop"]
+    "Original BIC Werbeartikel mit deinem Logo: Feuerzeuge, Kugelschreiber, Bleistifte, Marker und mehr. Wähle eine Kategorie.",
+    "bei Bestellung heute – die Artikel werden mit deinem Logo eigens für dich gefertigt. Die Zustellung kann sich durch den Paketdienst verschieben.", "bei Bestellung heute – die Artikel werden mit deinem Logo eigens für dich gefertigt.",
+    "Die Zustellung kann sich durch den Paketdienst verschieben.", "BIC mit deinem Logo – alle Produkte | FS Creative Druckshop"]
     .concat(["Feuerzeuge", "Kids Buntstifte", "Kugelschreiber", "Bleistifte", "Notizbuch"].map(k => "BIC " + k + " mit deinem Logo | FS Creative Druckshop"), ["Feuerzeuge", "Kids Buntstifte", "Kugelschreiber", "Bleistifte", "Notizbuch"].map(k => "BIC " + k));   // Vormenü (print/app.js vBrand)
   let BTR = null, BU = null, btrRun = false, lastBtr = 0, btrN = 0; const BTRD = {}, BTR_INJ = new WeakMap();
   const btrNorm = s => String(s == null ? "" : s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim();
@@ -6063,7 +6065,8 @@ module.exports = function (D) {
     try {
       const st = await btrState(), B = await bicUnits(); if (!B) return { ok: false, error: "Katalog fehlt" }; BU = B; bicI18nApply();
       const ki = D.ki, kiOn = !!(ki && ki.marketingOn && ki.marketingOn()), max = opt.max || 12; let calls = 0, eur = 0, added = 0, open = 0;
-      for (const lg of Object.keys(SHOP_LANGS)) {
+      const langs = Object.keys(SHOP_LANGS); let li = 0;
+      const worker = async () => { while (li < langs.length) { const lg = langs[li++];   // 4 Sprachen gleichzeitig (je Sprache nacheinander)
         const L = st.L[lg] || (st.L[lg] = {}), base = i18n(lg), inj = base ? BTR_INJ.get(base) || new Set() : new Set();
         const known = u => base && Object.prototype.hasOwnProperty.call(base.D, base.norm(u)) && !inj.has(base.norm(u));   // steht schon im Wörterbuch (nicht von uns)
         const todo = B.units.filter(u => !L[u] && !(B.api[u] && B.api[u][lg]) && !(B.comp[u] && B.api[B.comp[u].d][lg]) && !known(u));
@@ -6076,7 +6079,8 @@ module.exports = function (D) {
           bicI18nApply(lg);
         }
         open += todo.length;
-      }
+      } };
+      await Promise.all([worker(), worker(), worker(), worker()]);
       if (added) bicI18nApply();
       if (calls || added) log("BIC-Übersetzungen: " + added + " neu (" + calls + " KI-Aufrufe, " + (Math.round(eur * 100) / 100) + " €), offen " + open);
       return { ok: true, added, calls, eur: Math.round(eur * 100) / 100, open, units: B.units.length, kiOn };
@@ -7477,7 +7481,7 @@ module.exports = function (D) {
       const y = (de ? x : lgCards(lg, [x], ks)[0]) || x, kind = it.kind || x.kind || "flat", a = it.attrs || {}, n = row.copies, logo = kind === "textile" || kind === "promo";
       const fmt = logo ? "" : fmtNice(a.fmt || ""), name = scrubText(y.title || x.title);
       const title = clip(name + (fmt && name.indexOf(fmt) < 0 ? " " + fmt : "") + " – " + Math.round(n).toLocaleString(T.loc) + " " + T.pcs, 150);
-      const about = scrubText(noHtml(y.about || y.desc || "")).replace(/\s+/g, " ").trim();
+      const about = scrubText(noHtml(!de && !L.cms && y.about ? tr(y.about) : y.about || y.desc || "")).replace(/\s+/g, " ").trim();   // Sprachen ohne CMS: Beschreibung übers Wörterbuch (BIC-Texte ganz)
       const desc = clip([name + " – " + (logo ? T.logo : T.own) + ".", about, it.label ? tr(scrubText(it.label)) + "." : "", T.b2b].filter(Boolean).join(" "), 4900);
       const link = de ? prodLink(it.key, true, n !== it.start ? "menge=" + n : "") : SITE + L.base + "/" + slug + (n !== it.start ? "?menge=" + n : "");
       const gpc = gpcOf(it.key, x.title, x.group || (x.cat && x.cat.main), kind), ptype = scrubText([y.cat && y.cat.mainName, y.cat && y.cat.subName].filter(Boolean).join(" > "));
