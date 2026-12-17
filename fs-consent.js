@@ -252,6 +252,176 @@
         marketing: ['Marketing', 'Servono a mostrare annunci più pertinenti su altre piattaforme e a misurarne l’efficacia.']
       },
       listCat: { media: 'media esterni', analytics: 'servizi statistici', marketing: 'servizi di marketing' }
+    },
+    // Spanisch (Druckshop /print/es, 17.12.2026)
+    es: {
+      title: 'Cookies y contenidos externos',
+      text: 'Utilizamos cookies técnicamente necesarias para el funcionamiento de este sitio web. Con su consentimiento cargamos también {list}. En ese caso, datos como su dirección IP pueden transmitirse a los respectivos proveedores. Puede modificar su elección en cualquier momento a través de «Configuración de cookies».',
+      infoTitle: 'Cookies',
+      infoText: 'Este sitio web utiliza exclusivamente cookies técnicamente necesarias o el almacenamiento local del navegador. No se instalan cookies publicitarias ni de análisis.',
+      acceptAll: 'Aceptar todo',
+      necessaryOnly: 'Solo necesarias',
+      settings: 'Configuración',
+      save: 'Guardar selección',
+      ok: 'Entendido',
+      back: 'Volver',
+      privacy: 'Privacidad',
+      imprint: 'Aviso legal',
+      settingsTitle: 'Configuración de cookies',
+      settingsText: 'Elija qué contenidos podemos cargar. Las cookies necesarias están siempre activas.',
+      always: 'Siempre activas',
+      services: 'Proveedores',
+      includes: 'Incluye',
+      phText: 'Aquí se muestra un contenido de {service}. Al cargarlo, datos como su dirección IP se transmiten a {provider}.',
+      phRemember: 'Permitir siempre los medios externos',
+      loadMap: 'Cargar el mapa',
+      loadVideo: 'Cargar el vídeo',
+      loadForm: 'Activar el formulario',
+      loadOther: 'Cargar el contenido',
+      and: 'y',
+      cat: {
+        necessary: ['Necesarias', 'Imprescindibles para el funcionamiento del sitio web, p. ej., para guardar esta elección, para los formularios, el carrito o el inicio de sesión.'],
+        media: ['Medios externos', 'Contenidos de otras plataformas como mapas, vídeos o publicaciones de redes sociales.'],
+        analytics: ['Estadísticas', 'Nos ayudan a entender cómo utilizan los visitantes el sitio web, para poder mejorarlo.'],
+        marketing: ['Marketing', 'Sirven para mostrar anuncios más relevantes en otras plataformas y medir su eficacia.']
+      },
+      listCat: { media: 'medios externos', analytics: 'servicios de estadísticas', marketing: 'servicios de marketing' }
+    },
+    // Polnisch (Druckshop /print/pl, 17.12.2026)
+    pl: {
+      title: 'Pliki cookies i treści zewnętrzne',
+      text: 'Do działania tej strony używamy technicznie niezbędnych plików cookies. Za Państwa zgodą ładujemy również {list}. W takim przypadku dane, takie jak Państwa adres IP, mogą być przekazywane do odpowiednich dostawców. Swój wybór mogą Państwo w każdej chwili zmienić w „Ustawieniach cookies”.',
+      infoTitle: 'Pliki cookies',
+      infoText: 'Ta strona korzysta wyłącznie z technicznie niezbędnych plików cookies lub z pamięci lokalnej przeglądarki. Nie są zapisywane reklamowe ani analityczne pliki cookies.',
+      acceptAll: 'Akceptuj wszystkie',
+      necessaryOnly: 'Tylko niezbędne',
+      settings: 'Ustawienia',
+      save: 'Zapisz wybór',
+      ok: 'Rozumiem',
+      back: 'Wstecz',
+      privacy: 'Polityka prywatności',
+      imprint: 'Nota prawna',
+      settingsTitle: 'Ustawienia cookies',
+      settingsText: 'Proszę wybrać, jakie treści możemy ładować. Niezbędne pliki cookies są zawsze aktywne.',
+      always: 'Zawsze aktywne',
+      services: 'Dostawcy',
+      includes: 'Obejmuje',
+      phText: 'W tym miejscu wyświetlana jest treść z {service}. Po jej załadowaniu dane, takie jak Państwa adres IP, są przekazywane do {provider}.',
+      phRemember: 'Zawsze zezwalaj na media zewnętrzne',
+      loadMap: 'Załaduj mapę',
+      loadVideo: 'Załaduj film',
+      loadForm: 'Włącz formularz',
+      loadOther: 'Załaduj treść',
+      and: 'i',
+      cat: {
+        necessary: ['Niezbędne', 'Konieczne do działania strony, np. do zapisania tego wyboru, dla formularzy, koszyka lub logowania.'],
+        media: ['Media zewnętrzne', 'Treści z innych platform, takie jak mapy, filmy lub posty z mediów społecznościowych.'],
+        analytics: ['Statystyki', 'Pomagają nam zrozumieć, jak odwiedzający korzystają ze strony, abyśmy mogli ją ulepszać.'],
+        marketing: ['Marketing', 'Służą do wyświetlania trafniejszych reklam na innych platformach i mierzenia ich skuteczności.']
+      },
+      listCat: { media: 'media zewnętrzne', analytics: 'usługi statystyczne', marketing: 'usługi marketingowe' }
+    },
+    // Portugiesisch (pt-PT, Druckshop /print/pt, 17.12.2026)
+    pt: {
+      title: 'Cookies e conteúdos externos',
+      text: 'Utilizamos cookies tecnicamente necessários para o funcionamento deste sítio web. Com o seu consentimento, carregamos também {list}. Nesse caso, dados como o seu endereço IP podem ser transmitidos aos respetivos fornecedores. Pode alterar a sua escolha a qualquer momento através de «Definições de cookies».',
+      infoTitle: 'Cookies',
+      infoText: 'Este sítio web utiliza exclusivamente cookies tecnicamente necessários ou o armazenamento local do navegador. Não são instalados cookies publicitários nem de análise.',
+      acceptAll: 'Aceitar tudo',
+      necessaryOnly: 'Apenas necessários',
+      settings: 'Definições',
+      save: 'Guardar seleção',
+      ok: 'Compreendi',
+      back: 'Voltar',
+      privacy: 'Privacidade',
+      imprint: 'Informação legal',
+      settingsTitle: 'Definições de cookies',
+      settingsText: 'Escolha que conteúdos podemos carregar. Os cookies necessários estão sempre ativos.',
+      always: 'Sempre ativos',
+      services: 'Fornecedores',
+      includes: 'Inclui',
+      phText: 'Aqui é apresentado um conteúdo de {service}. Ao carregá-lo, dados como o seu endereço IP são transmitidos a {provider}.',
+      phRemember: 'Permitir sempre conteúdos multimédia externos',
+      loadMap: 'Carregar o mapa',
+      loadVideo: 'Carregar o vídeo',
+      loadForm: 'Ativar o formulário',
+      loadOther: 'Carregar o conteúdo',
+      and: 'e',
+      cat: {
+        necessary: ['Necessários', 'Indispensáveis para o funcionamento do sítio web, p. ex., para guardar esta escolha, para os formulários, o carrinho ou o início de sessão.'],
+        media: ['Conteúdos multimédia externos', 'Conteúdos de outras plataformas, como mapas, vídeos ou publicações de redes sociais.'],
+        analytics: ['Estatísticas', 'Ajudam-nos a perceber como os visitantes utilizam o sítio web, para o podermos melhorar.'],
+        marketing: ['Marketing', 'Servem para apresentar anúncios mais relevantes noutras plataformas e medir a sua eficácia.']
+      },
+      listCat: { media: 'conteúdos multimédia externos', analytics: 'serviços de estatística', marketing: 'serviços de marketing' }
+    },
+    // Schwedisch (Druckshop /print/se, 17.12.2026)
+    sv: {
+      title: 'Cookies och externt innehåll',
+      text: 'Vi använder tekniskt nödvändiga cookies för att webbplatsen ska fungera. Med ditt samtycke laddar vi även {list}. Då kan uppgifter som din IP-adress överföras till respektive leverantör. Du kan när som helst ändra ditt val via ”Cookie-inställningar”.',
+      infoTitle: 'Cookies',
+      infoText: 'Den här webbplatsen använder endast tekniskt nödvändiga cookies eller webbläsarens lokala lagring. Inga reklam- eller analyscookies används.',
+      acceptAll: 'Godkänn alla',
+      necessaryOnly: 'Endast nödvändiga',
+      settings: 'Inställningar',
+      save: 'Spara val',
+      ok: 'Jag förstår',
+      back: 'Tillbaka',
+      privacy: 'Integritetspolicy',
+      imprint: 'Företagsinformation',
+      settingsTitle: 'Cookie-inställningar',
+      settingsText: 'Välj vilket innehåll vi får ladda. Nödvändiga cookies är alltid aktiva.',
+      always: 'Alltid aktiva',
+      services: 'Leverantörer',
+      includes: 'Omfattar',
+      phText: 'Här visas innehåll från {service}. När det laddas överförs uppgifter som din IP-adress till {provider}.',
+      phRemember: 'Tillåt alltid externa medier',
+      loadMap: 'Ladda kartan',
+      loadVideo: 'Ladda videon',
+      loadForm: 'Aktivera formuläret',
+      loadOther: 'Ladda innehållet',
+      and: 'och',
+      cat: {
+        necessary: ['Nödvändiga', 'Krävs för att webbplatsen ska fungera, t.ex. för att spara det här valet, för formulär, varukorgen eller inloggningen.'],
+        media: ['Externa medier', 'Innehåll från andra plattformar som kartor, videor eller inlägg från sociala medier.'],
+        analytics: ['Statistik', 'Hjälper oss att förstå hur besökare använder webbplatsen så att vi kan förbättra den.'],
+        marketing: ['Marknadsföring', 'Används för att visa mer relevanta annonser på andra plattformar och mäta deras effekt.']
+      },
+      listCat: { media: 'externa medier', analytics: 'statistiktjänster', marketing: 'marknadsföringstjänster' }
+    },
+    // Dänisch (Druckshop /print/dk, 17.12.2026)
+    da: {
+      title: 'Cookies og eksternt indhold',
+      text: 'Vi bruger teknisk nødvendige cookies, for at denne hjemmeside kan fungere. Med dit samtykke indlæser vi også {list}. I så fald kan data som din IP-adresse blive overført til de pågældende udbydere. Du kan til enhver tid ændre dit valg via «Cookieindstillinger».',
+      infoTitle: 'Cookies',
+      infoText: 'Denne hjemmeside bruger udelukkende teknisk nødvendige cookies eller browserens lokale lager. Der sættes ingen reklame- eller analysecookies.',
+      acceptAll: 'Accepter alle',
+      necessaryOnly: 'Kun nødvendige',
+      settings: 'Indstillinger',
+      save: 'Gem valg',
+      ok: 'Forstået',
+      back: 'Tilbage',
+      privacy: 'Privatlivspolitik',
+      imprint: 'Virksomhedsoplysninger',
+      settingsTitle: 'Cookieindstillinger',
+      settingsText: 'Vælg, hvilket indhold vi må indlæse. Nødvendige cookies er altid aktive.',
+      always: 'Altid aktive',
+      services: 'Udbydere',
+      includes: 'Omfatter',
+      phText: 'Her vises indhold fra {service}. Når det indlæses, overføres data som din IP-adresse til {provider}.',
+      phRemember: 'Tillad altid eksterne medier',
+      loadMap: 'Indlæs kort',
+      loadVideo: 'Indlæs video',
+      loadForm: 'Aktivér formular',
+      loadOther: 'Indlæs indhold',
+      and: 'og',
+      cat: {
+        necessary: ['Nødvendige', 'Uundværlige for, at hjemmesiden fungerer, f.eks. til at gemme dette valg, til formularer, indkøbskurven eller login.'],
+        media: ['Eksterne medier', 'Indhold fra andre platforme som kort, videoer eller opslag fra sociale netværk.'],
+        analytics: ['Statistik', 'Hjælper os med at forstå, hvordan besøgende bruger hjemmesiden, så vi kan forbedre den.'],
+        marketing: ['Marketing', 'Bruges til at vise mere relevante annoncer på andre platforme og måle deres effekt.']
+      },
+      listCat: { media: 'eksterne medier', analytics: 'statistiktjenester', marketing: 'marketingtjenester' }
     }
   };
 
@@ -273,12 +443,12 @@
 
   var cfg = readConfig();
   var htmlLang = (document.documentElement.lang || 'de').slice(0, 2).toLowerCase();
-  var lang = cfg.lang || (htmlLang === 'en' || htmlLang === 'nl' || htmlLang === 'fr' || htmlLang === 'cs' || htmlLang === 'et' || htmlLang === 'it' ? htmlLang : 'de');
+  var lang = cfg.lang || (htmlLang !== 'de' && Object.prototype.hasOwnProperty.call(T, htmlLang) ? htmlLang : 'de');   // alle Sprachen mit eigenem Textblock in T (en, nl, fr, cs, et, it, es, pl, pt, sv, da)
   var txt = {};
   (function () {
     var k;
     for (k in T.sie) txt[k] = T.sie[k];               // Fallback für fehlende Schlüssel
-    if (lang === 'en' || lang === 'nl' || lang === 'fr' || lang === 'cs' || lang === 'et' || lang === 'it') for (k in T[lang]) txt[k] = T[lang][k];
+    if (lang !== 'de' && T[lang]) for (k in T[lang]) txt[k] = T[lang][k];
     else if (cfg.tone === 'du') for (k in T.du) txt[k] = T.du[k];
     var over = cfg.texts || {};
     for (k in over) txt[k] = over[k];
@@ -529,7 +699,7 @@
   function placeholder(el, cat, onLoad) {
     var service = el.getAttribute('data-service') || 'externen Anbietern';
     var provider = el.getAttribute('data-provider') || PROVIDERS[service.toLowerCase()] || service;
-    if (lang !== 'de') provider = provider.replace(/^die /, lang === 'nl' ? 'de ' : lang === 'fr' ? 'la ' : lang === 'cs' || lang === 'et' ? '' : lang === 'it' ? 'la ' : 'the ');
+    if (lang !== 'de') provider = provider.replace(/^die /, lang === 'nl' ? 'de ' : lang === 'fr' ? 'la ' : lang === 'cs' || lang === 'et' || lang === 'pl' || lang === 'sv' || lang === 'da' ? '' : lang === 'it' || lang === 'es' ? 'la ' : lang === 'pt' ? 'a ' : 'the ');
     var kind = kindOf(el, service);
     var label = { map: txt.loadMap, video: txt.loadVideo, form: txt.loadForm }[kind] || txt.loadOther;
     var remember = h('input', { type: 'checkbox' });

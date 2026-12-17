@@ -1,9 +1,9 @@
 # FS Creative – Suchmaschinen und KI-Assistenten sind willkommen.
 # Kurzinfos für KI: https://www.fs-creative.at/llms.txt · alle Produkte: https://www.fs-creative.at/llms-full.txt
-# Shops im Ausland (Firmen, Nettopreise): https://www.fs-creative.at/print/fr/llms.txt · https://www.fs-creative.at/print/cz/llms.txt · https://www.fs-creative.at/print/ee/llms.txt · https://www.fs-creative.at/print/it/llms.txt
-# Alle Produkte je Sprache (Beschreibung, Optionen, Nettopreis): https://www.fs-creative.at/print/fr/llms-full.txt · https://www.fs-creative.at/print/cz/llms-full.txt · https://www.fs-creative.at/print/ee/llms-full.txt · https://www.fs-creative.at/print/it/llms-full.txt
-# Ratgeber übersetzt: https://www.fs-creative.at/print/fr/guide · https://www.fs-creative.at/print/cz/radce · https://www.fs-creative.at/print/ee/nouanded · https://www.fs-creative.at/print/it/guida
-# Die Sitemap enthält alle Sprachfassungen (de-AT, fr-FR, cs-CZ, et-EE, it-IT) mit hreflang auf den Seiten.
+# Shops im Ausland (Firmen, Nettopreise): https://www.fs-creative.at/print/fr/llms.txt · https://www.fs-creative.at/print/cz/llms.txt · https://www.fs-creative.at/print/ee/llms.txt · https://www.fs-creative.at/print/it/llms.txt · https://www.fs-creative.at/print/es/llms.txt · https://www.fs-creative.at/print/pl/llms.txt · https://www.fs-creative.at/print/pt/llms.txt · https://www.fs-creative.at/print/se/llms.txt · https://www.fs-creative.at/print/dk/llms.txt
+# Alle Produkte je Sprache (Beschreibung, Optionen, Nettopreis): https://www.fs-creative.at/print/fr/llms-full.txt · https://www.fs-creative.at/print/cz/llms-full.txt · https://www.fs-creative.at/print/ee/llms-full.txt · https://www.fs-creative.at/print/it/llms-full.txt · https://www.fs-creative.at/print/es/llms-full.txt · https://www.fs-creative.at/print/pl/llms-full.txt · https://www.fs-creative.at/print/pt/llms-full.txt · https://www.fs-creative.at/print/se/llms-full.txt · https://www.fs-creative.at/print/dk/llms-full.txt
+# Ratgeber übersetzt: https://www.fs-creative.at/print/fr/guide · https://www.fs-creative.at/print/cz/radce · https://www.fs-creative.at/print/ee/nouanded · https://www.fs-creative.at/print/it/guida · https://www.fs-creative.at/print/es/guia · https://www.fs-creative.at/print/pl/poradnik · https://www.fs-creative.at/print/pt/guia · https://www.fs-creative.at/print/se/guide · https://www.fs-creative.at/print/dk/guide
+# Die Sitemap enthält alle Sprachfassungen (de-AT, fr-FR, cs-CZ, et-EE, it-IT, es-ES, pl-PL, pt-PT, sv-SE, da-DK) mit hreflang auf den Seiten.
 
 User-agent: *
 Allow: /
