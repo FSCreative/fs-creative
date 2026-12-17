@@ -592,6 +592,34 @@ else {
     near(kz(r3, "000"), 0, "nicht in KZ 000"); assert.ok(!r3.review.some(x => x.doc === ref), "nicht in „bitte prüfen“"); });
 }
 
+// ---------- Druckshop Ausland (17.12.2026): Dreiecksgeschäft Print.com NL → FS Creative AT → Firma im Lieferland, alle Länder ----------
+{
+  const stI = () => Object.assign(st0(), { settings: { besteuerung: "ist", istAb: "2026-01-01" }, today: "2026-12-17" });
+  const NOTE = "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über.";
+  const UIDS = { CZ: "CZ12345678", FR: "FR12345678901", EE: "EE123456789", IT: "IT12345678901", ES: "ESB12345678", PL: "PL1234567890", PT: "PT123456789", SE: "SE123456789001", DK: "DK12345678", GR: "EL123456789", BE: "BE0123456789", FI: "FI12345678", IE: "IE1234567T", LU: "LU12345678" };
+  const d3 = (cc, o) => inv(Object.assign({ net: 500, tax: 0, rate: 0, taxRule: "3", uid: UIDS[cc], country: cc, contact: "Firma " + cc, footText: NOTE + " UID Leistungsempfänger: " + UIDS[cc] + ".", date: "2026-12-10", delivery: "2026-12-14", status: 1000, paid: 500, pays: [{ date: "2026-12-08", amount: 500 }] }, o));
+  const all = Object.keys(UIDS).map(cc => d3(cc));
+  const pc16 = vou({ net: 300, tax: 0, rate: 0, taxRule: "16", date: "2026-12-11", supplier: "Print.com B.V.", supplierCountry: "NL", cat: "Wareneinkauf", desc: "Dreiecksgeschäft ES" });
+  const r = S.computeUva({ invoices: all, vouchers: [pc16], creditNotes: [] }, stI(), Q(2026, 4)), z = S.zmRows(r);
+  t("Dreieck alle Länder (inkl. GR mit EL-UID): je Empfänger-UID eine ZM-Zeile mit Kennzeichen, nicht in KZ 000/017", () => {
+    Object.keys(UIDS).forEach(cc => assert.ok(z.some(x => x.uid === UIDS[cc] && x.dreieck && x.kind === "L" && Math.abs(x.net - 500) < 0.01 && x.valid.ok), cc));
+    near(kz(r, "000"), 0); near(kz(r, "017"), 0); });
+  t("Print.com Regel 16 (ig. Erwerb im Dreiecksgeschäft) → nur KZ 077, kein 070/072/065", () => { near(kz(r, "077"), 300); near(kz(r, "070"), 0); near(kz(r, "072"), 0); near(kz(r, "065", "tax"), 0); });
+  t("Dreieck bei Istbesteuerung: ZM nach Rechnungsdatum, nicht nach Vorkasse-Zahlung (bezahlt 30.12., Rechnung 04.01.)", () => {
+    const x = d3("PL", { date: "2027-01-04", delivery: "2027-01-08", pays: [{ date: "2026-12-30", amount: 500 }] }), raw = { invoices: [x], vouchers: [], creditNotes: [] };
+    assert.ok(!S.computeUva(raw, stI(), Q(2026, 4)).zm.length, "nicht in Q4 2026"); assert.ok(S.zmRows(S.computeUva(raw, stI(), Q(2027, 1))).some(y => y.uid === UIDS.PL && y.dreieck)); });
+  t("Gutschrift zu Dreieck-Rechnung (mit übernommenem Hinweis) mindert die ZM-Dreieckszeile im Monat der Gutschrift, nicht KZ 017", () => {
+    const cn = { id: "cnD", nr: "GU-D", type: "GU", status: 200, date: "2026-12-15", taxRule: "3", contact: "Firma ES", uid: UIDS.ES, country: "ES", footText: "Der Betrag wird Ihnen erstattet. \n" + NOTE, net: 100, tax: 0, gross: 100, paid: 0, lines: [{ rate: 0, net: 100, tax: 0 }] };
+    const rr = S.computeUva({ invoices: [d3("ES")], vouchers: [], creditNotes: [cn] }, stI(), Q(2026, 4));
+    near(kz(rr, "017"), 0); assert.ok(S.zmRows(rr).some(x => x.uid === UIDS.ES && x.dreieck && Math.abs(x.net - 400) < 0.01), JSON.stringify(S.zmRows(rr).map(x => [x.uid, x.net, x.dreieck]))); });
+  t("Prüfung: Dreieck-Rechnung ohne Leistungsdatum wird gemeldet", () => { const x = d3("SE", { delivery: null }); assert.ok(S.mismatches({ invoices: [x], vouchers: [], creditNotes: [] }, stI(), "2026-12-01", "2026-12-31").some(m => m.doc === x && m.type === "delivery")); });
+}
+{
+  t("U13-XML: Dreieck-Zeile (GR, UID mit EL) trägt das Dreiecks-Kennzeichen", () => {
+    const x = FON.fonZmXml("981234567", 9, { von: "2026-10", bis: "2026-12", kundeninfo: "ZM", zeilen: [{ uid: "EL123456789", betrag: 500, sonstigeLeistung: false, dreieck: true }], erstellt: erst });
+    assert.ok(/EL123456789/.test(x), "UID mit EL"); assert.ok(/<DREIECK>\s*(1|J|true)\s*<\/DREIECK>/i.test(x), "Kennzeichen Dreieck"); });
+}
+
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
 
 console.log((fail ? "FEHLER" : "OK") + ": " + pass + " bestanden, " + fail + " fehlgeschlagen");

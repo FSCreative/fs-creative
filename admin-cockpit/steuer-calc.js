@@ -172,6 +172,8 @@ function periodDue(key){ var p=periodOfKey(key); if(!p) return ""; var y=+p.to.s
 function periodClosed(st,key){ var today=(st&&st.today)||new Date().toISOString().slice(0,10), u=st&&st.uva&&st.uva[key]; return !!(u&&u.doneAt)||periodDue(key)<today; }
 function firstOpenFrom(st,date){ var p=periodOfKey(periodKeyOf(st,date)); for(var i=0;i<36&&p;i++){ var k=periodKeyOf(st,p.from); if(!periodClosed(st,k)) return {key:k,from:p.from}; p=periodOfKey(periodKeyOf(st,ymdAdd(p.to,1))); } return null; }
 function shiftSoll(l,d){ if(!d||!l||d.slice(0,7)<=l.slice(0,7)) return l; var lim=monthEnd(nextYm(l.slice(0,7))); return d<lim?d:lim; }
+// ZM-Zeitpunkt einer (Dreiecks-)Lieferung: Rechnungsdatum, spätestens Ende des Monats nach der Lieferung (Art. 21 Abs. 3 UStG)
+function zmDate(inv){ var d=inv.date||inv.delivery||"", l=inv.type==="SR"?"":(inv.delivery||""); if(!l) return d; var m=l.slice(0,7), y=+m.slice(0,4), mo=+m.slice(5,7)+1; if(mo>12){ mo=1; y++; } var cap=monthEnd(y+"-"+String(mo).padStart(2,"0")); return d&&d<cap?d:cap; }
 function sollDate(inv){ var l=leistEnd(inv); if(!inv.delivery&&!inv.deliveryUntil) return l; return shiftSoll(l,inv.date); }
 // Steuerzeitpunkte einer Ausgangsrechnung (RE/TR/ER): Anteile {share,date,why}
 //  - Teilleistungen (im Cockpit „monatliche Teilleistungen“): je Kalendermonat des Leistungszeitraums anteilig nach Tagen
@@ -291,6 +293,10 @@ function inWhy(v,line,st){
   var src=uidCountry(v.supplierUid)?"UID":(cc&&cc!==String(v.supplierCountry||"").toUpperCase()?"bekannter Anbieter":"Kontaktadresse"), land=cc?" (Lieferant "+cc+" laut "+src+")":"";
   if(!tax&&RX_KEINE_LEISTUNG.test(String(line.cat||"")+" "+String(v.desc||""))) return {c:"none",why:"Mahn-/Verzugsgebühr oder Zinsen: keine Leistung, keine USt"+land};
   if(sem==="ige"||(!r&&v.taxType==="eu")){ var w=igeOrService(v,line,st); return w.c==="rc"?{c:"rc",why:"als ig. Erwerb gebucht – für die UVA als Reverse-Charge-Leistung behandelt (§ 19 Abs. 1 UStG, KZ 057/066): "+w.why+land,sure:w.sure}:{c:"ige",why:"ig. Erwerb (Ware) laut Steuerregel"+(w.why?": "+w.why:"")+land,sure:w.sure}; }
+  /* Regel 16 (ig. Erwerb im Dreiecksgeschäft, Print.com liefert direkt an Firmen im EU-Ausland) bzw. steuerfreier ig. Erwerb: Klasse der Regel gilt –
+     vorher fiel der Beleg unten in „Ware aus der EU ohne USt“ und landete in KZ 070/072/065 statt nur KZ 077 */
+  if(sem==="ige3") return {c:"ige3",why:"ig. Erwerb im Dreiecksgeschäft laut Steuerregel – gilt als besteuert (Art. 25 Abs. 2 UStG), nur KZ 077"+land,sure:true};
+  if(sem==="ige0") return {c:"ige0",why:"steuerfreier ig. Erwerb laut Steuerregel (Art. 6 Abs. 2 UStG)"+land,sure:true};
   if(sem==="none"||(!r&&v.taxType==="ss")) return {c:"none",why:"nicht vorsteuerabziehbar laut Steuerregel"};
   if((sem==="rc"||(!r&&v.taxType==="noteu"))&&isEU(cc)&&st&&st.supMap&&st.supMap[supKey(v)]==="ige") return {c:"ige",why:"als Reverse Charge gebucht, Lieferant liefert aber Waren → ig. Erwerb (Zuordnung für „"+(v.supplier||"")+"“)"+land,sure:true};
   if(sem==="rc"||(!r&&v.taxType==="noteu")) return {c:"rc",why:"Reverse Charge mit Vorsteuer laut Steuerregel"+land};
@@ -456,7 +462,10 @@ function computeUva(raw,st,p){
     if(isIstDoc(st,inv.type==="SR"||inv.type==="AR"?inv.date:sollDate(inv))){
       // Istbesteuerung: jede Zahlung im Monat des Eingangs (auch Anzahlungen, Endrechnungen, Stornos mit Rückzahlung); ZM weiter nach Leistung
       var ip=istParts(inv,st,inv.type==="SR"?"Rückzahlung":(inv.type==="AR"?"Anzahlung":"Zahlung")), dLi=leistEnd(inv);
-      ls.forEach(function(l){ if(outClass(inv,l,st)==="zm"){ if(inv.type!=="SR"&&inP(dLi,p)) revLine(inv,l,{share:1,date:dLi,why:"Leistungsdatum (ZM)"},"out"); return; }
+      ls.forEach(function(l){ var oc=outClass(inv,l,st); if(oc==="zm"){ if(inv.type!=="SR"&&inP(dLi,p)) revLine(inv,l,{share:1,date:dLi,why:"Leistungsdatum (ZM)"},"out"); return; }
+        /* Dreiecksgeschäft: keine österreichische USt, nur ZM – Zeitraum nach Rechnungsausstellung, spätestens der Monat nach der Lieferung (Art. 21 Abs. 3 UStG),
+           unabhängig von der Zahlung (Vorkasse). Storno/Stornorechnung mindert im Monat ihrer Ausstellung. */
+        if(oc==="zmd"){ var dZ=zmDate(inv); if(inP(dZ,p)) revLine(inv,inv.type==="SR"?{rate:l.rate,net:-Math.abs(l.net),tax:0}:l,{share:1,date:dZ,why:inv.type==="SR"?"Storno – Monat der Ausstellung (ZM)":"Rechnungsdatum (ZM, Art. 21 Abs. 3 UStG)"},"out"); return; }
         ip.forEach(function(pt){ if(!inP(pt.date,p)) return;
           if(inv.type==="SR") revLine(inv,{rate:l.rate,net:-Math.abs(l.net),tax:-Math.abs(l.tax)},{share:Math.abs(pt.share),date:pt.date,why:pt.why},"out");   // Storno: Rückzahlung mindert immer
           else revLine(inv,l,pt,"out"); }); });
@@ -484,7 +493,10 @@ function computeUva(raw,st,p){
     if(cn.status<200||docCfg(st,cn).ignore||docCfg(st,cn).kz==="ignore") return;
     if(mixedSigns(cn)){ var dm=isIstDoc(st,cn.date)?istParts(cn,st,"Auszahlung").map(function(pt){ return pt.date; }):[cn.date]; if(dm.some(function(d){ return inP(d,p); })) review.push({doc:cn,kind:"out",why:MIXED_WHY}); return; }
     var ls=lines(cn).map(function(l){ return {rate:l.rate,net:l.net>0?-l.net:l.net,tax:l.tax>0?-l.tax:l.tax}; });
-    if(isIstDoc(st,cn.date)){ var cd=firstSign(payments(cn)); istParts(cn,st,"Auszahlung").forEach(function(pt){ if(inP(pt.date,p)) ls.forEach(function(l){ revLine(cn,l,{share:Math.abs(pt.share)*cnSign(pt.amount,cd),date:pt.date,why:pt.why},"out"); }); }); return; }
+    if(isIstDoc(st,cn.date)){ var cd=firstSign(payments(cn)), isZ=function(l){ return outClass(cn,l,st)==="zmd"; };
+      /* Dreiecksgeschäft: nur ZM, Minderung im Monat der Gutschrift – nicht erst bei der Auszahlung */
+      if(inP(cn.date,p)) ls.filter(isZ).forEach(function(l){ revLine(cn,l,{share:1,date:cn.date,why:"Gutschrift – Monat der Ausstellung (ZM)"},"out"); });
+      istParts(cn,st,"Auszahlung").forEach(function(pt){ if(inP(pt.date,p)) ls.forEach(function(l){ if(!isZ(l)) revLine(cn,l,{share:Math.abs(pt.share)*cnSign(pt.amount,cd),date:pt.date,why:pt.why},"out"); }); }); return; }
     if(inP(cn.date,p)) ls.forEach(function(l){ revLine(cn,l,{share:1,date:cn.date,why:"Gutschrift – Monat der Ausstellung"},"out"); });
   });
   function revLine(doc,l,pt,kind){
@@ -942,7 +954,7 @@ function mismatches(raw,st,from,to){
   (raw.invoices||[]).forEach(function(inv){
     if(skipInv(inv,st)) return; var d=inv.delivery||inv.date||""; if(from&&(d<from||d>to)) return;
     var ls=lines(inv), cl=ls.map(function(l){ return outClass(inv,l,st); });
-    if(cl.indexOf("zm")>-1||cl.indexOf("017")>-1){
+    if(cl.indexOf("zm")>-1||cl.indexOf("017")>-1||cl.indexOf("zmd")>-1){   /* Dreiecksgeschäft ebenso: UID des Empfängers + Liefertag sind Pflicht (Art. 25 Abs. 4 UStG) */
       var eu0=outInfo(inv,st).uid, uv=uidValid(eu0);
       if(!eu0) out.push({doc:inv,kind:"out",type:"uid",t:"Leistung an EU-Unternehmer ohne UID des Kunden – für ZM und Steuerfreiheit nötig",fixable:false});
       else if(!uv.ok) out.push({doc:inv,kind:"out",type:"uid",t:"UID „"+eu0+"“ ungültig: "+uv.why,fixable:false});

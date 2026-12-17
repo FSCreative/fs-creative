@@ -2487,6 +2487,15 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     }
     assert.strictEqual(CH.shopLang("/print/it"), "it"); assert.strictEqual(CH.shopLang("/print/ee/abi"), "et"); assert.strictEqual(CH.shopLang("/print/flyer"), ""); assert.ok(/ITALIENISCHEN/.test(CH.shopCtx("/print/it")), "bestehende Sprachen unverändert");
   });
+  // ── Rechnungsprüfung 17.12.2026: Dreieck-Rechnung aus dem deutschen Shop nennt beide UIDs; Griechenland = UID-Präfix EL ──
+  await t("Dreiecksgeschäft: Rechnung ohne Landessprache (deutscher Shop) mit UID beider Seiten, Hinweis nie „undefined“; GR-Firma mit EL-UID passt zum Land", async () => {
+    const PS = require(path.join(ROOT, "print-shop.js"))({ DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "fsc-eu3inv-")), mailSend: async () => {} })._test;
+    for (const [, , cc, uid] of NEW_SHOPS) { const tx = PS.taxFor(cc, { uid }); assert.ok(!/undefined/.test(tx.note) && /Art\. 25 UStG/.test(tx.note), cc + ": " + tx.note);
+      const o = { nr: "D-TEST8", customer: { type: "company", company: "Beispiel " + cc, uid, uidValid: true, firstName: "Test", lastName: "Kunde", email: "firma@example.com", street: "Teststraße 1", zip: "1000", city: "X", country: cc }, price: { gross: 40, net: 40, rate: 0, taxCase: "eu3", taxNote: tx.note }, payment: { method: "mollie" }, product: { title: "Flyer" }, copies: 500, labels: [["Format", "A5"]], urgency: "standard" };
+      const h = PS.invHead(o, ["D-TEST8"]); assert.ok(/UID Leistender: ATU\d{8}/.test(h.footText) && h.footText.indexOf("UID Leistungsempfänger: " + uid) > -1, cc + ": " + h.footText); }
+    assert.ok(!/passt nicht/.test(PS.abroadErr({ type: "company", country: "GR", uid: "EL123456789", uidValid: true }, "GR")), "GR mit EL-UID");
+    assert.ok(/passt nicht/.test(PS.abroadErr({ type: "company", country: "GR", uid: "GR123456789", uidValid: true }, "GR")), "GR-Präfix ist keine gültige UID");
+  });
   await t("ES/PL/PT/SE/DK: Shops /print/es … /print/dk rendern (lang, hreflang, JSON-LD, Rechtliches, Katalog nur Land, Preis eu3, Landingpage, llms.txt, Feed-Adresse)", async () => {
     for (const [lg, b, cc, , , , , , agbSl, dsSl, impSl, hilfeSl, kontaktSl, tpSlug] of NEW_SHOPS) {
       const hl = lg + "-" + cc, r = await fetch(B + b); assert.strictEqual(r.status, 200, b); const h = await r.text();

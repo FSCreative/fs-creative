@@ -547,6 +547,17 @@ function unitTests(T) {
     await E.L.request("POST", "/Fin/creditNoteFromInvoice", { body: { invoiceId: "840", positions: [{ name: "Gutschrift von Hand", quantity: 1, priceGross: 8, grossPricing: true, taxRate: 20 }] } });
     await assert.rejects(() => E.P.accept(it.id)); assert.strictEqual(E.L.all("CreditNote").length, 1, "keine zweite Gutschrift");
   });
+  await t("Druckshop Ausland: Gutschrift zu einer Dreiecksgeschäft-Rechnung übernimmt Hinweis und UID-Zeile (sonst UVA: KZ 017 statt ZM-Dreieck)", async () => {
+    const ft = "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. UID Leistungsempfänger: ESB12345678.\nNIF-IVA del proveedor / UID Leistender: ATU12345678 · NIF-IVA del cliente / UID Leistungsempfänger: ESB12345678\nImporte ya pagado online. / Der Betrag wurde bereits online bezahlt.";
+    const E = finSetup([contact("41", "Ejemplo SL")].concat(invSeed("860", { gross: 100, extra: { status: "1000", paidAmount: "100.00", taxRule: { id: "3", objectName: "TaxRule" }, footText: ft } }))); await E.L.load();
+    await E.L.request("POST", "/Fin/creditNoteFromInvoice", { body: { invoiceId: "860", positions: [{ name: "Erstattung", quantity: 1, priceGross: 10, grossPricing: true, taxRate: 0 }] } });
+    const cn = E.L.all("CreditNote")[0]; assert.ok(cn, "Gutschrift angelegt");
+    assert.ok(/Dreiecksgeschäft gemäß Art\. 25 UStG/.test(cn.footText), cn.footText); assert.ok(/UID Leistender: ATU12345678/.test(cn.footText), "UID beider Seiten");
+    assert.ok(!/bereits online bezahlt/.test(cn.footText), "Zahlungszeile der Rechnung nicht übernehmen");
+    const plain = [contact("42", "Muster GmbH")].concat(invSeed("861", { gross: 120, extra: { status: "1000", paidAmount: "120.00", footText: "Der Betrag wurde bereits online bezahlt." } })), E2 = finSetup(plain); await E2.L.load();
+    await E2.L.request("POST", "/Fin/creditNoteFromInvoice", { body: { invoiceId: "861", positions: [{ name: "Erstattung", quantity: 1, priceGross: 12, grossPricing: true, taxRate: 20 }] } });
+    assert.strictEqual(E2.L.all("CreditNote")[0].footText, "Der Betrag wird Ihnen erstattet bzw. mit offenen Forderungen verrechnet.", "Inland unverändert");
+  });
   await t("R3-4: fin-local – Anlegen (POST) mit der ID eines bestehenden Kontakts/Kommunikationswegs legt neu an, überschreibt nie", async () => {
     const E = finSetup([contact("40", "La Taverna"), ["CommunicationWay", { id: "77", objectName: "CommunicationWay", contact: { id: "40", objectName: "Contact" }, type: "EMAIL", value: "wirt@taverna.at", main: true }]]); await E.L.load();
     const c = (await E.L.request("POST", "/Contact", { body: { id: "40", name: "Übernahme" } })).objects;

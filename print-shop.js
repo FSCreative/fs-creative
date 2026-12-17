@@ -1442,9 +1442,13 @@ module.exports = function (D) {
     PT: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Operação triangular intracomunitária – autoliquidação do IVA pelo adquirente (arts. 141.º e 197.º da Diretiva 2006/112/CE).",
     SE: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Unionsintern trepartshandel – omvänd betalningsskyldighet, köparen redovisar momsen (artiklarna 141 och 197 i direktiv 2006/112/EG).",
     DK: "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Trekantshandel inden for EU – omvendt betalingspligt, køber afregner momsen (artikel 141 og 197 i direktiv 2006/112/EF)." };
+  // Rückfall für neue Lieferländer ohne eigenen Text (z. B. über den deutschen Shop): deutsch + englisch statt „undefined“ auf der Rechnung
+  const DREIECK_NOTE_DEFAULT = "Innergemeinschaftliches Dreiecksgeschäft gemäß Art. 25 UStG (Art. 141 MwSt-Richtlinie) – die Steuerschuld geht auf den Leistungsempfänger über. / Intra-Community triangular transaction – VAT is due by the recipient (reverse charge, Articles 141 and 197 of Directive 2006/112/EC).";
+  // UID-Präfix eines Landes: Griechenland hat den Ländercode GR, die UID beginnt aber mit EL (VIES)
+  const vatPre = cc => cc === "GR" ? "EL" : cc;
   function taxFor(country, cust) {
     const uid = String(cust && cust.uid || "").replace(/[\s.\-]/g, "").toUpperCase();
-    if (ABROAD[country]) return { case: "eu3", rate: 0, uid: uid || "", note: DREIECK_NOTE[country] + (uid ? " UID Leistungsempfänger: " + uid + "." : "") };
+    if (ABROAD[country]) return { case: "eu3", rate: 0, uid: uid || "", note: (DREIECK_NOTE[country] || DREIECK_NOTE_DEFAULT) + (uid ? " UID Leistungsempfänger: " + uid + "." : "") };
     return { case: "at20", rate: 20, uid: uid || "", note: "" };
   }
   // Auslandskunde: nur Firma mit gültiger UID des Lieferlands, Rechnungs- = Lieferland (Dreiecksgeschäft braucht die UID im Bestimmungsland)
@@ -1459,18 +1463,19 @@ module.exports = function (D) {
     PT: { priv: "Lieferung nach Portugal nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die portugiesische USt-ID (NIF) Ihrer Firma angeben (PT + 9 Ziffern, z. B. PT123456789).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Portugal nur mit gültiger USt-ID." },
     SE: { priv: "Lieferung nach Schweden nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die schwedische USt-ID (Momsregistreringsnummer) Ihrer Firma angeben (SE + 12 Ziffern, z. B. SE123456789001).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Schweden nur mit gültiger USt-ID." },
     DK: { priv: "Lieferung nach Dänemark nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die dänische USt-ID (CVR/SE-Nummer) Ihrer Firma angeben (DK + 8 Ziffern, z. B. DK12345678).", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach Dänemark nur mit gültiger USt-ID." } };
-  const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/, EE: /^EE\d{9}$/, IT: /^IT\d{11}$/, ES: /^ES[0-9A-Z]\d{7}[0-9A-Z]$/, PL: /^PL\d{10}$/, PT: /^PT\d{9}$/, SE: /^SE\d{12}$/, DK: /^DK\d{8}$/ };
+  const UID_RX = { CZ: /^CZ\d{8,10}$/, FR: /^FR[0-9A-Z]{2}\d{9}$/, EE: /^EE\d{9}$/, IT: /^IT\d{11}$/, ES: /^ES[0-9A-Z]\d{7}[0-9A-Z]$/, PL: /^PL\d{10}$/, PT: /^PT\d{9}$/, SE: /^SE\d{12}$/, DK: /^DK\d{8}$/, GR: /^EL\d{9}$/ };   // GR: UID beginnt mit EL (vorbereitet, GR ist noch kein Lieferland)
   function abroadErr(cust, shipCountry) {
     const c = cust || {}, cc = String(c.country || "AT").toUpperCase(), sc = String(shipCountry || cc).toUpperCase();
     // Simon 16.12.2026: eine angegebene UID muss immer zum Rechnungs- UND Lieferland passen (auch in Österreich: ATU…)
     const u0 = c.type === "company" ? String(c.uid || "").replace(/[\s.\-]/g, "").toUpperCase() : "";
-    if (u0 && !ABROAD[cc] && !ABROAD[sc] && (u0.slice(0, 2) !== cc || u0.slice(0, 2) !== sc)) return "Die UID-Nummer (" + u0.slice(0, 2) + ") passt nicht zum Land der " + (u0.slice(0, 2) !== cc ? "Rechnungsadresse (" + (COUNTRIES[cc] || cc) + ")" : "Lieferadresse (" + (COUNTRIES[sc] || sc) + ")") + " – UID, Rechnungs- und Lieferland müssen übereinstimmen.";
+    if (u0 && !ABROAD[cc] && !ABROAD[sc] && (u0.slice(0, 2) !== vatPre(cc) || u0.slice(0, 2) !== vatPre(sc))) return "Die UID-Nummer (" + u0.slice(0, 2) + ") passt nicht zum Land der " + (u0.slice(0, 2) !== vatPre(cc) ? "Rechnungsadresse (" + (COUNTRIES[cc] || cc) + ")" : "Lieferadresse (" + (COUNTRIES[sc] || sc) + ")") + " – UID, Rechnungs- und Lieferland müssen übereinstimmen.";
     if (!ABROAD[cc] && !ABROAD[sc]) return "";
     if (cc !== sc) return "Bei Lieferung ins Ausland müssen Rechnungs- und Lieferadresse im selben Land liegen.";
-    const T = ABROAD_ERR[cc] || ABROAD_ERR.CZ;
+    // neues Lieferland ohne eigene Texte: allgemein statt „Tschechien“
+    const T = ABROAD_ERR[cc] || { priv: "Lieferung nach " + (COUNTRIES[cc] || cc) + " nur an Firmen mit gültiger USt-ID (keine Privatkunden).", uid: "Bitte die USt-ID Ihrer Firma in " + (COUNTRIES[cc] || cc) + " angeben (beginnt mit " + vatPre(cc) + ").", bad: "Die USt-ID ist laut EU-Prüfung (VIES) nicht gültig – Lieferung nach " + (COUNTRIES[cc] || cc) + " nur mit gültiger USt-ID." };
     if (c.type !== "company") return T.priv;
     const uid = String(c.uid || "").replace(/[\s.\-]/g, "").toUpperCase();
-    if (uid.slice(0, 2) !== cc || (UID_RX[cc] && !UID_RX[cc].test(uid))) return T.uid;
+    if (uid.slice(0, 2) !== vatPre(cc) || (UID_RX[cc] && !UID_RX[cc].test(uid))) return T.uid;
     if (!c.uidValid) return T.bad;
     return "";
   }
@@ -3819,7 +3824,10 @@ module.exports = function (D) {
     return { contactName: name, email: c.email, uid: c.uidValid ? c.uid : "", street: c.street, zip: c.zip, city: c.city, country: c.country.toLowerCase(), contactPerson: c.type === "company" ? c.firstName + " " + c.lastName : "",
       header: (many ? "Rechnung Druckbestellung " : "Rechnung Druckauftrag ") + nrs[0] + (many ? " (+" + (nrs.length - 1) + ")" : ""), reference: nrs[0],
       headText: "Vielen Dank für Ihre Bestellung im FS Creative Druckshop (" + (many ? "Bestellungen " + nrs.join(", ") : "Bestellung " + nrs[0]) + ")." + (paidOnline(o) ? " Bezahlt online – Mollie " + o.payment.mollieId + "." : ""),
-      footText: (o.price.taxNote ? o.price.taxNote + "\n" : "") + (paidOnline(o) ? "Der Betrag wurde bereits online bezahlt." : "Zahlbar innerhalb von 14 Tagen ohne Abzug."),
+      // Dreiecksgeschäft ohne Landessprache (deutscher Shop, neue Länder): UID beider Seiten ausdrücklich nennen (Art. 25 Abs. 4 UStG), wie im zweisprachigen Kopf
+      footText: (o.price.taxNote ? o.price.taxNote + "\n" : "") + (o.price.taxCase === "eu3" ? "UID Leistender: " + (((D.firm && D.firm()) || {}).uid || FIRM_DEFAULT.uid) + " · UID Leistungsempfänger: " + (c.uid || "–") + "\n" : "") + (paidOnline(o) ? "Der Betrag wurde bereits online bezahlt." : "Zahlbar innerhalb von 14 Tagen ohne Abzug."),
+      // Leistungsdatum (§ 11 UStG / Art. 226 Nr. 7 MwStSystRL): voraussichtlicher Liefertag der Bestellung statt Rechnungsdatum (17.12.2026)
+      deliveryDate: /^\d{4}-\d{2}-\d{2}$/.test(String((o.price && o.price.deliveryDate) || "")) ? o.price.deliveryDate : undefined,
       timeToPay: paidOnline(o) ? 0 : 14, taxRule: o.price.taxCase === "igl" || o.price.taxCase === "eu3" ? cfg().taxRuleIgl : "" };   // eu3 = Dreiecksgeschäft: Regel ig. Lieferung + Hinweistext → UVA/ZM erkennen „Dreieck“ (nur ZM mit Kennzeichen)
   }
   // Rechnungs-ENTWURF in der eigenen Buchhaltung (fertiggestellt und gesendet wird erst beim Bestellen bei Print.com)

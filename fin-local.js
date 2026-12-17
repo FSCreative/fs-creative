@@ -667,9 +667,12 @@ module.exports = function (D) {
     const sum = pos.reduce((a, p) => a + (p.grossPricing ? (+p.quantity) * (+p.priceGross) : (+p.quantity) * (+p.price) * (1 + (+p.taxRate) / 100)), 0);
     if (r2(already + sum) > r2(+o.sumGross || 0) + 0.01) throw err(400, "Gutschriften wären höher als die Rechnung");
     const day = dayOf(b.date) || today();
+    // Steuerhinweis der Rechnung übernehmen (Dreiecksgeschäft Art. 25 UStG / Steuerschuld beim Empfänger, UID-Zeilen) – sonst ordnet die UVA die Gutschrift
+    // als ig. Lieferung (KZ 017 + ZM ohne Dreiecks-Kennzeichen) ein, und der Beleg nennt den Steuerfall der Rechnung nicht
+    const taxLines = String(o.footText || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ").split(/\n/).map(l => l.trim()).filter(l => /dreieck|art\.? ?25 ustg|steuerschuld|uid leist/i.test(l)).join("\n");
     const cn = { id: newId("CreditNote"), status: "200", currency: "EUR", paidAmount: "0", creditNoteDate: iso(day), deliveryDate: o.deliveryDate || o.invoiceDate, contact: o.contact, address: o.address, addressCountry: o.addressCountry, contactPerson: o.contactPerson,
       creditNoteNumber: await nextNumber("CreditNote", "", "creditNoteNumber", "GU-"), header: "Gutschrift zu Rechnung " + (o.invoiceNumber || ""), headText: String(b.reason || "Wir schreiben Ihnen folgende Beträge zu Rechnung " + (o.invoiceNumber || "") + " gut:"),
-      footText: "Der Betrag wird Ihnen erstattet bzw. mit offenen Forderungen verrechnet.", taxType: o.taxType, taxRule: o.taxRule, taxSet: o.taxSet, taxText: o.taxText, bookingCategory: "UNDERACHIEVEMENT", refSrcInvoice: ref("Invoice", o.id), creditNoteCategory: "UNDERACHIEVEMENT" };
+      footText: "Der Betrag wird Ihnen erstattet bzw. mit offenen Forderungen verrechnet." + (taxLines ? "\n" + taxLines : ""), taxType: o.taxType, taxRule: o.taxRule, taxSet: o.taxSet, taxText: o.taxText, bookingCategory: "UNDERACHIEVEMENT", refSrcInvoice: ref("Invoice", o.id), creditNoteCategory: "UNDERACHIEVEMENT" };
     if (b.creditKey) cn.creditKey = String(b.creditKey).slice(0, 160);   // Ein-Klick-Vorschlag (fin-credit.js): dieselbe Gutschrift nie zweimal
     if (settings().autoEnshrine) cn.enshrined = nowIso();
     for (const [k, p] of pos.entries()) { const x = Object.assign({ id: newId("CreditNotePos"), creditNote: ref("CreditNote", cn.id), positionNumber: String(k), unity: ref("Unity", 1) }, p); posSums(x); await save("CreditNotePos", x); }
