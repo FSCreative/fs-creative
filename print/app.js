@@ -237,7 +237,7 @@
     if (q.get("team")) teamInvStart(q.get("team"));   // Einladung ins Firmen-Team (Link aus der Mail)
     if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("marke") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("marke") ? "marke-" + q.get("marke") : q.get("thema") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
     var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || c.products.filter(function (p) { return p.slugDe === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug> (Ausland: Slug der Landessprache, slugDe = deutscher)
-    if (pk && c.products.some(function (p) { return p.key === pk; })) { pickProduct(pk, function () { if (q.get("c") && cfgApply(q.get("c"))) { if (!q.get("angebot")) toast("Gespeicherte Konfiguration geladen"); loadPrice(); } else { setFormat(q.get("format")); setColor(q.get("farbe")); setCopies(q.get("menge")); } S.step = 2; render(); if (q.get("angebot")) offerLoad(q.get("angebot"));
+    if (pk && c.products.some(function (p) { return p.key === pk; })) { pickProduct(pk, function () { if (q.get("c") && cfgApply(q.get("c"))) { if (!q.get("angebot")) toast("Gespeicherte Konfiguration geladen"); loadPrice(); } else { setFormat(q.get("format")); setAusf(q.get("ausfuehrung")); setColor(q.get("farbe")); setCopies(q.get("menge")); } S.step = 2; render(); if (q.get("angebot")) offerLoad(q.get("angebot"));
       // Direkteinstieg ?gestalten (Startseite, Landingpages): gleich in Schritt 3 und Designer öffnen – Textil im Shirt-Designer
       if (q.has("gestalten") && (kind() === "textile" || S.prod.designer)) { S.step = 3; if (kind() !== "textile") S.mode = "design"; render(); setTimeout(function () { if (kind() === "textile") openTexDesigner(); else openDesigner(); }, 400); try { history.replaceState(history.state, "", location.pathname); } catch (e) {} } }); }
     render();
@@ -403,6 +403,7 @@
     if (S.fixByUs && S.file && S.file.blocked) { it.fixByUs = true; it.check = S.check === "graphic" ? "graphic" : "pro"; }   // „Für mich richten lassen“: Position bleibt beim Profi-Datencheck
     if (S.upWho === "pro" && S.file && !S.file.noFile && !S.file.needFile && S.file.kind !== "design") { it.check = S.check === "graphic" ? "graphic" : "pro"; if (S.file.blocked) it.fixByUs = true; }   /* Profi-Datencheck beim Hochladen gewählt: nur diese Position; Pflicht (nicht entfernbar) nur bei gesperrter Datei */
     if (S.prod.cap) it.cap = true;
+    if (S.prod.bicImgs) { var bk0 = S.prod.bicFam ? S.sel.ausfuehrung + "|" + S.sel.color : S.sel.color, bi = (S.prod.bicTh && S.prod.bicTh[bk0]) || galImgs(S.prod)[0]; if (bi) it.img = bi; }   // BIC (17.12.2026): Warenkorb zeigt das Foto der gewählten Ausführung + Farbe (klein)
     if (S.prod.cap && S.upWho === "graphic" && S.file && !S.file.noFile && !S.file.needFile) { it.check = "graphic"; it.brief = String(S.capBrief || "").trim().slice(0, 2000); if (S.file.blocked) it.fixByUs = true; }   /* Caps: Datenaufbereitung durch uns (25 €) – Vorgaben + Upload */
     S.fixByUs = false; S.upWho = ""; S.capBrief = "";
     var rep = S.cartEdit && S.cart.filter(function (x) { return x.id === S.cartEdit && x.product === it.product; })[0]; S.cartEdit = "";
@@ -1130,8 +1131,14 @@
   }
   // Abhängigkeiten (parentOptions / parent): Eigenschaft bzw. Option nur zeigen, wenn ein passender Wert gewählt ist
   function selValues() { var v = {}; Object.keys(S.prod.fixed || {}).forEach(function (k) { v[S.prod.fixed[k]] = 1; }); Object.keys(S.sel).forEach(function (k) { v[S.sel[k]] = 1; }); return v; }
-  function propVisible() { return true; }
-  function optsOf(pr) { return pr.options; }
+  function propVisible(pr) {   // BIC-Familie (17.12.2026): Druckpositionen, die es in der gewählten Ausführung nicht gibt (nur „Ohne Druck“ möglich), ausblenden
+    if (pr && S.prod && S.prod.bicFam && /^p-/.test(pr.slug)) { var no = famNo(pr.slug); return pr.options.some(function (o) { return o.slug !== "ohne" && !no[o.slug]; }); }
+    return true; }
+  // BIC-Familie: was es in der gewählten Ausführung nicht gibt (Regeln „Ausführung X → diese Optionen nicht“) – Farben/Techniken dort gar nicht anbieten
+  function famNo(slug) { var a = S.sel.ausfuehrung, no = {};
+    (S.prod.excludes || []).forEach(function (r) { if (r.length === 2 && r[0].property === "ausfuehrung" && r[0].options.indexOf(a) > -1 && r[1].property === slug) r[1].options.forEach(function (x) { no[x] = 1; }); });
+    return no; }
+  function optsOf(pr) { if (S.prod && S.prod.bicFam && pr.slug !== "ausfuehrung") { var no = famNo(pr.slug), l = pr.options.filter(function (o) { return !no[o.slug]; }); if (l.length) return l; } return pr.options; }
   // ── Bestseller: Produkte laut Print.com-Beliebtheit (Katalog „best“), Optionen = die meistgewählten Standards ──
   var BEST = { size: ["a5", "a4", "a6", "us_large", "bc", "bc_plus"], material: ["135gr_gesatineerd_mc", "170gr_gesatineerd_mc", "135gr_silk_mc", "350gr_silk_mc", "350gr_gesatineerd_mc", "300gr_silk_mc"], printtype: ["44"] };
   // Großformat (Banner, Roll-ups, Displays …): typisch 1 Stück
@@ -1181,6 +1188,8 @@
   function setFormat(v) { var pr = S.prod && (S.prod.props || []).filter(function (x) { return x.slug === "size"; })[0]; if (!v || !pr || S.sel.size === v || !pr.options.some(function (o) { return o.slug === v; })) return; S.sel.size = String(v); fixSel("size"); loadPrice(); }
   // Gehäusefarbe aus einem Link (?farbe=…, Google-Shopping-Eintrag je Farbe der Werbefeuerzeuge): nur angebotene Farben
   function setColor(v) { var pr = S.prod && (S.prod.props || []).filter(function (x) { return x.slug === "color"; })[0]; if (!v || !pr || S.sel.color === v || !pr.options.some(function (o) { return o.slug === v; })) return; S.sel.color = String(v); fixSel("color"); loadPrice(); }
+  // BIC-Familie (17.12.2026): Ausführung aus einem Link (?ausfuehrung=…, alte Einzeladressen und Google-Shopping-Einträge)
+  function setAusf(v) { var pr = S.prod && (S.prod.props || []).filter(function (x) { return x.slug === "ausfuehrung"; })[0]; if (!v || !pr || S.sel.ausfuehrung === v || !pr.options.some(function (o) { return o.slug === v; })) return; S.sel.ausfuehrung = String(v); fixSel("ausfuehrung"); loadPrice(); }
   // Auflage aus einem Link (?menge=…, Weihnachtsseite data-copies): nur angebotene Mengen
   function setCopies(v) { if (/^sample_/.test(String((S.sel || {}).sample || ""))) { toast("Ein Probedruck ist immer 1 Stück – für eine größere Anzahl „Kein Probedruck“ wählen."); render(); return; } var n = parseInt(v, 10); if (!S.prod || !(n > 0) || kind() === "textile" || (S.prod.tiers || []).indexOf(n) < 0 || n === S.copies) return; S.copies = n; motBalance(); loadPrice(); }
   var FOLD_RX = /^(single|singlehorizontal|wikkel|zigzag|luik|cross|halffold|zigzagcross)_\d+$/;   /* wie FOLD_RX am Server (print-shop.js) – auch Pläne (halffold/zigzagcross) */
@@ -2076,7 +2085,7 @@
   function swatches(name, opts, cur, dis, pr) {
     var all = opts, more = 0; if (opts.length > 14 && !(S.swAll || {})[name]) { var ci = opts.findIndex(function (o) { return String(o.slug) === String(cur); }); opts = opts.slice(0, 12); if (ci >= 12) opts.push(all[ci]); more = all.length - opts.length; }
     return '<div class="ps-sws" role="radiogroup" aria-label="' + esc(pr ? pr.title : "Farbe") + '">' + opts.map(function (o) { var hx = colHex(o), nm = colName(o.name), best = pr && isBest(pr, o.slug), lt = /^#(f|e)[0-9a-f]/i.test(hx) || /^#ff[e-f]/i.test(hx);
-      var face = hx ? '<i style="background:' + esc(hx) + '"' + (lt ? ' class="lt"' : "") + "></i>" : imgOk(o.img) ? '<i class="im"><img src="' + esc(o.img) + '" alt="" loading="lazy"></i>' : "<i></i>";
+      var face = hx ? '<i style="background:' + esc(o.color2 && /^#[0-9a-f]{6}$/i.test(o.color2) && /^#[0-9a-f]{6}$/i.test(hx) ? "linear-gradient(135deg," + hx + " 0 58%," + o.color2 + " 58% 100%)" : hx) + '"' + (lt ? ' class="lt"' : "") + "></i>" : imgOk(o.img) ? '<i class="im"><img src="' + esc(o.img) + '" alt="" loading="lazy"></i>' : "<i></i>";
       return '<label class="ps-sw' + (/metallic|metallisch|gold|silber|perle/i.test(o.name) ? " met" : "") + '" title="' + esc(nm) + '"><input type="radio" name="' + esc(name) + '" value="' + esc(o.slug) + '"' + (String(cur) === String(o.slug) ? " checked" : "") + (dis && dis[o.slug] ? " disabled" : "") + ' aria-label="' + esc(nm) + '"><span>' + face + (best ? '<b class="st" aria-hidden="true">★</b>' : "") + "</span><small>" + esc(nm) + "</small></label>"; }).join("") + (more ? '<button type="button" class="ps-swmore" data-swall="' + esc(name) + '">+' + more + " weitere Farben</button>" : "") + "</div>";
   }
   function chips(name, opts, cur, dis) {
@@ -2331,7 +2340,7 @@
     document.addEventListener("keydown", k0); document.body.appendChild(m); var tf = q("bfText"); if (tf) tf.focus();
   }
   function galImgs(p) { var im = (p.images || []).filter(imgOk); if (!im.length && imgOk(p.img)) im = [p.img];
-    if (p.bicImgs) { var bc = (S.prod === p && S.sel && S.sel.color) || (p.defaults && p.defaults.color); return ((p.bicImgs[bc] || im) || []).filter(imgOk); }   // BIC (17.12.2026): Fotos der gewählten Farbe
+    if (p.bicImgs) { var cur = S.prod === p && S.sel ? S.sel : (p.defaults || {}), bc = cur.color || (p.defaults && p.defaults.color), bk = p.bicFam ? (cur.ausfuehrung || (p.defaults || {}).ausfuehrung) + "|" + bc : bc; return ((p.bicImgs[bk] || im) || []).filter(imgOk); }   // BIC (17.12.2026): Fotos der gewählten Farbe (Familie: der gewählten Ausführung)
     if (p.cap && p.capViews && im.length) {   // Caps (Simon 07.12.2026): vorne, hinten, Seiten, flach – jeweils in der gewählten Farbe
       var cc = (S.prod === p && S.sel && S.sel.color) || (p.defaults && p.defaults.color), mk = function (f) { return im[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(f)); };
       return [mk(cc)].concat((p.capViews[cc] || []).map(function (v) { return mk(cc + "-" + v); }), im.filter(function (u) { return /[?&]f=multi\b/.test(u); })); }
@@ -3718,7 +3727,7 @@
     pos.forEach(function (x) { var v = x.mk.v; if (!by[v]) { by[v] = []; order.push(v); } by[v].push(x); });
     var srcOf = function (slug) { var l = (L || []).filter(function (y) { return y.slug === slug; })[0]; return l ? l.src : ""; }, cm = function (v) { return String(Math.round(v * 10) / 100).replace(".", ","); };
     return '<div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start">' + order.map(function (v) {
-      var u = p.bicView.replace("{c}", encodeURIComponent(cc)).replace("{v}", v);
+      var u = (by[v][0].mk.u || p.bicView).replace("{c}", encodeURIComponent(cc)).replace("{v}", v);   // Familie: Fotos der gewählten Ausführung (mk.u vom Server)
       return '<figure style="margin:0;flex:1 1 220px;max-width:420px"><div style="position:relative;background:#f3f3f5;border-radius:12px;overflow:hidden"><img src="' + esc(u) + '" alt="' + esc(p.title) + '" style="display:block;width:100%;height:auto" draggable="false">' +
         by[v].map(function (x) { var m = x.mk, s = srcOf(x.slug);
           return '<div title="' + esc(x.title) + '" style="position:absolute;left:' + ((m.cx - m.w / 2) * 100).toFixed(2) + "%;top:" + ((m.cy - m.h / 2) * 100).toFixed(2) + "%;width:" + (m.w * 100).toFixed(2) + "%;height:" + (m.h * 100).toFixed(2) + '%;border:1.5px dashed rgba(0,0,0,.45);box-shadow:0 0 0 1px rgba(255,255,255,.6);box-sizing:border-box;display:flex;align-items:center;justify-content:center">' +

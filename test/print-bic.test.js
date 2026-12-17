@@ -17,12 +17,12 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
   let cat;
   await t("Abgleich: Token + Liste + Details, 10er-Box und Artikel ohne Druck übersprungen, kompakte Daten", async () => {
     cat = await BIC.syncCatalog(null);
-    assert.deepStrictEqual(cat.items.map(x => x.code).sort(), ["3460002320", "TESTPEN01"], JSON.stringify(cat.errors));
-    assert.ok(M.log.some(l => l.path === "/bic/oauth/v2/token") && M.log.filter(l => /^\/bic\/api\/products\//.test(l.path)).length === 4, "Token + 4 Details");
+    assert.deepStrictEqual(cat.items.map(x => x.code).sort(), ["3460002320", "TESTJ2501", "TESTPEN01", "TESTPEN02"], JSON.stringify(cat.errors));
+    assert.ok(M.log.some(l => l.path === "/bic/oauth/v2/token") && M.log.filter(l => /^\/bic\/api\/products\//.test(l.path)).length === 6, "Token + 6 Details");
     assert.ok(!M.log.some(l => l.method !== "GET" && /order_integrations/.test(l.path)), "kein Auftrag beim Abgleich");
     const pen = cat.items.find(x => x.code === "TESTPEN01"), j26 = cat.items.find(x => x.code === "3460002320");
     assert.deepStrictEqual(pen.colors.map(c => [c.slug, c.name, c.hex]), [["schwarz", "Schwarz", "#000000"], ["blau", "Blau", "#0047BB"]]);
-    assert.deepStrictEqual(pen.pos.map(p => [p.slug, p.name, p.w, p.h, p.tech.map(x => x.slug).join(",")]), [["d1", "in der Clipverlängerung", 20, 55, "s1,s2"], ["d2", "Clip", 4, 24, "s1"], ["d3", "vollflächig", 30, 91, "dig"]]);
+    assert.deepStrictEqual(pen.pos.map(p => [p.slug, p.name, p.w, p.h, p.tech.map(x => x.slug).join(",")]), [["d1", "In der Clipverlängerung", 20, 55, "s1,s2"], ["d2", "Clip", 4, 24, "s1"], ["d3", "Rundum (vollflächig)", 30, 91, "dig"]]);
     assert.deepStrictEqual(pen.dims, [13, 147, 9]); assert.strictEqual(pen.moq, 500); assert.deepStrictEqual(pen.excl, [["posTESTw01", "posTESTk01"]]);
     assert.deepStrictEqual(j26.colors.map(c => c.slug), ["rot", "apfelgruen", "weiss"]); assert.ok(!/BIC Graphic/.test(j26.desc) && /Original von BIC/.test(j26.desc), j26.desc);
     const t2 = j26.pos[0].tech.find(x => x.slug === "s2"); assert.deepStrictEqual(t2.pr[0], [300, 1.232]); assert.deepStrictEqual(t2.ac[0], [300, 0.088]);
@@ -42,7 +42,7 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
       imprintMethods: [{ id: "p", width: { value: 20 }, height: { value: 50 }, position: nm("A"), imprintTechnique: { id: "t", name: nm("Siebdruck 1 Farbe"), group: "Screen printing" }, maxColours: 1, prices: [{ minQty: 300, price: { value: "1" } }], basePrices: [{ minQty: 300, price: { value: "1" } }] }], constraints: [] });
     const n = (pn, l) => BIC.compact(mk(pn, l)).colors.map(c => c.slug + "=" + c.name).join("; ");
     assert.strictEqual(n("BIC® Media Clic Kugelschreiber", ["Media Clic Kugelschreiber Schwarz, schwarze Tinte|000000", "Media Clic Kugelschreiber|FF6600"]), "schwarz-schwarze-tinte=Schwarz, schwarze Tinte; orange=Orange");
-    assert.strictEqual(n("BIC® Radiergummi-Bleistift", ["Radiergummi-Bleistift|000000", "Radiergummi-Bleistift|FF0000", "Radiergummi-Bleistift|EE0000"]), "schwarz=Schwarz; rot-1=Rot 1; rot-2=Rot 2");
+    assert.strictEqual(n("BIC® Radiergummi-Bleistift", ["Radiergummi-Bleistift|000000", "Radiergummi-Bleistift|FF0000", "Radiergummi-Bleistift|EE0000"]), "schwarz=Schwarz; rot-hell=Rot hell; rot-dunkel=Rot dunkel");
     assert.strictEqual(n("BIC® J26 Feuerzeug", ["BIC® J26 Feuerzeug Corpus Weiss Opak/Boden Weiss/Drücker Rot/Chromkappe|FFFFFF", "BIC® J26 Feuerzeug|FF6A13"]), "weiss-opak=Weiß opak; orange=Orange");
     assert.strictEqual(BIC.deTitle("BIC® 4 Colours Fashion with Lanyard ballpen", ["Kugelschreiber"]), "BIC 4 Colours Fashion Kugelschreiber mit Umhängeband");
     assert.strictEqual(BIC.deTitle("BIC® Evolution Basalt Eraser pencil", ["Bleistifte"]), "BIC Evolution Basalt Bleistift mit Radiergummi");
@@ -51,7 +51,7 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
   let keys;
   await t("Shop-Produkte: bic-<slug>, J26 behält Schlüssel/Preisregel, keine BIC-IDs/Lieferantennamen im Shop", async () => {
     const old = OWN.cost("feuerzeug-bic-j26", 1000, 2, 2);
-    keys = OWN.bicSet(cat); assert.deepStrictEqual(keys, ["bic-media-clic-kugelschreiber"]);
+    keys = OWN.bicSet(cat); assert.deepStrictEqual(keys, ["bic-j25-feuerzeug", "bic-media-clic"], "sichtbar: J25 (allein) + Familie Media Clic");
     assert.ok(OWN.KEYS.indexOf("bic-media-clic-kugelschreiber") > -1 && OWN.isBic("bic-media-clic-kugelschreiber") && !OWN.isLighter("bic-media-clic-kugelschreiber") && OWN.isLighter("feuerzeug-bic-j26"));
     const P = OWN.product("bic-media-clic-kugelschreiber", "promotional-items"), J = OWN.product("feuerzeug-bic-j26", "promotional-items"), s = JSON.stringify([P, J]);
     assert.ok(!/TEST|3460002320|TESTPEN01|BIC Graphic|127\.0\.0\.1|pim\./.test(s), "keine IDs/Lieferantendaten: " + (s.match(/.{40}(TEST|3460002320|BIC Graphic|127\.0\.0\.1).{20}/) || [])[0]);
@@ -60,7 +60,7 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
     assert.deepStrictEqual(P.qty[0].ranges[0], { min: 500, max: 20000, step: 50 }); assert.deepStrictEqual(P.tiers, [500, 1000]);
     assert.ok(P.excludes.some(r => r.length === 2 && r[0].property === "d3" && r[1].property === "d1"), "Ausschluss laut API");
     assert.ok(P.excludes.some(r => r.length === 3 && r.every(x => x.options[0] === "ohne")), "mindestens eine Position");
-    assert.ok(/^\/print\/bic\/bic-media-clic-kugelschreiber\/schwarz-s\.png\?v=/.test(P.img), P.img); assert.ok(P.bicImgs.blau.length >= 1 && /\{c\}-\{v\}/.test(P.bicView));
+    assert.ok(/^\/print\/bic\/bic-media-clic-kugelschreiber\/x-t\.png\?v=/.test(P.img), P.img); assert.ok(P.bicImgs.blau.length >= 1 && /\{c\}-\{v\}/.test(P.bicView));
     assert.ok(/Lieferzeit/.test(JSON.stringify(P.specs)) && /15–20 Werktage/.test(JSON.stringify(P.specs)));
     assert.deepStrictEqual(J.props[0].options.map(o => o.slug), ["rot", "apfelgruen", "weiss"]); assert.strictEqual(J.defaults.color, "rot"); assert.strictEqual(J.glb, null); assert.ok(J.bicView && !J.mock);
     assert.deepStrictEqual(OWN.cost("feuerzeug-bic-j26", 1000, 2, 2), old, "J26: Einkauf/Kundenpreisregel unverändert");
@@ -77,7 +77,7 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
     assert.throws(() => OWN.cost(k, 400, 1, 1, { d1: "s1" }), /ab 500 Stück/); assert.throws(() => OWN.cost(k, 500, 1, 1, { d1: "ohne", d2: "ohne", d3: "ohne" }), /mindestens eine Druckposition/);  });
   await t("Positionen mit Lage im Foto, Bestell-Zeilen (nur intern) für Kuli und J26", async () => {
     const k = "bic-media-clic-kugelschreiber", pos = OWN.bicPositions(k, { color: "schwarz", d1: "s2", d2: "s1", d3: "ohne" });
-    assert.deepStrictEqual(pos.map(p => [p.slug, p.title, p.area.join("x"), p.pos]), [["area", "in der Clipverlängerung", "55x20", "d1"], ["area2", "Clip", "24x4", "d2"]], "liegend: Länge waagrecht");
+    assert.deepStrictEqual(pos.map(p => [p.slug, p.title, p.area.join("x"), p.pos]), [["area", "In der Clipverlängerung", "55x20", "d1"], ["area2", "Clip", "24x4", "d2"]], "liegend: Länge waagrecht");
     pos.forEach(p => assert.ok(p.mk && p.mk.v === "s" && p.mk.w > 0 && p.mk.w <= 1 && p.mk.h > 0, JSON.stringify(p.mk)));
     const oi = OWN.orderInfo(k, { sel: { color: "blau", d1: "s2", d2: "s1", d3: "ohne" }, copies: 1000, positions: pos }, { markupPct: 30 });
     assert.strictEqual(oi.family, "bic"); assert.strictEqual(oi.supplier, "BIC Graphic"); assert.strictEqual(oi.bic.productId, "01tTESTPEN000001"); assert.strictEqual(oi.bic.colorId, "optTESTpen1");
@@ -97,6 +97,33 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
       const c = await OWN.bicImage("feuerzeug-bic-j26", "rot-c.png"), v = await OWN.bicImage("feuerzeug-bic-j26", "rot-r1.png"); assert.ok(c && c.ct === "image/png" && v && v.ct === "image/png");
       const sz = BIC.pngSize(v.buf); assert.ok(sz[0] > sz[1], "liegend gedreht: " + sz); }
     assert.ok(OWN.imgUrl("feuerzeug-bic-j26", "mass").indexOf("/print/eigen/") === 0, "Maßzeichnung bleibt");
+  });
+  await t("Familien (17.12.2026): eine Kachel je Modelllinie, Ausführung oben, Preis/Positionen/Bestellung der gewählten Ausführung, alte Adresse → Familie", async () => {
+    const F = OWN.FAM["bic-media-clic"]; assert.ok(F, "Familie angelegt"); assert.deepStrictEqual(F.vars.map(v => [v.slug, v.name, v.key]), [["classic", "Classic", "bic-media-clic-kugelschreiber"], ["grip", "Grip", "bic-media-clic-grip-kugelschreiber"]]);
+    assert.strictEqual(OWN.famOf("bic-media-clic-grip-kugelschreiber"), "bic-media-clic"); assert.deepStrictEqual(OWN.famRedirect("bic-media-clic-grip-kugelschreiber"), { key: "bic-media-clic", ausf: "grip" });
+    const P = OWN.product("bic-media-clic", "promotional-items"), s = JSON.stringify(P);
+    assert.ok(!/TEST|BIC Graphic|127\.0\.0\.1/.test(s), "keine IDs"); assert.strictEqual(P.props[0].slug, "ausfuehrung"); assert.ok(P.bicFam && P.props[0].options.every(o => /^\/print\/bic\/.+-t\.png\?v=/.test(o.img)), "Ausführung mit kleinem Bild");
+    assert.deepStrictEqual(P.props.map(p => p.slug), ["ausfuehrung", "color", "p-in-der-clipverlaengerung", "p-clip", "p-rundum-vollflaechig", "p-gegenueber-clip"]);
+    assert.strictEqual(P.defaults.ausfuehrung, "classic", "Start = günstigste Ausführung (Preis „ab“)"); assert.deepStrictEqual(P.qty[0].ranges[0].min, 500); assert.ok(P.tiers.indexOf(1000) > -1);
+    assert.ok(P.excludes.some(r => r[0].property === "ausfuehrung" && r[0].options[0] === "grip" && r[1].property === "p-in-der-clipverlaengerung"), "Position fehlt in Grip → gesperrt");
+    assert.ok(P.excludes.some(r => r[0].options[0] === "grip" && r[1].property === "color" && r[1].options.indexOf("schwarz") > -1), "Farbe fehlt in Grip → gesperrt");
+    const sel = { ausfuehrung: "grip", color: "rot", "p-gegenueber-clip": "s1", "p-in-der-clipverlaengerung": "ohne", "p-clip": "ohne", "p-rundum-vollflaechig": "ohne" };
+    const c = OWN.cost("bic-media-clic", 1000, 1, 1, sel); assert.strictEqual(c.goods, 400); assert.strictEqual(c.ship, 20.6);
+    assert.throws(() => OWN.cost("bic-media-clic", 500, 1, 1, sel), /ab 1\.000 Stück/, "Mindestmenge der Ausführung");
+    const pos = OWN.bicPositions("bic-media-clic", sel); assert.deepStrictEqual(pos.map(p => [p.title, p.pos]), [["Gegenüber Clip", "p-gegenueber-clip"]]); assert.ok(/bic-media-clic-grip-kugelschreiber\/\{c\}/.test(pos[0].mk.u), "Designer-Fotos der Ausführung");
+    const oi = OWN.orderInfo("bic-media-clic", { sel, copies: 1000 }); assert.strictEqual(oi.bic.productId, "01tTESTPEN000002"); assert.strictEqual(oi.bic.colorId, "optTESTgrip0"); assert.strictEqual(oi.model, "BIC Media Clic Kugelschreiber – Grip");
+    assert.deepStrictEqual(oi.bic.lines.map(l => [l.posId, l.techId]), [["posTESTg01", "techTESTg011"]]);
+    assert.strictEqual(OWN.cost("bic-media-clic-kugelschreiber", 500, 1, 1, { color: "schwarz", d1: "s1" }).total, 191.6, "alte Variante (Warenkorb) rechnet weiter");
+    assert.strictEqual(OWN.colorName("bic-media-clic", "rot"), "Rot");
+  });
+  await t("J25-artig (live 17.12.2026): zweifarbige Farbfelder, sprechende Farbnamen ohne Nummern, eine Zeile je Position, Bestellung mit der ID der gewählten Technik", async () => {
+    const it = OWN.bicOf("bic-j25-feuerzeug"); assert.ok(it);
+    assert.deepStrictEqual(it.colors.map(c => [c.name, c.hex, c.hex2 || ""]), [["Schwarz, Boden weiß, Drücker rot", "#000000", "#FF0000"], ["Schwarz, Boden schwarz, Drücker schwarz", "#000000", ""], ["Weiß opak", "#FFFFFF", "#FF0000"]]);
+    assert.deepStrictEqual(it.pos.map(p => [p.name, p.tech.map(t => t.slug + "@" + t.pid).join(",")]), [["Vorderseite", "s1@posTESTa25,s2@posTESTa25,bp@posTESTb25"], ["Rückseite", "s1@posTESTc25"]]);
+    assert.deepStrictEqual(it.excl, [["posTESTa25", "posTESTc25"]], "Ausschluss britePix↔Rückseite auf die zusammengefasste Position gemappt");
+    const P = OWN.product("bic-j25-feuerzeug", "promotional-items"); assert.ok(P.props[1].options.some(o => o.slug === "bp") && P.props[1].options.find(o => o.slug === "bp").desc.indexOf("Seite A (Vorderseite") > -1, "BIC-Name nur im Hinweis");
+    assert.ok(P.props[0].options[0].color2 === "#FF0000");
+    const oi = OWN.orderInfo("bic-j25-feuerzeug", { sel: { color: P.props[0].options[0].slug, d1: "bp", d2: "ohne" }, copies: 1000 }); assert.deepStrictEqual(oi.bic.lines.map(l => [l.posId, l.techId, l.pos]), [["posTESTb25", "techTESTbp25", "Seite A (Vorderseite, Rad rechts)"]]);
   });
   await t("Katalog leer → J26 wieder wie vorher (alte Farben), bic-Produkte weg", async () => {
     OWN.bicSet(null); assert.ok(!OWN.KEYS.some(k => /^bic-/.test(k))); assert.deepStrictEqual(OWN.MODELS["feuerzeug-bic-j26"].colors.slice(0, 2), ["weiss", "gelb"]); assert.ok(/\/print\/eigen\//.test(OWN.imgUrl("feuerzeug-bic-j26", "rot")));

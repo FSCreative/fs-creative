@@ -2645,29 +2645,35 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     const post2 = async (p, body, h) => { const r = await fetch(B2 + p, { method: "POST", headers: Object.assign({}, H2, h || {}), body: JSON.stringify(body) }); return { status: r.status, j: await r.json().catch(() => null) }; };
     const admin2 = async (p, body) => { const r = await fetch(B2 + p, body ? { method: "POST", headers: { cookie: COOKIE, "content-type": "application/json" }, body: JSON.stringify(body) } : { headers: { cookie: COOKIE } }); return r.json(); };
     const up2 = async (buf, name, cfg) => { const r = await fetch(B2 + "/print/api/upload", { method: "POST", headers: { "x-print-shop": "1", "content-type": "application/octet-stream", "x-file-name": encodeURIComponent(name), "x-print-config": encodeURIComponent(JSON.stringify(cfg)) }, body: buf }); return { status: r.status, j: await r.json() }; };
-    const KEY = "bic-media-clic-kugelschreiber", RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } catch (e) { return false; } })();
-    await t("BIC: Abgleich im Cockpit, neue Produkte bic-<slug> im Shop, J26 mit API-Farben, keine BIC-IDs/Lieferantennamen öffentlich", async () => {
-      const sy = await admin2("/admin/api/print/bicsync", { op: "sync" }); assert.ok(sy.ok && sy.count === 2, JSON.stringify(sy).slice(0, 400));
-      assert.ok(sy.items.some(x => x.key === KEY) && sy.items.some(x => x.key === "feuerzeug-bic-j26"), "Schlüssel im Cockpit");
-      const c = await (await fetch(B2 + "/print/api/catalog")).json(); assert.ok(c.products.some(p => p.key === KEY), "im Katalog");
+    // Familien (17.12.2026): Kuli „Classic“ + „Grip“ = eine Kachel bic-media-clic; die alte Einzeladresse leitet auf die Familie mit vorgewählter Ausführung um
+    const KEY = "bic-media-clic", OLD = "bic-media-clic-kugelschreiber", RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } catch (e) { return false; } })();
+    await t("BIC: Abgleich im Cockpit, Familien statt Einzelkacheln, J26 mit API-Farben, keine BIC-IDs/Lieferantennamen öffentlich, alte Adresse → 301", async () => {
+      const sy = await admin2("/admin/api/print/bicsync", { op: "sync" }); assert.ok(sy.ok && sy.count === 4, JSON.stringify(sy).slice(0, 400));
+      assert.ok(sy.items.some(x => x.key === OLD && x.fam === KEY) && sy.items.some(x => x.key === "feuerzeug-bic-j26"), "Schlüssel im Cockpit");
+      const c = await (await fetch(B2 + "/print/api/catalog")).json(); assert.ok(c.products.some(p => p.key === KEY) && !c.products.some(p => p.key === OLD || p.key === "bic-media-clic-grip-kugelschreiber"), "nur die Familie im Katalog");
       const pj = await (await fetch(B2 + "/print/api/product?key=" + KEY)).json(), jj = await (await fetch(B2 + "/print/api/product?key=feuerzeug-bic-j26")).json();
-      assert.ok(pj.ok && jj.ok); const s = JSON.stringify([pj, jj, c]);
+      assert.ok(pj.ok && jj.ok); const s = JSON.stringify([pj, jj, c]); assert.strictEqual(pj.product.props[0].slug, "ausfuehrung");
       assert.ok(!/TEST(PEN|ASH|BOX)|01tTEST|optTEST|posTEST|techTEST|3460002320|BIC Graphic|\/bic\/img/.test(s), "keine BIC-IDs/Lieferantendaten öffentlich");
       assert.deepStrictEqual(jj.product.props[0].options.map(o => o.slug), ["rot", "apfelgruen", "weiss"]); assert.ok(!jj.product.glb, "keine 3D-Ansicht mehr");
+      const rd = await fetch(B2 + "/print/" + OLD, { redirect: "manual" }); assert.strictEqual(rd.status, 301); assert.strictEqual(rd.headers.get("location"), "/print/" + KEY + "?ausfuehrung=classic");
       const ph = await (await fetch(B2 + "/print/" + KEY)).text(); assert.ok(/BIC Media Clic Kugelschreiber mit Logo/.test(ph) && !/BIC Graphic/.test(ph), "Produktseite");
       const feed = await (await fetch(B2 + "/print/merchant.xml")).text(); assert.ok(!/BIC Graphic|01tTEST/.test(feed), "Feed ohne Lieferant");
-      const im = await fetch(B2 + "/print/bic/" + KEY + "/x-l.jpg"); assert.strictEqual(im.status, 200); assert.strictEqual(im.headers.get("content-type"), "image/jpeg");
-      if (RESVG) assert.strictEqual((await fetch(B2 + "/print/bic/" + KEY + "/schwarz-s.png")).headers.get("content-type"), "image/png");
-      assert.strictEqual((await fetch(B2 + "/print/bic/" + KEY + "/rosa-c.png")).status, 404);
+      const fi = (feed.match(/<item>(?:(?!<\/item>)[\s\S])*?ausfuehrung=(?:(?!<\/item>)[\s\S])*?<\/item>/g) || []); assert.ok(fi.every(x => /<g:item_group_id>bic-media-clic<\/g:item_group_id>/.test(x)), "Feed: je Ausführung ein Eintrag, Gruppe = Familie");
+      const im = await fetch(B2 + "/print/bic/" + OLD + "/x-l.jpg"); assert.strictEqual(im.status, 200); assert.strictEqual(im.headers.get("content-type"), "image/jpeg");
+      if (RESVG) { assert.strictEqual((await fetch(B2 + "/print/bic/" + OLD + "/schwarz-s.png")).headers.get("content-type"), "image/png"); assert.strictEqual((await fetch(B2 + "/print/bic/" + OLD + "/x-t.png")).headers.get("content-type"), "image/png", "Kachelbild klein"); }
+      assert.strictEqual((await fetch(B2 + "/print/bic/" + OLD + "/rosa-c.png")).status, 404);
     });
     let oid;
     await t("BIC: Preis (Einkauf × 1,3 + Versand nach BIC-Regel, Mindestmenge), Positionen mit Lage, Bestellung bleibt beim Kunden-Checkout lokal", async () => {
-      const L = { product: KEY, sel: { color: "blau", d1: "s2", d2: "s1", d3: "ohne" }, copies: 1000, urgency: "standard" };
+      const L = { product: KEY, sel: { ausfuehrung: "classic", color: "blau", "p-in-der-clipverlaengerung": "s2", "p-clip": "s1", "p-rundum-vollflaechig": "ohne", "p-gegenueber-clip": "ohne" }, copies: 1000, urgency: "standard" };
       const pr = await post2("/print/api/price", L); assert.strictEqual(pr.status, 200, JSON.stringify(pr.j));
       assert.strictEqual(pr.j.price.net, Math.ceil((300 + 140 + 20.6) * 1.3 * 10 - 1e-6) / 10, "Kundenpreis = Einkauf inkl. Versand × 1,3");
-      assert.deepStrictEqual(pr.j.positions.map(p => [p.slug, p.title]), [["area", "in der Clipverlängerung"], ["area2", "Clip"]]); assert.ok(pr.j.positions.every(p => p.mk && p.mk.w > 0));
+      assert.deepStrictEqual(pr.j.positions.map(p => [p.slug, p.title]), [["area", "In der Clipverlängerung"], ["area2", "Clip"]]); assert.ok(pr.j.positions.every(p => p.mk && p.mk.w > 0));
       const lo = await post2("/print/api/price", Object.assign({}, L, { copies: 450 })); assert.ok(!lo.j.ok && /500/.test(lo.j.error), JSON.stringify(lo.j));
-      const ex = await post2("/print/api/price", Object.assign({}, L, { sel: { color: "blau", d1: "s1", d2: "ohne", d3: "dig" } })); assert.ok(!ex.j || !ex.j.ok || ex.status !== 200 || /nicht/.test(JSON.stringify(ex.j)), "Ausschluss Digital + Clipverlängerung");
+      const ex = await post2("/print/api/price", Object.assign({}, L, { sel: Object.assign({}, L.sel, { "p-in-der-clipverlaengerung": "s1", "p-clip": "ohne", "p-rundum-vollflaechig": "dig" }) })); assert.ok(!ex.j || !ex.j.ok || ex.status !== 200 || /nicht/.test(JSON.stringify(ex.j)), "Ausschluss Digital + Clipverlängerung");
+      const gr = await post2("/print/api/price", { product: KEY, sel: { ausfuehrung: "grip", color: "rot", "p-gegenueber-clip": "s1", "p-in-der-clipverlaengerung": "ohne", "p-clip": "ohne", "p-rundum-vollflaechig": "ohne" }, copies: 1000 }); assert.strictEqual(gr.status, 200, JSON.stringify(gr.j));
+      assert.strictEqual(gr.j.price.net, Math.ceil((400 + 20.6) * 1.3 * 10 - 1e-6) / 10, "Preis der Ausführung Grip");
+      const old = await post2("/print/api/price", { product: OLD, sel: { color: "blau", d1: "s1", d2: "ohne", d3: "ohne" }, copies: 500 }); assert.strictEqual(old.status, 200, "alter Schlüssel (Warenkorb) rechnet weiter");
       const l1 = await up2(png(1200, 400, [0, 0, 0]), "logo.png", Object.assign({}, L, { logo: "area" })), l2 = await up2(png(800, 200, [0, 0, 0]), "logo2.png", Object.assign({}, L, { logo: "area2" }));
       assert.strictEqual(l1.status, 200, JSON.stringify(l1.j)); assert.strictEqual(l2.status, 200, JSON.stringify(l2.j));
       const mg = await post2("/print/api/logos", Object.assign({}, L, { logos: { area: { fileId: l1.j.fileId, token: l1.j.token }, area2: { fileId: l2.j.fileId, token: l2.j.token } } })); assert.strictEqual(mg.j.pages, 2, JSON.stringify(mg.j));

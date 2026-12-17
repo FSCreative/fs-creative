@@ -29,10 +29,22 @@ module.exports = function (imgBase) {
     constraints: [{ id: "c3", constraining: "posTESTw01", constrained: "posTESTk01", type: "Exclusion" }],
     images: [{ subtype: "Unimprinted Image", url: imgBase + "/pen-lifestyle-1.jpg" }], imprintTemplate: { url: imgBase + "/pen-template.pdf" }, listImage: { url: imgBase + "/pen-list.jpg" },
     category1: nm("BIC Graphic"), category2: nm("BIC® Schreibgeräte"), category3: nm("Kugelschreiber") };
+  // zweite Media-Clic-Ausführung → Familie „bic-media-clic“ (17.12.2026); andere Mindestmenge, andere Farben/Positionen
+  const PEN2 = { id: "01tTESTPEN000002", productCode: "TESTPEN02", active: true, name: nm("BIC® Media Clic Grip Kugelschreiber"), description: nm("Mit Griffzone."),
+    width: mm(1.3, "cm"), height: mm(14.7, "cm"), depth: mm(0.9, "cm"), components: [{ name: nm("Farbe"), options: [["Rot", "DD0000"], ["Blau", "0047BB"]].map((c, i) => ({ id: "optTESTgrip" + i, name: nm("Media Clic Grip Kugelschreiber " + c[0]), colour: { hex: c[1] }, images: [] })) }],
+    imprintMethods: [].concat(screen("gegenüber Clip", "posTESTg01", 20, 50, 1, 1000, [[1000, 0.4], [2500, 0.35]], [[1000, 0.07], [2500, 0.06]])),
+    constraints: [], images: [], listImage: { url: imgBase + "/grip-list.jpg" }, category1: nm("BIC Graphic"), category2: nm("BIC® Schreibgeräte"), category3: nm("Kugelschreiber") };
+  // J25-artig (live 17.12.2026): Farbwert „Körper;Boden;Drücker;Kappe“, Farbnamen aus Teilen, dieselbe Stelle mit zwei Techniken unter verschiedenen IDs
+  const J25 = { id: "01tTESTJ25000001", productCode: "TESTJ2501", active: true, name: nm("BIC® J25 Feuerzeug"), width: mm(2.4, "cm"), height: mm(8, "cm"), depth: mm(1.4, "cm"),
+    components: [{ name: nm("Farbe"), options: [["Corpus Schwarz/Boden Weiss/Drücker Rot/Chromkappe", "000000;FFFFFF;FF0000;C4C7CA"], ["Corpus Schwarz/Boden Schwarz/Drücker Schwarz/Chromkappe", "000000;000000;000000;C4C7CA"], ["Corpus Opak Weiss/Boden Weiss/Drücker Rot/Chromkappe", "FFFFFF;FFFFFF;FF0000;C4C7CA"]]
+      .map((c, i) => ({ id: "optTESTj25" + i, name: nm("BIC® J25 Feuerzeug " + c[0]), colour: { hex: c[1] }, images: [] })) }],
+    imprintMethods: [].concat(screen("Seite A (Vorderseite, Rad rechts)", "posTESTa25", 20, 50, 2, 500, [[500, 0.9]], [[500, 0.08]]), screen("Seite C (Rückseite, Rad links)", "posTESTc25", 20, 50, 1, 500, [[500, 0.9]], [[500, 0.08]]),
+      [Object.assign(digital("Seite A (Vorderseite, Rad rechts)", "posTESTb25", 20, 50, 1000, [[1000, 1.3]]), { imprintTechnique: { id: "techTESTbp25", name: nm("britePix™."), group: "britePix" } })]),
+    constraints: [{ id: "c9", constraining: "posTESTb25", constrained: "posTESTc25", type: "Exclusion" }], images: [], listImage: { url: imgBase + "/j25-list.jpg" }, category1: nm("BIC Graphic"), category2: nm("BIC® Feuerzeuge und Etuis"), category3: nm("Feuerzeuge") };
   const BOX = { id: "01tTESTBOX000001", productCode: "34600008D1", active: true, name: nm("D1 Box of 10"), components: [{ name: nm("Farbe"), options: [{ id: "optTESTbox", name: nm("Box"), colour: { hex: "111111" }, images: [] }] }],
     imprintMethods: [digital("Box", "posTESTx01", 30, 30, 100, [[100, 3]])], constraints: [] };
   const ASH = { id: "01tTESTASH000001", productCode: "TESTASH01", active: true, name: nm("BIC® Pocket Ashtray"), components: [], imprintMethods: [], constraints: [] };
-  const details = { [J26.id]: J26, [PEN.id]: PEN, [BOX.id]: BOX, [ASH.id]: ASH };
+  const details = { [J26.id]: J26, [PEN.id]: PEN, [PEN2.id]: PEN2, [J25.id]: J25, [BOX.id]: BOX, [ASH.id]: ASH };
   const list = Object.values(details).map(d => ({ id: d.id, productCode: d.productCode, active: true, name: d.name, listImage: d.listImage || null }));
   return { list, details, J26, PEN };
 };

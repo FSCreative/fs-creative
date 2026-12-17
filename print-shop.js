@@ -1050,6 +1050,7 @@ module.exports = function (D) {
     keys.forEach(k => { const M = OWN.MODELS[k]; CURATED.push({ key: k, own: true, group: PROMO, kind: "promo", title: M.title, icon: M.icon, desc: M.desc, skus: [] }); });
     if (CAT && CAT.__own) { delete CAT.__own; ownFill(CAT); }
     PD_CACHE.clear();
+    if (BICCAT) { OWN.bicCacheDir(path.join(DATA_DIR, "bic-img")); setTimeout(() => { OWN.bicPrewarm(log).catch(e => log("BIC-Bilder:", e.message)); }, 20e3); }   // Bilder vorab erzeugen (Simon 17.12.2026: Katalog lud zu langsam)
     return keys;
   }
   const BIC_READY = store.getMeta("print_bic_catalog").then(c => { if (c && Array.isArray(c.items)) bicApply(c); }).catch(e => log("BIC-Katalog laden:", e.message));
@@ -1155,7 +1156,7 @@ module.exports = function (D) {
   const DESIGN_NO = /envelope|presentation-folder|ring-binder|binder|facade-letters|vinyl-cut|lifesizer|cutlery-pouch|wine-hang|bunting|cardboard|letters/i;
   const designFits = (p, g) => !!p.designer && (!p.generic || !!(DESIGN_OK[g.main] && DESIGN_OK[g.main].test(g.sub || ""))) && !DESIGN_NO.test(p.key + " " + (p.sku || ""));
   // Katalog-Liste schlank (Performance 04.11.2026: vorher 1,1 MB, allein Flyer 142 KB): Optionen, Ausschlussregeln, Texte erst beim Öffnen über /print/api/product
-  const LITE_DROP = ["bicImgs", "excludes", "props", "images", "about", "specs", "sizes", "positions", "methods", "implicit", "defaults", "auto", "fixed", "qty", "urgency", "areas", "printArea", "areaProp", "summary"];
+  const LITE_DROP = ["bicImgs", "bicTh", "excludes", "props", "images", "about", "specs", "sizes", "positions", "methods", "implicit", "defaults", "auto", "fixed", "qty", "urgency", "areas", "printArea", "areaProp", "summary"];
   const catLite = x => { if (!x || x.lazy || !x.props) return x; const pr = sl => (x.props || []).find(y => y.slug === sl), o = { lite: true, nSz: ((pr("size") || {}).options || []).length, nMat: ((pr("material") || {}).options || []).length };
     Object.keys(x).forEach(k => { if (LITE_DROP.indexOf(k) < 0) o[k] = x[k]; }); return o; };
   // Vorlage Pflicht (Wunsch Simon 06.11.2026): Produkte mit vorgegebenen Pflichtangaben auf dem Druck (z. B. Inhaltsangaben auf der Dose)
@@ -1168,7 +1169,7 @@ module.exports = function (D) {
   const pubProd = p => { const cp = cmsProd(p.sku), g = p.cat || { main: p.group || OTHER, sub: "" };
     return { key: p.key, mustTpl: MUST_TPL[p.sku] || MUST_TPL[p.key] || "", title: NAME_FIX[p.sku] || (p.generic && cp && cp.n ? cp.n : p.title), added: p.own && p.added ? p.added : addedOf(p.sku, cp), icon: p.icon || GROUP_ICON[g.main] || "📦", desc: p.summaryFix ? p.desc : shortDesc(cp, p.desc), group: g.main, cat: catPub(g), img: p.imgsFix ? p.imgsFix[0].replace(/\.jpg$/, "-600.jpg") : cp && cp.i ? IMG(cp.i, 600) : p.own ? p.img : "",
       pop: (cp && cp.pp) || 0, images: p.imgsFix ? p.imgsFix.slice() : cp ? [cp.i].concat(cp.g || []).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 7).map(x => IMG(x, 1000)) : p.own ? (p.images || []).slice() : [], about: p.aboutFix ? p.aboutFix : cp ? clip(cmsClean(cp.d).split("\n").map(noHtml).join("\n"), 4000) : p.own ? p.about || "" : "", summary: p.summaryFix ? p.summaryFix : cp ? clip(noHtml(cmsClean(cp.s)), 200) : p.own ? p.summary || "" : "",   // kuratierter Text geht vor (z. B. Gutscheinhülle auf Flyer-Basis)
-      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined, bic: p.bic || undefined, bicImgs: p.own ? p.bicImgs : undefined, bicView: p.own ? p.bicView : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
+      own: p.own || undefined, cap: p.cap || undefined, capViews: p.cap ? p.capViews : undefined, capTpl: p.cap ? p.capTpl : undefined, dtf: p.cap ? p.dtf : undefined, capPos: p.cap ? p.capPos : undefined, threads: p.cap ? p.threads : undefined, stickRules: p.cap ? p.stickRules : undefined, mock: p.own ? p.mock : undefined, glb: p.own ? p.glb || undefined : undefined, bic: p.bic || undefined, bicFam: p.bicFam || undefined, bicImgs: p.own ? p.bicImgs : undefined, bicTh: p.own ? p.bicTh : undefined, bicView: p.own ? p.bicView : undefined,   // eigene Produkte: Bilder/Texte aus print-own.js, Lage der Druckfläche fürs Logo-Bild
       kind: p.kind || "flat", unit: /meter/i.test(JSON.stringify(p.fixed || {})) ? "m" : "", designer: designFits(p, g) && !blankFx(p), blank: blankFx(p) || undefined, bleed: p.kind === "textile" || p.kind === "promo" || p.imprint || !(+p.bleed > 0) ? p.bleed : Math.max(3, +p.bleed), safe: p.safe, imprint: !!p.imprint, generic: !!p.generic, dpi: p.dpi, props: p.props, tiers: p.tiers, qty: p.qty || [], urgency: p.urgency, fixed: p.fixed, auto: p.auto || {},
       excludes: p.excludes, defaults: p.defaults || {}, start: p.start || null, implicit: p.implicit || null, dims: p.dims || null, dimsArea: !!p.dimsArea, sizeLabel: deDec(p.sizeLabel || ""), specs: (p.specs || []).map(x => [x[0], x[2] === "brand_name" && SPEC_BRAND_FIX[p.sku] ? SPEC_BRAND_FIX[p.sku] : typeof x[1] === "string" ? deDec(x[1]) : x[1], x[2]].concat(x[3] ? [x[3]] : [])), custom: p.custom || null, sizes: p.sizes || null, positions: p.positions || null, methods: p.methods || null, maxCopies: p.maxCopies || null, maxDesigns: p.maxDesigns || null, areaProp: p.areaProp || null, areas: p.areas || {}, printArea: p.printArea || null, flipEven: FLIP_EVEN.has(p.key) || undefined }; };
   // Sortiment aufräumen (nur Anzeige, Preise/Margen rechnen weiter mit der Print.com-Kategorie): Mini-Hauptgruppen, die anderswo Untergruppe sind,
@@ -1187,7 +1188,7 @@ module.exports = function (D) {
   }
   // Shop-Katalog: nur freigeschaltete Produkte (allgemeine nur als Karte, Details beim Öffnen), gruppiert nach Print.com-Hauptgruppe/Untergruppe
   function publicCatalog(cat, s, all) {
-    const cur = ((cat && cat.products) || []).map(p => productOf(cat, p.key, s)).filter(Boolean).map(pubProd);
+    const cur = ((cat && cat.products) || []).filter(p => !OWN.famOf(p.key)).map(p => productOf(cat, p.key, s)).filter(Boolean).map(pubProd);   // BIC-Varianten nur über ihre Familie (17.12.2026)
     const skuSet = new Set(((cat && cat.products) || []).map(p => p.sku));
     const gen = ((all && all.items) || []).filter(it => !skuSet.has(it.sku) && !isInternal(it.sku, it.title)).map(it => [it, catOf(it.sku, s, it.auto)]).filter(x => shown(s, x[0].sku, x[0].sku, x[1]))
       .map(x => { const cp = cmsProd(x[0].sku); return { key: x[0].sku, title: NAME_FIX[x[0].sku] || (cp && cp.n) || x[0].title, added: addedOf(x[0].sku, cp), icon: GROUP_ICON[x[1].main] || "📦", desc: shortDesc(cp, "Individuell bedruckt – Druckdaten hochladen."), group: x[1].main, cat: catPub(x[1]), img: cp && cp.i ? IMG(cp.i, 600) : "", pop: (cp && cp.pp) || 0, lazy: true }; });
@@ -1773,10 +1774,12 @@ module.exports = function (D) {
   /* Eigene Produkte (print-own.js): Preis = eigener Einkauf (Tabelle des Lieferanten inkl. Versand-Schätzung) × (1 + Aufschlag), auf 10 Cent aufgerundet.
      Aufschlag: Produkt-Aufschlag im Cockpit (products[key].markupPct), sonst Standard je Modell (BIC 18 %, Cricket 30 %). Keine Preisanker, keine Werbeartikel-Grenze (promoCap),
      keine Lieferstufen; Kundenrabatte wie überall, nie unter die Mindestmarge nach Zahlungsgebühr. Gleiche Rückgabe wie quote(). */
-  async function ownQuote(prod, n, country, postcode, cust) {
+  async function ownQuote(prod, n, country, postcode, cust) { return ownQuoteS(prod, n, country, postcode, cust, await settings()); }
+  // gleiche Rechnung ohne await (Feed: Preis je BIC-Ausführung, 17.12.2026)
+  function ownQuoteS(prod, n, country, postcode, cust, s) {
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
     if (n.excluded) throw Object.assign(new Error("Diese Kombination ist leider nicht möglich – bitte eine andere Druckposition oder Druckart wählen"), { status: 400 });   // BIC (17.12.2026): Ausschlüsse der Positionen auch am Server
-    const s = await settings(), ov = s.products[prod.key] || {}, M = OWN.MODELS[prod.key];
+    const ov = s.products[prod.key] || {}, M = OWN.MODELS[prod.key];
     const sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, parseInt((n.sel || {}).farben, 10) || 1));
     const c = OWN.cost(prod.key, n.copies, colors, sides, n.sel), markup = ov.markupPct != null ? +ov.markupPct : OWN.markupFor(prod.key, n.copies);   // Caps: Aufschlag nach Menge
     const tax = taxFor(country, cust), fee = payFee(), minPct = s.minMarginPct != null ? s.minMarginPct : 10;
@@ -7139,6 +7142,16 @@ module.exports = function (D) {
           if (!SUPPLIER_RX.test(cx)) items.push(cx); });
         continue;
       }
+      if (OM && OWN.isFam(it.key)) {   // BIC-Familie (17.12.2026): je Ausführung ein Eintrag mit eigenem Preis (Mindestmenge der Ausführung), Foto und Link ?ausfuehrung=…, Gruppe = Familie
+        const g0 = tag("item_group_id", fid(it.key)), fp = productOf(cat, it.key, s);
+        if (fp) OWN.FAM[it.key].vars.forEach(v => { const VM = OWN.MODELS[v.key]; if (!VM) return;
+          let q = null, nn = null; try { nn = normalizeSel(fp, { sel: OWN.famStart(it.key, v.slug), copies: VM.qty[0] }); q = ownQuoteS(fp, nn, "AT", "", {}, s); } catch (e) { return; }
+          const cn = OWN.colorName(v.key, VM.def), im = [SITE + OWN.imgUrl(v.key, VM.def), SITE + OWN.imgUrl(v.key, "multi")].filter((u, i, a) => a.indexOf(u) === i), n2 = nn.copies;
+          const ct = clip(OM.short + " – " + v.name + " " + verb + " – " + String(Math.round(n2)).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " Stück", 150);
+          const cd = clip(desc.replace(/Ausführung: [^.]*\./, "Ausführung: " + v.name + ", Farbe " + cn + "."), 4900);
+          const cx = itemXml(fid(it.key + "-" + v.slug), ct, cd, prodLink(it.key, true, "ausfuehrung=" + encodeURIComponent(v.slug) + "&menge=" + n2), q.gross, n2, { grp: g0, imgs: im, color: cn }); if (!SUPPLIER_RX.test(cx)) items.push(cx); });
+        continue;
+      }
       if (OM) {   // je Gehäusefarbe ein Eintrag (Farbfilter und passendes Foto bei Google), Link wählt Farbe und Menge vor (?farbe=…&menge=…); Preis ist für alle Farben gleich
         const fm = String(pk.link).indexOf("menge=") > -1 ? "&menge=" + n : "", g0 = tag("item_group_id", fid(it.key));
         [OM.def].concat(OM.colors.filter(c => c !== OM.def)).slice(0, 40).forEach(c => { const cn = OWN.colorName(it.key, c), im = [SITE + OWN.imgUrl(it.key, c), SITE + OWN.imgUrl(it.key, "mass"), SITE + OWN.imgUrl(it.key, "multi")].filter((u, i, a) => a.indexOf(u) === i);   // Maßzeichnung gleich als 2. Bild
@@ -9014,6 +9027,9 @@ module.exports = function (D) {
     { const pm = p.match(/^\/print\/produkte\/([a-z0-9-]{1,80})\.jpg$/); if (pm && (req.method === "GET" || req.method === "HEAD")) {
       const buf = await require("fs").promises.readFile(require("path").join(__dirname, "print", "produkte", pm[1] + ".jpg")).catch(() => null); if (!buf) return D.send(res, 404, "Not found");
       return D.send(res, 200, req.method === "HEAD" ? "" : buf, "image/jpeg", { "Cache-Control": "public, max-age=604800", "X-Content-Type-Options": "nosniff" }); } }
+    // BIC-Einzelprodukt (bis 17.12.2026 eigene Seite) → Familie mit vorgewählter Ausführung
+    { const fm = p.match(/^\/print\/(bic-[a-z0-9-]{1,70})\/?$/); if (fm && (req.method === "GET" || req.method === "HEAD")) { await BIC_READY; const fr = OWN.famRedirect(fm[1]);
+      if (fr) { const q0 = new URLSearchParams(u.search); q0.set("ausfuehrung", fr.ausf); return D.send(res, 301, "", "text/plain", { Location: "/print/" + fr.key + "?" + q0.toString(), "Cache-Control": "public, max-age=3600" }); } } }
     // früheres Print.com-Feuerzeug (/print/feuerzeug) → eigenes Cricket-Feuerzeug
     if ((p === "/print/feuerzeug" || p === "/print/feuerzeug/") && (req.method === "GET" || req.method === "HEAD")) return D.send(res, 301, "", "text/plain", { Location: "/print/feuerzeug-cricket" + (u.search || ""), "Cache-Control": "public, max-age=86400" });
     const gated = !(p.indexOf("/print-files/") === 0 || p === "/print/mollie-webhook" || p.indexOf("/print/printcom-webhook/") === 0);
@@ -10233,11 +10249,11 @@ module.exports = function (D) {
         let cat; try { cat = pb.op === "sync" ? await bicSync(true) : (await BIC_READY, BICCAT); } catch (e) { return J(res, 200, { ok: false, error: e.message }); }
         const s0 = await settings();
         return J(res, 200, { ok: true, connected: require("./print-bic.js").on(), at: cat && cat.at, count: cat && cat.items ? cat.items.length : 0, errors: (cat && cat.errors) || [],
-          items: ((cat && cat.items) || []).map(it => { const k = OWN.KEYS.find(x => OWN.bicOf(x) === it) || ""; return { key: k, name: it.name, code: it.code, colors: it.colors.length, pos: it.pos.map(q => q.name + " " + q.w + "×" + q.h + " (" + q.tech.map(t => t.name).join(", ") + ")"), photo: !!it.layout, fit: it.layout ? Object.keys(it.layout.pos).filter(x => it.layout.pos[x].fit).length : 0, body: it.layout ? Object.keys(it.layout.pos).every(x => it.layout.pos[x].body) : false, markupPct: k && s0.products[k] && s0.products[k].markupPct != null ? s0.products[k].markupPct : null, enabled: !(k && s0.products[k] && s0.products[k].enabled === false) }; }) });
+          items: ((cat && cat.items) || []).map(it => { const k = OWN.KEYS.find(x => OWN.bicOf(x) === it && !OWN.isFam(x)) || ""; return { key: k, fam: OWN.famOf(k), name: it.name, code: it.code, colors: it.colors.length, pos: it.pos.map(q => q.name + " " + q.w + "×" + q.h + " (" + q.tech.map(t => t.name).join(", ") + ")"), photo: !!it.layout, fit: it.layout ? Object.keys(it.layout.pos).filter(x => it.layout.pos[x].fit).length : 0, body: it.layout ? Object.keys(it.layout.pos).every(x => it.layout.pos[x].body) : false, markupPct: k && s0.products[k] && s0.products[k].markupPct != null ? s0.products[k].markupPct : null, enabled: !(k && s0.products[k] && s0.products[k].enabled === false) }; }) });
       }
       if (p === "/admin/api/print/bicsheet" && req.method === "GET") {
         await BIC_READY; const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-        const cards = OWN.KEYS.filter(k => OWN.bicOf(k)).map(k => { const it = OWN.bicOf(k), M = OWN.MODELS[k], c = M.def;
+        const cards = OWN.KEYS.filter(k => OWN.bicOf(k) && !OWN.isFam(k)).map(k => { const it = OWN.bicOf(k), M = OWN.MODELS[k], c = M.def;
           const one = q => { const sel = { color: c }; it.pos.forEach(x => { sel[x.slug] = x === q ? x.tech[0].slug : "ohne"; }); return OWN.bicPositions(k, sel)[0]; };
           const pos = OWN.isBic(k) ? it.pos.map(q => ({ q, mk: one(q) })) : OWN.bicPositions(k, { color: c, druck: "beidseitig", farben: "1" }).map((z, i) => ({ q: { name: z.title, w: z.area[0], h: z.area[1], id: "" }, mk: z }));
           const byV = {}; pos.forEach(x => { if (!x.mk) return; const v = x.mk.mk.v; (byV[v] = byV[v] || []).push(x); });

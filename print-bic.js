@@ -97,6 +97,13 @@ function deTitle(name, cat) {
     s += /kugelschreiber/i.test(c) ? " Kugelschreiber" : /bleistift/i.test(c) ? " Bleistift" : /marker/i.test(c) ? " Marker" : /notiz/i.test(c) ? " Notizbuch" : /korrektur/i.test(c) ? " Korrekturroller" : /schreibger/i.test(c) ? " Stift" : "";
   return (s + (lan ? " mit Umhängeband" : "")).trim();
 }
+// Farbwert aus dem Farbnamen (BIC-Option ohne gültigen Farbwert): längstes enthaltenes Grundfarbwort
+function nameHex(n) { const t = String(n || "").toLowerCase(); const hit = HEXN.filter(x => t.indexOf(x[0].toLowerCase()) > -1).sort((a, b) => b[0].length - a[0].length)[0];
+  return hit ? "#" + hit.slice(1).map(v => v.toString(16).padStart(2, "0")).join("").toUpperCase() : ""; }
+// kurzer Positionsname für den Shop (BIC-Name bleibt als orig)
+function posName(n) { const t = String(n || "").toLowerCase();
+  if (/vorderseite/.test(t)) return "Vorderseite"; if (/r(ü|u)ckseite/.test(t)) return "Rückseite"; if (/^vollfl(ä|a)chig$/.test(t.trim())) return "Rundum (vollflächig)";
+  const s = String(n || "").trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
 // Detail → kompakter Katalog-Eintrag
 function compact(j) {
   if (!j || !j.id || SKIP_CODES.indexOf(String(j.productCode)) > -1) return null;
@@ -104,45 +111,66 @@ function compact(j) {
   const ims = Array.isArray(j.imprintMethods) ? j.imprintMethods : [];
   if (!comp || !ims.length) return null;
   const name = clean(de(j.name).replace(/\s+/g, " ")), words = name.split(" ");
-  // Farbname = Optionsname ohne den gemeinsamen Anfang (z. B. „BIC® J26 Feuerzeug Apfelgrün“ → „Apfelgrün“)
-  // Farbname: Optionsname ohne Produktnamen (live 17.12.: „BIC® J26 Feuerzeug“ ohne Farbe → Name aus dem Farbwert; „Corpus Weiss Opak/Boden Weiss/…“ → „Weiß opak“)
+  /* Farben (Simon 17.12.2026, iPhone: „alle grau“, „Weiß 1/2/3 versteht niemand“):
+     – Name = Optionsname ohne Produktnamen; „Corpus Opak Weiss/Boden Weiss/Drücker Rot/Chromkappe“ → Körper „Weiß opak“ + Teile; gleiche Körpernamen werden mit den
+       Teilen unterschieden, die sich unterscheiden („Schwarz, Boden weiß, Drücker rot“ / „Schwarz, Boden schwarz, Drücker schwarz“) – nie durchnummeriert
+     – Farbwert: colour.hex ist teils „5C8E3D;FFFFFF;FF0000;C4C7CA“ (Körper;Boden;Drücker;Kappe) → erster Wert = Körper, zweiter Ton = Drücker bzw. Boden, wenn anders */
   const onames = comp.options.map(o => clean(de(o.name))), rest = onames.filter(s => !(s === name || s.indexOf(name + " ") === 0));
   let pre = 0; if (rest.length > 1) { const sp = rest.map(s => s.split(" ")); while (sp.every(a => a.length > pre + 1 && a[pre] === sp[0][pre])) pre++; }
-  const colors = [], seen = {};
-  comp.options.forEach((o, i) => {
+  const deW = s => String(s || "").replace(/\bWeiss\b/g, "Weiß").replace(/\bweiss\b/g, "weiß").trim();
+  const hexes = o => String((o.colour && o.colour.hex) || "").split(/[;,\s]+/).map(h => h.replace("#", "")).filter(h => /^[0-9a-f]{6}$/i.test(h)).map(h => "#" + h.toUpperCase());
+  const lc = s => s.replace(/^(\S+)\s+(\S+)$/, (m, a, b) => a + " " + b.toLowerCase());
+  const raw = comp.options.map((o, i) => {
     let cn = onames[i]; const ow = cn.split(" "), li = words.length > 1 ? ow.findIndex(w => w.toLowerCase() === words[words.length - 1].toLowerCase()) : -1;
     if (cn === name || cn.indexOf(name + " ") === 0) cn = cn.slice(name.length).trim();
     else if (li > -1) cn = ow.slice(li + 1).join(" ");   // „Media Clic Kugelschreiber Schwarz, schwarze Tinte“ → alles nach dem letzten Wort des Produktnamens
     else if (rest.length > 1) cn = cn.split(" ").slice(pre).join(" ");
     else { const w2 = cn.split(" "); let k = 0; while (k < w2.length - 1 && w2[k] === words[k]) k++; cn = w2.slice(k).join(" "); }
-    if (/\//.test(cn)) cn = cn.split("/")[0].replace(/^(corpus|körper|gehäuse|body)\s+/i, "").replace(/\bweiss\b/i, "Weiß").replace(/\bopak\b/i, "opak");
-    cn = cn.replace(/^[-–,\s]+/, "") || hexName(o.colour && o.colour.hex) || "Standard";
-    let s = slugify(cn) || "farbe"; if (seen[s]) s += "-" + (++seen[s]); else seen[s] = 1;
-    colors.push({ id: String(o.id), slug: s, name: cn.charAt(0).toUpperCase() + cn.slice(1), hex: /^#?[0-9a-f]{6}$/i.test(String((o.colour && o.colour.hex) || "")) ? "#" + String(o.colour.hex).replace("#", "").toUpperCase() : "#CCCCCC",
-      stock: Math.round(num(o.availableStock)), cfg: imgOf(o.images, "Configurator Image"), imp: imgOf(o.images, "Imprinted Image"), unimp: imgOf(o.images, "Unimprinted Image") });
+    cn = cn.replace(/^[-–,\s]+/, "").trim();
+    let parts = [];
+    if (/\//.test(cn)) { const sg = cn.split("/").map(x => deW(x)).filter(Boolean); cn = sg[0].replace(/^(corpus|körper|gehäuse|body)\s+/i, ""); parts = sg.slice(1).map(lc);
+      const m = cn.match(/^(opak|transparent|durchscheinend)\s+(.+)$/i); if (m) cn = m[2] + " " + m[1].toLowerCase(); cn = cn.replace(/\s(Opak|Transparent)$/, (x, w) => " " + w.toLowerCase()); }
+    cn = deW(cn);
+    const cnm = deW(clean(de(o.colour && o.colour.name)));
+    if (!cn && cnm && !/\//.test(cnm)) cn = cnm;
+    const hx = hexes(o), hex = hx[0] || nameHex(cn) || "#CCCCCC";
+    let hex2 = ""; if (hx.length > 2 && hx[2] !== hx[0]) hex2 = hx[2]; else if (hx.length > 1 && hx[1] !== hx[0]) hex2 = hx[1];
+    return { o, cn: cn || hexName(hex) || "Standard", parts, hex, hex2, cnm };
   });
-  // gleiche Namen (live 17.12.: alle Optionen „Radiergummi-Bleistift“) → Name aus dem Farbwert, notfalls nummeriert; Slugs neu
-  if (colors.length > 1 && colors.some((c, i) => colors.findIndex(x => x.name === c.name) !== i)) {
-    const nm2 = {}; colors.forEach(c => { if (colors.filter(x => x.name === c.name).length > 1) c.name = hexName(c.hex) || c.name; });
-    colors.forEach(c => { nm2[c.name] = (nm2[c.name] || 0) + 1; }); const k2 = {};
-    colors.forEach(c => { if (nm2[c.name] > 1) { k2[c.name] = (k2[c.name] || 0) + 1; c.name = c.name + " " + k2[c.name]; } });
-    const sn = {}; colors.forEach(c => { let s = slugify(c.name) || "farbe"; if (sn[s]) s += "-" + (++sn[s]); else sn[s] = 1; c.slug = s; });
-  }
-  // Druckpositionen (id = Position, je Technik ein Eintrag) – Reihenfolge nach Priorität
-  const pos = [];
+  // gleiche Namen unterscheiden: zuerst mit den Teilen, die sich in der Gruppe unterscheiden, dann mit dem Farbnamen von BIC, dann mit dem Farbwert
+  const groupsN = {}; raw.forEach(r => { (groupsN[r.cn] = groupsN[r.cn] || []).push(r); });
+  Object.keys(groupsN).forEach(k => { const g = groupsN[k]; if (g.length < 2) return;
+    g.forEach(r => { const diff = r.parts.filter((p, i) => g.some(x => x.parts[i] !== p)); if (diff.length) r.cn = r.cn + ", " + diff.join(", "); }); });
+  const dupe = () => raw.some((r, i) => raw.findIndex(x => x.cn === r.cn) !== i);
+  if (dupe()) raw.forEach(r => { if (raw.filter(x => x.cn === r.cn).length > 1 && r.cnm && !/\//.test(r.cnm) && r.cnm !== r.cn) r.cn = r.cn + " (" + r.cnm + ")"; });
+  if (dupe()) { const gs = {}; raw.forEach(r => { (gs[r.cn] = gs[r.cn] || []).push(r); });   // gleiche Grundfarbe: hell/dunkel nach Helligkeit, bei mehr als zwei mit Farbwert
+    const L = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]; };
+    Object.keys(gs).forEach(k => { const g = gs[k]; if (g.length < 2) return; if (g.length === 2 && g[0].hex !== g[1].hex) { const s2 = g.slice().sort((a, b) => L(a.hex) - L(b.hex)); s2[0].cn = k + " dunkel"; s2[1].cn = k + " hell"; } else g.forEach(r => { r.cn = k + " (" + r.hex + ")"; }); }); }
+  const colors = [], seen = {};
+  raw.forEach(r => { const cn = r.cn.charAt(0).toUpperCase() + r.cn.slice(1); let s = slugify(cn) || "farbe"; if (seen[s]) s += "-" + (++seen[s]); else seen[s] = 1;
+    colors.push(Object.assign({ id: String(r.o.id), slug: s, name: cn, hex: r.hex, stock: Math.round(num(r.o.availableStock)), cfg: imgOf(r.o.images, "Configurator Image"), imp: imgOf(r.o.images, "Imprinted Image"), unimp: imgOf(r.o.images, "Unimprinted Image") }, r.hex2 ? { hex2: r.hex2 } : {})); });
+  /* Druckpositionen (Simon 17.12.2026: „Seite A (Vorderseite, Rad rechts)“ kapiert niemand, Positionen doppelt): BIC liefert je Technik einen Eintrag, teils mit
+     eigener ID für dieselbe Stelle (Siebdruck und britePix auf Seite A) → nach Positionsname zusammengefasst, je Technik die eigene ID (pid) für die Bestellung;
+     Anzeige-Name kurz („Vorderseite“, „Rückseite“, „Rundum (vollflächig)“), der BIC-Name bleibt als orig (Hinweis, Bestelltext). Reihenfolge nach Priorität. */
+  const pos = [], mid2 = {};
   ims.forEach(m => {
     if (!m || !m.id || !m.imprintTechnique) return;
-    let p = pos.find(x => x.id === String(m.id));
-    if (!p) { p = { id: String(m.id), name: clean(de(m.position)) || "Druckfläche", part: clean(de(m.component)), w: mmOf(m.width), h: mmOf(m.height), prio: +m.priority || 0, tech: [] }; pos.push(p); }
+    const orig = clean(de(m.position)) || "Druckfläche";
+    let p = pos.find(x => x.orig === orig);
+    if (!p) { p = { id: String(m.id), orig, name: posName(orig), part: clean(de(m.component)), w: mmOf(m.width), h: mmOf(m.height), prio: +m.priority || 0, tech: [] }; pos.push(p); }
+    mid2[String(m.id)] = p.id; p.prio = Math.max(p.prio, +m.priority || 0);
     const t = techOf(m.imprintTechnique, m.maxColours, m.isFullColour);
     let ts = t.slug; let k = 2; while (p.tech.some(x => x.slug === ts)) ts = t.slug + "-" + (k++);
-    p.tech.push({ id: String(m.imprintTechnique.id), slug: ts, name: t.name, colours: t.colours, full: !!(t.full || m.isFullColour), moq: Math.round(+m.minOrderQty || 0), maxq: Math.round(+m.maxOrderQty || 0), bp: tiers(m.basePrices), ac: tiers(m.additionalCharges), pr: tiers(m.prices) });
+    p.tech.push({ id: String(m.imprintTechnique.id), pid: String(m.id), w: mmOf(m.width), h: mmOf(m.height), slug: ts, name: t.name, colours: t.colours, full: !!(t.full || m.isFullColour), moq: Math.round(+m.minOrderQty || 0), maxq: Math.round(+m.maxOrderQty || 0), bp: tiers(m.basePrices), ac: tiers(m.additionalCharges), pr: tiers(m.prices) });
   });
   pos.forEach(p => p.tech = p.tech.filter(t => t.pr.length || t.bp.length));
   const P = pos.filter(p => p.tech.length).sort((a, b) => b.prio - a.prio);
   if (!P.length) return null;
   P.forEach((p, i) => { p.slug = "d" + (i + 1); });
-  const excl = (Array.isArray(j.constraints) ? j.constraints : []).filter(c => c && /exclu/i.test(String(c.type)) && P.some(p => p.id === String(c.constraining)) && P.some(p => p.id === String(c.constrained))).map(c => [String(c.constraining), String(c.constrained)]);
+  P.forEach(p => { if (P.filter(x => x.name === p.name).length > 1) p.name = p.orig.charAt(0).toUpperCase() + p.orig.slice(1); });   // Kurzname nicht eindeutig → BIC-Name
+  const excl = [];
+  (Array.isArray(j.constraints) ? j.constraints : []).forEach(c => { if (!c || !/exclu/i.test(String(c.type))) return; const a = mid2[String(c.constraining)], b = mid2[String(c.constrained)];
+    if (a && b && a !== b && P.some(p => p.id === a) && P.some(p => p.id === b) && !excl.some(e => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))) excl.push([a, b]); });
   const cat = [j.category2, j.category3].map(de).map(clean).filter(x => x && !/^BIC$/i.test(x));
   const dims = [mmOf(j.width), mmOf(j.height), mmOf(j.depth)], moq = Math.min.apply(null, P.map(p => Math.min.apply(null, p.tech.map(t => t.moq || 1e9))));
   const title = deTitle(name, cat);
@@ -261,4 +289,4 @@ async function syncCatalog(prev, opt) {
   const seen = {}; items.forEach(it => { let s = it.slug; if (seen[s]) s = s + "-" + (++seen[s]); else seen[s] = 1; it.slug = s; });
   return { at: new Date().toISOString(), items, errors, count: arr.length };
 }
-module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, deTitle, hexName, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };
+module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, deTitle, hexName, nameHex, posName, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };
