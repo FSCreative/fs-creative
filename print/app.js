@@ -1991,8 +1991,8 @@
      Eigene Marken: eigene Markenseite /print?produkte&marke=<s> mit allen Produkten (Schlüssel-Präfix – neue BIC-Produkte erscheinen automatisch);
      Kleidungsmarken: die bestehende Auswahl „Kleidung nach Marke“ (CLOTH.brand). */
   var BRANDS = [
-    { s: "flexfit", n: "Flexfit", rx: /^flexfit-/, img: "flexfit-6277", d: "Original Flexfit Caps – mit deinem Logo bestickt, schon ab 1 Stück: Flexfit 6277, Trucker und Snapback." },
-    { s: "bic", n: "BIC", rx: /^(feuerzeug-bic-|bic-)/, img: "feuerzeug-bic-j26", d: "Original BIC Werbeartikel mit deinem Logo – direkt vom Hersteller: Feuerzeuge J26 und J23, weitere BIC-Produkte folgen." },
+    { s: "flexfit", n: "Flexfit", rx: /^flexfit-/, d: "Original Flexfit Caps – mit deinem Logo bestickt, schon ab 1 Stück: Flexfit 6277, Trucker und Snapback." },
+    { s: "bic", n: "BIC", rx: /^(feuerzeug-bic-|bic-)/, d: "Original BIC Werbeartikel mit deinem Logo – direkt vom Hersteller: Feuerzeuge J26 und J23, weitere BIC-Produkte folgen." },
     { s: "stanley-stella", cg: 1 }, { s: "fruit-of-the-loom", cg: 1 }, { s: "jack-and-jones", cg: 1 }, { s: "gildan", cg: 1 }];
   function brandCloth(b) { return clothFind("brand:" + b.s); }
   function brandKeys(b) { if (b.cg) { var it = brandCloth(b); return it ? clothKeys(it) : []; } return S.cat.products.filter(function (p) { return b.rx.test(p.key); }).map(function (p) { return p.key; }); }
@@ -2000,14 +2000,14 @@
   function brandName(b) { var it = b.cg && brandCloth(b); return it ? it.n : b.n; }
   function brandHref(b) { return b.cg ? "/print?produkte&kategorie=clothing-textile&auswahl=brand-" + encodeURIComponent(b.s) : "/print?produkte&marke=" + encodeURIComponent(b.s); }
   function brandTile(b) { var n = brandKeys(b).length; if (!n) return "";
-    var p = !b.cg && S.cat.products.filter(function (x) { return x.key === b.img; })[0], img = b.cg ? clothImg(brandCloth(b).img, 800) : p && p.img;
-    return '<a class="ps-tht' + (b.cg ? "" : " own") + '" href="' + esc(brandHref(b)) + '" data-marke="' + esc(b.s) + '"><span class="im">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : "") + (b.cg ? "" : '<em class="ps-brand-n">' + esc(b.n) + "</em>") + "</span><b>" + esc(brandName(b)) + " <small>(" + n + ")</small></b></a>"; }
+    var img = b.cg ? clothImg(brandCloth(b).img, 800) : "/print/produkte/marke-" + b.s + "-800.jpg";   // eigene Marken: Kachel wie bei den Kleidungsmarken (Produkt groß links, Original-Logo rechts, hellgrau)
+    return '<a class="ps-tht" href="' + esc(brandHref(b)) + '" data-marke="' + esc(b.s) + '"><span class="im"><img src="' + esc(img) + '" alt="' + esc(brandName(b)) + '" loading="lazy"></span><b>' + esc(brandName(b)) + " <small>(" + n + ")</small></b></a>"; }
   function brandsHomeHtml() { var t = BRANDS.map(brandTile).filter(Boolean); if (t.length < 2) return "";
     return '<section class="ps-hsec ps-brands"><div class="ps-hsec-h"><h2>Shoppen nach Marken</h2></div><div class="ps-thg br">' + t.join("") + "</div></section>"; }
   function vBrand(b) {
     var ks = brandKeys(b), l = sorted(S.cat.products.filter(function (p) { return ks.indexOf(p.key) > -1; })); try { document.title = b.n + " mit deinem Logo – alle Produkte | FS Creative Druckshop"; } catch (e) {}
     return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <span>' + esc(b.n) + "</span></nav>" +
-      "<h1>" + esc(b.n) + '</h1><p class="sub">' + esc(b.d) + " " + l.length + " Produkt" + (l.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p>" +
+      '<div class="ps-th-head"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg" alt="' + esc(b.n) + '"><div><h1>' + esc(b.n) + '</h1><p class="sub">' + esc(b.d) + " " + l.length + " Produkt" + (l.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p></div></div>" +
       '<div class="ps-pcs">' + l.map(cardSm).join("") + "</div></div>";
   }
   function goBrand(s) { var b = brandOf(s); if (!b) return false; S.q = ""; S.flt = {}; S.sub = "";

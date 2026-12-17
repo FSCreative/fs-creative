@@ -2296,11 +2296,8 @@ html.ps-v2 #shop:has(.xm-hero:first-child),html.ps-v2 #shop:has(>div>.xm-hero:fi
 .ps-th-head img{width:100%;height:100%;object-fit:cover;display:block}
 .ps-th-head>div{position:absolute;left:0;bottom:0;right:0;padding:24px 26px;background:linear-gradient(0deg,rgba(8,14,32,.75),rgba(8,14,32,0))}
 .ps-th-head h2{color:#fff;margin:0;font-size:clamp(24px,3vw,36px)}.ps-th-head .sub{color:rgba(255,255,255,.85);margin:4px 0 0}
-/* Shoppen nach Marken (17.12.2026): 6 Kacheln, eigene Marken mit Produktfoto auf Weiß + Markenname */
+/* Shoppen nach Marken (17.12.2026): 6 Kacheln */
 .ps-thg.br{grid-template-columns:repeat(6,minmax(0,1fr))}
-.ps-tht.own .im{background:#fff;border:1px solid var(--line,#e5e7eb)}
-.ps-tht.own .im img{object-fit:contain;padding:6% 10% 20%;box-sizing:border-box}
-.ps-brand-n{position:absolute;left:0;right:0;bottom:7%;text-align:center;font:800 clamp(15px,1.6vw,22px)/1 system-ui,sans-serif;letter-spacing:.02em;color:#0f172a;font-style:normal}
 @media (max-width:1000px){.ps-thg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:1000px){.ps-thg.br{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.ps-thg.br{grid-template-columns:repeat(2,minmax(0,1fr))}}
