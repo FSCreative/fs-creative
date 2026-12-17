@@ -7465,8 +7465,8 @@ module.exports = function (D) {
     for (const it of src) {
       const x = byKey[it.key]; if (!x || isInternal(it.key, x.title) || frNo(x, null, cc)) continue;
       // eigene Produkte (BIC, Feuerzeuge, Caps): Länderpreis gleich hier gerechnet (ohne Print.com, synchron) statt aus der stündlichen Länder-Preisliste (17.12.2026)
-      const own = OWN.isOwn(it.key) ? productOf(cat, it.key, s) : null, row = abRowOf(it); let pr = prices[it.key];
-      if (own && row) { try { const nn = normalizeSel(own, Object.assign({}, stdInput(own) || {}, { copies: row.copies })); const q = ownQuoteS(own, nn, cc, "", {}, s); pr = { copies: nn.copies, gross: q.gross }; } catch (e) { pr = null; } }
+      const own = OWN.isOwn(it.key) ? productOf(cat, it.key, s) : null, row0 = abRowOf(it); let pr = prices[it.key], row = row0;
+      if (own) { try { const b0 = stdInput(own) || {}, nn = normalizeSel(own, row0 ? Object.assign({}, b0, { copies: row0.copies }) : b0); const q = ownQuoteS(own, nn, cc, "", {}, s); pr = { copies: nn.copies, gross: q.gross }; row = { copies: nn.copies }; } catch (e) { pr = null; } }   // ohne verlinkbare Zeile: Startmenge des Konfigurators
       if (!row || !pr || pr.fail || !(pr.gross > 0) || pr.copies !== row.copies) continue;
       const slug = de ? "" : lgSlugOf(lg, it.key); if (!de && !slug) continue;
       const imgs = [x.img].concat(x.images || []).map(feedImg).filter((v, i, a) => v && a.indexOf(v) === i); if (!imgs.length) continue;
