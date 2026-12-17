@@ -1387,7 +1387,7 @@
     var t = new Date(); t.setDate(t.getDate() + 1); return (!add ? TR("heute") : dl.toDateString() === t.toDateString() ? TR("morgen") : dl.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" })) + ", 14:00 Uhr"; }
   function dueHtml() { var p = S.price; if (!p || !p.deliveryDate) return ""; var d = new Date(p.deliveryDate + "T12:00:00"); if (isNaN(d)) return "";
     var day = d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" }), v = vienna(), work = ["Sat", "Sun"].indexOf(v.wd) < 0, left = (14 * 60) - (v.h * 60 + v.m);
-    if (S.prod && S.prod.own) return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>bei Bestellung heute – " + (S.prod.cap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Die Zustellung kann sich durch den Paketdienst verschieben.</small></p>";
+    if (S.prod && S.prod.own) return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>bei Bestellung heute – " + (S.prod.cap ? "die Caps werden mit deinem Logo eigens für dich bestickt." : S.prod.bic ? "die Artikel werden mit deinem Logo eigens für dich gefertigt." : "die Feuerzeuge werden mit deinem Logo eigens für dich gefertigt.") + " Die Zustellung kann sich durch den Paketdienst verschieben.</small></p>";
     // ruhig statt Countdown (06.11.2026): Liefertag groß, Bestellschluss nur als kleine Zeile
     // Bestellschluss wie bei Print.com (Wunsch Simon 07.11.2026): Der Liefertag gilt bei Upload und Bestellung bis 14:00 am nächsten Produktionstag –
     // heute vor 14 Uhr (Mo–Fr), sonst am nächsten Werktag (Fr nach 14 Uhr und am Wochenende: Montag)
@@ -2145,7 +2145,8 @@
   }   // Ausführung als eine ruhige Liste (Zeile je Option)
   function sectionsHtml(p) {
     var props = p.props.filter(function (pr) { return propVisible(pr); }), inS = function (l) { return props.filter(function (pr) { return l.indexOf(pr.slug) > -1; }); };
-    var fmt = inS(SECT_FORMAT), mat = inS(SECT_MAT), rest = props.filter(function (pr) { return fmt.indexOf(pr) < 0 && mat.indexOf(pr) < 0; });
+    var ausf = p.bicFam ? inS(["ausfuehrung"]) : [];   // BIC-Familie (17.12.2026): „Ausführung“ ganz oben
+    var fmt = inS(SECT_FORMAT), mat = inS(SECT_MAT), rest = props.filter(function (pr) { return fmt.indexOf(pr) < 0 && mat.indexOf(pr) < 0 && ausf.indexOf(pr) < 0; });
     var isNone = function (pr) { var d = (p.defaults || {})[pr.slug], o = pr.options.filter(function (x) { return x.slug === d; })[0]; return o && NONE_RX.test(String(o.name).trim()); };
     var keep = function (pr) { return pr.slug === "finish" || !isNone(pr); };   // Veredelung immer sichtbar
     var main = rest.filter(keep), minor = rest.filter(function (pr) { return !keep(pr); }), changed = minor.filter(function (pr) { return S.sel[pr.slug] !== (p.defaults || {})[pr.slug]; }).length;
@@ -2157,7 +2158,7 @@
     var custom = p.kind === "banner" && p.custom && !fmt.some(function (pr) { return pr.slug === "size"; }) ? customHtml() : "";   // sonst steht die freie Eingabe direkt in der Format-Zeile
     // festes Format (z. B. Abreißkalender A5): trotzdem als Zeile zeigen, nicht nur in den Technischen Daten (Simon 16.11.2026)
     var fixF = !fmt.some(function (pr) { return pr.slug === "size"; }) && !custom && !(p.kind === "banner" && p.custom) && prodSize(p) ? '<div class="ps-tile"><span class="ps-tl">Format</span><div class="ps-dd ps-ddfix" role="note"><span class="v">' + esc(prodSize(p).replace(/\s+-\s+/, " · ")) + ' <small>fest vorgegeben</small></span></div></div>' : "";
-    return sec("Format", fixF + tiles(fmt), custom) + sec("Material & Druck", tiles(mat) + (pmIn ? "" : pmT)) + tiles(main) + (more ? '<div class="ps-tile wide ps-cfgx">' + more + "</div>" : "");
+    return tiles(ausf) + sec("Format", fixF + tiles(fmt), custom) + sec("Material & Druck", tiles(mat) + (pmIn ? "" : pmT)) + tiles(main) + (more ? '<div class="ps-tile wide ps-cfgx">' + more + "</div>" : "");
   }
   // Druckverfahren (Digital/Offset/…): Preise je Verfahren vom Server, günstigstes zuerst; „automatisch“ nimmt immer das günstigste
   function pmTile() {

@@ -413,7 +413,7 @@ const BIC_FAMS = [
   ["wide-body", "BIC Wide Body Kugelschreiber", /^BIC Wide Body\b/, [/^BIC Wide Body\s*/, /\s*Kugelschreiber\b/]],
   ["sleek-stylus", "Sleek Stylus Kugelschreiber", /^Sleek Stylus\b/, [/^Sleek Stylus\s*/, /\s*Kugelschreiber\b/]],
   ["partner-notizbuch", "BIC Partner A5 Notizbuch", /^BIC Partner\b/, [/^BIC Partner A5\s*/, /\s*Notizbuch\b/]],
-  ["j25-feuerzeug", "BIC J25 Feuerzeug", /^BIC J25\b/, [/^BIC J25\s*/, /\s*Feuerzeug\b/]],
+  ["j25", "BIC J25 Feuerzeug", /^BIC J25\b/, [/^BIC J25\s*/, /\s*Feuerzeug\b/]],
 ];
 const FAM = {};   // Familien-Schlüssel → { slug, title, vars: [{ slug, name, key, pmap }], def, colors, props }
 const isFam = k => !!FAM[k];
