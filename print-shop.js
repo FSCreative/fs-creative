@@ -1833,7 +1833,8 @@ module.exports = function (D) {
   const AT_ONLY = new Set(["postcards", "card-sets", "postcards-with-envelopes"]);
   const atOnly = prod => AT_ONLY.has(String((prod && prod.key) || ""));
   // Simon 16.12.2026: Caps (Printful) und Feuerzeuge produziert er nicht selbst – Lieferant liefert direkt → auch ins Ausland (Dreiecksgeschäft), daher keine Sperre mehr
-  const frNo = (prod, n, cc) => frEee(prod, n) || frTex(prod, cc) || atOnly(prod);   // cc = Lieferland (Textil-Regel nur FR)
+  const ownNo = (prod, n, cc) => { if (!cc || cc === "AT" || !isOwnProd(prod)) return false; try { return !!OWN.ownCountryErr(String(prod.key || ""), n && n.sel, cc); } catch (e) { return false; } };   // BIC nicht DE/ES + Länderliste, Cricket nur AT (17.12.2026)
+  const frNo = (prod, n, cc) => frEee(prod, n) || frTex(prod, cc) || atOnly(prod) || ownNo(prod, n, cc);   // cc = Lieferland (Textil-Regel nur FR)
   const ABROAD_NO = { FR: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Frankreich", tex: "Textilien liefern wir derzeit nicht nach Frankreich", own: "Dieses Produkt liefern wir derzeit nicht nach Frankreich" },
     CZ: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Tschechien", tex: "Textilien liefern wir derzeit nicht nach Tschechien", own: "Dieses Produkt liefern wir derzeit nicht nach Tschechien" },
     EE: { eee: "Produkte mit Elektronik oder Batterien liefern wir derzeit nicht nach Estland", tex: "Textilien liefern wir derzeit nicht nach Estland", own: "Dieses Produkt liefern wir derzeit nicht nach Estland" },
