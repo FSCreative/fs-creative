@@ -65,7 +65,7 @@ const noHtml = s => clean(String(s || "").replace(/<\s*(br|\/p|\/li)\s*\/?>/gi, 
 const tiers = a => (Array.isArray(a) ? a : []).map(x => [Math.round(+x.minQty || 0), Math.round(num(x.price) * 10000) / 10000]).filter(x => x[0] > 0 && x[1] > 0).sort((a, b) => a[0] - b[0]);
 const imgOf = (list, st) => { const i = (Array.isArray(list) ? list : []).find(x => x && x.subtype === st && x.url); return i ? String(i.url) : ""; };
 // nicht sinnvoll bestellbar: 10er-Box (Weiterverkaufsverpackung) und Produkte ohne Druck oder ohne Farbe
-const SKIP_CODES = ["34600008D1"];
+const SKIP_CODES = [];   // Simon 17.12.2026: die Djeep-Box (34600008D1) doch aufnehmen – Einheit siehe boxOf
 // Technik → eigener Slug + deutscher Name (Du-Form, ohne Lieferantenbegriffe)
 function techOf(t, maxC, full) {
   const g = String((t && t.group) || "").toLowerCase(), n = de(t && t.name), c = Math.max(1, Math.round(+maxC || 1));
@@ -90,7 +90,7 @@ function hexName(h) { const m = String(h || "").replace("#", "").match(/^([0-9a-
 function deTitle(name, cat) {
   let s = String(name || "").replace(/[®™]/g, "").replace(/\s+/g, " ").trim(), lan = false;
   s = s.replace(/\s*(\+|with)\s*lanyard\b/i, () => { lan = true; return ""; }).replace(/\s+Antibac\.\s*Logo\b/i, "").replace(/\s+britePix\b/i, "").replace(/\s*\|\s*/g, " ");
-  s = s.replace(/\bColouring set x\s*(\d+)\s*units?\s*-?\s*Box\b/i, "Buntstifte $1er-Set").replace(/\bWhite ?Board Marker\b/i, "Whiteboard-Marker").replace(/\bHighlighter\b\s*/i, /Textmarker/i.test(s) ? "" : "Textmarker ")
+  s = s.replace(/^D1 CR DJeep FWS Box of (\d+)$/i, "BIC Djeep D1 Feuerzeug (Box à $1)").replace(/\bColouring set x\s*(\d+)\s*units?\s*-?\s*Box\b/i, "Buntstifte $1er-Set").replace(/\bWhite ?Board Marker\b/i, "Whiteboard-Marker").replace(/\bHighlighter\b\s*/i, /Textmarker/i.test(s) ? "" : "Textmarker ")
     .replace(/\bCut end pencil\b/i, "Bleistift").replace(/\bEraser pencil\b/i, "Bleistift mit Radiergummi").replace(/\bpencil\b/i, "Bleistift").replace(/\bball ?pen\b/i, "Kugelschreiber").replace(/\bPen\b/, "Kugelschreiber").replace(/\s+/g, " ").trim();
   const c = (cat || []).join(" ");
   if (!/(kugelschreiber|bleistift|stift|marker|feuerzeug|notizbuch|set|roller|gel\b|maus|liner)/i.test(s))
@@ -173,8 +173,9 @@ function compact(j) {
     if (a && b && a !== b && P.some(p => p.id === a) && P.some(p => p.id === b) && !excl.some(e => (e[0] === a && e[1] === b) || (e[0] === b && e[1] === a))) excl.push([a, b]); });
   const cat = [j.category2, j.category3].map(de).map(clean).filter(x => x && !/^BIC$/i.test(x));
   const dims = [mmOf(j.width), mmOf(j.height), mmOf(j.depth)], moq = Math.min.apply(null, P.map(p => Math.min.apply(null, p.tech.map(t => t.moq || 1e9))));
-  const title = deTitle(name, cat);
-  return { id: String(j.id), code: String(j.productCode || ""), name, title, slug: slugify(title.replace(/^BIC\s*/i, "")) || slugify(name), desc: noHtml(de(j.description)).slice(0, 3000), cat,
+  const title = deTitle(name, cat), bx = name.match(/\bBox of (\d+)\b/i);   // Box mit n Stück (Djeep D1): Menge/Preise laut API je Stück, bestellt wird in ganzen Boxen
+  const only = (Array.isArray(j.onlyAvailableInCountries) ? j.onlyAvailableInCountries : []).map(c => String((c && c.isoCode) || "").toUpperCase()).filter(c => /^[A-Z]{2}$/.test(c));
+  return { id: String(j.id), code: String(j.productCode || ""), name, title, only, boxOf: bx ? +bx[1] : 0, slug: slugify(title.replace(/^BIC\s*/i, "")) || slugify(name), desc: noHtml(de(j.description)).slice(0, 3000), cat,
     dims, diam: mmOf(j.diameter), weight: Math.round(num(j.weight) * 10) / 10, pack: Math.round(num(j.packaging && j.packaging.capacity)) || 0, materials: (Array.isArray(j.materials) ? j.materials : []).map(m => clean(de(m && (m.name || m)))).filter(Boolean).slice(0, 4),
     colors, pos: P, excl, moq: isFinite(moq) && moq < 1e9 ? moq : 1, imgs: (Array.isArray(j.images) ? j.images : []).filter(i => i && i.url && /Unimprinted|Imprinted/.test(String(i.subtype))).map(i => String(i.url)).slice(0, 6),
     list: j.listImage && j.listImage.url ? String(j.listImage.url) : "", tpl: j.imprintTemplate && j.imprintTemplate.url ? String(j.imprintTemplate.url) : "" };

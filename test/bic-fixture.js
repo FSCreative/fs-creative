@@ -41,8 +41,11 @@ module.exports = function (imgBase) {
     imprintMethods: [].concat(screen("Seite A (Vorderseite, Rad rechts)", "posTESTa25", 20, 50, 2, 500, [[500, 0.9]], [[500, 0.08]]), screen("Seite C (Rückseite, Rad links)", "posTESTc25", 20, 50, 1, 500, [[500, 0.9]], [[500, 0.08]]),
       [Object.assign(digital("Seite A (Vorderseite, Rad rechts)", "posTESTb25", 20, 50, 1000, [[1000, 1.3]]), { imprintTechnique: { id: "techTESTbp25", name: nm("britePix™."), group: "britePix" } })]),
     constraints: [{ id: "c9", constraining: "posTESTb25", constrained: "posTESTc25", type: "Exclusion" }], images: [], listImage: { url: imgBase + "/j25-list.jpg" }, category1: nm("BIC Graphic"), category2: nm("BIC® Feuerzeuge und Etuis"), category3: nm("Feuerzeuge") };
-  const BOX = { id: "01tTESTBOX000001", productCode: "34600008D1", active: true, name: nm("D1 Box of 10"), components: [{ name: nm("Farbe"), options: [{ id: "optTESTbox", name: nm("Box"), colour: { hex: "111111" }, images: [] }] }],
-    imprintMethods: [digital("Box", "posTESTx01", 30, 30, 100, [[100, 3]])], constraints: [] };
+  // Djeep-Box (live 17.12.2026: Preis je Feuerzeug, Box à 10) – seit 17.12. im Shop; nur bestimmte Länder (onlyAvailableInCountries, ohne BE)
+  const BOX = { id: "01tTESTBOX000001", productCode: "34600008D1", active: true, name: nm("D1 CR DJeep FWS Box of 10"), width: mm(3.6, "cm"), height: mm(6.3, "cm"), depth: mm(1.4, "cm"),
+    components: [{ name: nm("Farbe"), options: [{ id: "optTESTbox", name: nm("D1 CR DJeep FWS Box of 10 Schwarz"), colour: { hex: "000000" }, images: [] }] }],
+    imprintMethods: [Object.assign(digital("vollflächig", "posTESTx01", 54, 48, 100, [[100, 1.5]]), { imprintTechnique: { id: "techTESTwrap", name: nm("Fullwrap-Aufkleber"), group: "Fullwrap Sticker" } })], constraints: [],
+    onlyAvailableInCountries: ["AT", "FR", "IT", "PL", "DE", "ES"].map(c => ({ isoCode: c })), category1: nm("BIC Graphic"), category2: nm("BIC® Feuerzeuge und Etuis"), category3: nm("Feuerzeuge") };
   const ASH = { id: "01tTESTASH000001", productCode: "TESTASH01", active: true, name: nm("BIC® Pocket Ashtray"), components: [], imprintMethods: [], constraints: [] };
   const details = { [J26.id]: J26, [PEN.id]: PEN, [PEN2.id]: PEN2, [J25.id]: J25, [BOX.id]: BOX, [ASH.id]: ASH };
   const list = Object.values(details).map(d => ({ id: d.id, productCode: d.productCode, active: true, name: d.name, listImage: d.listImage || null }));

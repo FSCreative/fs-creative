@@ -1777,11 +1777,13 @@ module.exports = function (D) {
   async function ownQuote(prod, n, country, postcode, cust) { return ownQuoteS(prod, n, country, postcode, cust, await settings()); }
   // gleiche Rechnung ohne await (Feed: Preis je BIC-Ausführung, 17.12.2026)
   function ownQuoteS(prod, n, country, postcode, cust, s) {
+    { const ce0 = OWN.ownCountryErr(prod.key, n.sel, country); if (ce0) throw Object.assign(new Error(ce0), { status: 400 }); }
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
     if (n.excluded) throw Object.assign(new Error("Diese Kombination ist leider nicht möglich – bitte eine andere Druckposition oder Druckart wählen"), { status: 400 });   // BIC (17.12.2026): Ausschlüsse der Positionen auch am Server
+    const ce = OWN.ownCountryErr(prod.key, n.sel, country); if (ce) throw Object.assign(new Error(ce), { status: 400 });   // Lieferländer eigener Produkte (BIC ohne DE/ES, Cricket nur AT – Simon 17.12.2026)
     const ov = s.products[prod.key] || {}, M = OWN.MODELS[prod.key];
     const sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, parseInt((n.sel || {}).farben, 10) || 1));
-    const c = OWN.cost(prod.key, n.copies, colors, sides, n.sel), markup = ov.markupPct != null ? +ov.markupPct : OWN.markupFor(prod.key, n.copies);   // Caps: Aufschlag nach Menge
+    const c = OWN.cost(prod.key, n.copies, colors, sides, n.sel, country), markup = ov.markupPct != null ? +ov.markupPct : OWN.markupFor(prod.key, n.copies);   // Caps: Aufschlag nach Menge
     const tax = taxFor(country, cust), fee = payFee(), minPct = s.minMarginPct != null ? s.minMarginPct : 10;
     const floor = Math.ceil((c.raw * (1 + minPct / 100) + fee.fix) / (1 - (1 + tax.rate / 100) * fee.pct / 100) * 10 - 1e-6) / 10;
     // priceBase: fester Kundenpreis netto (BIC direkt: bisheriger Gaschnitz-Einkauf, Simon 16.12.2026) – ein im Cockpit gesetzter Produkt-Aufschlag hat Vorrang
@@ -5899,7 +5901,7 @@ module.exports = function (D) {
   }
   async function llmsTxt() {
     const { pub, groups, P, E, rows } = await llmsData(), L = pubLines(40), stand = [P && P.at, E && E.end].filter(Boolean).sort().pop();
-    const withP = rows.filter(r => r.lo), cheap = [], TXL = await texLlms().catch(() => []), CPL = await capLines().catch(() => []), LTL = await litLines().catch(() => []);   // Bekleidung mit Stückpreisen (Simon 20.11.2026), Flexfit-Caps (07.12.2026)
+    const withP = rows.filter(r => r.lo), cheap = [], TXL = await texLlms().catch(() => []), CPL = await capLines().catch(() => []), LTL = (await litLines().catch(() => [])).concat(await bicLlmsLines().catch(() => []));   // Bekleidung mit Stückpreisen (Simon 20.11.2026), Flexfit-Caps (07.12.2026)
     groups.forEach(g => { const l = withP.filter(r => r.x.cat && r.x.cat.main === g.slug && !ACC_RX.test(r.x.title)).sort((a, b) => a.lo.gross - b.lo.gross || (b.x.pop || 0) - (a.x.pop || 0)).slice(0, 6); if (l.length) cheap.push("", "### " + g.name, ...l.map(r => lineOf(r.x, r.lo))); });
     return ["# FS Creative", "", "> Kreativ- und Digitalagentur von Simon Felder aus Gaschurn im Montafon (Vorarlberg, Österreich): Websites, Grafikdesign, Druck & Werbemittel – mit eigenem Online-Druckshop für ganz Österreich.", "",
       "## Online-Druckshop: " + SITE + "/print",
@@ -5907,6 +5909,7 @@ module.exports = function (D) {
       "- Preis sofort im Konfigurator – Endpreise inkl. 20 % USt und Versand innerhalb Österreichs (keine Versandkosten extra); Firmen sehen auf Wunsch Nettopreise",
       "- Bestickte Original Flexfit-Caps mit Logo ab 1 Stück (Flexfit Cap, Trucker, Snapback): " + SITE + "/print/" + CAP_LP,
       "- Feuerzeuge mit Logo (BIC J26 Maxi, BIC J23 Slim, Cricket Original, Cricket Mini), 1- bis 4-farbig, ab 500 Stück: " + SITE + "/print/" + LIT_LP,
+      "- Original BIC Werbeartikel mit Logo – Kugelschreiber (4 Colours, Media Clic, Super Clip, Cristal …), Feuerzeuge, Bleistifte, Kids Buntstifte, Notizbücher: " + SITE + "/print/bic",
       "- Kleine Auflagen möglich, z. B. Plakate und Banner ab 1 Stück, Flyer und Karten ab 50 bzw. 100 Stück",
       "- Online-Designer mit Vorlagen und gratis KI-Assistent oder Upload der Druckdatei (PDF, JPG, PNG) mit automatischem Datencheck; optional Profi-Datencheck (5 €)",
       "- Papier- und Materialmuster zum Anfassen: Lookbooks als neutral schwarze Ordner (Print, Mail, Sign, Rigids, Inspire oder alle 5 im Set), deutsch beschriftet: " + prodUrl("set-lookbooks", true),
@@ -5984,11 +5987,12 @@ module.exports = function (D) {
   async function litPrices() {
     if (LITP && Date.now() - LITP.at < 6 * 3600e3) return LITP.l;
     const s0 = await settings().catch(() => null), out = [];
-    for (const key of OWN.KEYS.filter(k => OWN.isLighter(k))) { const M = OWN.MODELS[key], rows = [];
+    await BIC_READY;
+    for (const key of OWN.KEYS.filter(k => OWN.isLighter(k)).concat(OWN.bicShopKeys().filter(k => !OWN.isLighter(k) && OWN.isBic(k) && OWN.bicKat(k) === "feuerzeuge"))) { const M = OWN.MODELS[key], rows = [];   // + weitere BIC-Feuerzeuge (J25, J38, EZ Reach, Djeep – 17.12.2026)
       try { const pr = await findProduct(key, s0); if (!pr) continue;
         for (const n of M.tiers) { const inp = stdInput(pr); if (!inp) break; inp.copies = n; const nn = normalizeSel(pr, inp); nn.low = true; const q = await quote(pr, nn, "AT", "", {}); rows.push({ copies: nn.copies, gross: q.gross, net: q.net }); }
       } catch (e) { log("Feuerzeug-Preise " + key + ":", e.message); }
-      if (rows.length) out.push({ key, title: M.title, short: M.short, brand: OWN.brandName(key), dims: M.dims, area: M.area, feats: M.feats, desc: M.desc, about: M.about, days: M.days, qty: M.qty, colors: M.colors.length, rows, img: OWN.imgUrl(key, "multi") }); }
+      try { if (rows.length) out.push({ key, title: M.title, short: M.short, brand: OWN.brandName(key), dims: M.dims, area: M.area, feats: M.feats, desc: M.desc, about: M.about, days: M.days, qty: M.qty, colors: M.colors.length, rows, img: OWN.imgUrl(key, "multi") }); } catch (e) { log("Feuerzeug-Zeile " + key + ":", e.message); } }
     LITP = { at: Date.now(), l: out }; return out;
   }
   const litLow = l => l.reduce((m, c) => Math.min(m, capPP(c.rows[c.rows.length - 1])), 1e9);
@@ -6015,6 +6019,82 @@ module.exports = function (D) {
       "Marken-Werbefeuerzeuge von BIC (J26 Maxi, J23 Slim) und Cricket (Original, Mini) mit Logo, 1- bis 4-farbig in Sonderfarben, ein- oder beidseitig, BIC ab 600 / Cricket ab 500 Stück – Endpreise inkl. Logodruck, Druckvorkosten, 20 % USt und Versand in ganz Österreich.", ""]
       .concat(l.map(c => "- " + c.title + ": " + c.rows.map(r => litDe(r.copies) + " Stk. " + eurDe(r.gross) + " (" + pieceDe(r.gross, r.copies) + "/Stk.)").join(" · ") + " – " + prodUrl(c.key, true)),
         ["", "Häufige Fragen zu Feuerzeugen mit Logo:"], litFaq(l).map(q => "- " + q[0] + " " + q[1]));
+  }
+  /* BIC-Landingpages (Simon 17.12.2026: „für KI und SEO ausbauen, dass die ganze Welt bei mir Stifte und Feuerzeuge bestellen will“): /print/bic (Marke) und je Vormenü-Kategorie
+     /print/bic-<kategorie>-mit-logo – serverseitig (ohne JavaScript lesbar) mit Produktliste, Vergleichstabelle, FAQ und JSON-LD (BreadcrumbList, ItemList/Product/AggregateOffer, FAQPage).
+     Preise lokal gerechnet (eigene Produkte, keine Lieferanten-Abfrage), 6 h gemerkt; Lieferant und BIC-IDs nie im Text. */
+  const BIC_LP = [{ kat: "", slug: "bic", name: "BIC", h1: "BIC Werbeartikel mit Logo bedrucken", noun: "BIC Werbeartikel" },
+    { kat: "feuerzeuge", slug: "bic-feuerzeuge-mit-logo", name: "Feuerzeuge", h1: "BIC Feuerzeuge mit Logo bedrucken", noun: "BIC Feuerzeuge" },
+    { kat: "kugelschreiber", slug: "bic-kugelschreiber-mit-logo", name: "Kugelschreiber", h1: "BIC Kugelschreiber mit Logo bedrucken", noun: "BIC Kugelschreiber" },
+    { kat: "bleistifte", slug: "bic-bleistifte-mit-logo", name: "Bleistifte", h1: "BIC Bleistifte mit Logo bedrucken", noun: "BIC Bleistifte" },
+    { kat: "kids-buntstifte", slug: "bic-buntstifte-mit-logo", name: "Kids Buntstifte", h1: "BIC Kids Buntstifte mit Logo bedrucken", noun: "BIC Kids Buntstifte" },
+    { kat: "notizbuch", slug: "bic-notizbuch-mit-logo", name: "Notizbuch", h1: "BIC Notizbücher mit Logo bedrucken", noun: "BIC Notizbücher" }];
+  let BICLP = null;
+  async function bicLpData() {
+    if (BICLP && Date.now() - BICLP.at < 6 * 3600e3) return BICLP.l;
+    await BIC_READY; const s0 = await settings().catch(() => null), out = [];
+    for (const key of OWN.bicShopKeys()) {
+      try { const pr = await findProduct(key, s0); if (!pr) continue; const inp = stdInput(pr); if (!inp) continue;
+        const n1 = normalizeSel(pr, inp); n1.low = true; const q1 = await quote(pr, n1, "AT", "", {});
+        let lo = { copies: n1.copies, gross: q1.gross }; const big = (pr.tiers || []).filter(t => t > n1.copies && t <= 5000).pop();
+        if (big) { try { const n2 = normalizeSel(pr, Object.assign({}, inp, { copies: big })); n2.low = true; const q2 = await quote(pr, n2, "AT", "", {}); if (q2.gross / n2.copies < lo.gross / lo.copies) lo = { copies: n2.copies, gross: q2.gross }; } catch (e) { /* nur Mindestmenge */ } }
+        const sp = z => ((pr.specs || []).find(x => x[2] === z || x[0] === z) || [0, ""])[1];
+        out.push({ key, kat: OWN.bicKat(key), title: pr.title, img: pr.img, desc: pr.desc, about: String(pr.about || "").split("\n")[0], area: sp("area") || sp("Druckfläche"), print: sp("print") || sp("Logodruck"),
+          colors: ((pr.props || []).find(p => p.slug === "color") || { options: [] }).options.length, vars: (pr.vars || []).map(v => v.name), min: n1.copies, gross: q1.gross, lo }); }
+      catch (e) { log("BIC-Landingpage " + key + ":", e.message); } }
+    const ord = BIC_LP.map(x => x.kat); out.sort((a, b) => ord.indexOf(a.kat) - ord.indexOf(b.kat) || (/marker|tipp-ex|korrektur/i.test(a.title) ? 1 : 0) - (/marker|tipp-ex|korrektur/i.test(b.title) ? 1 : 0) || a.lo.gross / a.lo.copies - b.lo.gross / b.lo.copies);
+    BICLP = { at: Date.now(), l: out }; return out;
+  }
+  function bicLpFaq(lp, l) {
+    const cheap = l.slice().sort((a, b) => a.lo.gross / a.lo.copies - b.lo.gross / b.lo.copies)[0], minQ = Math.min.apply(null, l.map(c => c.min)), noun = lp.noun;
+    return [["Was kosten " + noun + " mit Logo?", "Ab " + pieceDe(cheap.lo.gross, cheap.lo.copies) + " pro Stück (" + cheap.title.replace(/ mit Logo$/, "") + ", " + litDe(cheap.lo.copies) + " Stück für " + eurDe(cheap.lo.gross) + ") – Endpreis inklusive Logodruck, 20 % USt und Versand in ganz Österreich. Den Preis für jede Menge, Farbe und Druckart zeigt der Konfigurator sofort."],
+      ["Ab wie vielen Stück kann ich bestellen?", "Je nach Modell ab " + litDe(minQ) + " Stück: " + l.slice(0, 8).map(c => c.title.replace(/ mit Logo$/, "") + " ab " + litDe(c.min)).join(", ") + (l.length > 8 ? " u. a." : "") + "."],
+      ["Wie lange dauert die Lieferung?", "Voraussichtlich ca. 15–20 Werktage nach der Bestellung (BIC J26/J23 ca. 22 Werktage) – die Artikel werden eigens für dich bedruckt. Das voraussichtliche Lieferdatum zeigt der Konfigurator; die Zustellung kann sich durch den Paketdienst verschieben."],
+      ["Welche Druckverfahren gibt es?", "Siebdruck in Sonderfarben (Pantone) – jede Farbe deines Logos zählt, ideal für klare Logos; vollfarbiger Digitaldruck (z. B. britePix™ oder Rundum-Druck) für Fotos und Farbverläufe; bei einzelnen Modellen Lasergravur, Prägung oder Metallic-Folie. Welche Verfahren je Druckfläche möglich sind, zeigt der Konfigurator."],
+      ["Welche Logo-Datei brauche ich?", "Am besten eine Vektordatei (PDF, SVG, AI, EPS) oder ein PNG mit transparentem Hintergrund (mind. 1.000 px breit). Jede Datei wird automatisch geprüft; vor der Produktion wird ein Korrekturabzug erstellt und geprüft – gedruckt wird erst nach der Freigabe."],
+      ["Worin unterscheiden sich die Modelle?", l.slice(0, 10).map(c => c.title.replace(/ mit Logo$/, "") + (c.area ? ": " + c.area : "") + (c.vars.length ? " (" + c.vars.length + " Ausführungen)" : "")).join(" · ") + "."],
+      ["Liefert ihr auch ins Ausland?", "Ja – BIC-Produkte liefern wir auch in unsere Shops im EU-Ausland (Firmen mit gültiger UID, Vorkasse), ausgenommen Deutschland und Spanien. In Österreich bestellen Privat- und Firmenkunden."]];
+  }
+  async function bicLandingPage(req, res, lp) {
+    let html = ""; try { html = xmasNav(printHtmlRaw()); } catch (e) { return D.send(res, 404, "Not found"); }
+    await slugMap().catch(() => null);
+    const all = await bicLpData().catch(() => []), l = lp.kat ? all.filter(c => c.kat === lp.kat) : all; if (!l.length) return D.send(res, 404, PAGE404, "text/html; charset=utf-8");
+    const faq = bicLpFaq(lp, l), stand = dateDe(nowIso()), url = SITE + "/print/" + lp.slug, lo = Math.min.apply(null, l.map(c => c.lo.gross / c.lo.copies));
+    const kats = BIC_LP.filter(x => x.kat && all.some(c => c.kat === x.kat));
+    const card = c => '<div class="cl-c"><a href="' + escH(prodUrl(c.key)) + '"><img src="' + escH(c.img) + '" alt="' + escH(c.title) + '" width="300" height="300" loading="lazy"></a><h3><a href="' + escH(prodUrl(c.key)) + '">' + escH(c.title) + "</a></h3><p>" + escH(c.about || c.desc) + "</p>" +
+      (c.vars.length ? '<p class="pd-muted">' + c.vars.length + " Ausführungen: " + escH(c.vars.slice(0, 12).join(", ") + (c.vars.length > 12 ? " …" : "")) + "</p>" : "") +
+      "<p><b>ab " + escH(pieceDe(c.lo.gross, c.lo.copies)) + "</b> pro Stück · ab " + litDe(c.min) + " Stück für " + escH(eurDe(c.gross)) + '</p><a class="btn primary" href="' + escH(prodUrl(c.key)) + '">Logo hochladen &amp; bestellen</a></div>';
+    const table = '<table class="pp-t"><thead><tr><th>Modell</th><th>Druckfläche</th><th>Farben</th><th>ab Menge</th><th>ab Preis/Stk.</th></tr></thead><tbody>' + l.map(c => '<tr><td><a href="' + escH(prodUrl(c.key)) + '">' + escH(c.title.replace(/ mit Logo$/, "")) + "</a></td><td>" + escH(c.area || "–") + "</td><td>" + c.colors + "</td><td>" + litDe(c.min) + "</td><td>" + escH(pieceDe(c.lo.gross, c.lo.copies)) + "</td></tr>").join("") + "</tbody></table>";
+    const intro = lp.noun + " mit deinem Logo – Original-Markenqualität für Firmen, Vereine, Gastronomie und Events, bestellt online im Druckshop von FS Creative aus dem Montafon (Vorarlberg). " + l.length + (l.length === 1 ? " Modell" : " Modelle") + ", Preis sofort online für jede Menge, ab " + litDe(Math.min.apply(null, l.map(c => c.min))) + " Stück. Endpreise inklusive Logodruck, 20 % USt und Versand in ganz Österreich (Stand " + stand + "). Jede Logo-Datei wird automatisch geprüft, vor dem Druck wird ein Korrekturabzug erstellt; Lieferung voraussichtlich in ca. 15–20 Werktagen.";
+    const main = '<main id="main"><div class="wrap ps-helppage cl"><section class="lhero ps-hero"><nav class="ps-crumbs" aria-label="Brotkrumen"><a href="/print">Druckshop</a> › ' + (lp.kat ? '<a href="/print/bic">BIC</a> › ' + escH(lp.name) : "BIC") + '</nav><span class="eyebrow">Original BIC · bedruckt mit deinem Logo · Versand in Österreich inklusive</span>' +
+      "<h1>" + escH(lp.h1) + " – ab " + escH(eurDe(lo)) + " pro Stück</h1><p class=\"lead\">" + escH(intro) + "</p>" +
+      '<div class="btn-row"><a class="btn primary" href="#modelle">Modelle &amp; Preise</a><a class="btn ghost" href="/print?produkte&amp;marke=bic' + (lp.kat ? "&amp;kat=" + escH(lp.kat) : "") + '">Im Shop ansehen</a></div></section>' +
+      (lp.kat ? "" : '<section class="sect"><h2>Kategorien</h2><ul>' + kats.map(x => '<li><a href="/print/' + x.slug + '">' + escH(x.h1) + "</a> – " + all.filter(c => c.kat === x.kat).length + " Produkte</li>").join("") + "</ul></section>") +
+      '<section class="sect" id="modelle"><h2>Modelle und Preise im Vergleich</h2>' + table + '<div class="cl-g">' + l.map(card).join("") + "</div></section>" + faqBlock(faq) +
+      '<section class="sect"><h2>Mehr Werbeartikel mit Logo</h2><p>' + BIC_LP.filter(x => x.slug !== lp.slug && (!x.kat || kats.indexOf(x) > -1)).map(x => '<a href="/print/' + x.slug + '">' + escH(x.h1.replace(/ bedrucken$/, "")) + "</a>").join(" · ") + ' · <a href="/print/' + LIT_LP + '">Feuerzeuge mit Logo (BIC &amp; Cricket)</a> · <a href="/print/kugelschreiber-mit-logo">Kugelschreiber mit Logo</a> · <a href="/print/' + CAP_LP + '">Flexfit Caps</a></p><p class="pd-muted">BIC® ist eine eingetragene Marke der Société BIC. Die Abbildungen dienen der Visualisierung – Farben und Details können vom Original abweichen.</p></section>' +
+      '<style>.cl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:16px}.cl-c{padding:18px;border-radius:18px;border:1px solid var(--border,rgba(255,255,255,.1));background:var(--surface)}.cl-c img{width:100%;height:auto;border-radius:12px;background:#fff}.cl-c h3{margin:10px 0 2px}.cl-c h3 a{color:inherit;text-decoration:none}.cl .pp-t{width:100%;border-collapse:collapse;margin:10px 0 14px;font-size:14px}.cl .pp-t td,.cl .pp-t th{padding:5px 6px;border-bottom:1px solid var(--border,rgba(255,255,255,.1));text-align:left}@media(max-width:640px){.cl .pp-t{display:block;overflow-x:auto}}</style>' +
+      "</div></main>";
+    const crumbs = [["Druckshop", SITE + "/print"], ["BIC", SITE + "/print/bic"]].concat(lp.kat ? [[lp.name, url]] : []);
+    const ld = [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c[0], item: c[1] })) },
+      { "@context": "https://schema.org", "@type": "ItemList", name: lp.h1, itemListElement: l.map((c, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: c.title, url: prodUrl(c.key, true), image: absImg(c.img), brand: { "@type": "Brand", name: "BIC" }, description: c.about || c.desc,
+        offers: { "@type": "AggregateOffer", priceCurrency: "EUR", lowPrice: (Math.round(c.lo.gross / c.lo.copies * 100) / 100).toFixed(2), highPrice: (Math.round(c.gross / c.min * 100) / 100).toFixed(2), offerCount: 2, availability: "https://schema.org/InStock", seller: { "@id": STORE_ID } } } })) },
+      { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(q => ({ "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } })) }];
+    const title = lp.h1 + " – ab " + eurDe(lo) + " pro Stück | FS Creative", mdesc = lp.h1 + ": " + l.length + " Modelle ab " + eurDe(lo) + " pro Stück inkl. Logodruck, USt und Versand in Österreich, ab " + litDe(Math.min.apply(null, l.map(c => c.min))) + " Stück, Preis sofort online, Korrekturabzug vor dem Druck.";
+    html = html.replace(/(\/print\/(?:app\.js|print\.css))\?v=[\w.-]+/g, "$1?v=" + ASSET_V).replace(/<main id="main">[\s\S]*<\/main>/, () => main)
+      .replace(/<title>[^<]*<\/title>/, () => "<title>" + escH(title) + "</title>")
+      .replace(/(<meta name="description" content=")[^"]*/, (m, a) => a + escH(mdesc))
+      .replace(/<link rel="canonical" href="[^"]*"/, '<link rel="canonical" href="' + url + '"').replace(/(<meta property="og:url" content=")[^"]*/, "$1" + url)
+      .replace(/(<meta property="og:image" content=")[^"]*/, (m, a) => a + escH(absImg(l[0].img)))
+      .replace(/<script src="\/print\/app\.js[^"]*" defer><\/script>/, '<script>try{var c=JSON.parse(localStorage.getItem("fsc-print-cart")||"null");var n=c&&Date.now()-c.at<2592e6&&c.items?c.items.length:0;document.querySelectorAll("[data-cart-n]").forEach(function(b){b.textContent=n||"";b.hidden=!n;});}catch(e){}</script>')
+      .replace(/<script>try\{window\.__catP[\s\S]*?<\/script>/, "")
+      .replace("</head>", () => '<script type="application/ld+json">' + JSON.stringify(ld).replace(/</g, "\\u003c") + "</script>\n</head>");
+    return D.sendGz(req, res, 200, html, "text/html; charset=utf-8", { "Cache-Control": "public, max-age=900" });
+  }
+  async function bicLlmsLines() {   // für llms.txt
+    const l = await bicLpData().catch(() => []); if (!l.length) return [];
+    return ["", "## BIC Werbeartikel mit Logo – Kugelschreiber, Feuerzeuge, Bleistifte, Buntstifte, Notizbücher: " + SITE + "/print/bic",
+      "Original BIC mit Logo bedruckt (Siebdruck in Sonderfarben, vollfarbiger Digitaldruck, je nach Modell Gravur/Prägung), Preis sofort online, Endpreise inkl. Logodruck, 20 % USt und Versand in Österreich; Lieferung voraussichtlich ca. 15–20 Werktage; Korrekturabzug vor dem Druck; Bestellung direkt auf der Produktseite (Logo hochladen, bezahlen bzw. Firmen auf Rechnung). EU-Ausland: Firmen mit UID (außer DE/ES). Kategorien: " + BIC_LP.filter(x => x.kat).map(x => x.name + " " + SITE + "/print/" + x.slug).join(" · "), ""]
+      .concat(l.map(c => "- " + c.title + ": ab " + pieceDe(c.lo.gross, c.lo.copies) + "/Stk. (" + litDe(c.lo.copies) + " Stk. " + eurDe(c.lo.gross) + "), Mindestmenge " + litDe(c.min) + " Stk." + (c.vars.length ? ", " + c.vars.length + " Ausführungen" : "") + (c.area ? ", Druckfläche " + c.area : "") + " – " + prodUrl(c.key, true)));
   }
   async function litLandingPage(req, res) {
     let html = ""; try { html = xmasNav(printHtmlRaw()); } catch (e) { return D.send(res, 404, "Not found"); }
@@ -6993,6 +7073,7 @@ module.exports = function (D) {
     return '  <url><loc>' + SITE + '/print/preise</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' +
       '  <url><loc>' + SITE + '/print/' + CAP_LP + '</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n' +
       '  <url><loc>' + SITE + '/print/' + LIT_LP + '</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n' +
+      (OWN.bicShopKeys().length ? BIC_LP.map(x => '  <url><loc>' + SITE + '/print/' + x.slug + '</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>\n').join("") : "") +   // BIC-Landingpages (17.12.2026)
       Object.keys(CMP_PAGES).map(k => '  <url><loc>' + SITE + '/print/' + k + '</loc><lastmod>' + d + '</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>\n').join("") +
       '  <url><loc>' + SITE + '/print/fakten</loc><lastmod>' + d + '</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>\n' +
       '  <url><loc>' + SITE + '/print/online-designer</loc><lastmod>' + DESIGNER_V + '</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>\n' +
@@ -9053,6 +9134,7 @@ module.exports = function (D) {
     if ((p === "/print/preise" || p === "/print/preise/") && (req.method === "GET" || req.method === "HEAD")) return pricesPage(req, res);
     if ((p === "/print/fakten" || p === "/print/fakten/") && (req.method === "GET" || req.method === "HEAD")) return factsPage(req, res);
     if ((p === "/print/" + CAP_LP || p === "/print/" + CAP_LP + "/") && (req.method === "GET" || req.method === "HEAD")) return capLandingPage(req, res);
+    { const blp = BIC_LP.find(x => p === "/print/" + x.slug || p === "/print/" + x.slug + "/"); if (blp && (req.method === "GET" || req.method === "HEAD")) return bicLandingPage(req, res, blp); }   // BIC-Landingpages (17.12.2026)
     if ((p === "/print/" + LIT_LP || p === "/print/" + LIT_LP + "/") && (req.method === "GET" || req.method === "HEAD")) return litLandingPage(req, res);
     { const cs = (p.match(/^\/print\/(flyeralarm-alternative|druck-at-alternative)\/?$/) || [])[1]; if (cs && (req.method === "GET" || req.method === "HEAD")) return cmpPage(req, res, cs); }
     if ((p === "/print/online-designer" || p === "/print/online-designer/") && (req.method === "GET" || req.method === "HEAD")) return designerPage(req, res);

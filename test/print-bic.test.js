@@ -17,7 +17,7 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
   let cat;
   await t("Abgleich: Token + Liste + Details, 10er-Box und Artikel ohne Druck übersprungen, kompakte Daten", async () => {
     cat = await BIC.syncCatalog(null);
-    assert.deepStrictEqual(cat.items.map(x => x.code).sort(), ["3460002320", "TESTJ2501", "TESTPEN01", "TESTPEN02"], JSON.stringify(cat.errors));
+    assert.deepStrictEqual(cat.items.map(x => x.code).sort(), ["34600008D1", "3460002320", "TESTJ2501", "TESTPEN01", "TESTPEN02"], JSON.stringify(cat.errors));
     assert.ok(M.log.some(l => l.path === "/bic/oauth/v2/token") && M.log.filter(l => /^\/bic\/api\/products\//.test(l.path)).length === 6, "Token + 6 Details");
     assert.ok(!M.log.some(l => l.method !== "GET" && /order_integrations/.test(l.path)), "kein Auftrag beim Abgleich");
     const pen = cat.items.find(x => x.code === "TESTPEN01"), j26 = cat.items.find(x => x.code === "3460002320");
@@ -51,7 +51,7 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
   let keys;
   await t("Shop-Produkte: bic-<slug>, J26 behält Schlüssel/Preisregel, keine BIC-IDs/Lieferantennamen im Shop", async () => {
     const old = OWN.cost("feuerzeug-bic-j26", 1000, 2, 2);
-    keys = OWN.bicSet(cat); assert.deepStrictEqual(keys, ["bic-j25-feuerzeug", "bic-media-clic"], "sichtbar: J25 (allein) + Familie Media Clic");
+    keys = OWN.bicSet(cat); assert.deepStrictEqual(keys, ["bic-j25-feuerzeug", "bic-djeep-d1-feuerzeug-box-a-10", "bic-media-clic"], "sichtbar: J25 (allein), Djeep-Box, Familie Media Clic");
     assert.ok(OWN.KEYS.indexOf("bic-media-clic-kugelschreiber") > -1 && OWN.isBic("bic-media-clic-kugelschreiber") && !OWN.isLighter("bic-media-clic-kugelschreiber") && OWN.isLighter("feuerzeug-bic-j26"));
     const P = OWN.product("bic-media-clic-kugelschreiber", "promotional-items"), J = OWN.product("feuerzeug-bic-j26", "promotional-items"), s = JSON.stringify([P, J]);
     assert.ok(!/TEST|3460002320|TESTPEN01|BIC Graphic|127\.0\.0\.1|pim\./.test(s), "keine IDs/Lieferantendaten: " + (s.match(/.{40}(TEST|3460002320|BIC Graphic|127\.0\.0\.1).{20}/) || [])[0]);
@@ -124,6 +124,18 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
     const P = OWN.product("bic-j25-feuerzeug", "promotional-items"); assert.ok(P.props[1].options.some(o => o.slug === "bp") && P.props[1].options.find(o => o.slug === "bp").desc.indexOf("Seite A (Vorderseite") > -1, "BIC-Name nur im Hinweis");
     assert.ok(P.props[0].options[0].color2 === "#FF0000");
     const oi = OWN.orderInfo("bic-j25-feuerzeug", { sel: { color: P.props[0].options[0].slug, d1: "bp", d2: "ohne" }, copies: 1000 }); assert.deepStrictEqual(oi.bic.lines.map(l => [l.posId, l.techId, l.pos]), [["posTESTb25", "techTESTbp25", "Seite A (Vorderseite, Rad rechts)"]]);
+  });
+  await t("Djeep-Box (Box à 10, Menge in Stück) und Lieferländer (Simon 17.12.2026): Ausland ohne DE/ES, nur API-Länder, Cricket nur AT, Versand Ausland nie frei", async () => {
+    const k = "bic-djeep-d1-feuerzeug-box-a-10", M = OWN.MODELS[k], P = OWN.product(k, "promotional-items");
+    assert.strictEqual(M.qty[2], 10, "nur ganze Boxen (10er-Schritte)"); assert.ok(/Boxen à 10/.test(P.desc) && /Boxen à 10/.test(P.about), P.desc); assert.strictEqual(OWN.bicKat(k), "feuerzeuge");
+    assert.strictEqual(OWN.ownCountryErr(k, {}, "AT"), ""); assert.strictEqual(OWN.ownCountryErr(k, {}, "FR"), ""); assert.strictEqual(OWN.ownCountryErr(k, {}, "IT"), "");
+    assert.ok(/Deutschland/.test(OWN.ownCountryErr(k, {}, "DE")) && /Spanien/.test(OWN.ownCountryErr(k, {}, "ES")), "DE/ES abgelehnt");
+    assert.ok(/nicht erhältlich/.test(OWN.ownCountryErr(k, {}, "BE")), "nicht in onlyAvailableInCountries");
+    assert.strictEqual(OWN.ownCountryErr("bic-media-clic", { ausfuehrung: "grip" }, "PL"), "", "ohne Länderliste: alle Shop-Länder");
+    assert.ok(/Österreich/.test(OWN.ownCountryErr("feuerzeug-cricket", {}, "FR")), "Cricket nur AT"); assert.strictEqual(OWN.ownCountryErr("flexfit-6277", {}, "FR"), "", "Caps unverändert");
+    const at = OWN.cost("bic-media-clic", 1000, 1, 1, { ausfuehrung: "classic", "p-in-der-clipverlaengerung": "s1" }, "AT"), fr = OWN.cost("bic-media-clic", 5000, 1, 1, { ausfuehrung: "classic", "p-in-der-clipverlaengerung": "s1" }, "FR");
+    assert.strictEqual(at.ship, 20.6); assert.strictEqual(fr.ship, 20.6, "Ausland: nie frei (BIC-Versand ins Ausland nicht bekannt)");
+    assert.strictEqual(OWN.cost("bic-media-clic", 5000, 1, 1, { ausfuehrung: "classic", "p-in-der-clipverlaengerung": "s1" }, "AT").ship, 0, "Österreich ab 1.100 € frei");
   });
   await t("Katalog leer → J26 wieder wie vorher (alte Farben), bic-Produkte weg", async () => {
     OWN.bicSet(null); assert.ok(!OWN.KEYS.some(k => /^bic-/.test(k))); assert.deepStrictEqual(OWN.MODELS["feuerzeug-bic-j26"].colors.slice(0, 2), ["weiss", "gelb"]); assert.ok(/\/print\/eigen\//.test(OWN.imgUrl("feuerzeug-bic-j26", "rot")));
