@@ -1775,6 +1775,7 @@ module.exports = function (D) {
      keine Lieferstufen; Kundenrabatte wie überall, nie unter die Mindestmarge nach Zahlungsgebühr. Gleiche Rückgabe wie quote(). */
   async function ownQuote(prod, n, country, postcode, cust) {
     if (!COUNTRIES[country]) throw Object.assign(new Error("Lieferung derzeit nur innerhalb Österreichs"), { status: 400 });
+    if (n.excluded) throw Object.assign(new Error("Diese Kombination ist leider nicht möglich – bitte eine andere Druckposition oder Druckart wählen"), { status: 400 });   // BIC (17.12.2026): Ausschlüsse der Positionen auch am Server
     const s = await settings(), ov = s.products[prod.key] || {}, M = OWN.MODELS[prod.key];
     const sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, parseInt((n.sel || {}).farben, 10) || 1));
     const c = OWN.cost(prod.key, n.copies, colors, sides, n.sel), markup = ov.markupPct != null ? +ov.markupPct : OWN.markupFor(prod.key, n.copies);   // Caps: Aufschlag nach Menge
