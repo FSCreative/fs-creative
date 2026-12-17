@@ -235,7 +235,7 @@
     if (q.get("entwurf") && q.get("t")) return loadDraft(q.get("entwurf"), q.get("t"));
     if (q.get("wk") && q.get("t")) return cartRestore(q.get("wk"), q.get("t"), q.get("wkop"));
     if (q.get("team")) teamInvStart(q.get("team"));   // Einladung ins Firmen-Team (Link aus der Mail)
-    if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("thema") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
+    if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("marke") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("marke") ? "marke-" + q.get("marke") : q.get("thema") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
     var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || c.products.filter(function (p) { return p.slugDe === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug> (Ausland: Slug der Landessprache, slugDe = deutscher)
     if (pk && c.products.some(function (p) { return p.key === pk; })) { pickProduct(pk, function () { if (q.get("c") && cfgApply(q.get("c"))) { if (!q.get("angebot")) toast("Gespeicherte Konfiguration geladen"); loadPrice(); } else { setFormat(q.get("format")); setColor(q.get("farbe")); setCopies(q.get("menge")); } S.step = 2; render(); if (q.get("angebot")) offerLoad(q.get("angebot"));
       // Direkteinstieg ?gestalten (Startseite, Landingpages): gleich in Schritt 3 und Designer öffnen – Textil im Shirt-Designer
@@ -1784,7 +1784,7 @@
     return '<div class="ps-v2hero">' + sl + "</div>" +
       '<ul class="ps-v2usp">' + usp.map(function (u) { return "<li>" + v2Ic(V2I[u[0]]) + "<span><b>" + u[1] + "</b>" + u[2] + "</span></li>"; }).join("") + "</ul>" +
       '<h1 class="ps-v2h1">Online drucken mit FS Creative <span>Flyer, Visitenkarten, Plakate, Banner, Textilien und Werbeartikel – Preis sofort, Lieferung in ganz Österreich</span></h1>' +
-      themesHomeHtml();
+      themesHomeHtml() + brandsHomeHtml();
   }
   function vHome() {
     var chipsK = ["flyer", "visitenkarten", "plakate", "aufkleber", "rollups", "folder"], chipsL = chipsK.map(prodByKey).filter(Boolean);
@@ -1865,13 +1865,13 @@
   }
   function setPage(pg, push) {
     S.view = ""; S.page = pg; S.step = 1; S.dd = "";
-    if (push !== false) try { history.pushState({ pg: pg }, "", pg === "produkte" && S.theme ? (S.theme === "*" ? "/print?themen" : "/print?produkte&thema=" + encodeURIComponent(S.theme)) : pg === "produkte" ? "/print?produkte" + (S.group ? "&kategorie=" + encodeURIComponent(S.group) + (S.sub ? "&unter=" + encodeURIComponent(S.sub) : "") : "") : "/print"); } catch (e) {}
+    if (push !== false) try { history.pushState({ pg: pg }, "", pg === "produkte" && S.theme ? (S.theme === "*" ? "/print?themen" : /^marke-/.test(S.theme) ? "/print?produkte&marke=" + encodeURIComponent(S.theme.slice(6)) : "/print?produkte&thema=" + encodeURIComponent(S.theme)) : pg === "produkte" ? "/print?produkte" + (S.group ? "&kategorie=" + encodeURIComponent(S.group) + (S.sub ? "&unter=" + encodeURIComponent(S.sub) : "") : "") : "/print"); } catch (e) {}
     render(); window.scrollTo({ top: 0 });
   }
   window.addEventListener("popstate", function () { if (!S.cat) return; var st = history.state;
     if (st && st.psStep && S.prod) { closeSheet(); S.view = ""; S.dd = ""; if (st.psStep === 3) S.mode = S.file ? S.mode : st.psMode || ""; go(st.psStep, true); return; }   // Schritt zurück/vor
     if (XMP() && XM_HTML) { if (S.view !== "xmas" || S.step !== 1) { closeSheet(); S.view = "xmas"; S.step = 1; S.dd = ""; render(); } return; }   // zurück zur Weihnachtsabteilung (auch Sprungmarken #…)
-    var qq = new URLSearchParams(location.search); if (qq.has("konto")) { S.view = "konto"; render(); return; } if (qq.has("warenkorb")) { S.view = ""; go(4, true); return; } S.theme = qq.has("themen") ? "*" : qq.get("thema") || ""; S.group = qq.get("kategorie") || ""; S.sub = qq.get("unter") || ""; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(qq.get("auswahl")); S.q = qq.get("q") || ""; setPage(qq.has("produkte") || qq.has("themen") || qq.get("thema") ? "produkte" : "home", false); });
+    var qq = new URLSearchParams(location.search); if (qq.has("konto")) { S.view = "konto"; render(); return; } if (qq.has("warenkorb")) { S.view = ""; go(4, true); return; } S.theme = qq.has("themen") ? "*" : qq.get("marke") ? "marke-" + qq.get("marke") : qq.get("thema") || ""; S.group = qq.get("kategorie") || ""; S.sub = qq.get("unter") || ""; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(qq.get("auswahl")); S.q = qq.get("q") || ""; setPage(qq.has("produkte") || qq.has("themen") || qq.get("thema") || qq.get("marke") ? "produkte" : "home", false); });
   document.addEventListener("click", function (e) {
     var a = e.target.closest && e.target.closest("[data-nav]"); if (!a || !S.cat) return; e.preventDefault();
     var pg = a.getAttribute("data-nav"); S.group = a.getAttribute("data-navgroup") || ""; S.sub = a.getAttribute("data-navsub") || ""; S.q = ""; S.cg = ""; S.theme = "";
@@ -1987,6 +1987,34 @@
   function themeN(t) { return t.s === "christmas" && S.cat.xmas && S.cat.xmas.n ? S.cat.xmas.n : themeKeys(t).length; }
   function themeHref(t) { return t.s === "christmas" && S.cat.xmas ? "/print/weihnachten" : "/print?produkte&thema=" + encodeURIComponent(t.s); }
   function themeImg(t, w) { return "/print/bild/ez9mp376cw6o/" + t.img + "?fm=webp&w=" + w + "&q=75"; }
+  /* Shoppen nach Marken (Simon 17.12.2026): Startseite nach den Themen – Flexfit, BIC, dann 4 Kleidungsmarken; jede Kachel führt zur Auswahl (nie direkt ins Produkt).
+     Eigene Marken: eigene Markenseite /print?produkte&marke=<s> mit allen Produkten (Schlüssel-Präfix – neue BIC-Produkte erscheinen automatisch);
+     Kleidungsmarken: die bestehende Auswahl „Kleidung nach Marke“ (CLOTH.brand). */
+  var BRANDS = [
+    { s: "flexfit", n: "Flexfit", rx: /^flexfit-/, img: "flexfit-6277", d: "Original Flexfit Caps – mit deinem Logo bestickt, schon ab 1 Stück: Flexfit 6277, Trucker und Snapback." },
+    { s: "bic", n: "BIC", rx: /^(feuerzeug-bic-|bic-)/, img: "feuerzeug-bic-j26", d: "Original BIC Werbeartikel mit deinem Logo – direkt vom Hersteller: Feuerzeuge J26 und J23, weitere BIC-Produkte folgen." },
+    { s: "stanley-stella", cg: 1 }, { s: "fruit-of-the-loom", cg: 1 }, { s: "jack-and-jones", cg: 1 }, { s: "gildan", cg: 1 }];
+  function brandCloth(b) { return clothFind("brand:" + b.s); }
+  function brandKeys(b) { if (b.cg) { var it = brandCloth(b); return it ? clothKeys(it) : []; } return S.cat.products.filter(function (p) { return b.rx.test(p.key); }).map(function (p) { return p.key; }); }
+  function brandOf(s) { return BRANDS.filter(function (b) { return b.s === s; })[0] || null; }
+  function brandName(b) { var it = b.cg && brandCloth(b); return it ? it.n : b.n; }
+  function brandHref(b) { return b.cg ? "/print?produkte&kategorie=clothing-textile&auswahl=brand-" + encodeURIComponent(b.s) : "/print?produkte&marke=" + encodeURIComponent(b.s); }
+  function brandTile(b) { var n = brandKeys(b).length; if (!n) return "";
+    var p = !b.cg && S.cat.products.filter(function (x) { return x.key === b.img; })[0], img = b.cg ? clothImg(brandCloth(b).img, 800) : p && p.img;
+    return '<a class="ps-tht' + (b.cg ? "" : " own") + '" href="' + esc(brandHref(b)) + '" data-marke="' + esc(b.s) + '"><span class="im">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : "") + (b.cg ? "" : '<em class="ps-brand-n">' + esc(b.n) + "</em>") + "</span><b>" + esc(brandName(b)) + " <small>(" + n + ")</small></b></a>"; }
+  function brandsHomeHtml() { var t = BRANDS.map(brandTile).filter(Boolean); if (t.length < 2) return "";
+    return '<section class="ps-hsec ps-brands"><div class="ps-hsec-h"><h2>Shoppen nach Marken</h2></div><div class="ps-thg br">' + t.join("") + "</div></section>"; }
+  function vBrand(b) {
+    var ks = brandKeys(b), l = sorted(S.cat.products.filter(function (p) { return ks.indexOf(p.key) > -1; })); try { document.title = b.n + " mit deinem Logo – alle Produkte | FS Creative Druckshop"; } catch (e) {}
+    return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <span>' + esc(b.n) + "</span></nav>" +
+      "<h1>" + esc(b.n) + '</h1><p class="sub">' + esc(b.d) + " " + l.length + " Produkt" + (l.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p>" +
+      '<div class="ps-pcs">' + l.map(cardSm).join("") + "</div></div>";
+  }
+  function goBrand(s) { var b = brandOf(s); if (!b) return false; S.q = ""; S.flt = {}; S.sub = "";
+    if (b.cg) { S.theme = ""; S.group = "clothing-textile"; S.cg = "brand:" + b.s; setPage("produkte", false); }
+    else { S.theme = "marke-" + b.s; S.group = ""; S.cg = ""; setPage("produkte", false); }
+    try { history.pushState({ pg: "produkte" }, "", brandHref(b)); } catch (e) {}
+    return true; }
   function themeTile(t, extra) { var hr = themeHref(t);
     return '<a class="ps-tht' + (extra ? " " + extra : "") + '" href="' + esc(hr) + '"' + (hr.indexOf("thema=") > -1 ? ' data-thema="' + esc(t.s) + '"' : "") + '><span class="im"><img src="' + esc(themeImg(t, 800)) + '" alt="" loading="lazy"></span><b>' + esc(t.n) + " <small>(" + themeN(t) + ")</small></b></a>"; }
   function themesVisible() { var mo = new Date().getMonth() + 1; return THEMES.filter(function (t) { return themeN(t) >= 5 && (!t.m || t.m.indexOf(mo) > -1); }); }
@@ -2009,7 +2037,8 @@
   }
   function vProducts() {
     if (S.theme === "*") return vThemes();
-    var th = S.theme && THEMES.filter(function (t) { return t.s === S.theme; })[0]; if (th) return vTheme(th);
+    var br = /^marke-/.test(S.theme || "") && brandOf(S.theme.slice(6)); if (br && !br.cg) return vBrand(br);
+    var th =S.theme && THEMES.filter(function (t) { return t.s === S.theme; })[0]; if (th) return vTheme(th);
     var g = S.group && grpOf(S.group), sub = g && S.sub && subsOf(g).filter(function (x) { return x.slug === S.sub; })[0];
     var crumbs = g || S.q.trim() ? '<nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + (g ? " › " + catA(g.slug, "", "ps-link", esc(g.name)) : "") + (sub ? " › <span>" + esc(sub.name) + "</span>" : "") + "</nav>" : "";
     var h = sub ? sub.name : g ? g.name : "Alle Produkte";
@@ -4103,6 +4132,7 @@
     if (S.dd && !e.target.closest(".ps-ddl,.ps-cfgc,.ps-own,.ps-op")) { S.dd = ""; S.ddInfo = ""; render(); }
     var lk = e.target.closest("a[data-cat],a[data-prod]"); if (lk) { if (!S.cat || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); }   // Shop noch nicht geladen (Weihnachtsseite vom Server): normaler Link   // echte Links: Strg/Cmd-Klick öffnet neuen Tab
     var ct = e.target.closest("[data-cat]"); if (ct) { var cv0 = ct.getAttribute("data-cat").split("|"); navCat(cv0[0], cv0[1]); return; }
+    var mkb = e.target.closest("[data-marke]"); if (mkb && S.cat) { e.preventDefault(); if (goBrand(mkb.getAttribute("data-marke"))) return; }
     var thb = e.target.closest("[data-thema],[data-themes]"); if (thb) { e.preventDefault(); S.theme = thb.getAttribute("data-thema") || "*"; S.group = ""; S.sub = ""; S.q = ""; S.cg = ""; setPage("produkte"); return; }
     var cgb = e.target.closest("[data-cg]"); if (cgb) { e.preventDefault(); S.cg = cgb.getAttribute("data-cg") || ""; S.flt = {};
       try { history.pushState({ pg: "produkte" }, "", "/print?produkte&kategorie=clothing-textile" + (S.sub ? "&unter=" + encodeURIComponent(S.sub) : "") + (S.cg ? "&auswahl=" + encodeURIComponent(S.cg.replace(":", "-")) : "")); } catch (er) {}
