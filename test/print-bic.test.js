@@ -37,6 +37,17 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
     assert.ok(Math.abs(L.pos.A.h - 50 * 180 / 82) < 2, "Maßstab aus der Produktlänge"); assert.ok(L.pos.V.fit && L.pos.V.w <= 50, "Rundumdruck auf sichtbare Breite gekürzt");
     if (RESVG) { const j26 = cat.items.find(x => x.code === "3460002320"); assert.ok(j26.layout && j26.layout.n === 2, "Layout aus dem Konfigurator-Foto"); assert.strictEqual(j26.layout.pos.posTESTc01.v, 1); }
   });
+  await t("Farb- und Produktnamen wie live (17.12.2026): ohne Produktnamen, Option ohne Farbe → Farbwert, gleiche Namen, deutsche Titel", async () => {
+    const nm = s => ({ de: s }), mk = (pn, names) => ({ id: "x", productCode: "y", name: nm(pn), components: [{ options: names.map((s, i) => { const [a, h] = s.split("|"); return { id: "o" + i, name: nm(a), colour: { hex: h }, images: [] }; }) }],
+      imprintMethods: [{ id: "p", width: { value: 20 }, height: { value: 50 }, position: nm("A"), imprintTechnique: { id: "t", name: nm("Siebdruck 1 Farbe"), group: "Screen printing" }, maxColours: 1, prices: [{ minQty: 300, price: { value: "1" } }], basePrices: [{ minQty: 300, price: { value: "1" } }] }], constraints: [] });
+    const n = (pn, l) => BIC.compact(mk(pn, l)).colors.map(c => c.slug + "=" + c.name).join("; ");
+    assert.strictEqual(n("BIC® Media Clic Kugelschreiber", ["Media Clic Kugelschreiber Schwarz, schwarze Tinte|000000", "Media Clic Kugelschreiber|FF6600"]), "schwarz-schwarze-tinte=Schwarz, schwarze Tinte; orange=Orange");
+    assert.strictEqual(n("BIC® Radiergummi-Bleistift", ["Radiergummi-Bleistift|000000", "Radiergummi-Bleistift|FF0000", "Radiergummi-Bleistift|EE0000"]), "schwarz=Schwarz; rot-1=Rot 1; rot-2=Rot 2");
+    assert.strictEqual(n("BIC® J26 Feuerzeug", ["BIC® J26 Feuerzeug Corpus Weiss Opak/Boden Weiss/Drücker Rot/Chromkappe|FFFFFF", "BIC® J26 Feuerzeug|FF6A13"]), "weiss-opak=Weiß opak; orange=Orange");
+    assert.strictEqual(BIC.deTitle("BIC® 4 Colours Fashion with Lanyard ballpen", ["Kugelschreiber"]), "BIC 4 Colours Fashion Kugelschreiber mit Umhängeband");
+    assert.strictEqual(BIC.deTitle("BIC® Evolution Basalt Eraser pencil", ["Bleistifte"]), "BIC Evolution Basalt Bleistift mit Radiergummi");
+    assert.strictEqual(BIC.deTitle("BIC® Partner A5 Hard Cover", ["Notizbücher"]), "BIC Partner A5 Hard Cover Notizbuch");
+  });
   let keys;
   await t("Shop-Produkte: bic-<slug>, J26 behält Schlüssel/Preisregel, keine BIC-IDs/Lieferantennamen im Shop", async () => {
     const old = OWN.cost("feuerzeug-bic-j26", 1000, 2, 2);

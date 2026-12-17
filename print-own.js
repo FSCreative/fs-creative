@@ -363,9 +363,9 @@ const tierAt = (arr, q) => { let v = null; (arr || []).forEach(x => { if (q >= x
 // lange, schlanke Produkte (Stifte, Feuerzeuge, Marker): im Shop liegend zeigen, Druckfläche quer (Leserichtung entlang der Länge) wie bisher bei J26/J23
 const longOf = it => { const d = (it.dims || []).filter(x => x > 0).sort((a, b) => b - a); return d.length > 1 && d[0] / d[1] >= 2.5; };
 const bicIcon = it => { const t = (it.name + " " + it.cat.join(" ")).toLowerCase(); return /feuerzeug/.test(t) ? "🔥" : /bleistift|buntstift|druckbleistift/.test(t) ? "✏️" : /marker/.test(t) ? "🖍️" : /notiz|notebook|cover|a5/.test(t) ? "📓" : /stift|pen|kugelschreiber|roller|gel|stylus/.test(t) ? "🖊️" : "🎁"; };
-const bicTitle = it => it.name.replace(/[®™]/g, "").replace(/\s+/g, " ").trim();
+const bicTitle = it => (it.title || it.name).replace(/[®™]/g, "").replace(/\s+/g, " ").trim();
 const bicHasBrand = it => /\bBIC\b/.test(it.name);
-function bicDefColor(it, pref) { if (pref && it.colors.some(c => c.slug === pref)) return pref; const ok = it.colors.filter(c => c.stock !== 0); return ((ok.find(c => c.cfg) || ok[0] || it.colors[0]) || {}).slug; }
+function bicDefColor(it, pref) { if (pref && it.colors.some(c => c.slug === pref)) return pref; const ok = it.colors.filter(c => c.stock !== 0); return ((ok.find(c => c.cfg) || it.colors.find(c => c.cfg) || ok[0] || it.colors[0]) || {}).slug; }
 function bicQty(it) {
   const T = []; it.pos.forEach(p => p.tech.forEach(t => (t.pr.length ? t.pr : t.bp).forEach(x => T.push(x[0]))));
   const min = Math.max(1, Math.round(it.moq || Math.min.apply(null, T.concat([1e9]))) || 1), step = min % 50 === 0 ? 50 : min % 25 === 0 ? 25 : 1;
@@ -489,7 +489,7 @@ async function bicImage(key, file) {
     else if (kind === "u") out = await raw(c.unimp);
     else if (kind === "s") { const s = bicSchemaSvg(key, c.slug); if (!s) return null;
       let Rv; try { Rv = require("@resvg/resvg-js").Resvg; } catch (e) { Rv = null; } if (!Rv) return null; out = Buffer.from(new Rv(s, { fitTo: { mode: "width", value: SCH } }).render().asPng()); }
-    else { const b = await raw(c.cfg); if (!b) return null;
+    else { const b = await raw(c.cfg || (kind !== "c" && it.layout ? (it.colors.find(x => x.cfg) || {}).cfg : "")); if (!b) return null;   // Ansicht einer Farbe ohne eigenes Foto: Foto einer anderen Farbe (Form/Druckfläche stimmen)
       if (kind === "c") { const r = BIC.raster(b, 1000); out = r ? Buffer.from(r.png()) : b; }
       else { const L = it.layout, vi = +kind.slice(1); if (!L || !L.crops || !L.crops[vi]) return null; const cr = L.crops[vi], r = BIC.raster(b, 600, cr.crop, cr.clip); if (!r) return null;
         out = Buffer.from(r.png());

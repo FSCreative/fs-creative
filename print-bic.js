@@ -81,6 +81,22 @@ function techOf(t, maxC, full) {
   if (/digital/i.test(g + n) || full) return { slug: "dig", name: "Digitaldruck vollfarbig", colours: 0, full: true };
   return { slug: slugify(n) || "druck", name: n || "Druck", colours: c, full: !!full };
 }
+// Farbname aus dem Farbwert (Option ohne Farbnamen): nächstgelegene Grundfarbe
+const HEXN = [["Schwarz", 0, 0, 0], ["Weiß", 255, 255, 255], ["Grau", 140, 140, 140], ["Rot", 220, 30, 30], ["Orange", 255, 110, 20], ["Gelb", 255, 225, 0], ["Grün", 30, 150, 60], ["Hellgrün", 140, 200, 60], ["Blau", 20, 70, 190],
+  ["Hellblau", 60, 160, 220], ["Dunkelblau", 15, 30, 90], ["Violett", 110, 50, 150], ["Rosa", 240, 130, 170], ["Braun", 120, 70, 30]];
+function hexName(h) { const m = String(h || "").replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); if (!m) return "";
+  const c = m.slice(1).map(x => parseInt(x, 16)); let best = null, bd = 1e9; HEXN.forEach(n => { const d = (c[0] - n[1]) ** 2 + (c[1] - n[2]) ** 2 + (c[2] - n[3]) ** 2; if (d < bd) { bd = d; best = n[0]; } }); return best; }
+// Shop-Titel auf Deutsch (die API liefert teils englische Namen: „ballpen“, „with lanyard“, „Eraser pencil“ …) + Produktart, wenn sie im Namen fehlt
+function deTitle(name, cat) {
+  let s = String(name || "").replace(/[®™]/g, "").replace(/\s+/g, " ").trim(), lan = false;
+  s = s.replace(/\s*(\+|with)\s*lanyard\b/i, () => { lan = true; return ""; }).replace(/\s+Antibac\.\s*Logo\b/i, "").replace(/\s+britePix\b/i, "").replace(/\s*\|\s*/g, " ");
+  s = s.replace(/\bColouring set x\s*(\d+)\s*units?\s*-?\s*Box\b/i, "Buntstifte $1er-Set").replace(/\bWhite ?Board Marker\b/i, "Whiteboard-Marker").replace(/\bHighlighter\b\s*/i, /Textmarker/i.test(s) ? "" : "Textmarker ")
+    .replace(/\bCut end pencil\b/i, "Bleistift").replace(/\bEraser pencil\b/i, "Bleistift mit Radiergummi").replace(/\bpencil\b/i, "Bleistift").replace(/\bball ?pen\b/i, "Kugelschreiber").replace(/\bPen\b/, "Kugelschreiber").replace(/\s+/g, " ").trim();
+  const c = (cat || []).join(" ");
+  if (!/(kugelschreiber|bleistift|stift|marker|feuerzeug|notizbuch|set|roller|gel\b|maus|liner)/i.test(s))
+    s += /kugelschreiber/i.test(c) ? " Kugelschreiber" : /bleistift/i.test(c) ? " Bleistift" : /marker/i.test(c) ? " Marker" : /notiz/i.test(c) ? " Notizbuch" : /korrektur/i.test(c) ? " Korrekturroller" : /schreibger/i.test(c) ? " Stift" : "";
+  return (s + (lan ? " mit Umhängeband" : "")).trim();
+}
 // Detail → kompakter Katalog-Eintrag
 function compact(j) {
   if (!j || !j.id || SKIP_CODES.indexOf(String(j.productCode)) > -1) return null;
@@ -89,17 +105,29 @@ function compact(j) {
   if (!comp || !ims.length) return null;
   const name = clean(de(j.name).replace(/\s+/g, " ")), words = name.split(" ");
   // Farbname = Optionsname ohne den gemeinsamen Anfang (z. B. „BIC® J26 Feuerzeug Apfelgrün“ → „Apfelgrün“)
-  const onames = comp.options.map(o => clean(de(o.name)));
-  let pre = 0; if (onames.length > 1) { const sp = onames.map(s => s.split(" ")); while (sp.every(a => a.length > pre + 1 && a[pre] === sp[0][pre])) pre++; }
+  // Farbname: Optionsname ohne Produktnamen (live 17.12.: „BIC® J26 Feuerzeug“ ohne Farbe → Name aus dem Farbwert; „Corpus Weiss Opak/Boden Weiss/…“ → „Weiß opak“)
+  const onames = comp.options.map(o => clean(de(o.name))), rest = onames.filter(s => !(s === name || s.indexOf(name + " ") === 0));
+  let pre = 0; if (rest.length > 1) { const sp = rest.map(s => s.split(" ")); while (sp.every(a => a.length > pre + 1 && a[pre] === sp[0][pre])) pre++; }
   const colors = [], seen = {};
   comp.options.forEach((o, i) => {
-    let cn = onames[i]; if (onames.length > 1) cn = cn.split(" ").slice(pre).join(" "); else if (cn.indexOf(name) === 0 && cn.length > name.length) cn = cn.slice(name.length).trim();
+    let cn = onames[i]; const ow = cn.split(" "), li = words.length > 1 ? ow.findIndex(w => w.toLowerCase() === words[words.length - 1].toLowerCase()) : -1;
+    if (cn === name || cn.indexOf(name + " ") === 0) cn = cn.slice(name.length).trim();
+    else if (li > -1) cn = ow.slice(li + 1).join(" ");   // „Media Clic Kugelschreiber Schwarz, schwarze Tinte“ → alles nach dem letzten Wort des Produktnamens
+    else if (rest.length > 1) cn = cn.split(" ").slice(pre).join(" ");
     else { const w2 = cn.split(" "); let k = 0; while (k < w2.length - 1 && w2[k] === words[k]) k++; cn = w2.slice(k).join(" "); }
-    cn = cn.replace(/^[-–,\s]+/, "") || "Standard";
+    if (/\//.test(cn)) cn = cn.split("/")[0].replace(/^(corpus|körper|gehäuse|body)\s+/i, "").replace(/\bweiss\b/i, "Weiß").replace(/\bopak\b/i, "opak");
+    cn = cn.replace(/^[-–,\s]+/, "") || hexName(o.colour && o.colour.hex) || "Standard";
     let s = slugify(cn) || "farbe"; if (seen[s]) s += "-" + (++seen[s]); else seen[s] = 1;
     colors.push({ id: String(o.id), slug: s, name: cn.charAt(0).toUpperCase() + cn.slice(1), hex: /^#?[0-9a-f]{6}$/i.test(String((o.colour && o.colour.hex) || "")) ? "#" + String(o.colour.hex).replace("#", "").toUpperCase() : "#CCCCCC",
       stock: Math.round(num(o.availableStock)), cfg: imgOf(o.images, "Configurator Image"), imp: imgOf(o.images, "Imprinted Image"), unimp: imgOf(o.images, "Unimprinted Image") });
   });
+  // gleiche Namen (live 17.12.: alle Optionen „Radiergummi-Bleistift“) → Name aus dem Farbwert, notfalls nummeriert; Slugs neu
+  if (colors.length > 1 && colors.some((c, i) => colors.findIndex(x => x.name === c.name) !== i)) {
+    const nm2 = {}; colors.forEach(c => { if (colors.filter(x => x.name === c.name).length > 1) c.name = hexName(c.hex) || c.name; });
+    colors.forEach(c => { nm2[c.name] = (nm2[c.name] || 0) + 1; }); const k2 = {};
+    colors.forEach(c => { if (nm2[c.name] > 1) { k2[c.name] = (k2[c.name] || 0) + 1; c.name = c.name + " " + k2[c.name]; } });
+    const sn = {}; colors.forEach(c => { let s = slugify(c.name) || "farbe"; if (sn[s]) s += "-" + (++sn[s]); else sn[s] = 1; c.slug = s; });
+  }
   // Druckpositionen (id = Position, je Technik ein Eintrag) – Reihenfolge nach Priorität
   const pos = [];
   ims.forEach(m => {
@@ -117,7 +145,8 @@ function compact(j) {
   const excl = (Array.isArray(j.constraints) ? j.constraints : []).filter(c => c && /exclu/i.test(String(c.type)) && P.some(p => p.id === String(c.constraining)) && P.some(p => p.id === String(c.constrained))).map(c => [String(c.constraining), String(c.constrained)]);
   const cat = [j.category2, j.category3].map(de).map(clean).filter(x => x && !/^BIC$/i.test(x));
   const dims = [mmOf(j.width), mmOf(j.height), mmOf(j.depth)], moq = Math.min.apply(null, P.map(p => Math.min.apply(null, p.tech.map(t => t.moq || 1e9))));
-  return { id: String(j.id), code: String(j.productCode || ""), name, slug: slugify(name.replace(/^BIC\s*/i, "")) || slugify(name), desc: noHtml(de(j.description)).slice(0, 3000), cat,
+  const title = deTitle(name, cat);
+  return { id: String(j.id), code: String(j.productCode || ""), name, title, slug: slugify(title.replace(/^BIC\s*/i, "")) || slugify(name), desc: noHtml(de(j.description)).slice(0, 3000), cat,
     dims, diam: mmOf(j.diameter), weight: Math.round(num(j.weight) * 10) / 10, pack: Math.round(num(j.packaging && j.packaging.capacity)) || 0, materials: (Array.isArray(j.materials) ? j.materials : []).map(m => clean(de(m && (m.name || m)))).filter(Boolean).slice(0, 4),
     colors, pos: P, excl, moq: isFinite(moq) && moq < 1e9 ? moq : 1, imgs: (Array.isArray(j.images) ? j.images : []).filter(i => i && i.url && /Unimprinted|Imprinted/.test(String(i.subtype))).map(i => String(i.url)).slice(0, 6),
     list: j.listImage && j.listImage.url ? String(j.listImage.url) : "", tpl: j.imprintTemplate && j.imprintTemplate.url ? String(j.imprintTemplate.url) : "" };
@@ -232,4 +261,4 @@ async function syncCatalog(prev, opt) {
   const seen = {}; items.forEach(it => { let s = it.slug; if (seen[s]) s = s + "-" + (++seen[s]); else seen[s] = 1; it.slug = s; });
   return { at: new Date().toISOString(), items, errors, count: arr.length };
 }
-module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };
+module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, deTitle, hexName, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };
