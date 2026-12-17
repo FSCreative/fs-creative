@@ -175,7 +175,10 @@ function compact(j) {
   const dims = [mmOf(j.width), mmOf(j.height), mmOf(j.depth)], moq = Math.min.apply(null, P.map(p => Math.min.apply(null, p.tech.map(t => t.moq || 1e9))));
   const title = deTitle(name, cat), bx = name.match(/\bBox of (\d+)\b/i);   // Box mit n Stück (Djeep D1): Menge/Preise laut API je Stück, bestellt wird in ganzen Boxen
   const only = (Array.isArray(j.onlyAvailableInCountries) ? j.onlyAvailableInCountries : []).map(c => String((c && c.isoCode) || "").toUpperCase()).filter(c => /^[A-Z]{2}$/.test(c));
-  return { id: String(j.id), code: String(j.productCode || ""), name, title, only, boxOf: bx ? +bx[1] : 0, slug: slugify(title.replace(/^BIC\s*/i, "")) || slugify(name), desc: noHtml(de(j.description)).slice(0, 3000), cat,
+  // Beschreibung in weiteren Sprachen der API (en, es, fi, fr, it, nl, pt, sv …) für die Auslandsshops – nur wenn sie sich vom Deutschen unterscheidet (17.12.2026)
+  const d0 = noHtml(de(j.description)).slice(0, 3000), descL = {};
+  if (j.description && typeof j.description === "object") Object.keys(j.description).forEach(l => { if (!/^[a-z]{2}$/.test(l) || l === "de") return; const v = noHtml(String(j.description[l] || "")).slice(0, 3000).trim(); if (v && v !== d0) descL[l] = v; });
+  return { id: String(j.id), code: String(j.productCode || ""), name, title, only, boxOf: bx ? +bx[1] : 0, slug: slugify(title.replace(/^BIC\s*/i, "")) || slugify(name), desc: d0, descL, cat,
     dims, diam: mmOf(j.diameter), weight: Math.round(num(j.weight) * 10) / 10, pack: Math.round(num(j.packaging && j.packaging.capacity)) || 0, materials: (Array.isArray(j.materials) ? j.materials : []).map(m => clean(de(m && (m.name || m)))).filter(Boolean).slice(0, 4),
     colors, pos: P, excl, moq: isFinite(moq) && moq < 1e9 ? moq : 1, imgs: (Array.isArray(j.images) ? j.images : []).filter(i => i && i.url && /Unimprinted|Imprinted/.test(String(i.subtype))).map(i => String(i.url)).slice(0, 6),
     list: j.listImage && j.listImage.url ? String(j.listImage.url) : "", tpl: j.imprintTemplate && j.imprintTemplate.url ? String(j.imprintTemplate.url) : "" };

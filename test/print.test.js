@@ -2349,6 +2349,11 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.ok(h.taxRule && h.taxRule !== "17", "Regel ig. Lieferung (Dreieck), nicht Autoliquidation: " + h.taxRule); assert.strictEqual(h.uid, "FR12345678901");
     const it = PS.invItems(o, false)[0]; assert.ok(/Flyers/.test(it.name) && /ex\./.test(it.name), it.name); assert.ok(/Recto verso/.test(it.text) && /France/.test(it.text), it.text);
     const hd = PS.invHead(Object.assign({}, o, { customer: Object.assign({}, o.customer, { lang: undefined }) }), ["D-TEST1"]); assert.ok(/^Rechnung Druckauftrag/.test(hd.header), "deutsche Rechnung unverändert");
+    // BIC-Bestellung nach Frankreich (17.12.2026): gleiche Pflichtangaben – beide UIDs, Dreiecks-Hinweis des Landes, Kunden-UID im Rechnungsdatensatz
+    const ob = Object.assign({}, o, { nr: "D-TEST1B", product: { key: "bic-media-clic", title: "BIC Media Clic Kugelschreiber mit Logo" }, own: { bic: { productId: "01tTESTPEN000001", lines: [] } }, copies: 1000 });
+    const hb = PS.invHead(ob, ["D-TEST1B"]);
+    assert.ok(/ATU82622967/.test(hb.footText) && /FR12345678901/.test(hb.footText) && /triangulaire/.test(hb.footText) && /Dreiecksgeschäft/.test(hb.footText), hb.footText);
+    assert.strictEqual(hb.uid, "FR12345678901"); assert.ok(hb.taxRule && hb.taxRule !== "17", "BIC: Regel ig. Lieferung (Dreieck)");
   });
   // ── Tschechischer Shop (/print/cz, Simon 16.12.2026) ──
   await t("CZ-Shop: Wörterbuch tschechisch (Fragmente, Zahlen, Datum), Kundendaten nur Tschechien + Firma, Mail und Rechnung zweisprachig mit Dreiecksgeschäft", async () => {
@@ -2712,9 +2717,16 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
       const ap = await admin2("/admin/api/print/op", { op: "bicart", id: oid, confirm: true, artworkId: "awTEST2", ok: true }); assert.ok(ap.ok && !ap.order.extern.bic.proofOpen); assert.strictEqual(M.bic.patches[1].act, "approve");
       // Versand + Rechnung → Versandmail ohne Lieferantennamen, Einkauf = BIC-Rechnung
       const mails0 = M.mails.length;
-      Object.assign(M.bic.orders.ordTEST1, { status: { original: "Shipped" }, shipments: [{ trackingUrl: "https://tracking.example/BIC123", trackingNumber: "BIC123", carrier: "UPS" }], invoices: [{ number: "INV-TEST-1", url: "https://pim.example/inv1.pdf", totalAmount: { value: "455.40" } }] });
+      Object.assign(M.bic.orders.ordTEST1, { status: { original: "Shipped" }, shipments: [{ trackingUrl: "https://tracking.example/BIC123", trackingNumber: "BIC123", carrier: "UPS" }], invoices: [{ number: "INV-TEST-1", url: "https://pim.example/inv1.pdf", totalAmount: { value: "455.40" } }],
+        totalAmount: { value: "455.40" }, shippingAmount: { value: "20.60" }, taxPercentage: 0 });
       M.bic.orders.ordTEST1.orderLines[0].artwork.status = "Approved";
       const p4 = await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true }); assert.strictEqual(p4.order.status, "shipped"); assert.strictEqual(p4.order.price.purchase.total, 455.4, "Einkauf = BIC-Rechnung");
+      assert.deepStrictEqual([p4.order.extern.bic.amounts.total, p4.order.extern.bic.amounts.ship, p4.order.extern.bic.amounts.tax], [455.4, 20.6, 0], "Beträge laut BIC gespeichert");
+      // BIC rechnet Steuer > 0 → Warnung (Verlauf + „Braucht dich“-Kennzeichen)
+      M.bic.orders.ordTEST1.taxPercentage = 21;
+      const p5 = await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true }); assert.strictEqual(p5.order.extern.bic.amounts.tax, 21);
+      assert.ok((p5.order.history || []).some(h => /ACHTUNG: BIC berechnet 21 % Steuer/.test(JSON.stringify(h))), "Warnung im Verlauf");
+      M.bic.orders.ordTEST1.taxPercentage = 0; await admin2("/admin/api/print/op", { op: "bicpoll", id: oid, confirm: true });
       const sm = M.mails.slice(mails0).find(m => /unterwegs/.test(JSON.stringify(m))); assert.ok(sm && /tracking\.example\/BIC123/.test(JSON.stringify(sm)), "Versandmail mit Sendungsverfolgung");
       assert.ok(!/BIC Graphic|Chameleon/.test(JSON.stringify(M.mails.slice(mails0))), "Kundenmails ohne Lieferantennamen");
       // Fehlschlag: errorReview anzeigen, nie automatisch neu senden
