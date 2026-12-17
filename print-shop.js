@@ -6079,7 +6079,7 @@ module.exports = function (D) {
       { "@context": "https://schema.org", "@type": "ItemList", name: lp.h1, itemListElement: l.map((c, i) => ({ "@type": "ListItem", position: i + 1, item: { "@type": "Product", name: c.title, url: prodUrl(c.key, true), image: absImg(c.img), brand: { "@type": "Brand", name: "BIC" }, description: c.about || c.desc,
         offers: { "@type": "AggregateOffer", priceCurrency: "EUR", lowPrice: (Math.round(c.lo.gross / c.lo.copies * 100) / 100).toFixed(2), highPrice: (Math.round(c.gross / c.min * 100) / 100).toFixed(2), offerCount: 2, availability: "https://schema.org/InStock", seller: { "@id": STORE_ID } } } })) },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map(q => ({ "@type": "Question", name: q[0], acceptedAnswer: { "@type": "Answer", text: q[1] } })) }];
-    const title = lp.h1 + " – ab " + eurDe(lo) + " pro Stück | FS Creative", mdesc = lp.h1 + ": " + l.length + " Modelle ab " + eurDe(lo) + " pro Stück inkl. Logodruck, USt und Versand in Österreich, ab " + litDe(Math.min.apply(null, l.map(c => c.min))) + " Stück, Preis sofort online, Korrekturabzug vor dem Druck.";
+    const title = lp.h1 + " – ab " + eurDe(lo) + " pro Stück | FS Creative", mdesc = lp.h1 + ": " + l.length + (l.length === 1 ? " Modell" : " Modelle") + " ab " + eurDe(lo) + " pro Stück inkl. Logodruck, USt und Versand in Österreich, ab " + litDe(Math.min.apply(null, l.map(c => c.min))) + " Stück, Preis sofort online, Korrekturabzug vor dem Druck.";
     html = html.replace(/(\/print\/(?:app\.js|print\.css))\?v=[\w.-]+/g, "$1?v=" + ASSET_V).replace(/<main id="main">[\s\S]*<\/main>/, () => main)
       .replace(/<title>[^<]*<\/title>/, () => "<title>" + escH(title) + "</title>")
       .replace(/(<meta name="description" content=")[^"]*/, (m, a) => a + escH(mdesc))
@@ -6617,6 +6617,7 @@ module.exports = function (D) {
     if (BLINKS.v.length && Date.now() - BLINKS.at < 3600e3) return BLINKS.v;
     await slugMap().catch(() => null); const s = await settings(), cat = await catalog(false).catch(() => null), pub = cat ? publicCatalog(cat, s, await catalogAll().catch(() => null)) : [];
     const out = [["/print", "Druckshop – alle Produkte"], ["/print/preise", "Alle Preise im Überblick"], ["/print/fakten", "Druckshop auf einen Blick"], ["/print/" + CAP_LP, "Flexfit Caps mit Logo besticken"], ["/print/" + LIT_LP, "Feuerzeuge mit Logo bedrucken (BIC & Cricket)"], ["/print/flyeralarm-alternative", "Preisvergleich Flyeralarm"], ["/print/druck-at-alternative", "Preisvergleich druck.at"], ["/print/online-designer", "Online-Designer (gratis gestalten)"], ["/print/qr-code-generator", "QR-Code-Generator (gratis)"], ["/print/hilfe", "So geht’s & FAQ"], ["/print/ratgeber", "Ratgeber-Übersicht"]].map(x => ({ path: x[0], title: x[1], kind: "seite" }));
+    BIC_LP.forEach(x => out.push({ path: "/print/" + x.slug, title: x.h1, kind: "seite" }));   // BIC-Landingpages (17.12.2026)
     GUIDES.forEach(g => out.push({ path: "/print/ratgeber/" + g.slug, title: g.title, kind: "ratgeber" }));
     ((BLOG && (await BLOG.published().catch(() => []))) || []).forEach(p => out.push({ path: "/print/ratgeber/" + p.slug, title: p.title, kind: "ratgeber" }));
     LLM_TOPICS.forEach(t => out.push({ path: "/print/" + t.slug, title: t.h || t.title, kind: "thema" }));
