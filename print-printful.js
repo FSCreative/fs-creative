@@ -27,4 +27,11 @@ async function createOrder(body, confirm) {
 const getOrder = id => pf("GET", "/orders/" + encodeURIComponent(id));
 // Webhook für Versand/Probleme einrichten (überschreibt die bisherige Webhook-Konfiguration des Stores)
 const setWebhook = (url, types) => pf("POST", "/webhooks", { url, types });
-module.exports = { on, pf, probeAllowed, createOrder, getOrder, setWebhook };
+// Täglicher Abgleich der Caps (Simon 18.12.2026): nur lesende Katalog-Abfragen (Preise in EUR für Europa, Verfügbarkeit je Variante) – nie Aufträge oder Einstellungen
+async function catalogPrices(id) {
+  const p = "/v2/catalog-products/" + encodeURIComponent(+id) + "/prices";
+  try { return await pf("GET", p + "?currency=EUR&selling_region_name=europe"); }
+  catch (e) { if (e.status === 400 || e.status === 422) return pf("GET", p + "?currency=EUR"); throw e; }   // Region unbekannt → Standardregion des Stores
+}
+const catalogAvail = id => pf("GET", "/v2/catalog-products/" + encodeURIComponent(+id) + "/availability");
+module.exports = { on, pf, probeAllowed, createOrder, getOrder, setWebhook, catalogPrices, catalogAvail };

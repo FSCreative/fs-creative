@@ -121,6 +121,69 @@ const r2 = n => Math.round((+n || 0) * 100) / 100;
 const mmTxt = a => Math.round(a[0]) + " × " + Math.round(a[1]) + " mm";
 const de = n => String(Math.round(+n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");   // 1.000 (Tausenderpunkt, unabhängig von der ICU-Version)
 
+/* ── Printful-Abgleich der Caps (Simon 18.12.2026: „wie die Print.com-Preise automatisch abgleichen“) ──
+   Täglich über die nur lesenden Katalog-Endpunkte (v2 catalog-products/{id}/prices + /availability, print-shop.js pfCapSync), gespeichert in Meta „print_pf_caps“.
+   Einkauf = Wert im Code (Printful-Kostenschätzung 07.12.2026) × aktueller Katalogpreis / Katalogpreis beim ersten Abgleich („base“) – so bleibt die geprüfte
+   Kostenbasis (inkl. Stick vorne groß) erhalten und jede Preisänderung bei Printful wirkt anteilig. Ohne Abgleich, bei Ausfall oder unplausiblen Werten
+   (Faktor außerhalb 0,5–2) gilt der Wert im Code. Digitalisierung und Versand bleiben feste Werte aus der Kostenschätzung.
+   Nicht lieferbare Varianten (Farbe/Größe) werden nicht angeboten: Farbe ohne lieferbare Größe fällt aus der Auswahl, einzelne Größe → Hinweis beim Preis. */
+const CAP0 = {}; Object.keys(CAPS).forEach(k => { CAP0[k] = { unit: CAPS[k].unit, dtf: CAPS[k].dtf ? CAPS[k].dtf.unit : null }; });
+const CAPX0 = { puff: CAP_PUFF, extra: CAP_EXTRA }, CAPX = Object.assign({}, CAPX0);
+let PF_OFF = new Set(), PFSYNC = null;
+const capActive = () => Object.keys(CAPS).filter(k => CAPS_OFF.indexOf(k) < 0);
+const pfNum = v => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+const pfPrice = o => o ? (pfNum(o.discounted_price) || pfNum(o.price) || pfNum(o.additional_price)) : 0;
+// Katalogpreise eines Modells aus der v2-Antwort (tolerant gelesen): emb = teuerste genutzte Variante mit Stick, dtf = Variante mit Druck,
+// extra = Zusatz-Stickposition (hinten/seitlich), puff = 3D-Stick-Option – jeweils 0, wenn nicht gefunden
+function pfParsePrices(key, res) {
+  const d = (res && (res.data || res.result)) || res || {}, C = CAPCOLS[key] || {}, used = new Set();
+  Object.keys(C).forEach(c => Object.values(C[c][3] || {}).forEach(id => used.add(+id)));
+  let emb = 0, dtf = 0; (Array.isArray(d.variants) ? d.variants : []).forEach(v => { if (!used.has(+(v.id || v.catalog_variant_id))) return;
+    (v.techniques || []).forEach(t => { const k = String(t.technique_key || t.key || ""), p = pfPrice(t); if (/embroider/i.test(k)) emb = Math.max(emb, p); else if (/dtf|film/i.test(k)) dtf = Math.max(dtf, p); }); });
+  const pl = (d.product && Array.isArray(d.product.placements) ? d.product.placements : Array.isArray(d.placements) ? d.placements : []);
+  const ex = pl.filter(p => /^embroidery_(back|left|right)$/.test(String(p.id || p.placement || ""))).map(pfPrice).filter(Boolean);
+  let puff = 0; const walk = (o, dep) => { if (!o || typeof o !== "object" || dep > 6) return; if (Array.isArray(o)) return o.forEach(x => walk(x, dep + 1));
+    if (/3d|puff/i.test(String(o.name || o.id || o.key || ""))) { const p = pfNum(o.additional_price) || pfNum(Array.isArray(o.price) ? o.price[0] : o.price) || pfNum(o.discounted_price); if (p) puff = Math.max(puff, p); }
+    Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === "object") walk(o[k], dep + 1); }); };
+  walk(pl.filter(p => /^embroidery_front/.test(String(p.id || ""))), 0);
+  return { emb: Math.round(emb * 100) / 100, dtf: Math.round(dtf * 100) / 100, extra: ex.length ? Math.round(Math.max.apply(null, ex) * 100) / 100 : 0, puff: Math.round(puff * 100) / 100 };
+}
+// nicht lieferbare Varianten-IDs aus der v2-Verfügbarkeit: lieferbar, wenn eine Region Europa/weltweit „in stock“ (o. ä.) meldet; ohne Angabe = lieferbar
+function pfParseAvail(res) {
+  const d = (res && (res.data || res.result)) || res, off = [], seen = [];
+  (Array.isArray(d) ? d : []).forEach(it => { const id = +(it.catalog_variant_id || it.variant_id || it.id); if (!id) return; seen.push(id);
+    const reg = []; const walk = (o, dep) => { if (!o || typeof o !== "object" || dep > 6) return; if (Array.isArray(o)) return o.forEach(x => walk(x, dep + 1));
+      if (typeof o.availability === "string") reg.push([String(o.name || o.region || ""), o.availability]); Object.keys(o).forEach(k => { if (o[k] && typeof o[k] === "object") walk(o[k], dep + 1); }); };
+    walk(it, 0); if (!reg.length) return;
+    const eu = reg.filter(r => /europe|^eu$|^eu_|worldwide/i.test(r[0])), use = eu.length ? eu : reg;
+    if (!use.some(r => /in[ _-]?stock|stocked|available/i.test(r[1]) && !/out[ _-]?of|discontinued|not[ _-]?fulfil|unavailable/i.test(r[1]))) off.push(id); });
+  return { off, seen };
+}
+// gespeicherten Abgleich anwenden (Start + nach jedem Abgleich); m = Meta „print_pf_caps“ oder null (= Werte im Code)
+function pfSet(m) {
+  PFSYNC = m && m.models ? m : null; const off = new Set((PFSYNC && PFSYNC.off) || []); PF_OFF = new Set();
+  const rat = (cur, base) => { const f = cur > 0 && base > 0 ? cur / base : 1; return f >= 0.5 && f <= 2 ? f : 1; };
+  const ex = PFSYNC && PFSYNC.models, b = (PFSYNC && PFSYNC.base) || {};
+  const exF = [], puF = []; capActive().forEach(k => { const c = ex && ex[k], bb = b[k]; if (c && bb) { if (c.extra && bb.extra) exF.push(rat(c.extra, bb.extra)); if (c.puff && bb.puff) puF.push(rat(c.puff, bb.puff)); } });
+  const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : 1;
+  CAPX.extra = r2(CAPX0.extra * avg(exF)); CAPX.puff = r2(CAPX0.puff * avg(puF));
+  Object.keys(CAPS).forEach(k => { const M = MODELS[k] || CAPS[k], c = ex && ex[k], bb = b[k] || {};
+    M.unit = r2(CAP0[k].unit * (c ? rat(c.emb, bb.emb) : 1)); if (M.dtf && CAP0[k].dtf) M.dtf.unit = r2(CAP0[k].dtf * (c ? rat(c.dtf, bb.dtf) : 1));
+    if (!MODELS[k]) return; if (!M.colors0) { M.colors0 = M.colors.slice(); M.def0 = M.def; }
+    const C = CAPCOLS[k], ok = [];
+    M.colors0.forEach(col => { const vs = C[col][3] || {}, szs = Object.keys(vs), bad = szs.filter(z => off.has(+vs[z])); bad.forEach(z => PF_OFF.add(k + "|" + col + "|" + z)); if (bad.length < szs.length || !szs.length) ok.push(col); });
+    M.colors = ok.length ? ok : M.colors0.slice();   // alles aus: Auswahl bleibt, der Preis meldet „nicht lieferbar“
+    M.def = M.colors.indexOf(M.def0) > -1 ? M.def0 : M.colors[0]; });
+  return PFSYNC;
+}
+// Hinweis, wenn die gewählte Farbe/Größe gerade nicht lieferbar ist (sonst "")
+function capAvailErr(key, sel) {
+  if (!isCap(key) || !PF_OFF.size) return ""; const M = MODELS[key], C = CAPCOLS[key], col = sel && C[sel.color] ? sel.color : M.def, vs = C[col][3] || {};
+  const sz = M.sizes ? String((sel && sel.groesse) || M.sizes[1][0]).toUpperCase().replace("-", "/") : Object.keys(vs)[0];
+  return PF_OFF.has(key + "|" + col + "|" + sz) || (M.colors.indexOf(col) < 0 && Object.keys(vs).every(z => PF_OFF.has(key + "|" + col + "|" + z))) ? "Diese Farbe" + (M.sizes ? "/Größe" : "") + " ist gerade nicht lieferbar – bitte eine andere wählen" : "";
+}
+const pfState = () => ({ sync: PFSYNC, unit: Object.fromEntries(capActive().map(k => [k, { unit: MODELS[k].unit, dtf: MODELS[k].dtf ? MODELS[k].dtf.unit : null, colors: MODELS[k].colors.length }])), extra: CAPX.extra, puff: CAPX.puff, off: Array.from(PF_OFF) });
+
 // Einkauf netto (Lieferant) für Menge q, c Druckfarben, sides Druckpositionen (1 = Vorderseite, 2 = Vorder- und Rückseite)
 // gewählte Zusatz-Stickpositionen einer Cap (Auswahl hinten/links/rechts = „ja“)
 const isDtf = (key, sel) => !!(MODELS[key] && MODELS[key].dtf && sel && sel.stick === "druck");
@@ -131,7 +194,7 @@ function capViews(key) { const o = {}; (MODELS[key].colors || []).forEach(c => {
 function cost(key, q, c, sides, sel, cc) {
   const M = MODELS[key]; if (!M) throw new Error("kein eigenes Produkt: " + key);
   if (M.family === "bic") return bicCost(key, q, sel, cc);
-  if (M.family === "cap") { q = Math.max(1, +q || 1); const dtf = isDtf(key, sel), nx = capExtras(key, sel).length, unit = dtf ? M.dtf.unit : M.unit + (sel && sel.stick === "3d" ? CAP_PUFF : 0) + nx * CAP_EXTRA, goods = unit * q, DIGI = dtf ? 0 : CAP_DIGI, ship = CAP_SHIP.first + CAP_SHIP.add * (q - 1);
+  if (M.family === "cap") { q = Math.max(1, +q || 1); const dtf = isDtf(key, sel), nx = capExtras(key, sel).length, unit = dtf ? M.dtf.unit : M.unit + (sel && sel.stick === "3d" ? CAPX.puff : 0) + nx * CAPX.extra, goods = unit * q, DIGI = dtf ? 0 : CAP_DIGI, ship = CAP_SHIP.first + CAP_SHIP.add * (q - 1);
     return { tier: q, unit: r2(unit), goods: r2(goods), print: 0, setup: DIGI, ship: r2(ship), product: r2(goods + DIGI), shipping: r2(ship), total: r2(goods + DIGI + ship), raw: goods + DIGI + ship }; }
   const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1;
   if (viaBic(M.calc)) { const B = BIC[M.calc]; let j = 0; BIC_T.forEach((b, k) => { if (q >= b) j = k; });
@@ -790,4 +853,4 @@ function ownCountryErr(key, sel, cc) {
   return it && Array.isArray(it.only) && it.only.length && it.only.indexOf(cc) < 0 ? "Dieses Produkt ist für dieses Lieferland leider nicht erhältlich" : "";
 }
 const capFront = (key, sel) => isDtf(key, sel) ? MODELS[key].dtf.area.slice() : MODELS[key] ? MODELS[key].area.slice() : null;
-module.exports = { cfgPartial, varDesc, startQty, BIC_ABROAD, bicKat, bicShopKeys, ownCountryErr, BIC_NO_CC,bicCacheDir, bicPrewarm, bicThumb, FAM, isFam, famOf, famSel, famRedirect, famStart, bicSet, bicOf, isBic, isLighter, bicPick, bicCost, bicPositions, bicLines, bicImage, bicImgUrl, bicSchemaSvg, bicVersion: () => BICV, colorHex, CAP_TPL, isDtf, capFront, THREADS, STICK_RULES, CAP_EXTRA_POS, CAP_EXTRA_AREA, capExtras, capViews, SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };
+module.exports = { pfParsePrices, pfParseAvail, pfSet, capAvailErr, pfState, capActive, cfgPartial, varDesc, startQty, BIC_ABROAD, bicKat, bicShopKeys, ownCountryErr, BIC_NO_CC,bicCacheDir, bicPrewarm, bicThumb, FAM, isFam, famOf, famSel, famRedirect, famStart, bicSet, bicOf, isBic, isLighter, bicPick, bicCost, bicPositions, bicLines, bicImage, bicImgUrl, bicSchemaSvg, bicVersion: () => BICV, colorHex, CAP_TPL, isDtf, capFront, THREADS, STICK_RULES, CAP_EXTRA_POS, CAP_EXTRA_AREA, capExtras, capViews, SUPPLIER, MODELS, KEYS, COLORS, CAPCOLS, PURCHASE, SETUP, isOwn, isCap, supplierOf, brandName, colorName, markupFor, cost, product, svg, png, photo, glb, hasPhoto, mockOf, orderInfo, orderText, colorOf, imgUrl };

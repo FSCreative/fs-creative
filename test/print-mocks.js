@@ -159,6 +159,13 @@ module.exports = function createMocks(opts) {
         if (m === "POST" && q === "/orders") { const id = 9000 + Object.keys(state.pf.orders).length + 1; state.pf.orders[id] = { id, external_id: body.external_id, status: "draft", body, costs: { subtotal: "152.50", digitization: "5.75", shipping: "15.74", vat: "34.80", tax: "0.00", total: "208.79" }, shipments: [] }; return send(res, 200, { code: 200, result: state.pf.orders[id] }); }
         if (m === "POST" && (mm = q.match(/^\/orders\/(\d+)\/confirm$/))) { const o = state.pf.orders[mm[1]]; if (!o) return send(res, 404, { code: 404, result: "nf", error: { message: "Not found" } }); o.status = "pending"; return send(res, 200, { code: 200, result: o }); }
         if (m === "GET" && (mm = q.match(/^\/orders\/(\d+)$/))) { const o = state.pf.orders[mm[1]]; return o ? send(res, 200, { code: 200, result: o }) : send(res, 404, { code: 404, result: "nf" }); }
+        // Katalog (täglicher Caps-Abgleich, nur lesend): Preise je Variante (state.pf.price je Produkt, Standard 13,50 €) und Verfügbarkeit (state.pf.off = Varianten-IDs)
+        if (m === "GET" && (mm = q.match(/^\/v2\/catalog-products\/(\d+)\/(prices|availability)$/))) { state.pf.cat = (state.pf.cat || 0) + 1;
+          const O = require("../print-own.js"), key = Object.keys(O.MODELS).find(k => O.MODELS[k].pf === +mm[1]), ids = key ? [].concat.apply([], Object.values(O.CAPCOLS[key]).map(c => Object.values(c[3]))) : [];
+          if (mm[2] === "availability") return send(res, 200, { data: ids.map(id => ({ catalog_variant_id: id, techniques: [{ technique: "embroidery", selling_regions: [{ name: "europe", availability: (state.pf.off || []).includes(id) ? "discontinued" : "in stock" }] }] })) });
+          const pr = String(((state.pf.price || {})[mm[1]]) || "13.50");
+          return send(res, 200, { data: { currency: "EUR", product: { id: +mm[1], placements: [{ id: "embroidery_front_large", price: "0.00", layers: [{ type: "file", layer_options: [{ name: "3d_puff", additional_price: "1.20" }] }] }, { id: "embroidery_back", price: "2.40", discounted_price: "2.40" }] },
+            variants: ids.map(id => ({ id, techniques: [{ technique_key: "embroidery", price: pr, discounted_price: pr }] })) } }); }
         return send(res, 404, { code: 404, result: "unknown" });
       }
       /* BIC-API-Attrappe (Chameleon, Simon 17.12.2026): Token, Produkte (test/bic-fixture.js), Aufträge (POST legt NIE etwas Echtes an), Status/Korrekturabzug per state.bic,
