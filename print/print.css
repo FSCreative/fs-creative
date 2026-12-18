@@ -1659,6 +1659,8 @@ details.ps-voucher summary::-webkit-details-marker{display:none}details.ps-vouch
 .ps-ocb{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:11px 34px 10px 12px;border-radius:12px;border:1px solid var(--ps-line2);background:var(--ps-field);color:var(--text);font:inherit;cursor:pointer;min-height:64px;transition:border-color .15s,background .15s}
 .ps-ocb:hover{border-color:var(--accent,#0a84ff)}
 .ps-ocb img{width:100%;height:70px;object-fit:cover;border-radius:8px;margin-bottom:2px}
+/* Skizzen/Icons (SVG, z. B. Flaggenformen) nie anschneiden – ganz zeigen (Simon 18.12.2026) */
+.ps-ocb img[src*=".svg"]{height:96px;object-fit:contain;background:#fff}
 .ps-ocb b{font-size:14px;font-weight:600;line-height:1.25}
 .ps-ocb small{font-size:12px;line-height:1.3;color:var(--text-faint)}
 .ps-oc.warn .ps-ocb small{color:#d79a1e}
