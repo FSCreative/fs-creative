@@ -2294,8 +2294,14 @@ html.ps-v2 #shop:has(.xm-hero:first-child),html.ps-v2 #shop:has(>div>.xm-hero:fi
 .ps-tht:focus-visible{outline:3px solid #ffd23f;outline-offset:3px;border-radius:12px}
 .ps-th-head{position:relative;margin:6px 0 20px;border-radius:16px;overflow:hidden;aspect-ratio:4/1;max-height:300px;width:100%;background:#e9edf3}
 .ps-th-head img{width:100%;height:100%;object-fit:cover;display:block}
-.ps-th-head>div{position:absolute;left:0;bottom:0;right:0;padding:24px 26px;background:linear-gradient(0deg,rgba(8,14,32,.75),rgba(8,14,32,0))}
-.ps-th-head h2{color:#fff;margin:0;font-size:clamp(24px,3vw,36px)}.ps-th-head .sub{color:rgba(255,255,255,.85);margin:4px 0 0}
+.ps-th-head>div{position:absolute;left:0;bottom:0;right:0;padding:40px 26px 22px;background:linear-gradient(0deg,rgba(8,14,32,.88) 0%,rgba(8,14,32,.62) 55%,rgba(8,14,32,0) 100%)}
+.ps-th-head h1,.ps-th-head h2{color:#fff;margin:0;font-size:clamp(24px,3vw,36px);text-shadow:0 1px 3px rgba(0,0,0,.45)}.ps-th-head .sub{color:rgba(255,255,255,.92);margin:4px 0 0;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+/* Marken-Kopfbild (18.12.2026): Text auf eigener dunkler Fläche neben dem Bild statt über hellem Foto – immer lesbar; Handy: Bild oben, Text darunter */
+.ps-th-head.brand{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);aspect-ratio:auto;max-height:none;background:linear-gradient(135deg,#0f1a33,#1d2d52)}
+.ps-th-head.brand img{aspect-ratio:16/9;height:auto}
+.ps-th-head.brand>div{position:static;order:-1;align-self:center;padding:28px 30px;background:none}
+.ps-th-head.brand h1,.ps-th-head.brand h2{text-shadow:none}.ps-th-head.brand .sub{text-shadow:none;font-size:15px;line-height:1.5;margin-top:8px}
+@media (max-width:760px){.ps-th-head.brand{grid-template-columns:1fr}.ps-th-head.brand>div{order:0;padding:18px 18px 20px}}
 /* Shoppen nach Marken (17.12.2026): 6 Kacheln */
 .ps-thg.br{grid-template-columns:repeat(6,minmax(0,1fr))}
 @media (max-width:1000px){.ps-thg{grid-template-columns:repeat(3,minmax(0,1fr))}}

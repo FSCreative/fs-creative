@@ -819,7 +819,7 @@ module.exports = function (D) {
       maxCopies = rmax.length && Math.max.apply(null, rmax) > 0 ? Math.max.apply(null, rmax) : avail.length ? avail[avail.length - 1] : 2500;
     }
     // Technische Daten: von Print.com fest vorgegebene Eigenschaften (genau eine Option bzw. kuratiert fix) – sonst für Kunden unsichtbar (z. B. Vliesbanner: Ösen oben/unten, Druckverfahren)
-    const SPEC_SKIP = /^(copies|urgency|bundle|sheet_size|special_size|pallet_delivery|packaging_extras|cross_bundle|delivery|box_delivery|standard_bundling|provide_label|designs|sealed|all_sides_equal_finish|flexibleprintingmethod|personalize|customer_packing_option|plano_delivery|summary_.*)$/;
+    const SPEC_SKIP = /^(copies|urgency|bundle|sheet_size|special_size|pallet_delivery|packaging_extras|cross_bundle|delivery|box_delivery|standard_bundling|provide_label|designs|sealed|all_sides_equal_finish|flexibleprintingmethod|personalize|customer_packing_option|plano_delivery|summary_.*|handling_costs|supplier_shipment)$/;   // Bearbeitungskosten-Codes („C“) und Versandart des Herstellers sind keine technischen Daten (18.12.2026)
     const SPEC_PM = { digital: "Digitaldruck", offset: "Offsetdruck", inkjet: "Inkjet-Digitaldruck", digital_uv: "UV-Digitaldruck", screen_printing: "Siebdruck", sublimation: "Sublimationsdruck", lfp_dye_sublimation: "Sublimationsdruck (Großformat)", hybrid: "Hybriddruck", lfp_uv: "UV-Großformatdruck", lfp_latex: "Latex-Großformatdruck", latex: "Latex-Digitaldruck" };
     const specs = [], inExp = sl => exposed.some(x => x.slug === sl || (x.sets || []).indexOf(sl) > -1);
     props.forEach(p => {
@@ -827,6 +827,7 @@ module.exports = function (D) {
       const v = String(fixed[p.slug]), o = (p.options || []).find(x => x && String(x.slug) === v); if (!o || NONE_SLUG.test(v) || v === "-" || !String(o.name || "").trim()) return;   // Platzhalter nie als technische Angabe zeigen
       const nm = p.slug === "printingmethod" ? SPEC_PM[v] || (String(o.name || "") !== v ? String(o.name) : "") : (L[p.slug] && L[p.slug][v]) || (/^printtype/.test(p.slug) && ptName(o.name, v)) || (o.name != null && String(o.name) !== v ? String(o.name) : "");
       if (nm && !/^(geen|none|nee|no|keine?|ohne)$/i.test(nm.trim())) { const fh = fileHints(optFull(o, cmsInfo(sku, v, p.slug)));   // 4. Feld: Hinweis zur Druckdatei (fest vorgegeben, z. B. Druck auf der Rückseite)
+        if (/size/.test(p.slug) && !/\d/.test(nm) && !fh) return;   // Größe ohne Maße („Aftersun Mousse“, „Geschirr“) ist keine technische Angabe (18.12.2026)
         specs.push([clip(T[p.slug] || (p.slug === "printingmethod" ? "Druckverfahren" : p.title) || p.slug, 60), clip(nm, 140), p.slug].concat(fh ? [clip(fh, 900)] : [])); }
     });
     // Konfektion je Seite (finish_top/bottom/left/right) mit gleichem Wert zu einer Zeile zusammenfassen

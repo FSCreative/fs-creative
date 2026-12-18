@@ -2003,13 +2003,14 @@
     { s: "flexfit", n: "Flexfit", rx: /^flexfit-/, d: "Original Flexfit Caps – mit deinem Logo bestickt, schon ab 1 Stück: Flexfit 6277, Trucker und Snapback." },
     { s: "bic", n: "BIC", rx: /^(feuerzeug-bic-|bic-)/, d: "Original BIC Werbeartikel mit deinem Logo: Feuerzeuge, Kugelschreiber, Bleistifte, Marker und mehr." },
     { s: "stanley-stella", cg: 1 }, { s: "fruit-of-the-loom", cg: 1 }, { s: "jack-and-jones", cg: 1 }, { s: "gildan", cg: 1 }];
+  var BRAND_V = "20261218";   // Stand der Markenbilder (Cache) – bei neuen marke-*.jpg erhöhen
   function brandCloth(b) { return clothFind("brand:" + b.s); }
   function brandKeys(b) { if (b.cg) { var it = brandCloth(b); return it ? clothKeys(it) : []; } return S.cat.products.filter(function (p) { return b.rx.test(p.key); }).map(function (p) { return p.key; }); }
   function brandOf(s) { return BRANDS.filter(function (b) { return b.s === s; })[0] || null; }
   function brandName(b) { var it = b.cg && brandCloth(b); return it ? it.n : b.n; }
   function brandHref(b) { return b.cg ? "/print?produkte&kategorie=clothing-textile&auswahl=brand-" + encodeURIComponent(b.s) : "/print?produkte&marke=" + encodeURIComponent(b.s); }
   function brandTile(b) { var n = brandKeys(b).length; if (!n) return "";
-    var img = b.cg ? clothImg(brandCloth(b).img, 800) : "/print/produkte/marke-" + b.s + "-800.jpg";   // eigene Marken: Kachel wie bei den Kleidungsmarken (Produkt groß links, Original-Logo rechts, hellgrau)
+    var img = b.cg ? clothImg(brandCloth(b).img, 800) : "/print/produkte/marke-" + b.s + "-800.jpg?v=" + BRAND_V;   // eigene Marken: Kachel wie bei den Kleidungsmarken (Produkt groß links, Original-Logo rechts, hellgrau)
     return '<a class="ps-tht" href="' + esc(brandHref(b)) + '" data-marke="' + esc(b.s) + '"><span class="im"><img src="' + esc(img) + '" alt="' + esc(brandName(b)) + '" loading="lazy"></span><b>' + esc(brandName(b)) + " <small>(" + n + ")</small></b></a>"; }
   function brandsHomeHtml() { var t = BRANDS.map(brandTile).filter(Boolean); if (t.length < 2) return "";
     return '<section class="ps-hsec ps-brands"><div class="ps-hsec-h"><h2>Shoppen nach Marken</h2></div><div class="ps-thg br">' + t.join("") + "</div></section>"; }
@@ -2023,7 +2024,7 @@
   function vBrand(b) {
     var ks = brandKeys(b), l = sorted(S.cat.products.filter(function (p) { return ks.indexOf(p.key) > -1; })); try { document.title = b.n + " mit deinem Logo – alle Produkte | FS Creative Druckshop"; } catch (e) {}
     if (b.s === "bic") {
-      var kat = BIC_KAT.filter(function (x) { return x[0] === S.bkat; })[0], head = '<div class="ps-th-head"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg" alt="' + esc(b.n) + '"><div><h1>' + esc(kat ? b.n + " " + kat[1] : b.n) + '</h1><p class="sub">';
+      var kat = BIC_KAT.filter(function (x) { return x[0] === S.bkat; })[0], head = '<div class="ps-th-head brand"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg?v=' + BRAND_V + '" alt="' + esc(b.n) + '"><div><h1>' + esc(kat ? b.n + " " + kat[1] : b.n) + '</h1><p class="sub">';
       if (!kat) return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <span>' + esc(b.n) + "</span></nav>" + head + esc(b.d) + " Wähle eine Kategorie.</p></div></div>" +
         '<div class="ps-thg br">' + BIC_KAT.map(function (k) { var lk = l.filter(function (p) { return bicKatOf(p) === k[0]; }); if (!lk.length) return "";
           return '<a class="ps-tht" href="/print?produkte&amp;marke=bic&amp;kat=' + esc(k[0]) + '" data-bkat="' + esc(k[0]) + '"><span class="im"><img src="' + esc(lk[0].img || "") + '" alt="' + esc(k[1]) + '" loading="lazy" style="object-fit:contain;background:#f3f3f5"></span><b>' + esc(k[1]) + " <small>(" + lk.length + ")</small></b></a>"; }).join("") + "</div></div>";
@@ -2033,7 +2034,7 @@
         lk2.length + " Produkt" + (lk2.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p></div></div>" + '<div class="ps-pcs">' + lk2.map(cardSm).join("") + "</div></div>";
     }
     return '<div class="ps-panel ps-prodpanel"><nav class="ps-crumbs" aria-label="Pfad">' + catA("", "", "ps-link", "Alle Produkte") + ' › <span>Marken</span> › <span>' + esc(b.n) + "</span></nav>" +
-      '<div class="ps-th-head"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg" alt="' + esc(b.n) + '"><div><h1>' + esc(b.n) + '</h1><p class="sub">' + esc(b.d) + " " + l.length + " Produkt" + (l.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p></div></div>" +
+      '<div class="ps-th-head brand"><img src="/print/produkte/marke-' + esc(b.s) + '.jpg?v=' + BRAND_V + '" alt="' + esc(b.n) + '"><div><h1>' + esc(b.n) + '</h1><p class="sub">' + esc(b.d) + " " + l.length + " Produkt" + (l.length === 1 ? "" : "e") + " · alle Preise inkl. Versand innerhalb Österreichs.</p></div></div>" +
       '<div class="ps-pcs">' + l.map(cardSm).join("") + "</div></div>";
   }
   // BIC-Kategorie wählen (Vormenü) – eigene Adresse, Zurück-Taste über popstate
@@ -2448,15 +2449,15 @@
   function fmtSize(w, h) { if (Math.max(w, h) < 1000) return mmF(w) + " × " + mmF(h) + " mm"; var big = Math.max(w, h) >= 10000, u = function (v) { return big && v >= 1000 ? String(Math.round(v / 10) / 100).replace(".", ",") + " m" : String(Math.round(v) / 10).replace(".", ",") + " cm"; }; return u(w) + " × " + u(h); }
   var USE = [   // [Muster im Material/Produkt, Einsatz, Eigenschaften] – erste passende Regel gilt
     [/vlies|non.?woven|recyban/i, "Außen, für Events und Aktionen", "Leicht, PVC-frei und recycelbar; wetterfest für Veranstaltungen und Saisonaktionen – nicht für den jahrelangen Dauereinsatz gedacht"],
-    [/mesh|gitter|netz/i, "Außen", "Winddurchlässig dank feiner Löcher – für Gerüste, Bauzäune und windige Standorte; wetterfest und reißfest"],
+    [/mesh|gitter|\bnetz/i, "Außen", "Winddurchlässig dank feiner Löcher – für Gerüste, Bauzäune und windige Standorte; wetterfest und reißfest"],
     [/blockout/i, "Innen & außen", "Lichtundurchlässig – auch beidseitig bedruckt scheint nichts durch; wetterfest und reißfest"],
     [/backlit|citylight/i, "Leuchtkästen & Schaufenster", "Für Hinterleuchtung gemacht – Farben leuchten gleichmäßig"],
-    [/frontlit|\bpvc\b|plane/i, "Außen", "Wetterfest, reißfest und UV-beständig – der Standard für Banner im Freien"],
-    [/pes|polyester|textil|stoff|fahne|flag/i, "Innen & außen", "Knitterarm, leicht und edel in der Optik – für Messen, Rahmen und Beachflags"],
+    [/frontlit|\bpvc\b|\bplanen?\b/i, "Außen", "Wetterfest, reißfest und UV-beständig – der Standard für Banner im Freien"],
+    [/\bpes\b|polyester|textil|\bstoff|fahne|flag/i, "Innen & außen", "Knitterarm, leicht und edel in der Optik – für Messen, Rahmen und Beachflags"],
     [/blueback/i, "Außen auf Plakatwänden", "Blickdichte blaue Rückseite – zum Kleistern auf Plakatwände; Papier, daher nur begrenzt witterungsbeständig"],
     [/yupo|teslin|synaps|reißfest|reissfest|synthet|polyart/i, "Innen & außen", "Wasser- und reißfest – hält Regen, Fett und Knicke aus"],
     [/vinyl|folie|foil/i, "Innen & außen", "Wasserfest und robust; Haltbarkeit draußen je nach Untergrund und Witterung"],
-    [/forex|hartschaum|dibond|alu|acryl|plexi|kapa|wabe|karton.?platte/i, "Innen (je nach Platte auch außen)", "Formstabile Platte – direkt aufstellbar oder montierbar"],
+    [/forex|hartschaum|dibond|\balu|acryl|plexi|kapa|wabe|karton.?platte/i, "Innen (je nach Platte auch außen)", "Formstabile Platte – direkt aufstellbar oder montierbar"],
     [/papier|paper|bilderdruck|gesatineerd|silk|offset|recycl|karton|board|biotop|recystar|bankpost|\d{2,3}\s*g/i, "Innenbereich", "Papier ist nicht wetterfest – draußen nur kurzzeitig oder geschützt (z. B. hinter Glas)", 1]   // nur ab A4 (Plakate) – bei Visitenkarten & Co. selbstverständlich
   ];
   var BAG_RX = /tasche|beutel|\bbags?\b|tote|rucksack|shopper/i;
@@ -2469,15 +2470,19 @@
   function prodMm(p) { var t = prodSize(p).replace(/,/g, "."), m = /(\d+(?:\.\d+)?)\s*×\s*(\d+(?:\.\d+)?)(?:\s*×\s*(\d+(?:\.\d+)?))?\s*(mm|cm)?/.exec(t); if (!m) return null; var f = m[4] === "mm" ? 1 : 10; return { w: +m[1] * f, h: +(m[3] || m[2]) * f }; }   // B × T × H → Ansicht B × H
   function specRows(p) {
     var rows = [], sp = p.props.filter(function (x) { return x.slug === "size"; })[0], sz = sizeOf(), specs = p.specs || [], hasDims = !sp && sz;
-    var psz = prodSize(p);
-    if (sp && sz && !isCustom()) rows.push(["Format", labelOf("size") + (/\d\s*[x×]\s*\d/.test(labelOf("size")) ? "" : " · " + fmtSize(sz.w, sz.h))]);
+    var psz = prodSize(p), gift = (p.group || (p.cat && p.cat.main)) === "gifts-merchandise-promotional";
+    /* Werbeartikel (Simon 18.12.2026): die Größen-Option ist meist die Druckfläche (Ventilator „20 × 15 mm“), nicht das Produkt → so benennen, wenn
+       die Option so heißt oder das Produkt eigene Maße hat */
+    var szArea = sp && (/druck|bedruck|logo/i.test(sp.title || "") || (gift && specs.some(function (x) { return x[2] !== "size" && /produkt|product/i.test(x[0] + " " + x[2]) && /\d/.test(x[1]); })));
+    if (sp && sz && !isCustom()) rows.push([szArea ? "Druckfläche" : "Format", labelOf("size") + (/\d\s*[x×]\s*\d/.test(labelOf("size")) ? "" : " · " + fmtSize(sz.w, sz.h))]);
     else if (sz && p.dimsArea) { if (psz) rows.push(["Produktgröße", psz]); rows.push(["Druckfläche", "max. " + fmtSize(sz.w, sz.h)]); }
     else if (sz) rows.push([isCustom() || p.kind === "banner" ? "Format (gewählt)" : "Endformat", fmtSize(sz.w, sz.h)]);
     var mat = labelOf("material") || (specs.filter(function (x) { return x[2] === "material"; })[0] || [])[1] || "";
     specs.forEach(function (x) { if (x[2] === "size" && (hasDims || psz)) return; rows.push([x[0].replace(/\s*\(.*\)$/, ""), x[1]]); });
     var u = null; [mat, labelOf("color_material"), p.title + " " + (p.desc || "")].some(function (hay) { if (!hay) return false; for (var i = 0; i < USE.length; i++) if (USE[i][0].test(hay)) { u = USE[i]; return true; } return false; });   // Material zuerst, dann Produkt
     if (u && u[3] && !(sz && Math.max(sz.w, sz.h) >= 290)) u = null;
-    if (u && p.kind !== "textile" && p.kind !== "promo" && !BAG_RX.test(p.title + " " + (p.cat && p.cat.subName || ""))) { rows.push(["Einsatz", u[1]]); rows.push(["Beständigkeit", u[2]]); }
+    // Einsatz/Beständigkeit beschreiben Druckmaterialien (Banner, Plakate, Platten) – nie bei Werbeartikeln (Kunststoff-Ventilator bekam den Stofftext, 18.12.2026)
+    if (u && !gift && p.kind !== "textile" && p.kind !== "promo" && !BAG_RX.test(p.title + " " + (p.cat && p.cat.subName || ""))) { rows.push(["Einsatz", u[1]]); rows.push(["Beständigkeit", u[2]]); }
     var fin = labelOf("finish"); if (fin && /kaschier|lamin|cellophan/i.test(fin)) rows.push(["Schutz", "Folienkaschierung schützt vor Feuchtigkeit, Kratzern und Abrieb"]);
     return rows;
   }
