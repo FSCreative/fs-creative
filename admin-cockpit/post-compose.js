@@ -408,6 +408,23 @@ function sdEnd(){
   if(s.d>90||fast){ el.style.transform="translateY(100%)"; setTimeout(function(){ el.style.transition=""; el.style.transform=""; minimize(); },190); }
   else { el.style.transform=""; setTimeout(function(){ el.style.transition=""; },220); }
 }
+/* Handy: Scrollen im Mail-Fenster darf nie den Hintergrund (Postfach) mitbewegen bzw. das Fenster gegenläufig verschieben (Simon 18.12.2026).
+   Nur ein Bereich IM Fenster, der in diese Richtung noch scrollen kann, bekommt die Geste – sonst wird sie geschluckt (kein Durchreichen an iOS/Seite). */
+var SL=null;
+function scrollerIn(el,root,vert){ for(;el&&el!==root.parentNode;el=el.parentNode){ if(el.nodeType!==1) continue; var cs=getComputedStyle(el), ov=vert?cs.overflowY:cs.overflowX;
+  if((ov==="auto"||ov==="scroll")&&(vert?el.scrollHeight>el.clientHeight+1:el.scrollWidth>el.clientWidth+1)) return el; if(el===root) break; } return null; }
+document.addEventListener("touchstart",function(e){ SL=null; if(!C.open||C.min||!isMob()||e.touches.length!==1) return; SL={x:e.touches[0].clientX,y:e.touches[0].clientY}; },{passive:true});
+document.addEventListener("touchmove",function(e){
+  if(!C.open||C.min||!isMob()||SD||!e.cancelable) return; if(e.touches.length!==1){ return; }
+  var h=host(), t=e.target, tt=e.touches[0]; if(!SL) SL={x:tt.clientX,y:tt.clientY};
+  var dx=tt.clientX-SL.x, dy=tt.clientY-SL.y; if(Math.abs(dx)<2&&Math.abs(dy)<2) return;
+  if(!h||!h.contains(t)){ e.preventDefault(); return; }   /* Geste außerhalb (Hintergrund) während das Fenster offen ist */
+  var vert=Math.abs(dy)>=Math.abs(dx), sc=scrollerIn(t,h,vert);
+  if(!sc){ e.preventDefault(); return; }
+  if(vert){ var top=sc.scrollTop<=0, bot=sc.scrollTop+sc.clientHeight>=sc.scrollHeight-1; if((top&&dy>0)||(bot&&dy<0)) e.preventDefault(); }
+  else { var l=sc.scrollLeft<=0, r=sc.scrollLeft+sc.clientWidth>=sc.scrollWidth-1; if((l&&dx>0)||(r&&dx<0)) e.preventDefault(); }
+  SL={x:tt.clientX,y:tt.clientY};
+},{passive:false});
 document.addEventListener("touchend",sdEnd,{passive:true});
 document.addEventListener("touchcancel",sdEnd,{passive:true});
 /* Kopfzeilen kompakt, solange die Tastatur im Text offen ist: Empfänger/Betreff als eine Kurzzeile (antippen zeigt alles) */
@@ -626,7 +643,7 @@ F.action("compose",function(){ F.compose({}); });
    Editor als weißes „Papier“ (so sieht es die Empfängerin), Senden als einzige gefüllte Hauptaktion */
 F.css([
 "#mcompose{z-index:65}",
-"body.mc-open{overflow:hidden}",
+"body.mc-open{overflow:hidden;overscroll-behavior:none}","html:has(body.mc-open){overflow:hidden;overscroll-behavior:none}","#mcompose{overscroll-behavior:contain;touch-action:pan-x pan-y}",
 /* Beim Schreiben keine Unschärfe/Brechung hinter dem Fenster: jede Eingabe ließ die Grafik den ganzen Hintergrund neu filtern – das Cockpit fror ein (Simon 26.11.2026) */
 "body.mc-open #mcompose,body.mc-open *:not(#mcompose *){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}",
 "body.mc-open #mcompose{background:rgba(5,7,12,.62)}",
