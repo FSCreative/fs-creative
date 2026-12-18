@@ -126,7 +126,8 @@ M.contacts=contacts;
 /* ---------- Postausgang (im Browser gesichert) ---------- */
 var OB=[];
 (function(){ try{ var a=JSON.parse(localStorage.getItem(OBK)); if(Array.isArray(a)) OB=a; }catch(e){}
-  OB.forEach(function(o){ if(o.status==="sending"){ o.status="failed"; o.error="Senden wurde unterbrochen (Seite geschlossen). Bitte unter „Gesendet“ prüfen, ob die Mail angekommen ist – sonst erneut senden."; } }); })();
+  OB.forEach(function(o){ if(o.status==="sending"){ o.status="failed"; o.error="Senden wurde unterbrochen (Seite geschlossen). Bitte unter „Gesendet“ prüfen, ob die Mail angekommen ist – sonst erneut senden."; }
+    else if(o.status==="waiting"){ o.status="failed"; o.error="Nicht gesendet – die Seite wurde während „Rückgängig“ geschlossen. Bitte erneut senden."; } }); })();
 function saveOutbox(){
   try{ if(!OB.length){ localStorage.removeItem(OBK); return; } localStorage.setItem(OBK,JSON.stringify(OB)); }
   catch(e){ try{ localStorage.setItem(OBK,JSON.stringify(OB.map(function(o){ if(!o.attachments.length) return o; return Object.assign({},o,{attachments:o.attachments.map(function(a){ return {filename:a.filename,contentType:a.contentType,size:a.size}; }),attsDropped:true}); }))); }catch(e2){} }
@@ -147,7 +148,7 @@ function outboxSend(o){
       M.local.push(loc); M.store.messages.push(loc);
       markReplied(o.source);
       if(UI.msel==="ob_"+o.oid) UI.msel=loc.id;
-      M.changed(); F.toast("Gesendet an "+o.to); M.refresh(); M.scheduleReload(8000);
+      M.changed(); F.toast("✓ Gesendet an "+o.to); M.refresh(); M.scheduleReload(8000);
       runAfter(o);
     })
     .catch(function(err){ if(String(err&&err.message)==="login") return; o.status="failed"; o.error=String(err&&err.message||err||"Keine Verbindung"); saveOutbox(); F.toast("Senden fehlgeschlagen – die Mail liegt im Postausgang",true,"Ansehen",function(){ UI.mf="outbox"; UI.msel="ob_"+o.oid; F.go("post"); }); M.refresh(); });
@@ -157,21 +158,37 @@ function outboxSend(o){
 F.mailAfter=F.mailAfter||{};
 function runAfter(o){ var a=o&&o.after, fn=a&&a.kind&&F.mailAfter[a.kind]; if(typeof fn!=="function") return; try{ fn(a,{to:o.to,subject:o.subject,files:(o.attachments||[]).filter(function(x){ return x&&x.content; }).map(function(x){ return x.filename; })}); }catch(e){ console.error(e); } }
 var obSeq=0;
-function queueMail(d){
-  var o={oid:(++obSeq)+"_"+Date.now().toString(36),account:d.account||"",cc:d.cc||"",bcc:d.bcc||"",inReplyTo:d.inReplyTo||"",source:d.source||null,after:d.after||null,to:d.to,subject:d.subject,html:d.html,text:d.text,attachments:d.attachments||[],preview:String(d.text||"").replace(/\s+/g," ").trim().slice(0,180),date:new Date().toISOString(),status:"sending",error:""};
-  OB.push(o); F.toast("Wird gesendet …"); outboxSend(o); return o;
+/* Senden mit „Rückgängig“ (wie Apple Mail/Gmail): die Mail wartet undoMs im Postausgang (status "waiting") und geht dann raus.
+   Wird die Seite/App in der Zeit verlassen (iPhone: App weggewischt, Tab zu), geht sie SOFORT raus (flushWaiting) – sie bleibt also nie still liegen. */
+var WAIT={};
+function queueMail(d,undoMs){
+  var o={oid:(++obSeq)+"_"+Date.now().toString(36),account:d.account||"",cc:d.cc||"",bcc:d.bcc||"",inReplyTo:d.inReplyTo||"",source:d.source||null,after:d.after||null,title:d.title||"",to:d.to,subject:d.subject,html:d.html,text:d.text,attachments:d.attachments||[],preview:String(d.text||"").replace(/\s+/g," ").trim().slice(0,180),date:new Date().toISOString(),status:"sending",error:""};
+  OB.push(o);
+  if(undoMs>0){ o.status="waiting"; saveOutbox(); M.refresh(); WAIT[o.oid]=setTimeout(function(){ delete WAIT[o.oid]; if(o.status==="waiting"&&OB.indexOf(o)>-1) outboxSend(o); },undoMs);
+    F.toast("Mail wird gesendet …",false,"Rückgängig",function(){ undoSend(o); }); return o; }
+  F.toast("Wird gesendet …"); outboxSend(o); return o;
 }
 M.queueMail=queueMail;
-window.addEventListener("beforeunload",function(e){ if(OB.some(function(o){ return o.status==="sending"; })){ e.preventDefault(); e.returnValue="Es wird noch eine Mail gesendet."; return e.returnValue; } });
+function unwait(o){ if(WAIT[o.oid]){ clearTimeout(WAIT[o.oid]); delete WAIT[o.oid]; } }
+function undoSend(o){
+  if(!o||o.status!=="waiting"||OB.indexOf(o)<0){ F.toast("Die Mail ist schon unterwegs.",true); return; }
+  unwait(o); OB=OB.filter(function(x){ return x!==o; }); saveOutbox(); M.refresh();
+  openCompose(o.title||"Neue Nachricht",o.to,o.subject,o.html,{raw:true,cc:o.cc,bcc:o.bcc,inReplyTo:o.inReplyTo,source:o.source,account:o.account,after:o.after,atts:o.attachments});
+  F.toast("Nicht gesendet – du kannst weiterschreiben");
+}
+function flushWaiting(){ OB.forEach(function(o){ if(o.status==="waiting"){ unwait(o); outboxSend(o); } }); }
+document.addEventListener("visibilitychange",function(){ if(document.hidden) flushWaiting(); });
+window.addEventListener("pagehide",flushWaiting);
+window.addEventListener("beforeunload",function(e){ flushWaiting(); if(OB.some(function(o){ return o.status==="sending"; })){ e.preventDefault(); e.returnValue="Es wird noch eine Mail gesendet."; return e.returnValue; } });
 F.action("mob",function(v){
   var i=v.indexOf("|"), op=v.slice(0,i), o=M.findOb("ob_"+v.slice(i+1)); if(!o) return;
-  if(op==="retry"){ outboxSend(o); }
-  else if(op==="discard"){ F.confirm(o.status==="sending"?"Die Mail wird gerade gesendet. Trotzdem aus dem Postausgang entfernen?":"Diese Mail verwerfen? Sie wird nicht gesendet.","Verwerfen",function(){ OB=OB.filter(function(x){ return x!==o; }); saveOutbox(); UI.msel=null; M.refresh(); },true); }
-  else if(op==="edit"){ if(o.status==="sending"){ F.toast("Die Mail wird gerade gesendet – bitte kurz warten.",true); return; } OB=OB.filter(function(x){ return x!==o; }); saveOutbox(); UI.msel=null; M.refresh();
-    openCompose("Neue Nachricht",o.to,o.subject,o.html,{raw:true,cc:o.cc,bcc:o.bcc,inReplyTo:o.inReplyTo,source:o.source,account:o.account,after:o.attsDropped?null:o.after,atts:o.attachments.filter(function(a){ return a.content; })}); }   /* Anhang verloren → kein Folgeschritt (z. B. Angebot ohne PDF nicht als versendet markieren) */
+  if(op==="retry"){ unwait(o); outboxSend(o); }
+  else if(op==="discard"){ F.confirm(o.status==="sending"?"Die Mail wird gerade gesendet. Trotzdem aus dem Postausgang entfernen?":"Diese Mail verwerfen? Sie wird nicht gesendet.","Verwerfen",function(){ unwait(o); OB=OB.filter(function(x){ return x!==o; }); saveOutbox(); UI.msel=null; M.refresh(); },true); }
+  else if(op==="edit"){ if(o.status==="sending"){ F.toast("Die Mail wird gerade gesendet – bitte kurz warten.",true); return; } unwait(o); OB=OB.filter(function(x){ return x!==o; }); saveOutbox(); UI.msel=null; M.refresh();
+    openCompose(o.title||"Neue Nachricht",o.to,o.subject,o.html,{raw:true,cc:o.cc,bcc:o.bcc,inReplyTo:o.inReplyTo,source:o.source,account:o.account,after:o.attsDropped?null:o.after,atts:o.attachments.filter(function(a){ return a.content; })}); }   /* Anhang verloren → kein Folgeschritt (z. B. Angebot ohne PDF nicht als versendet markieren) */
 });
 F.action("mobshow",function(oid){ UI.mf="outbox"; UI.msel="ob_"+oid; F.go("post"); });
-F.action("mobretry",function(oid){ var o=M.findOb("ob_"+oid); if(o) outboxSend(o); });
+F.action("mobretry",function(oid){ var o=M.findOb("ob_"+oid); if(o){ unwait(o); outboxSend(o); } });
 /* Heute: nicht gesendete Mails nicht übersehen (ungelesene Mails zeigt heute.js selbst) */
 F.feed(function(){ return OB.filter(function(o){ return o.status==="failed"; }).map(function(o){ return {id:"outbox:"+o.oid,rank:2,sev:"bad",icon:"post",tag:["bad","Postausgang"],t:"Mail an "+o.to+" wurde nicht gesendet",d:"„"+(o.subject||"(kein Betreff)")+"“ · "+(o.error||"Fehler"),acts:[["Ansehen","mobshow:"+o.oid],["Erneut senden","mobretry:"+o.oid,"primary"]]}; }); });
 
@@ -215,7 +232,9 @@ var TBI={ul:'<circle cx="4.5" cy="6.5" r="1.3" fill="currentColor" stroke="none"
   q:'<path d="M5 6v12M9 8h11M9 12h11M9 16h7"/>',
   link:'<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
   clr:'<path d="M5 6h11M10.5 6l-3 12M14 14l6 6M20 14l-6 6"/>',
-  down:'<path d="m6 9 6 6 6-6"/>', up:'<path d="m6 15 6-6 6 6"/>'};
+  down:'<path d="m6 9 6 6 6-6"/>', up:'<path d="m6 15 6-6 6 6"/>', ok:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  dots:'<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  up2:'<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>'};
 /* Handy: Fenster an den sichtbaren Bereich über der Tastatur anpassen (iOS verkleinert sonst nichts) */
 function vvFit(){ var h=document.getElementById("mcompose"), vv=window.visualViewport; if(!h) return;
   if(!C.open||C.min||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches)){ h.style.height=""; h.style.top=""; h.classList.remove("kb"); return; }
@@ -227,7 +246,7 @@ document.addEventListener("selectionchange",function(){ if(!C.open) return; var 
 function openCompose(title,to,subj,bodyHtml,opts){
   opts=opts||{};
   if(C.open){ saveIfMeaningful(true); }
-  miniOff();
+  miniOff(); HSEQ++;
   var accs=accList(), want=opts.account||(UI.macct&&UI.macct!=="all"?UI.macct:M.primaryAcct());
   if(!accs.some(function(a){ return a.key===want; })) want=accs[0].key;
   C={open:true,atts:(opts.atts||[]).slice(),title:title==="Verfassen"?"Neue Nachricht":(title||"Neue Nachricht"),inReplyTo:opts.inReplyTo||"",source:opts.source||null,draftId:opts.draftId||null,account:want,autoT:null,
@@ -237,14 +256,14 @@ function openCompose(title,to,subj,bodyHtml,opts){
   var sigOn=raw?(opts.sigOn!==false&&/class="fsig"/.test(bodyHtml||"")):sig.on;
   var html=raw?sanitize(bodyHtml||""):('<div><br></div>'+(sigOn?sigBlock(want):'')+(bodyHtml||""));
   if(opts.lead!=null&&!raw) html='<div>'+textToHtml(opts.lead)+'</div>'+(sigOn?sigBlock(want):'')+(bodyHtml||"");
-  var h=host(), showCc=!!(opts.cc||opts.bcc);
+  var h=host(), showCc=!!(opts.cc||opts.bcc); h.classList.remove("mc-out","bf","kb");
   /* Empfänger als Chips: fertige Adressen stehen in C.rc, im Eingabefeld steht nur die gerade getippte */
   var rcf=function(id,ph){ return '<span class="mcin" data-rcf="'+id+'"><span class="mcchips" id="'+id+'C"></span><input class="f" id="'+id+'" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="next"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></span>'; };
   h.innerHTML='<div class="dialog mcd" id="mcDlg">'+
     /* Handy: Griffleiste wie bei iOS Mail – antippen oder nach unten ziehen verkleinert das Fenster zu einer Leiste unten */
     '<button type="button" class="mcgrip" data-act="mcmin" aria-label="Verkleinern – Entwurf bleibt erhalten"><span></span></button>'+
     '<div class="mchead"><button type="button" class="btn icon mcminb" data-act="mcmin" title="Verkleinern – kurz im Cockpit nachschauen, Entwurf bleibt" aria-label="Verkleinern">'+tbi(TBI.down)+'</button>'+
-      '<div class="mctt"><h2 id="mcTitle">'+esc(C.title)+'</h2><span id="mcSaved">'+(opts.draftId?"Entwurf":"")+'</span></div>'+
+      '<div class="mctt"><h2 id="mcTitle">'+esc(C.title)+'</h2><span id="mcSaved" aria-live="polite">'+(opts.draftId?"Entwurf":"")+'</span></div>'+
       '<button type="button" class="btn icon mcx" data-act="mcclose" title="Schließen – wird als Entwurf gespeichert (Esc)" aria-label="Schließen">'+F.svg("close")+'</button>'+
       '<button type="button" class="btn primary mcsend-top" data-act="mcsend">'+M.ic("send")+' Senden</button></div>'+
     '<button type="button" class="mcsum" data-act="mcsumx" aria-label="Empfänger und Betreff anzeigen"><span class="mcsum-t" id="mcSumT"></span>'+tbi(TBI.down)+'</button>'+
@@ -260,17 +279,19 @@ function openCompose(title,to,subj,bodyHtml,opts){
       '<button type="button" data-cmd="insertUnorderedList" title="Aufzählung" aria-label="Aufzählung">'+tbi(TBI.ul)+'<span class="tl">Liste</span></button><button type="button" data-cmd="insertOrderedList" title="Nummerierung" aria-label="Nummerierung">'+tbi(TBI.ol)+'<span class="tl">Nummern</span></button><button type="button" data-cmd="formatBlock" data-arg="blockquote" title="Zitat" aria-label="Zitat">'+tbi(TBI.q)+'<span class="tl">Zitat</span></button><button type="button" data-cmd="createLink" title="Link einfügen" aria-label="Link einfügen">'+tbi(TBI.link)+'<span class="tl">Link</span></button><span class="tsep"></span>'+
       '<button type="button" data-cmd="removeFormat" title="Formatierung entfernen" aria-label="Formatierung entfernen">'+tbi(TBI.clr)+'<span class="tl">Format entfernen</span></button></div>'+
       '<div class="mclink" id="mcLink" hidden><input class="f" id="mcLinkUrl" placeholder="https://…" aria-label="Link-Adresse"><button type="button" class="btn primary" data-act="mclinkok">Einfügen</button><button type="button" class="btn" data-act="mclinkx">Abbrechen</button></div>'+
-      '<div id="mcBody" class="mced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nachricht"></div></div>'+
+      '<div id="mcBody" class="mced" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Nachricht"></div>'+
+      '<button type="button" class="mcqt" id="mcQt" data-act="mcqt" hidden></button></div>'+
     '<input type="file" id="mcFile" multiple hidden>'+
     '<div id="mcAtts" class="attl"></div>'+
     '<div class="mcsig" id="mcSig" hidden><div class="sec-t">Signatur für dieses Konto – wird in diesem Browser gespeichert</div><div id="mcSigBody" class="mced small" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Signatur"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn" data-act="mcsigx">Abbrechen</button><button type="button" class="btn primary" data-act="mcsigsave">Signatur speichern</button></div></div>'+
-    '<div class="mcdrop">Dateien hier ablegen</div>'+
+    '<div class="mcdrop"><span>'+M.ic("clip")+'<b>Loslassen zum Anhängen</b><small>max. 15 MB pro Datei</small></span></div>'+
     '<div class="err" id="mcErr" role="alert"></div>'+
-    '<div class="foot"><span class="row wrap"><button type="button" class="btn icon" data-act="mcdiscard" title="Entwurf verwerfen" aria-label="Entwurf verwerfen">'+M.ic("trash")+'</button><label class="row small" style="gap:6px"><input type="checkbox" id="mcSigOn"'+(sigOn?" checked":"")+'> Signatur</label><button type="button" class="link" data-act="mcsigedit">bearbeiten</button></span>'+
+    '<div class="foot"><span class="row wrap"><button type="button" class="btn icon" data-act="mcdiscard" title="Entwurf verwerfen" aria-label="Entwurf verwerfen">'+M.ic("trash")+'</button><label class="row small mcsigt"><input type="checkbox" id="mcSigOn" role="switch"'+(sigOn?" checked":"")+'> Signatur</label><button type="button" class="link" data-act="mcsigedit">bearbeiten</button></span>'+
     '<span class="row wrap"><button type="button" class="btn" data-act="mcdraft">Entwurf</button><button type="button" class="btn" data-act="mcattach">'+M.ic("clip")+' Anhang</button><button type="button" class="btn primary mcsend-bot" data-act="mcsend">'+M.ic("send")+' Senden <span class="kbd hide-m">⌘↵</span></button></span></div>'+
     '<div class="mcac" id="mcAc" role="listbox" hidden></div>'+
   '</div>';
   $("mcBody").innerHTML=html;
+  qtInit();
   ["mcTo","mcCc","mcBcc"].forEach(rcPaint);
   h.hidden=false; document.body.classList.add("mc-open"); vvFit();
   renderAtts();
@@ -283,12 +304,17 @@ M.openCompose=openCompose;
 function splitAddr(v){ return String(v||"").split(/[,;]/).map(function(x){ return x.trim(); }).filter(Boolean); }
 function validAddr(x){ return /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(String(x||"").replace(/^.*<([^>]+)>.*$/,"$1")); }
 function rcList(id){ return (C.rc&&C.rc[id])||[]; }
+/* Kleiner Avatar mit Initialen (Farbe wie in der Mailliste: M.avTone) */
+function inits(n,a){ var s=String(n||a||"?").trim(); if(!n||n.indexOf("@")>-1) return s.charAt(0).toUpperCase(); var p=s.replace(/[",<>()]/g,"").split(/\s+/).filter(Boolean); return (((p[0]||"?").charAt(0))+((p[1]||"").charAt(0))).toUpperCase(); }
+function miniAv(n,a){ var t=M.avTone?M.avTone(n||a):"glow"; return '<span class="mcav" style="background:var(--'+t+'-soft);color:var(--'+t+')" aria-hidden="true">'+esc(inits(n,a))+'</span>'; }
 function rcPaint(id){
   var h=$(id+"C"); if(!h) return; var names={};
   contacts().forEach(function(c){ if(c.n) names[c.a.toLowerCase()]=c.n; });
-  h.innerHTML=rcList(id).map(function(a,i){ var ok=validAddr(a), m=a.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/), lbl=m&&m[1]?m[1]:(names[a.toLowerCase()]||a);
-    return '<span class="mcchip'+(ok?"":" bad")+'" title="'+esc(a+(ok?"":" – Adresse prüfen"))+'"><span>'+esc(lbl)+'</span><button type="button" data-act="mcrm:'+id+'|'+i+'" aria-label="'+esc(a)+' entfernen">'+F.svg("close")+'</button></span>'; }).join("");
+  var sel=C.rcSel&&C.rcSel.id===id?C.rcSel.i:-1;
+  h.innerHTML=rcList(id).map(function(a,i){ var ok=validAddr(a), m=a.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/), adr=m?m[2]:a, nm=m&&m[1]?m[1]:(names[adr.toLowerCase()]||""), lbl=nm||adr;
+    return '<span class="mcchip'+(ok?"":" bad")+(i===sel?" sel":"")+'" data-rc="'+id+'|'+i+'" title="'+esc((nm?nm+" <"+adr+">":adr)+(ok?" – doppelklicken zum Bearbeiten":" – Adresse prüfen"))+'">'+(ok?miniAv(nm,adr):'<span class="mcav bad" aria-hidden="true">!</span>')+'<span class="mcchip-t">'+esc(lbl)+'</span><button type="button" data-act="mcrm:'+id+'|'+i+'" aria-label="'+esc(adr)+' entfernen">'+F.svg("close")+'</button></span>'; }).join("");
 }
+function rcSelect(id,i){ C.rcSel=i==null?null:{id:id,i:i}; ["mcTo","mcCc","mcBcc"].forEach(rcPaint); }
 /* Getippte Adressen zu Chips machen: bei Komma/Strichpunkt sofort, sonst (all) auch den letzten Teil – beim Verlassen nur, wenn er wie eine Adresse aussieht */
 function rcCommit(inp,all){
   if(!inp||!C.rc||!C.rc[inp.id]) return false;
@@ -299,9 +325,10 @@ function rcCommit(inp,all){
   add.forEach(function(a){ if(have.indexOf(a.toLowerCase())<0){ C.rc[inp.id].push(a); have.push(a.toLowerCase()); } });
   inp.value=String(last||"").replace(/^\s+/,""); rcPaint(inp.id); return true;
 }
-F.action("mcrm",function(v){ var i=v.lastIndexOf("|"), id=v.slice(0,i), n=+v.slice(i+1); if(!C.rc||!C.rc[id]) return; C.rc[id].splice(n,1); rcPaint(id); var inp=$(id); if(inp) inp.focus(); });
+F.action("mcrm",function(v){ var i=v.lastIndexOf("|"), id=v.slice(0,i), n=+v.slice(i+1); if(!C.rc||!C.rc[id]) return; C.rc[id].splice(n,1); C.rcSel=null; rcPaint(id); var inp=$(id); if(inp) inp.focus(); });
 function addrs(id){ var el=$(id); return rcList(id).concat(splitAddr(el&&el.value)).join(", "); }
-function data(){ var b=$("mcBody"); return {account:composeAcct(),to:addrs("mcTo"),cc:addrs("mcCc"),bcc:addrs("mcBcc"),subject:($("mcSubj").value||"").trim(),html:b.innerHTML,text:(b.innerText||"").trim()}; }
+/* eingeklappter Verlauf ist unsichtbar → innerText ließe ihn weg; dann den Text aus dem HTML bilden (Verlauf geht immer mit) */
+function data(){ var b=$("mcBody"); return {account:composeAcct(),to:addrs("mcTo"),cc:addrs("mcCc"),bcc:addrs("mcBcc"),subject:($("mcSubj").value||"").trim(),html:b.innerHTML,text:(b.classList.contains("qcol")?htmlToText(b.innerHTML):(b.innerText||"")).trim()}; }
 function sigNow(){ var d=data(); return d.to+"|"+d.cc+"|"+d.bcc+"|"+d.subject+"|"+d.html+"|"+C.atts.length; }
 function dirty(){ return C.open&&sigNow()!==C.initial; }
 function saveDraft(silent){
@@ -309,7 +336,7 @@ function saveDraft(silent){
   d.id=id; d.date=new Date().toISOString(); d.inReplyTo=C.inReplyTo||""; d.source=C.source||null; d.title=C.title;
   a=a.filter(function(x){ return x.id!==id; }); a.unshift(d); if(!saveDrafts(a)) return;
   C.initial=sigNow();
-  var sv=$("mcSaved"); if(sv) sv.textContent="Entwurf gespeichert "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"});
+  var sv=$("mcSaved"); if(sv){ sv.innerHTML=tbi(TBI.ok)+"Entwurf gespeichert · "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}); sv.classList.remove("on"); void sv.offsetWidth; sv.classList.add("on"); }
   if(!silent) F.toast("Als Entwurf gespeichert");
   M.store.ver++; if(F.current==="post"&&!C.open) F.render(); else F.renderNav();
 }
@@ -319,7 +346,13 @@ function saveIfMeaningful(silent){
   var d=data(), sigLen=htmlToText(getSig(composeAcct()).html).replace(/\s+/g,"").length;
   if(dirty()&&(d.to||d.subject||d.text.replace(/\s+/g,"").length>sigLen+2)) saveDraft(silent);
 }
-function hide(){ clearTimeout(C.autoT); C.open=false; C.min=false; miniOff(); vvFit(); var h=host(); h.hidden=true; h.innerHTML=""; document.body.classList.remove("mc-open"); if(F.current==="post"||F._mcDeferred){ F._mcDeferred=false; F.render(); } }
+/* anim: kurzer Abflug beim Senden. Der Endzustand (versteckt) kommt per Timer, nicht per Animationsende – so bleibt nichts hängen, auch nicht im Ruhemodus */
+var HSEQ=0;
+function reduced(){ return !!(window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches); }
+function hide(anim){ clearTimeout(C.autoT); C.open=false; C.min=false; miniOff(); acHide(); (C.atts||[]).forEach(function(a){ if(a.thumb&&a.thumb.indexOf("blob:")===0){ try{ URL.revokeObjectURL(a.thumb); }catch(e){} } });
+  var h=host(), seq=++HSEQ, dl=$("mcDlg");
+  var fin=function(){ if(seq!==HSEQ) return; vvFit(); h.hidden=true; h.innerHTML=""; h.classList.remove("mc-out","kb","bf"); document.body.classList.remove("mc-open"); if(F.current==="post"||F._mcDeferred){ F._mcDeferred=false; F.render(); } };
+  if(anim&&dl&&!reduced()){ var a0=document.activeElement; if(a0&&a0.blur&&h.contains(a0)) a0.blur(); h.classList.add("mc-out"); setTimeout(fin,200); } else fin(); }
 function closeCompose(){ if(!C.open) return; saveIfMeaningful(false); hide(); }
 M.closeCompose=closeCompose;
 M.composeOpen=function(){ return C.open&&!C.min; };   /* verkleinert: Postfach-Tasten & Co. wieder frei */
@@ -329,7 +362,7 @@ function isMob(){ return !!(window.matchMedia&&matchMedia("(max-width:900px)").m
 function miniOff(){ var m=document.getElementById("mcMini"); if(m) m.remove(); document.body.classList.remove("mc-min"); }
 function miniPaint(){
   var m=document.getElementById("mcMini"); if(!m){ m=document.createElement("div"); m.id="mcMini"; m.className="mcmini"; document.body.appendChild(m); bindMini(m); }
-  var d=data(), to=rcList("mcTo").map(function(a){ var x=a.match(/^\s*"?([^"<]*?)"?\s*<[^>]+>\s*$/); return x&&x[1]?x[1]:a; }).join(", ")||splitAddr($("mcTo")&&$("mcTo").value).join(", ");
+  var d=data(), to=rcList("mcTo").map(rcName).join(", ")||splitAddr($("mcTo")&&$("mcTo").value).join(", ");
   m.innerHTML='<button type="button" class="mcm-o" data-act="mcmax" aria-label="Mail weiterschreiben"><span class="mcm-i">'+tbi(TBI.up)+'</span><span class="mcm-t"><b>'+esc(d.subject||C.title||"Neue Nachricht")+'</b><span>'+esc(to?"An "+to:"Noch kein Empfänger")+'</span></span></button>'+
     '<button type="button" class="mcm-x" data-act="mcclose" title="Schließen – wird als Entwurf gespeichert" aria-label="Schließen">'+F.svg("close")+'</button>';
 }
@@ -378,19 +411,33 @@ function sdEnd(){
 document.addEventListener("touchend",sdEnd,{passive:true});
 document.addEventListener("touchcancel",sdEnd,{passive:true});
 /* Kopfzeilen kompakt, solange die Tastatur im Text offen ist: Empfänger/Betreff als eine Kurzzeile (antippen zeigt alles) */
-function sumPaint(){ var el=$("mcSumT"); if(!el) return; var d=data(), to=rcList("mcTo").map(function(a){ var x=a.match(/^\s*"?([^"<]*?)"?\s*<[^>]+>\s*$/); return x&&x[1]?x[1]:a; });
+/* Anzeigename eines Empfängers: „Name <adr>“ → Name, sonst Name aus den Kontakten, sonst Adresse */
+function rcName(a){ var x=String(a||"").match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/); if(x&&x[1]) return x[1]; var adr=(x?x[2]:String(a||"")).trim().toLowerCase(), c=contacts().filter(function(c){ return c.a.toLowerCase()===adr; })[0]; return c&&c.n?c.n:String(a||"").trim(); }
+function sumPaint(){ var el=$("mcSumT"); if(!el) return; var d=data(), to=rcList("mcTo").map(rcName);
   el.innerHTML='<b>'+esc(to.length?to.join(", "):"Kein Empfänger")+'</b>'+(d.subject?' · '+esc(d.subject):''); }
 F.action("mcsumx",function(){ var h=host(); h.classList.remove("bf"); var t=$("mcTo"); if(t) t.focus(); });
 
+/* Anhänge als Kacheln: Bilder mit Vorschau, sonst farbiges Kürzel (PDF, DOC …), Name, Größe; ab 2 Dateien die Summe */
+var ATT_TONE={PDF:"bad",Bild:"info",ZIP:"warn",DOC:"glow",XLS:"ok"};
+function isImg(a){ return /^image\/(png|jpe?g|gif|webp)$/i.test(a.contentType||""); }
+function attThumb(a){ if(a.thumb) return a.thumb; if(isImg(a)&&a.content&&a.content.length<2000000) a.thumb="data:"+a.contentType+";base64,"+a.content; return a.thumb||""; }
 function renderAtts(){
   var h=$("mcAtts"); if(!h) return;
-  h.innerHTML=C.atts.map(function(a,i){ return '<span class="att'+(a.failed?" bad":"")+'"'+(a.failed?' title="Anhang konnte nicht geladen werden"':'')+'><span class="ai"><span class="ak">'+esc(M.attIconTxt(a))+'</span><span class="nm">'+esc(a.filename)+'</span><span class="sz">'+(a.loading?"lädt …":(a.failed?"Fehler":esc(M.fmtBytes(a.size))))+'</span></span><button type="button" data-act="mcattdel:'+i+'" title="Entfernen" aria-label="'+esc(a.filename)+' entfernen">'+F.svg("close")+'</button></span>'; }).join("");
+  var tot=C.atts.reduce(function(s,a){ return s+(+a.size||0); },0);
+  h.innerHTML=C.atts.map(function(a,i){ var k=M.attIconTxt(a), t=ATT_TONE[k]||"glow", th=a.failed?"":attThumb(a);
+    return '<div class="mcat'+(a.failed?" bad":"")+(a.loading?" ld":"")+(th?" img":"")+'"'+(a.failed?' title="Anhang konnte nicht geladen werden"':' title="'+esc(a.filename)+'"')+'>'+
+      '<span class="mcat-p" style="background:var(--'+t+'-soft);color:var(--'+t+')"><b>'+esc(a.failed?"!":k)+'</b>'+(th?'<i style="background-image:url(&quot;'+esc(th)+'&quot;)"></i>':'')+'</span>'+
+      '<span class="mcat-t"><span class="nm">'+esc(a.filename)+'</span><span class="sz">'+(a.loading?"wird geladen …":(a.failed?"Fehler beim Laden":esc(M.fmtBytes(a.size))))+'</span></span>'+
+      '<button type="button" data-act="mcattdel:'+i+'" title="Entfernen" aria-label="'+esc(a.filename)+' entfernen">'+F.svg("close")+'</button></div>'; }).join("")+
+    (C.atts.length>1?'<span class="mcat-sum">'+C.atts.length+' Anhänge · '+esc(M.fmtBytes(tot))+'</span>':'');
 }
 function readFile(f){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ var s=String(r.result||""); res(s.indexOf(",")>-1?s.slice(s.indexOf(",")+1):s); }; r.onerror=rej; r.readAsDataURL(f); }); }
 function addFiles(files){
   Array.prototype.forEach.call(files||[],function(f){
     if(f.size>15000000){ F.toast("„"+f.name+"“ ist zu groß (max. 15 MB pro Datei).",true); return; }
-    var ph={filename:f.name||"anhang",contentType:f.type||"application/octet-stream",size:f.size,content:null,loading:true}; C.atts.push(ph); renderAtts();
+    var ph={filename:f.name||"anhang",contentType:f.type||"application/octet-stream",size:f.size,content:null,loading:true}; C.atts.push(ph);
+    if(isImg(ph)&&window.URL&&URL.createObjectURL){ try{ ph.thumb=URL.createObjectURL(f); }catch(e){} }
+    renderAtts();
     readFile(f).then(function(b64){ ph.content=b64; ph.loading=false; renderAtts(); }).catch(function(){ ph.loading=false; ph.failed=true; renderAtts(); });
   });
 }
@@ -403,6 +450,18 @@ function loadFwdAtts(m){
   });
   renderAtts(); C.initial=sigNow();
 }
+
+/* ---------- Zitierter Verlauf bei Antworten: eingeklappt („··· Verlauf anzeigen“), wird aber immer mitgeschickt ---------- */
+function qtInit(){
+  var b=$("mcBody"), k=$("mcQt"); if(!b||!k) return; var q=b.querySelector(".qh");
+  if(!q||!/^\s*Am\s/.test(q.textContent||"")){ b.classList.remove("qcol"); k.hidden=true; return; }   /* nur Antwort-Zitat; Weitergeleitetes bleibt sichtbar */
+  var qm=/^\s*Am\s+(.+?),\s*[\d:]+\s+schrieb\s+(.+?):?\s*$/.exec(q.textContent||""), who=qm?qm[2]+" · "+qm[1]:"";
+  b.classList.add("qcol"); k.hidden=false; k.setAttribute("aria-expanded","false");
+  k.innerHTML='<span class="mcqt-d">'+tbi(TBI.dots)+'</span><span class="mcqt-t">Verlauf anzeigen</span><span class="mcqt-w">'+esc(who)+'</span>';
+}
+F.action("mcqt",function(){ var b=$("mcBody"), k=$("mcQt"); if(!b||!k) return; var col=!b.classList.contains("qcol"); b.classList.toggle("qcol",col); k.setAttribute("aria-expanded",col?"false":"true");
+  var t=k.querySelector(".mcqt-t"); if(t) t.textContent=col?"Verlauf anzeigen":"Verlauf ausblenden";
+  if(!col){ var q=b.querySelector(".qh"); if(q&&q.scrollIntoView) try{ q.scrollIntoView({block:"nearest",behavior:reduced()?"auto":"smooth"}); }catch(e){} } });
 
 /* Nacheinander nachfragen (Bestätigungen erscheinen über dem Verfassen-Fenster) */
 function askChain(list,done){ var i=0; (function next(){ while(i<list.length&&!list[i].when) i++; if(i>=list.length) return done(); var q=list[i++]; F.confirm(q.text,q.ok||"Trotzdem senden",next); })(); }
@@ -420,26 +479,34 @@ function doSend(){
   ],function(){
     if(!C.open) return;
     d=data();
-    queueMail({account:d.account,to:d.to,cc:d.cc,bcc:d.bcc,subject:d.subject,html:d.html,text:d.text,inReplyTo:C.inReplyTo,source:C.source,after:C.after,attachments:C.atts.filter(function(a){ return a.content; }).map(function(a){ return {filename:a.filename,contentType:a.contentType,size:a.size,content:a.content}; })});
-    deleteDraft(C.draftId); hide();
+    var sb=document.querySelectorAll("#mcompose [data-act=mcsend]"); Array.prototype.forEach.call(sb,function(x){ x.classList.add("sending"); x.disabled=true; });
+    queueMail({account:d.account,to:d.to,cc:d.cc,bcc:d.bcc,subject:d.subject,html:d.html,text:d.text,title:C.title,inReplyTo:C.inReplyTo,source:C.source,after:C.after,attachments:C.atts.filter(function(a){ return a.content; }).map(function(a){ return {filename:a.filename,contentType:a.contentType,size:a.size,content:a.content}; })},5000);
+    deleteDraft(C.draftId); hide(true);
   });
 }
 
 /* ---------- Kontaktvorschläge für An/Cc/Bcc ---------- */
 var AC={input:null,items:[],i:0};
 function acTok(v){ var p=v.lastIndexOf(","), q=v.lastIndexOf(";"), k=Math.max(p,q); return {pre:k>-1?v.slice(0,k+1)+" ":"",tok:(k>-1?v.slice(k+1):v).trim()}; }
+/* Vorschläge: ab dem 1. Buchstaben (Name oder Adresse, Wortanfänge zuerst); leeres Feld ohne Empfänger → die häufigsten Kontakte */
+function hl(txt,t){ txt=String(txt||""); if(!t) return esc(txt); var i=txt.toLowerCase().indexOf(t); if(i<0) return esc(txt); return esc(txt.slice(0,i))+'<mark>'+esc(txt.slice(i,i+t.length))+'</mark>'+esc(txt.slice(i+t.length)); }
 function acShow(input){
-  var box=$("mcAc"); if(!box) return; var t=acTok(input.value).tok.toLowerCase();
-  if(t.length<2){ acHide(); return; }
-  var have=rcList(input.id).map(function(x){ return x.toLowerCase(); });
-  AC.items=contacts().filter(function(c){ return (c.a.toLowerCase().indexOf(t)>-1||(c.n||"").toLowerCase().indexOf(t)>-1)&&have.indexOf(c.a.toLowerCase())<0; }).slice(0,6);
+  var box=$("mcAc"), dl=$("mcDlg"); if(!box||!dl) return; var t=acTok(input.value).tok.toLowerCase();
+  var have=[].concat(rcList("mcTo"),rcList("mcCc"),rcList("mcBcc")).map(function(x){ return x.replace(/^.*<([^>]+)>.*$/,"$1").trim().toLowerCase(); });
+  var top=!t;
+  if(top&&rcList(input.id).length){ acHide(); return; }
+  var sc=function(c){ var a=c.a.toLowerCase(), n=(c.n||"").toLowerCase(); if(!t) return 1; if(a.indexOf(t)===0||n.indexOf(t)===0) return 3; if((" "+n).indexOf(" "+t)>-1||a.indexOf("."+t)>-1||a.indexOf("@"+t)>-1) return 2; return (a.indexOf(t)>-1||n.indexOf(t)>-1)?1:0; };
+  AC.items=contacts().map(function(c,i){ return {c:c,s:sc(c),i:i}; }).filter(function(x){ return x.s>0&&have.indexOf(x.c.a.toLowerCase())<0; })
+    .sort(function(a,b){ return b.s-a.s||a.i-b.i; }).slice(0,top?5:6).map(function(x){ return x.c; });
   if(!AC.items.length){ acHide(); return; }
-  AC.input=input; AC.i=0;
-  var r=input.getBoundingClientRect(), dr=$("mcDlg").getBoundingClientRect();
-  box.style.left=(r.left-dr.left)+"px"; box.style.top=(r.bottom-dr.top+$("mcDlg").scrollTop+4)+"px"; box.style.width=r.width+"px";
-  box.innerHTML=AC.items.map(function(c,i){ return '<button type="button" role="option" data-act="mcac:'+i+'"'+(i===0?' aria-selected="true"':'')+'><b>'+esc(c.n||c.a)+'</b>'+(c.n?' <span class="muted">'+esc(c.a)+'</span>':'')+'</button>'; }).join("");
+  AC.input=input; AC.i=top?-1:0;
+  var f=input.closest(".mcin")||input, r=f.getBoundingClientRect(), dr=dl.getBoundingClientRect();
+  box.style.left=Math.max(8,r.left-dr.left)+"px"; box.style.top=(r.bottom-dr.top+dl.scrollTop+6)+"px"; box.style.width=Math.min(r.width,dr.width-16)+"px";
+  box.innerHTML=(top?'<div class="mcac-h">Häufige Kontakte</div>':'')+AC.items.map(function(c,i){ return '<button type="button" role="option" data-act="mcac:'+i+'"'+(i===AC.i?' aria-selected="true"':'')+'>'+miniAv(c.n,c.a)+'<span class="mcac-t"><b>'+hl(c.n||c.a,t)+'</b>'+(c.n?'<span>'+hl(c.a,t)+'</span>':'')+'</span></button>'; }).join("")+
+    (top?'':'<div class="mcac-f hide-m"><kbd>↑</kbd><kbd>↓</kbd> wählen · <kbd>↵</kbd> übernehmen</div>');
   box.hidden=false;
 }
+function acMark(){ var b=$("mcAc"); if(!b) return; b.querySelectorAll("button").forEach(function(x,i){ x.setAttribute("aria-selected",String(i===AC.i)); if(i===AC.i&&x.scrollIntoView) try{ x.scrollIntoView({block:"nearest"}); }catch(e){} }); }
 function acHide(){ var b=$("mcAc"); if(b){ b.hidden=true; b.innerHTML=""; } AC.items=[]; }
 function acPick(i){ var c=AC.items[i], inp=AC.input; if(!c||!inp) return; var t=acTok(inp.value); inp.value=t.pre+c.a+", "; rcCommit(inp,false); acHide(); inp.focus(); }
 F.action("mcac",function(i){ acPick(+i); });
@@ -454,14 +521,20 @@ function bindHost(h){
   h.addEventListener("keydown",function(e){
     var t=e.target;
     if(AC.items.length&&AC.input===t){
-      if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); AC.i=(AC.i+(e.key==="ArrowDown"?1:-1)+AC.items.length)%AC.items.length; $("mcAc").querySelectorAll("button").forEach(function(b,i){ b.setAttribute("aria-selected",String(i===AC.i)); }); return; }
-      if(e.key==="Enter"||e.key==="Tab"){ e.preventDefault(); acPick(AC.i); return; }
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); AC.i=(AC.i+(e.key==="ArrowDown"?1:-1)+AC.items.length)%AC.items.length; if(AC.i<0) AC.i=AC.items.length-1; acMark(); return; }
+      if((e.key==="Enter"||e.key==="Tab")&&AC.i>-1){ e.preventDefault(); acPick(AC.i); return; }
       if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); acHide(); return; }
     }
     if(t.id==="mcLinkUrl"&&e.key==="Enter"){ e.preventDefault(); F.actions.mclinkok(); }
     if(/^mc(To|Cc|Bcc)$/.test(t.id)){
-      if(e.key==="Enter"&&String(t.value||"").trim()){ e.preventDefault(); rcCommit(t,true); }
-      else if(e.key==="Backspace"&&!t.value&&rcList(t.id).length){ e.preventDefault(); t.value=C.rc[t.id].pop(); rcPaint(t.id); }   /* letzten Chip wieder zum Bearbeiten ins Feld */
+      var selHere=C.rcSel&&C.rcSel.id===t.id;
+      if(e.key==="Enter"&&String(t.value||"").trim()){ e.preventDefault(); rcCommit(t,true); acShow(t); }
+      /* Backspace im leeren Feld: 1. Mal markiert den letzten Empfänger, 2. Mal entfernt ihn (wie Apple Mail) */
+      else if((e.key==="Backspace"||e.key==="Delete")&&!t.value&&rcList(t.id).length){ e.preventDefault();
+        if(selHere){ C.rc[t.id].splice(C.rcSel.i,1); rcSelect(null); } else rcSelect(t.id,rcList(t.id).length-1); }
+      else if(selHere&&e.key==="ArrowLeft"&&!t.value){ e.preventDefault(); rcSelect(t.id,Math.max(0,C.rcSel.i-1)); }
+      else if(selHere&&e.key==="ArrowRight"&&!t.value){ e.preventDefault(); if(C.rcSel.i<rcList(t.id).length-1) rcSelect(t.id,C.rcSel.i+1); else rcSelect(null); }
+      else if(selHere&&e.key!=="Shift"&&e.key!=="Meta"&&e.key!=="Control"&&e.key!=="Alt") rcSelect(null);
     }
   });
   /* Text hat den Fokus → Klasse bf (mit Tastatur: Kopfzeilen kompakt) */
@@ -471,7 +544,14 @@ function bindHost(h){
   h.addEventListener("scroll",function(e){ var t=e.target; if(t&&t.id==="mcDlg"&&t.scrollTop&&isMob()) t.scrollTop=0; },true);
   h.addEventListener("focusout",function(e){ var t=e.target; if(/^mc(To|Cc|Bcc)$/.test(t.id)) setTimeout(function(){ var a=document.activeElement; if(!a||!a.closest||!a.closest("#mcAc")){ acHide(); if(C.open&&document.body.contains(t)) rcCommit(t,"valid"); } },150); });
   /* Klick ins Empfängerfeld (neben die Chips) setzt den Cursor ins Eingabefeld */
-  h.addEventListener("click",function(e){ var f=e.target.closest&&e.target.closest(".mcin"); if(!f||e.target.closest("button,input")) return; var i=f.querySelector("input"); if(i) i.focus(); });
+  h.addEventListener("click",function(e){ var f=e.target.closest&&e.target.closest(".mcin"); if(!f||e.target.closest("button,input")) return; var i=f.querySelector("input");
+    var ch=e.target.closest(".mcchip[data-rc]"); if(ch){ var v=ch.getAttribute("data-rc"), k=v.lastIndexOf("|"); rcSelect(v.slice(0,k),+v.slice(k+1)); } else if(C.rcSel) rcSelect(null);
+    if(i) i.focus(); });
+  h.addEventListener("dblclick",function(e){ var ch=e.target.closest&&e.target.closest(".mcchip[data-rc]"); if(!ch||e.target.closest("button")) return; var v=ch.getAttribute("data-rc"), k=v.lastIndexOf("|"), id=v.slice(0,k), n=+v.slice(k+1), inp=$(id); if(!inp||!C.rc[id]) return;
+    rcCommit(inp,"valid"); var a=C.rc[id].splice(n,1)[0]; C.rcSel=null; rcPaint(id); inp.value=a||""; inp.focus(); try{ inp.select(); }catch(x){} });
+  h.addEventListener("mousedown",function(e){ if(e.target.closest&&e.target.closest("#mcAc")) e.preventDefault(); });
+  h.addEventListener("mouseover",function(e){ var b=e.target.closest&&e.target.closest("#mcAc button[data-act]"); if(!b) return; var i=+String(b.getAttribute("data-act")).split(":")[1]; if(i!==AC.i){ AC.i=i; acMark(); } });
+  h.addEventListener("focusin",function(e){ var t=e.target; if(AC.items.length&&AC.input!==t&&!(t.closest&&t.closest("#mcAc"))) acHide(); if(C.rcSel&&!/^mc(To|Cc|Bcc)$/.test(t.id)) rcSelect(null); if(/^mc(To|Cc|Bcc)$/.test(t.id)&&!t.value) setTimeout(function(){ if(document.activeElement===t&&!t.value) acShow(t); },60); });
   h.addEventListener("change",function(e){
     var t=e.target;
     if(t.id==="mcFile"){ addFiles(t.files); t.value=""; }
@@ -507,7 +587,7 @@ function bindHost(h){
 F.action("mcclose",closeCompose);
 F.action("mccc",function(){ document.querySelectorAll(".mccc").forEach(function(r){ r.hidden=false; }); var t=$("mcCcT"); if(t) t.remove(); $("mcCc").focus(); });
 F.action("mcattach",function(){ $("mcFile").click(); });
-F.action("mcattdel",function(i){ C.atts.splice(+i,1); renderAtts(); });
+F.action("mcattdel",function(i){ var a=C.atts.splice(+i,1)[0]; if(a&&a.thumb&&a.thumb.indexOf("blob:")===0){ try{ URL.revokeObjectURL(a.thumb); }catch(e){} } renderAtts(); });
 F.action("mcdraft",function(){ saveDraft(false); });
 F.action("mcsend",doSend);
 F.action("mcdiscard",function(){ var d=data(); var go=function(){ deleteDraft(C.draftId); C.initial=sigNow(); hide(); F.toast("Verworfen"); };
@@ -554,17 +634,21 @@ F.css([
 "#mcompose .mcd{border:0;border-radius:24px;box-shadow:0 0 0 1px var(--line),var(--shadow-pop)}",
 ".mchead{display:flex;align-items:center;gap:10px;min-width:0}",
 ".mctt{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}",
-".mchead h2{font-size:20px;font-weight:800;letter-spacing:-.01em;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-".mcgrip,.mcminb,.mcsum{display:none}",
+".mchead h2{font-size:18px;font-weight:750;letter-spacing:-.01em;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".mcgrip,.mcsum{display:none}",
+/* Desktop: Verkleinern auch hier (Leiste unten rechts) – kurz etwas im Cockpit nachschauen, die Mail bleibt offen */
+".mchead .mcminb{color:var(--ink-3)}.mchead .mcminb svg{width:18px;height:18px}",
 /* Verkleinert: Leiste unten (Handy über der Reiterleiste) – antippen öffnet die Mail wieder */
-".mcmini{position:fixed;z-index:64;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 8px;border-radius:18px;background:var(--panel-solid,var(--panel));box-shadow:0 0 0 1px var(--line),var(--shadow-pop,0 10px 30px rgba(0,0,0,.25));transition:transform .2s cubic-bezier(.2,.8,.2,1)}",   /* bewusst ohne Einblend-Animation: im Ruhemodus (.fsc-idle) pausiert sie und die Leiste bliebe unsichtbar */
+".mcmini{position:fixed;z-index:64;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 8px;border-radius:18px;background:var(--panel-solid,var(--panel));box-shadow:0 0 0 1px var(--line),var(--shadow-pop,0 10px 30px rgba(0,0,0,.25))}",   /* bewusst ohne Einblend-Animation: im Ruhemodus (.fsc-idle) pausiert sie und die Leiste bliebe unsichtbar */
 "@media (min-width:901px){.mcmini{bottom:20px;right:20px;left:auto;width:380px}}",
 ".mcm-o{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:4px;min-height:48px;border-radius:12px}",
 ".mcm-i{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--glow-soft);color:var(--glow-ink)}.mcm-i svg{width:20px;height:20px}",
 ".mcm-t{min-width:0;display:grid;line-height:1.25}.mcm-t b,.mcm-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcm-t b{font-size:15px}.mcm-t span{font-size:12.5px;color:var(--ink-3)}",
 ".mcm-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--sunk);color:var(--ink-2);display:grid;place-items:center}.mcm-x svg{width:18px;height:18px}",
 "body.mc-min .mfabx,body.mc-min .mfab{transform:translateY(-66px)}",
-"#mcSaved{font-size:12.5px;color:var(--ink-3);white-space:nowrap}",
+"@media (max-width:900px){body.mc-min .toast{bottom:calc(152px + env(safe-area-inset-bottom,0px))}}",
+"#mcSaved{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--ink-3);white-space:nowrap}#mcSaved svg{width:13px;height:13px;flex:none;color:var(--ok)}",
+"#mcSaved.on{animation:mcsv 1.6s ease-out}@keyframes mcsv{0%{color:var(--ok)}100%{color:var(--ink-3)}}",
 ".mcsend-top{display:none}",
 ".mcd .btn svg{width:16px;height:16px}",
 ".mcfields{display:grid;gap:8px}",
@@ -577,17 +661,22 @@ F.css([
 ".mcin:focus-within{background:var(--panel-solid,var(--panel));border-color:var(--glow);box-shadow:0 0 0 3px var(--glow-soft)}",
 ".mcin .mcchips{display:contents}",
 ".mcin input.f{flex:1 1 140px;width:auto;min-width:120px;min-height:30px;padding:4px;border:0!important;background:none!important;box-shadow:none!important;border-radius:6px}",
-".mcchip{display:inline-flex;align-items:center;gap:2px;max-width:100%;min-height:28px;padding:1px 2px 1px 10px;border-radius:99px;background:var(--glow-soft);color:var(--glow-ink);font-size:13px;font-weight:700}",
-".mcchip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}",
+".mcchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:30px;padding:3px 2px 3px 3px;border-radius:99px;background:var(--panel-solid,var(--panel));box-shadow:0 0 0 1px var(--line);color:var(--ink);font-size:13.5px;font-weight:650;cursor:default;user-select:none;-webkit-user-select:none;transition:background .15s,box-shadow .15s,color .15s}",
+".mcchip-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}",
+".mcchip.sel{background:var(--glow);color:#fff;box-shadow:0 0 0 1px var(--glow)}.mcchip.sel .mcav{background:rgba(255,255,255,.25)!important;color:#fff!important}",
+".mcav{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:800;letter-spacing:-.02em;line-height:1}",
+".mcav.bad{background:var(--bad);color:#fff}",
 ".mcchip button{border:0;background:none;color:inherit;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;opacity:.7;padding:0}",
 ".mcchip button:hover{opacity:1;background:var(--hover,var(--sunk))}.mcchip svg{width:12px;height:12px}",
-".mcchip.bad{background:var(--bad-soft);color:var(--bad)}",
+".mcchip.bad{background:var(--bad-soft);color:var(--bad);box-shadow:0 0 0 1px var(--bad)}",
 ".mced-wrap{display:grid;border:1px solid transparent;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--line)}",
 ".mced-wrap:focus-within{border-color:var(--glow);box-shadow:0 0 0 3px var(--glow-soft)}",
 ".mctb{display:flex;flex-wrap:wrap;gap:2px;padding:6px;background:var(--panel-solid,var(--sunk));border-bottom:1px solid var(--line)}",
 ".mctb button{border:0;background:none;border-radius:10px;padding:4px 10px;min-height:34px;font-size:13px;font-weight:600;color:var(--ink-2);white-space:nowrap;display:inline-flex;align-items:center;gap:6px;transition:background .12s,color .12s}",
 ".mctb button svg{width:17px;height:17px;flex:none}.mctb .tg{font-size:15px;font-family:Georgia,serif;min-width:12px;text-align:center}",
 ".mctb button.on{background:var(--glow-soft);color:var(--glow-ink)}",
+/* Formatleiste dezent: nur Symbole (Bezeichnung als Tooltip) */
+".mctb{gap:1px;padding:5px 6px}.mctb .tl{display:none}.mctb button{width:34px;padding:0;justify-content:center;color:var(--ink-3)}",
 ".mctb button:hover{background:var(--sunk);color:var(--ink)}",
 ".mctb .tsep{width:1px;background:var(--line);margin:4px 4px;flex:none}",
 ".mclink{display:flex;gap:6px;padding:8px;background:var(--panel-solid,var(--sunk));border-bottom:1px solid var(--line)}",
@@ -605,10 +694,51 @@ F.css([
 ".mcd .foot .mcsend-bot{min-height:42px;padding:0 20px;font-size:14px}",
 ".mcsend-bot .kbd{background:transparent;border-color:currentColor;color:inherit;opacity:.55;margin-left:2px}",
 ".mcdrop{display:none}",
-"#mcompose.dragover .mcdrop{display:grid;place-items:center;position:absolute;inset:8px;border:2px dashed var(--glow);border-radius:20px;background:var(--glow-soft);color:var(--glow-ink);font-weight:800;font-size:18px;z-index:3;pointer-events:none}",
-".mcac{position:absolute;z-index:4;background:var(--panel-solid,var(--panel));border:0;border-radius:16px;box-shadow:0 0 0 1px var(--line),var(--shadow-pop);padding:5px;display:grid;max-width:calc(100% - 20px)}",
-".mcac button{border:0;background:none;text-align:left;padding:8px 12px;min-height:40px;border-radius:11px;font-size:13.5px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
-".mcac button[aria-selected=true],.mcac button:hover{background:var(--sunk)}",
+"#mcompose.dragover .mcdrop{display:grid;place-items:center;position:absolute;inset:8px;border:2px dashed var(--glow);border-radius:20px;background:color-mix(in srgb,var(--panel-solid,var(--panel)) 82%,transparent);color:var(--glow-ink);z-index:5;pointer-events:none}",
+".mcdrop>span{display:grid;justify-items:center;gap:6px;text-align:center}.mcdrop svg{width:34px;height:34px;color:var(--glow)}.mcdrop b{font-size:18px;font-weight:800}.mcdrop small{font-size:12.5px;color:var(--ink-3)}",
+".mcac{position:absolute;z-index:6;background:var(--panel-solid,var(--panel));border:0;border-radius:16px;box-shadow:0 0 0 1px var(--line),var(--shadow-pop);padding:5px;display:grid;gap:1px;max-width:calc(100% - 16px);max-height:min(340px,50vh);overflow-y:auto;transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1)}",
+".mcac[hidden]{display:none}",
+".mcac button{display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:6px 10px;min-height:46px;border-radius:11px;color:var(--ink);min-width:0;cursor:pointer}",
+".mcac .mcav{width:30px;height:30px;font-size:11.5px}",
+".mcac-t{display:grid;min-width:0;line-height:1.3}.mcac-t b,.mcac-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcac-t b{font-size:14px;font-weight:650}.mcac-t span{font-size:12.5px;color:var(--ink-3)}",
+".mcac mark{background:none;color:var(--glow-ink);font-weight:800;padding:0}",
+".mcac button[aria-selected=true]{background:var(--sunk)}",
+".mcac-h{padding:6px 10px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}",
+".mcac-f{padding:6px 10px 3px;font-size:11.5px;color:var(--ink-3);border-top:1px solid var(--line);margin-top:3px}.mcac-f kbd{font:inherit;font-size:10.5px;padding:0 4px;border-radius:4px;box-shadow:0 0 0 1px var(--line);margin-right:2px}",
+/* Anhänge als Kacheln */
+"#mcAtts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#mcAtts:empty{display:none}",
+".mcat{position:relative;display:flex;align-items:center;gap:10px;min-width:0;max-width:260px;padding:6px 6px 6px 6px;border-radius:14px;background:var(--panel-solid,var(--panel));box-shadow:0 0 0 1px var(--line);transition:box-shadow .15s,opacity .2s}",
+".mcat:hover{box-shadow:0 0 0 1px var(--line-2,var(--line)),0 4px 14px rgba(0,0,0,.12)}",
+".mcat-p{position:relative;flex:none;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;overflow:hidden}",
+".mcat-p b{font-size:10.5px;font-weight:800;letter-spacing:.04em}",
+".mcat-p i{position:absolute;inset:0;background-size:cover;background-position:center}",
+".mcat-t{display:grid;min-width:0;line-height:1.3}.mcat-t .nm{font-size:13px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcat-t .sz{font-size:12px;color:var(--ink-3)}",
+".mcat>button{flex:none;width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--ink-3);display:grid;place-items:center;padding:0;cursor:pointer}.mcat>button:hover{background:var(--sunk);color:var(--ink)}.mcat>button svg{width:13px;height:13px}",
+".mcat.ld{opacity:.7}.mcat.ld .mcat-p:after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--glow);animation:mcld 1s ease-in-out infinite;transform-origin:left}",
+"@keyframes mcld{0%{transform:scaleX(.1)}50%{transform:scaleX(.8)}100%{transform:scaleX(.1)}}",
+".mcat.bad{box-shadow:0 0 0 1px var(--bad)}.mcat.bad .sz{color:var(--bad)}",
+".mcat-sum{font-size:12px;color:var(--ink-3);padding:0 4px}",
+/* Verlauf eingeklappt – bleibt im Text und wird mitgesendet */
+"#mcBody.qcol .qh,#mcBody.qcol .qh~*{display:none!important}",
+".mcqt{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin:0 12px 12px;padding:7px 10px;border:0;border-radius:10px;background:#f2f3f5;color:#56605a;font:inherit;font-size:13px;text-align:left;cursor:pointer;min-height:36px}",
+".mcqt[hidden]{display:none}.mcqt:hover{background:#e8eaee;color:#1b2420}",
+".mcqt-d{display:grid;place-items:center;width:26px;height:18px;border-radius:99px;background:#e1e4e8;flex:none}.mcqt-d svg{width:16px;height:16px}",
+".mcqt-t{font-weight:650;flex:none}.mcqt-w{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8a938d}",
+".mcqt[aria-expanded=true] .mcqt-w{display:none}",
+/* Signatur als Schalter */
+".mcsigt{gap:8px!important;cursor:pointer;color:var(--ink-2)}",
+"#mcSigOn{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:32px;height:20px;margin:0;border-radius:99px;background:var(--line-2,var(--line));cursor:pointer;transition:background .18s}",
+"#mcSigOn:before{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .18s cubic-bezier(.2,.8,.2,1)}",
+"#mcSigOn:checked{background:var(--glow)}#mcSigOn:checked:before{transform:translateX(12px)}",
+"#mcSigOn:focus-visible{outline:2px solid var(--glow);outline-offset:2px}",
+/* Übergänge: nur Transitions + @starting-style – der Ruhemodus (.fsc-idle) hält nur Animationen an, der Endzustand stimmt also immer */
+"#mcompose .mcd{transition:opacity .18s ease,transform .24s cubic-bezier(.2,.8,.2,1)}",
+"#mcompose{transition:background-color .2s}",
+"@starting-style{#mcompose .mcd{opacity:0;transform:translateY(14px) scale(.985)}body.mc-open #mcompose{background-color:rgba(5,7,12,0)}.mcmini{opacity:0;transform:translateY(16px)}.mcac{opacity:0;transform:translateY(-4px)}}",
+".mcmini{transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .18s}",
+"#mcompose.mc-out .mcd{opacity:0;transform:translateY(-18px) scale(.97);transition:opacity .18s ease-in,transform .2s ease-in;pointer-events:none}",
+"#mcompose.mc-out{background-color:rgba(5,7,12,0)!important;transition:background-color .2s}",
+"[data-act=mcsend].sending{opacity:.75;pointer-events:none}",
 ".att.bad{border-color:var(--bad);color:var(--bad)}",
 "@media (max-width:900px){",
 /* Handy (Simon 14.11.2026): Vollbild wie eine Mail-App – Felder als Zeilen mit Haarlinien, Text randlos, Formatleiste mit Symbolen direkt über der Tastatur */
@@ -630,7 +760,13 @@ F.css([
 "  .mcf>label{font-weight:500;color:var(--ink-3);font-size:14.5px}",
 "  .mcin,.mcf>select.f,.mcf>#mcSubj{border:0!important;background:none!important;box-shadow:none!important;padding-left:0;min-height:46px;font-size:16px}",
 "  .mcin input.f{font-size:16px}",
-"  .mcchip{min-height:32px;font-size:14.5px}.mcchip button{width:30px;height:30px}",
+"  .mcchip{min-height:34px;font-size:15px}.mcchip button{width:30px;height:30px}.mcchip .mcav{width:26px;height:26px;font-size:11px}",
+"  .mcac{left:8px!important;width:calc(100% - 16px)!important;max-width:none;border-radius:18px}.mcac button{min-height:52px}.mcac .mcav{width:34px;height:34px;font-size:12.5px}.mcac-t b{font-size:15.5px}.mcac-t span{font-size:13px}",
+"  #mcAtts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:10px 16px 2px}#mcAtts::-webkit-scrollbar{display:none}.mcat{flex:none;max-width:72vw}.mcat-sum{flex:none}",
+"  .mcqt{flex:none;width:calc(100% - 32px);margin:0 16px 10px;min-height:40px;font-size:14px}",
+"  #mcompose .mcd{transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}",
+"  @starting-style{#mcompose .mcd{opacity:1;transform:translateY(40%)}}",
+"  #mcompose.mc-out .mcd{transform:translateY(-8%);opacity:0}",
 "  .mced-wrap{flex:1 1 auto!important;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none!important;background:#fff}",
 "  .mced{flex:1 1 auto;min-height:0;max-height:none;padding:16px;font-size:16px;line-height:1.55;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}",
 "  .mctb{order:3;flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:6px 10px;min-height:52px;align-items:center;border-top:1px solid var(--line);border-bottom:0;background:var(--panel-solid,var(--sunk))}",
@@ -640,7 +776,7 @@ F.css([
 "  .mctb button svg{width:21px;height:21px}.mctb .tg{font-size:18px}.mctb .tl{display:none}",
 "  .mctb .tsep{height:24px;align-self:center;margin:0 2px}",
 "  .mclink{order:2;border-top:1px solid var(--line);border-bottom:0}.mclink .f{font-size:16px}",
-"  #mcAtts{padding:8px 16px 0}#mcAtts:empty{display:none}",
+
 "  #mcErr:empty{display:none}#mcErr{padding:8px 16px}",
 "  .mcsig{margin:8px 12px}",
 "  #mcompose .foot{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));margin:0;border-top:1px solid var(--line);background:var(--panel-solid,var(--panel))}",
@@ -659,6 +795,6 @@ F.css([
 "  #mcompose.kb.bf .mcsum{display:flex;align-items:center;gap:8px;flex:none;width:100%;min-height:40px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--panel-solid,var(--panel));color:var(--ink-3);font:inherit;font-size:14px;text-align:left}",
 "  .mcsum-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcsum-t b{color:var(--ink);font-weight:600}.mcsum svg{width:18px;height:18px;flex:none}",
 "}",
-"@media (prefers-reduced-motion:reduce){.mcin,.mctb button{transition:none}}"
+"@media (prefers-reduced-motion:reduce){.mcin,.mctb button,#mcompose,#mcompose .mcd,.mcmini,.mcac,.mcat,.mcchip,#mcSigOn,#mcSigOn:before{transition:none!important}#mcSaved.on,.mcat.ld .mcat-p:after{animation:none}}"
 ].join("\n"));
 })();
