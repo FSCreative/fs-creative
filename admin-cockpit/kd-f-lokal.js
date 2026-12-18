@@ -274,7 +274,7 @@ function vTeam(ctx){
   var nCh=Object.keys(s.ch).length, more=list.length>s.max;
   var head=(nCh?'<div class="kdf-note info">'+F.svg("alertCircle")+'<div><b>'+nCh+(nCh===1?" Änderung":" Änderungen")+' noch nicht gespeichert</b></div><span class="row"><button type="button" class="btn" data-act="kdfUsReset:'+esc(slug)+'">Verwerfen</button><button type="button" class="btn primary" data-act="kdfUsSave:'+esc(slug)+'">Alle speichern</button></span></div>':'')+
     '<div class="kdx-tools">'+ui.seg("kdfUsView:"+slug,s.view,[["staff","Mit Rechten",staff.length],["all","Kunden ohne Rechte",cust.length]])+ui.search("kdfUsQ",s.q,"Name oder E-Mail …")+
-    '<button type="button" class="btn primary" data-act="kdfUsNew:'+esc(slug)+'">'+F.svg("plus")+'Benutzer einladen</button></div>'+
+    '<button type="button" class="btn primary" data-act="kdfUsNew:'+esc(slug)+'">'+F.svg("plus")+'Benutzer anlegen</button></div>'+
     '<p class="muted kdf-p">'+(s.view==="staff"?"<b>Global</b>-Rechte gelten für alle Betriebe, <b>Betriebs</b>-Rechte nur für „"+esc(r.name)+"“. Koch = Küchenansicht, Admin = Verwaltung.":"Registrierte Kunden ohne Rechte – hier kannst du ihnen Rechte für „"+esc(r.name)+"“ geben.")+'</p>';
   var rows=list.slice(0,s.max).map(function(u){
     var b=function(f,on,lab,tone){ return '<button type="button" class="kdf-role'+(on?' on '+tone:'')+'" data-act="kdfUsT:'+esc(slug)+'~'+esc(u.id)+'~'+f+'" aria-pressed="'+on+'">'+esc(lab)+'</button>'; };
@@ -309,9 +309,14 @@ F.action("kdfUsSave",function(slug){ var s=tst(slug), users=(KD.cache[usKey(slug
     seq.then(function(){ KD.drop(usKey(slug)); F.toast(fails?fails+" Änderung(en) fehlgeschlagen":"Rechte gespeichert",!!fails); F.render(); });
   };
   if(grant.length) F.confirm("Global-Admin-Rechte vergeben an: "+grant.join(", ")+"? Damit hat die Person vollen Zugriff auf ganz kochdu.","Speichern",go); else go(); });
-F.action("kdfUsNew",function(slug){ ui.formModal("Neuen Benutzer einladen",'<div class="grid2">'+ui.fld("Name","name","",{ph:"Max Mustermann",auto:true})+ui.fld("E-Mail","email","",{type:"email",ph:"max@example.com"})+'</div><p class="muted">Die Person bekommt eine E-Mail mit einem Link, um ihr Passwort zu setzen (7 Tage gültig). Rechte vergibst du danach in der Liste.</p><input type="hidden" name="slug" value="'+esc(slug)+'">',"kdfUsNew",{ok:"Einladung senden"}); });
-F.form("kdfUsNew",function(f){ var name=ui.fv(f,"name"), email=ui.fv(f,"email"), slug=ui.fv(f,"slug"); if(!name||!email) return F.toast("Name und E-Mail angeben",true);
-  F.closeModal(); KD.run(KD.api("admin/users/create",{body:{name:name,email:email}}),"Eingeladen – Mail mit Passwort-Link ist unterwegs",{drop:usKey(slug)}).then(function(){ var s=tst(slug); s.view="all"; s.q=email; F.render(); }); });
+F.action("kdfUsNew",function(slug){ var r=KD.cur(); ui.formModal("Neuen Benutzer anlegen",'<div class="grid2">'+ui.fld("Name","name","",{ph:"Max Mustermann",auto:true})+ui.fld("E-Mail","email","",{type:"email",ph:"max@example.com"})+'</div>'+
+    ui.fld("Passwort (optional)","pw","",{ph:"leer lassen = Einladung per E-Mail",hint:"Mit Passwort ist das Konto sofort nutzbar und es geht keine E-Mail raus. Ohne Passwort bekommt die Person einen Link zum Passwort-Setzen (7 Tage gültig)."})+
+    '<p class="muted"><b>Rechte für „'+esc(r?r.name:slug)+'“</b></p>'+ui.fld("Koch (Küchenansicht)","rChef",true,{type:"check"})+ui.fld("Admin (Verwaltung dieses Betriebs)","rAdmin",false,{type:"check"})+
+    '<input type="hidden" name="slug" value="'+esc(slug)+'">',"kdfUsNew",{ok:"Anlegen"});
+  var i=document.querySelector('form[data-form="kdfUsNew"] input[name="pw"]'); if(i) i.setAttribute("autocomplete","new-password"); });
+F.form("kdfUsNew",function(f){ var name=ui.fv(f,"name"), email=ui.fv(f,"email"), slug=ui.fv(f,"slug"), pw=f.elements.pw?f.elements.pw.value:"", rC=!!(f.elements.rChef&&f.elements.rChef.checked), rA=!!(f.elements.rAdmin&&f.elements.rAdmin.checked);
+  if(!name||!email) return F.toast("Name und E-Mail angeben",true); if(pw&&pw.length<8) return F.toast("Passwort: mindestens 8 Zeichen",true);
+  F.closeModal(); KD.run(KD.api("admin/users/create",{body:{name:name,email:email,password:pw||undefined,restaurantSlug:slug,restaurantIsChef:rC,restaurantIsAdmin:rA}}),pw?"Benutzer angelegt – Login sofort möglich":"Eingeladen – Mail mit Passwort-Link ist unterwegs",{drop:usKey(slug)}).then(function(){ var s=tst(slug); s.view=(rC||rA)?"staff":"all"; s.q=email; F.render(); }); });
 F.action("kdfUsPw",function(id){ var r=KD.cur(), users=r?((KD.cache[usKey(r.slug)]||{}).data||[]):[], u=(Array.isArray(users)?users:[]).find(function(y){ return y.id===id; })||{};
   ui.formModal("Passwort setzen – "+esc(u.name||u.email||""),'<input type="hidden" name="id" value="'+esc(id)+'">'+ui.fld("Neues Passwort (mind. 8 Zeichen)","pw","",{type:"password",auto:true})+'<p class="muted">'+esc(u.email||"")+' · Alle Sitzungen dieses Kontos werden abgemeldet. Gib das Passwort der Person auf sicherem Weg weiter.</p>',"kdfUsPw",{ok:"Passwort setzen"}); });
 F.form("kdfUsPw",function(f){ var pw=f.elements.pw.value; if(pw.length<8) return F.toast("Mindestens 8 Zeichen",true);
