@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Példafotó – a te színed:",
+"Korrekturabzug:": "Próbanyomat:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Nyomtatás előtt elkészül és ellenőrzésre kerül a logód próbanyomata – csak jóváhagyás után nyomtatunk.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "A logód alig emelkedik ki a termék színéből – válassz másik nyomtatási vagy termékszínt.",
+"AGB": "ÁSZF",
 "des Umschlags": "a borítóé",
 "Fertigstellung": "Befejezés",
 "Weiterverarbeitung": "Utómunka",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "30 napig tárolva",
 "Positiv": "Pozitív",
 "Negativ": "Negatív",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "A magas megrendelés- és csomagforgalom miatt a szállítási idők jelenleg nem garantálhatók 100%-ig. Köszönjük megértését!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "A szállítási időpontok mindig várhatóak – a csomagszállítók kézbesítése jelenleg késhet. Köszönjük megértését!",
 "Umschläge": "Borítékok",
 "Ohne Umschläge": "Boríték nélkül",
 "Weihnachtsrot": "Karácsonyi piros",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "Kétoldalas termékeknél felül váltogathat az oldalak között; a hátoldal másolható is.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(többnyire közepes példányszámtól) – kis példányszámnál, vagy ha az ofszet jóval drágább lenne, nyomtatunk",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Nyomtatás CMYK-ban történik. Az RGB fájlokat automatikusan átalakítjuk; a nagyon élénk képernyőszínek (pl. neonzöld) ilyenkor kissé tompábbak lehetnek. A tervező nyomtatásbarát színpalettát kínál.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online, előre fizetéssel a Mollie-n keresztül (bankkártya, Apple Pay, banki átutalás).",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online, előre fizetéssel a Mollie-n keresztül (bankkártya, Apple Pay, banki átutalás).",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon értesítést kapott, és hamarosan itt a csevegésben válaszol Önnek.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Köszönjük az üzenetét! Simon jelenleg nincs online. Kérjük, hagyja itt a nevét, e-mail-címét vagy telefonszámát, és hogy miről van szó – személyesen jelentkezik, többnyire 1–2 munkanapon belül.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Köszönjük az üzenetét! Simon jelenleg nincs online. Kérjük, hagyja itt a nevét, e-mail-címét vagy telefonszámát, és hogy miről van szó – személyesen jelentkezik.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Matt költségvetési golyóstoll",
 "Butterbrotpapier": "Szendvicspapír",
 "Buttons": "Gombok",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "illetve kiváló minőségű tintasugaras eljárással. A „Kivitel” lépésben a „Nyomtatási eljárás” alatt mindkét árat látja, és maga választhat.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "illetve kiváló minőségű tintasugaras eljárással. A „Kivitel” lépésben a „Nyomtatási eljárás” alatt mindkét árat látja, és maga választhat. 500 darabtól mindig ofszetnyomással nyomtatunk.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "illetve a rendelés-visszaigazolásban található linken keresztül. Gyakori kérdések:",
 "Bänder & Stäbe": "Szalagok és rudak",
 "Bänder geschnitten auf": "Szalagok vágva",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket öngyújtók eredeti",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket öngyújtók az Ön logójával.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) buborékos borítékok",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Mivel a nyomtatványok az Ön előírásai szerint készülnek, nincs elállási jog (a megrendelő egyedi kívánsága szerint előállított termékekre vonatkozó törvényi kivétel alapján). Törvényes szavatossági jogai természetesen érintetlenül maradnak. Részletek a következőkben:",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Webáruházunk kizárólag vállalkozásoknak értékesít – a vállalkozások közötti szerződéseknél nincs törvényes elállási jog. Ezenfelül a nyomtatványok egyedileg, az Ön előírásai szerint készülnek. A részleteket lásd:",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Emiatt a szállítás kissé eltolódhat.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Hogy a vágás után ne maradjon fehér szegély, a hátterek 2–3 mm-rel túlnyúlnak a végformátumon (ráhagyás). A fontos szövegek tartsanak néhány milliméter távolságot a széltől (biztonsági távolság). A tervezőben mindkettő be van rajzolva.",
 "Danach zählt: mindestens": "Ezután érvényes: legalább",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "A jelszónak legalább 8 karakter hosszúnak kell lennie.",
 "Das Passwort stimmt nicht.": "A jelszó nem egyezik.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Ezek megjegyzések, nem olyan hibák, amelyek megakadályoznák a rendelést. Így is megrendelheti, kicserélheti a fájlt (a tétel eltávolítása és újrafeltöltés), vagy a pénztárnál választhatja a Profi adatellenőrzést – ekkor nyomtatás előtt személyesen átnézzük.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "A várható szállítási dátumot közvetlenül az ár mellett látja. Az „Expressz” gyorsabb. Egyes esetekben a csomag csak a következő munkanapon érkezik meg – a szállítást a rendelési áttekintésben a csomagkövetéssel követheti. A gyártás gyártópartnerünknél történik, a csomagot Magyarországra szállítjuk.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "A várható szállítási dátumot közvetlenül az ár mellett látja. Az „Expressz” gyorsabb. Egyes esetekben a csomag csak a következő munkanapon érkezik meg – a szállítást a rendelési áttekintésben a csomagkövetéssel követheti. A gyártás gyártópartnerünknél történik, a csomagot Magyarországra szállítjuk.",
 "Datei": "Fájl",
 "Datei anlegen in": "Fájl létrehozása itt:",
 "Datei auf eine Seite ziehen ersetzt sie": "A fájl egy oldalra húzásával lecserélhető",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "az Ön nyomtatványai még a kosárban vannak, és várnak Önre. A nyomdai adatok és a kivitel mentve van – egy kattintás, és rendelhet.",
 "Deine Drucksachen sind in Produktion": "Az Ön nyomtatványai gyártásban vannak",
 "Deine Drucksachen sind unterwegs ·": "Az Ön nyomtatványai úton vannak ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Saját focista kártyája Ultimate Team stílusban (FC 27) – fotóval, értékeléssel és névvel, 20 × 30 cm méretben, stabil Forex lemezen.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Saját focista kártyája gyűjthető kártyák stílusában – fotóval, értékeléssel és névvel, 20 × 30 cm méretben, stabil Forex lemezen.",
 "Deine fertige Gestaltung ist geladen ✓": "Az elkészült grafikája betöltődött ✓",
 "Deine Gestaltung": "Az Ön grafikája",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "A konfigurációja továbbra is mentve van – egy kattintás, és megrendelheti.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "A profi adatellenőrzést választotta: nyomdai adatait személyesen ellenőrizzük, és kérdés esetén nyomtatás előtt jelentkezünk.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Az emlékeztetőt a pénztárnál kérte.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Az emlékeztetőt a pénztárnál kérte. Kérdése van? Egyszerűen válaszoljon erre az e-mailre.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Nyomdai anyagait még ellenőrizzük, mielőtt gyártásba kerülnek.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Ezt az e-mailt adatvédelmi tájékoztatónk szerint egyszer küldjük el Önnek – emlékeztető nem következik.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Adatvédelmi tájékoztatónk szerint emlékeztetjük a kosarára – az alábbi linken bármikor leiratkozhat.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Adatvédelmi tájékoztatónk szerint emlékeztetjük a kosarára – az alábbi linken bármikor leiratkozhat. Kérdése van? Egyszerűen válaszoljon erre az e-mailre.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Matt papírt választott karcálló fóliakasírozás nélkül. A matt felületek érzékenyek – a gyártás, a feldolgozás és a szállítás során előfordulhat",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Már van logója (PNG vagy PDF)? Maga helyezi el a pólótervezőben – vagy elintézzük a profi adatellenőrzéssel.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Már van kész PDF-je (vagy JPG/PNG)? A formátumot, az oldalakat és a felbontást automatikusan ellenőrizzük.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "hiányzik: nincs direktszín „",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "A folyamatos sorszám mezőjét jelölje meg téglalappal",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Mező, amelybe a folyamatos sorszám kerül nyomtatásra",
-"Felder": "Mezők",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Kész",
 "Fertig gefalzt geliefert.": "Kihajtogatva, hajtogatva szállítjuk.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Karcálló fóliakasírozás matt",
 "kratzfeste matte Folienkaschierung": "karcálló matt fóliakasírozás",
 "kratzfesten matten Folienkaschierung": "karcálló matt fóliakasírozás",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Bankkártya, Apple Pay, átutalás – biztonságosan a Mollie-n keresztül",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Bankkártya, Apple Pay, átutalás – biztonságosan a Mollie-n keresztül",
 "Kreidetafel Folie": "Krétatábla fólia",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Keresztfalc: először keresztben, majd hosszában hajtva – az ív 2 × 2 mező. A külső oldal alsó sora (3. és 2. oldal) a kinyitott íven fejjel lefelé áll.",
 "Kreuzfuß faltbar mit Drehgelenk": "Összecsukható keresztláb forgócsuklóval",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Rendeléseim",
 "Meine Daten herunterladen": "Adataim letöltése",
 "meist günstiger und besonders langlebig.": "általában kedvezőbb és különösen tartós.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Kérjük, az átvételt követően lehetőség szerint minél előbb jelentkezzen néhány fotóval – egyeztetünk a gyártópartnerünkkel, és megoldást keresünk. A jótállásra a következő szerinti szabályok vonatkoznak:",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Kérjük, az átvételt követően lehetőség szerint minél előbb jelentkezzen néhány fotóval – egyeztetünk a gyártópartnerünkkel, és megoldást keresünk. A hibás teljesítésre vonatkozó szabályokat lásd:",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Jelentkezzen bátran, közösen megoldást találunk.",
 "Memo-Block Hardcover": "Jegyzettömb keményfedeles",
 "Menü": "Menü",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Amint csomagja úton van, kap egy",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Amint csomagja úton van, itt megjelenik a szállítmánykövetés – és kapja meg emellett",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Amint a fizetés beérkezett, ellenőrizzük az Ön adatait, és jóváhagyjuk a nyomtatást.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Azonnali válasz – kívánságára Simon személyesen veszi át",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Azonnali válasz – kívánságára Simon személyesen veszi át, ha éppen elérhető",
 "Sofortbildkamera": "Instant fényképezőgép",
 "Sofortbildkamera mit Tasche": "Instant fényképezőgép táskával",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Lengyelország",
 "Portugal": "Portugália",
 "Schweden": "Svédország",
-"Dänemark": "Dánia"
+"Dänemark": "Dánia",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Ezt az öngyújtót jelenleg csak Ausztrián belül szállítjuk",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "BIC-termékeket jelenleg nem szállítunk Spanyolországba",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Ez a termék sajnos nem rendelhető ebbe a szállítási országba",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Reklámhordozó-kiegészítők",
+"quer": "fekvő",
+"Offen geliefert": "Hajtatlanul szállítva",
+"Lose geliefert": "Lazán szállítva",
+"Faltart": "Hajtás típusa",
+"Einbruchfalz": "Egy hajtás",
+"Einbruchfalz Links": "Egy hajtás (bal)",
+"Einbruchfalz Oben": "Egy hajtás (felső)",
+"Keine abgerundeten Ecken": "Lekerekítés nélkül",
+"abgerundeten Ecken": "lekerekített sarkok",
+"Keine Perforationslinie": "Perforálás nélkül",
+"Perforationslinie": "perforációs vonal",
+"Perforationslinien": "perforációs vonal",
+"Falzlinien": "hajtásvonal",
+"Keine Rillung": "Bigolás nélkül",
+"Personalisieren": "Személyre szabás",
+"Personalisieren (max. 1 Design)": "Személyre szabás (max. 1 terv)",
+"Aus Excel": "Excelből",
+"(vorne)": "(elöl)",
+"(hinten)": "(hátul)",
+"u. a.": "többek között",
+"Visitenkartenboxen": "Névjegykártya-dobozok",
+"Bauzeichnungen": "Építési tervrajzok",
+"Briefpapier": "Levélpapír",
+"Versandetiketten": "Szállítási címkék",
+"Regenschirm": "Esernyő",
+"Golfschirm": "Golfesernyő",
+"Holzgriff": "fa fogantyú",
+"gebogener Holzgriff": "hajlított fa fogantyú",
+"mit gebogenem Holzgriff": "hajlított fa fogantyúval",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "Az FS Creative fenntartható, környezetbarát papírra nyomtatja a szórólapokat.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Szórólapjait HP Indigo nyomdagépeken nyomtatjuk, minőségbiztosítottan, igény szerint.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Válasszon 100%-ban újrahasznosított papírt, amelyet CO2-semleges gépeken nyomtatunk.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "logóval",
+"mit deinem Logo": "az Ön logójával",
+"mit deinem Logo bedruckt": "az Ön logójával nyomtatva",
+"Notizbuch": "Jegyzetfüzet"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8434,6 +8487,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "ajánlott legalább 1000 px a hosszabb oldalon vagy vektoros PDF",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "használj legalább 1000 px-t a hosszabb oldalon vagy vektoros PDF-et",
+"mindestens 1000 px an der langen Seite": "legalább 1000 px a hosszabb oldalon",
+"halbe A4-Seite": "fél A4-es oldal",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– minden pozícióhoz más nyomtatási technikát választhatsz:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "A gyorsabb gyártás itt még olcsóbb is – ezt választottuk.",
+"Andere Druckart für diese Menge:": "Más nyomtatási mód ehhez a mennyiséghez:",
 "Die UID-Nummer (": "A közösségi adószám (",
 ") passt nicht zum Land der ": ") nem egyezik ",
 "Rechnungsadresse (": "a számlázási cím országával (",
@@ -8483,12 +8543,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8526,8 +8588,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

@@ -57,9 +57,37 @@ module.exports = function (D) {
     return out.filter(s => s.h || s.paras.length || s.bullets.length).slice(0, 12);
   }
 
+  /* Beim Ausliefern korrigieren (Prüfbefund 18.12.2026, gilt auch für schon veröffentlichte Beiträge in der DB):
+     – feste Tagesangaben („Heute ist der 7. Dezember.“) veralten sofort → Satz weg
+     – Lieferzeit „7 bis 12 Werktage“ immer mit Hinweis auf mögliche Verzögerung durch den Paketdienst
+     – Feuerzeuge: Cricket ist eine eigene Marke (nicht BIC), Djeep gehört zum BIC-Konzern; Mindestmengen wie im Shop (print-own.js) */
+  const MONTHS = "Jänner|Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember";
+  const TODAY_RX = new RegExp("(^|\\s)Heute ist (?:[A-Z][a-z]+, )?(?:der )?\\d{1,2}\\.\\s*(?:" + MONTHS + ")(?:\\s+\\d{4})?\\.\\s*", "g");
+  const SHIP_HINT = "Die Zustellung durch den Paketdienst kann sich verzögern.";
+  function fixLine(s) {
+    let t = String(s == null ? "" : s).replace(TODAY_RX, "$1").replace(/\bBIC[\s-]+Cricket\b/g, "Cricket").replace(/\bDjeep\b(?!\s*\()(?!\s*\(Marke)/g, "Djeep (Marke aus dem BIC-Konzern)").trim();
+    if (/\d{1,2}\s*(?:bis|–|-)\s*\d{1,2}\s*Werktag/.test(t) && !/Paketdienst|Zustellung/i.test(t)) t = t.replace(/[.!]?\s*$/, ".") + " " + SHIP_HINT;
+    return t;
+  }
+  function lighterMin() {
+    try { const M = require("./print-own.js").MODELS, b = M["feuerzeug-bic-j26"], c = M["feuerzeug-cricket"]; if (!b || !c) return "";
+      return "Mindestmengen: BIC J26 Maxi und J23 Slim ab " + b.qty[0] + " Stück, Cricket Original und Mini (eigene Marke) ab " + c.qty[0] + " Stück – jeweils in " + b.qty[2] + "er-Schritten" + (c.qty[2] !== b.qty[2] ? " bzw. " + c.qty[2] + "er-Schritten" : "") + "."; } catch (e) { return ""; }
+  }
+  function fixPost(p) {
+    const q = Object.assign({}, p, { title: fixLine(p.title), intro: fixLine(p.intro), desc: p.desc != null ? fixLine(p.desc) : p.desc,
+      sections: (p.sections || []).map(s => Object.assign({}, s, { h: fixLine(s.h), paras: (s.paras || []).map(fixLine).filter(Boolean), bullets: (s.bullets || []).map(fixLine).filter(Boolean) })),
+      faq: (p.faq || []).map(f => Object.assign({}, f, { q: fixLine(f.q), a: fixLine(f.a) })) });
+    const all = JSON.stringify(q);
+    if (/feuerzeug/i.test((p.slug || "") + " " + (p.title || "")) && /Cricket|BIC J2/.test(all) && !/ab \d{3} Stück/.test(all)) {
+      const m = lighterMin(), sec = q.sections.find(s => /Preis|Menge|Lieferzeit/i.test(s.h || "")) || q.sections[q.sections.length - 1];
+      if (m && sec) sec.paras = sec.paras.concat([m]);
+    }
+    return q;
+  }
+
   // ── Seite ──
   async function render(p, opt) {
-    opt = opt || {};
+    opt = opt || {}; p = fixPost(p);
     const L = await D.links().catch(() => []), allowed = {}; L.forEach(x => { allowed[x.path] = x; });
     const prods = (p.products || []).map(normPath).filter(x => allowed[x]).slice(0, 4).map(x => allowed[x]);
     const hero = prods.find(x => x.img);
@@ -86,7 +114,9 @@ module.exports = function (D) {
   const FACTS = [
     "FS Creative: Online-Druckshop aus Gaschurn im Montafon (Vorarlberg), liefert in ganz Österreich. Versand innerhalb Österreichs ist im Preis enthalten.",
     "Preis für jede Ausführung und Menge zeigt der Konfigurator sofort – KEINE konkreten Preise in den Text schreiben (sie ändern sich).",
-    "Lieferzeit nur als „voraussichtlich“ (meist 7 bis 12 Werktage nach Freigabe der Daten, genaues voraussichtliches Datum zeigt der Konfigurator) – nie „garantiert“, „sicher“ oder „Express“ versprechen.",
+    "Lieferzeit nur als „voraussichtlich“ (meist 7 bis 12 Werktage nach Freigabe der Daten, genaues voraussichtliches Datum zeigt der Konfigurator; immer dazu: die Zustellung durch den Paketdienst kann sich verzögern) – nie „garantiert“, „sicher“ oder „Express“ versprechen.",
+    "Kein heutiges Datum in den Text schreiben (kein „Heute ist der …“) – der Beitrag bleibt lange online.",
+    "Feuerzeuge: BIC J26 Maxi/J23 Slim sind BIC, Cricket ist eine eigene Marke (nicht BIC), Djeep gehört zum BIC-Konzern. Mindestmengen laut Konfigurator, keine Zahlen erfinden.",
     "Jede Druckdatei wird beim Hochladen automatisch geprüft (Format, Beschnitt, Auflösung, Farben). Persönlich geprüft wird NUR beim kostenpflichtigen Profi-Datencheck.",
     "Online-Designer: gratis im Browser gestalten (Vorlagen, KI-Assistent), ohne Grafikprogramm – /print/online-designer. QR-Code-Generator gratis – /print/qr-code-generator.",
     "Firmen sehen Nettopreise und können auf Rechnung bestellen; Privatkunden bezahlen online. Anrede im Shop: du.",

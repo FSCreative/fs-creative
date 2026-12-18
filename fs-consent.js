@@ -39,7 +39,7 @@
         necessary: ['Notwendig', 'Damit die Website funktioniert, z. B. zum Speichern dieser Auswahl, für Formulare, Warenkorb oder Login.'],
         media: ['Externe Medien', 'Inhalte anderer Plattformen wie Karten, Videos oder Social-Media-Beiträge.'],
         analytics: ['Statistik', 'Hilft uns zu verstehen, wie Besucher die Website nutzen, damit wir sie verbessern können.'],
-        marketing: ['Marketing', 'Wird verwendet, um Werbung auf anderen Plattformen passender auszuspielen und deren Erfolg zu messen.']
+        marketing: ['Marketing', 'Wird verwendet, um den Erfolg unserer Werbung zu messen (z. B. ob eine Bestellung über Google kam) – keine personalisierte Werbung.']
       },
       listCat: { media: 'externe Medien', analytics: 'Statistik-Dienste', marketing: 'Marketing-Dienste' }
     },
@@ -80,7 +80,7 @@
         necessary: ['Necessary', 'Required for the website to work, e.g. to remember this choice, for forms, cart or login.'],
         media: ['External media', 'Content from other platforms such as maps, videos or social media posts.'],
         analytics: ['Statistics', 'Helps us understand how visitors use the website so we can improve it.'],
-        marketing: ['Marketing', 'Used to show more relevant ads on other platforms and to measure their success.']
+        marketing: ['Marketing', 'Used to measure the success of our advertising (e.g. whether an order came via Google) – no personalised advertising.']
       },
       listCat: { media: 'external media', analytics: 'statistics services', marketing: 'marketing services' }
     },
@@ -113,7 +113,7 @@
         necessary: ['Noodzakelijk', 'Nodig om de website te laten werken, bijv. om deze keuze te onthouden, voor formulieren, winkelwagen of login.'],
         media: ['Externe media', 'Inhoud van andere platforms zoals kaarten, video’s of berichten op sociale media.'],
         analytics: ['Statistieken', 'Helpt ons te begrijpen hoe bezoekers de website gebruiken, zodat wij deze kunnen verbeteren.'],
-        marketing: ['Marketing', 'Wordt gebruikt om relevantere advertenties op andere platforms te tonen en het succes daarvan te meten.']
+        marketing: ['Marketing', 'Wordt gebruikt om het succes van onze reclame te meten (bv. of een bestelling via Google binnenkwam) – geen gepersonaliseerde reclame.']
       },
       listCat: { media: 'externe media', analytics: 'statistiekdiensten', marketing: 'marketingdiensten' }
     },
@@ -147,7 +147,7 @@
         necessary: ['Nécessaires', 'Indispensables au fonctionnement du site, p. ex. pour mémoriser ce choix, pour les formulaires, le panier ou la connexion.'],
         media: ['Médias externes', 'Contenus d’autres plateformes comme des cartes, des vidéos ou des publications de réseaux sociaux.'],
         analytics: ['Statistiques', 'Nous aide à comprendre comment les visiteurs utilisent le site afin de l’améliorer.'],
-        marketing: ['Marketing', 'Sert à diffuser des annonces plus pertinentes sur d’autres plateformes et à en mesurer l’efficacité.']
+        marketing: ['Marketing', 'Sert à mesurer l’efficacité de notre publicité (par ex. si une commande provient de Google) – aucune publicité personnalisée.']
       },
       listCat: { media: 'des médias externes', analytics: 'des services de statistiques', marketing: 'des services marketing' }
     },
@@ -181,7 +181,7 @@
         necessary: ['Nezbytné', 'Potřebné pro provoz webu, např. pro uložení této volby, formuláře, košík nebo přihlášení.'],
         media: ['Externí média', 'Obsah z jiných platforem, jako jsou mapy, videa nebo příspěvky ze sociálních sítí.'],
         analytics: ['Statistiky', 'Pomáhají nám pochopit, jak návštěvníci web používají, abychom ho mohli zlepšit.'],
-        marketing: ['Marketing', 'Slouží k zobrazování relevantnější reklamy na jiných platformách a k měření jejího úspěchu.']
+        marketing: ['Marketing', 'Slouží k měření úspěšnosti naší reklamy (např. zda objednávka přišla přes Google) – žádná personalizovaná reklama.']
       },
       listCat: { media: 'externí média', analytics: 'statistické služby', marketing: 'marketingové služby' }
     },
@@ -215,7 +215,7 @@
         necessary: ['Vajalikud', 'Vajalikud veebisaidi toimimiseks, nt selle valiku meelespidamiseks, vormide, ostukorvi või sisselogimise jaoks.'],
         media: ['Väline meedia', 'Sisu teistelt platvormidelt, näiteks kaardid, videod või sotsiaalmeedia postitused.'],
         analytics: ['Statistika', 'Aitab meil mõista, kuidas külastajad veebisaiti kasutavad, et saaksime seda paremaks muuta.'],
-        marketing: ['Turundus', 'Kasutatakse asjakohasema reklaami kuvamiseks teistel platvormidel ja selle tulemuslikkuse mõõtmiseks.']
+        marketing: ['Turundus', 'Kasutatakse meie reklaami tulemuslikkuse mõõtmiseks (nt kas tellimus tuli Google’i kaudu) – isikustatud reklaami ei kuvata.']
       },
       listCat: { media: 'välist meediat', analytics: 'statistikateenuseid', marketing: 'turundusteenuseid' }
     },
@@ -249,7 +249,7 @@
         necessary: ['Necessari', 'Indispensabili per il funzionamento del sito, ad es. per memorizzare questa scelta, per i moduli, il carrello o l’accesso.'],
         media: ['Media esterni', 'Contenuti di altre piattaforme come mappe, video o post dei social network.'],
         analytics: ['Statistiche', 'Ci aiutano a capire come i visitatori utilizzano il sito, per poterlo migliorare.'],
-        marketing: ['Marketing', 'Servono a mostrare annunci più pertinenti su altre piattaforme e a misurarne l’efficacia.']
+        marketing: ['Marketing', 'Servono a misurare l’efficacia della nostra pubblicità (ad es. se un ordine è arrivato tramite Google) – nessuna pubblicità personalizzata.']
       },
       listCat: { media: 'media esterni', analytics: 'servizi statistici', marketing: 'servizi di marketing' }
     },
@@ -283,7 +283,7 @@
         necessary: ['Necesarias', 'Imprescindibles para el funcionamiento del sitio web, p. ej., para guardar esta elección, para los formularios, el carrito o el inicio de sesión.'],
         media: ['Medios externos', 'Contenidos de otras plataformas como mapas, vídeos o publicaciones de redes sociales.'],
         analytics: ['Estadísticas', 'Nos ayudan a entender cómo utilizan los visitantes el sitio web, para poder mejorarlo.'],
-        marketing: ['Marketing', 'Sirven para mostrar anuncios más relevantes en otras plataformas y medir su eficacia.']
+        marketing: ['Marketing', 'Sirven para medir la eficacia de nuestra publicidad (p. ej., si un pedido llegó a través de Google), sin publicidad personalizada.']
       },
       listCat: { media: 'medios externos', analytics: 'servicios de estadísticas', marketing: 'servicios de marketing' }
     },
@@ -317,7 +317,7 @@
         necessary: ['Niezbędne', 'Konieczne do działania strony, np. do zapisania tego wyboru, dla formularzy, koszyka lub logowania.'],
         media: ['Media zewnętrzne', 'Treści z innych platform, takie jak mapy, filmy lub posty z mediów społecznościowych.'],
         analytics: ['Statystyki', 'Pomagają nam zrozumieć, jak odwiedzający korzystają ze strony, abyśmy mogli ją ulepszać.'],
-        marketing: ['Marketing', 'Służą do wyświetlania trafniejszych reklam na innych platformach i mierzenia ich skuteczności.']
+        marketing: ['Marketing', 'Służą do mierzenia skuteczności naszych reklam (np. czy zamówienie przyszło przez Google) – bez reklam spersonalizowanych.']
       },
       listCat: { media: 'media zewnętrzne', analytics: 'usługi statystyczne', marketing: 'usługi marketingowe' }
     },
@@ -351,7 +351,7 @@
         necessary: ['Necessários', 'Indispensáveis para o funcionamento do sítio web, p. ex., para guardar esta escolha, para os formulários, o carrinho ou o início de sessão.'],
         media: ['Conteúdos multimédia externos', 'Conteúdos de outras plataformas, como mapas, vídeos ou publicações de redes sociais.'],
         analytics: ['Estatísticas', 'Ajudam-nos a perceber como os visitantes utilizam o sítio web, para o podermos melhorar.'],
-        marketing: ['Marketing', 'Servem para apresentar anúncios mais relevantes noutras plataformas e medir a sua eficácia.']
+        marketing: ['Marketing', 'Servem para medir a eficácia da nossa publicidade (p. ex., se uma encomenda chegou através do Google) – sem publicidade personalizada.']
       },
       listCat: { media: 'conteúdos multimédia externos', analytics: 'serviços de estatística', marketing: 'serviços de marketing' }
     },
@@ -385,7 +385,7 @@
         necessary: ['Nödvändiga', 'Krävs för att webbplatsen ska fungera, t.ex. för att spara det här valet, för formulär, varukorgen eller inloggningen.'],
         media: ['Externa medier', 'Innehåll från andra plattformar som kartor, videor eller inlägg från sociala medier.'],
         analytics: ['Statistik', 'Hjälper oss att förstå hur besökare använder webbplatsen så att vi kan förbättra den.'],
-        marketing: ['Marknadsföring', 'Används för att visa mer relevanta annonser på andra plattformar och mäta deras effekt.']
+        marketing: ['Marknadsföring', 'Används för att mäta effekten av vår annonsering (t.ex. om en beställning kom via Google) – ingen personanpassad reklam.']
       },
       listCat: { media: 'externa medier', analytics: 'statistiktjänster', marketing: 'marknadsföringstjänster' }
     },
@@ -419,7 +419,7 @@
         necessary: ['Nødvendige', 'Uundværlige for, at hjemmesiden fungerer, f.eks. til at gemme dette valg, til formularer, indkøbskurven eller login.'],
         media: ['Eksterne medier', 'Indhold fra andre platforme som kort, videoer eller opslag fra sociale netværk.'],
         analytics: ['Statistik', 'Hjælper os med at forstå, hvordan besøgende bruger hjemmesiden, så vi kan forbedre den.'],
-        marketing: ['Marketing', 'Bruges til at vise mere relevante annoncer på andre platforme og måle deres effekt.']
+        marketing: ['Marketing', 'Bruges til at måle effekten af vores annoncering (f.eks. om en bestilling kom via Google) – ingen personaliseret reklame.']
       },
       listCat: { media: 'eksterne medier', analytics: 'statistiktjenester', marketing: 'marketingtjenester' }
     },
@@ -453,7 +453,7 @@
         necessary: ['Välttämättömät', 'Tarvitaan verkkosivuston toimintaan, esim. tämän valinnan tallentamiseen, lomakkeisiin, ostoskoriin tai kirjautumiseen.'],
         media: ['Ulkoinen media', 'Sisältöä muilta alustoilta, kuten karttoja, videoita tai sosiaalisen median julkaisuja.'],
         analytics: ['Tilastot', 'Auttaa meitä ymmärtämään, miten kävijät käyttävät verkkosivustoa, jotta voimme parantaa sitä.'],
-        marketing: ['Markkinointi', 'Käytetään osuvampien mainosten näyttämiseen muilla alustoilla ja niiden tehon mittaamiseen.']
+        marketing: ['Markkinointi', 'Käytetään mainontamme tehon mittaamiseen (esim. tuliko tilaus Googlen kautta) – ei kohdennettua mainontaa.']
       },
       listCat: { media: 'ulkoista mediaa', analytics: 'tilastopalveluita', marketing: 'markkinointipalveluita' }
     },
@@ -487,7 +487,7 @@
         necessary: ['Nevyhnutné', 'Potrebné na fungovanie webovej stránky, napr. na uloženie tejto voľby, pre formuláre, nákupný košík alebo prihlásenie.'],
         media: ['Externé médiá', 'Obsah z iných platforiem, napríklad mapy, videá alebo príspevky zo sociálnych sietí.'],
         analytics: ['Štatistika', 'Pomáha nám pochopiť, ako návštevníci používajú webovú stránku, aby sme ju mohli zlepšovať.'],
-        marketing: ['Marketing', 'Používa sa na zobrazovanie relevantnejšej reklamy na iných platformách a na meranie jej úspešnosti.']
+        marketing: ['Marketing', 'Používa sa na meranie úspešnosti našej reklamy (napr. či objednávka prišla cez Google) – žiadna personalizovaná reklama.']
       },
       listCat: { media: 'externé médiá', analytics: 'štatistické služby', marketing: 'marketingové služby' }
     },
@@ -521,7 +521,7 @@
         necessary: ['Szükséges', 'A weboldal működéséhez szükséges, pl. ennek a választásnak a mentéséhez, űrlapokhoz, a kosárhoz vagy a bejelentkezéshez.'],
         media: ['Külső médiatartalmak', 'Más platformokról származó tartalmak, például térképek, videók vagy közösségimédia-bejegyzések.'],
         analytics: ['Statisztika', 'Segít megérteni, hogyan használják a látogatók a weboldalt, hogy fejleszthessük.'],
-        marketing: ['Marketing', 'Relevánsabb hirdetések megjelenítésére szolgál más platformokon, valamint azok eredményességének mérésére.']
+        marketing: ['Marketing', 'Hirdetéseink eredményességének mérésére szolgál (pl. hogy egy rendelés a Google-on keresztül érkezett-e) – személyre szabott hirdetések nélkül.']
       },
       listCat: { media: 'külső médiatartalmakat', analytics: 'statisztikai szolgáltatásokat', marketing: 'marketingszolgáltatásokat' }
     },
@@ -555,7 +555,7 @@
         necessary: ['Nujni', 'Potrebni za delovanje strani, npr. za shranjevanje te izbire, za obrazce, košarico ali prijavo.'],
         media: ['Zunanji mediji', 'Vsebine z drugih platform, kot so zemljevidi, videoposnetki ali objave na družbenih omrežjih.'],
         analytics: ['Statistika', 'Pomaga nam razumeti, kako obiskovalci uporabljajo stran, da jo lahko izboljšamo.'],
-        marketing: ['Trženje', 'Za prikazovanje ustreznejših oglasov na drugih platformah in merjenje njihove uspešnosti.']
+        marketing: ['Trženje', 'Za merjenje uspešnosti našega oglaševanja (npr. ali je naročilo prišlo prek Googla) – brez prilagojenega oglaševanja.']
       },
       listCat: { media: 'zunanje medije', analytics: 'statistične storitve', marketing: 'storitve trženja' }
     },
@@ -589,7 +589,7 @@
         necessary: ['Nužni', 'Potrebni za rad stranice, npr. za spremanje ovog odabira, za obrasce, košaricu ili prijavu.'],
         media: ['Vanjski mediji', 'Sadržaji s drugih platformi, poput karata, videozapisa ili objava s društvenih mreža.'],
         analytics: ['Statistika', 'Pomaže nam razumjeti kako posjetitelji koriste stranicu kako bismo je mogli poboljšati.'],
-        marketing: ['Marketing', 'Služi za prikazivanje relevantnijih oglasa na drugim platformama i mjerenje njihove uspješnosti.']
+        marketing: ['Marketing', 'Služi za mjerenje uspješnosti našeg oglašavanja (npr. je li narudžba stigla putem Googlea) – bez personaliziranih oglasa.']
       },
       listCat: { media: 'vanjske medije', analytics: 'usluge statistike', marketing: 'marketinške usluge' }
     },
@@ -623,7 +623,7 @@
         necessary: ['Necesare', 'Indispensabile pentru funcționarea site-ului, de ex. pentru salvarea acestei opțiuni, pentru formulare, coșul de cumpărături sau autentificare.'],
         media: ['Media externă', 'Conținut de pe alte platforme, precum hărți, videoclipuri sau postări de pe rețelele sociale.'],
         analytics: ['Statistici', 'Ne ajută să înțelegem cum folosesc vizitatorii site-ul, pentru a-l putea îmbunătăți.'],
-        marketing: ['Marketing', 'Folosite pentru afișarea unor reclame mai relevante pe alte platforme și pentru măsurarea eficienței acestora.']
+        marketing: ['Marketing', 'Folosite pentru măsurarea eficienței publicității noastre (de ex. dacă o comandă a venit prin Google) – fără publicitate personalizată.']
       },
       listCat: { media: 'media externă', analytics: 'servicii de statistică', marketing: 'servicii de marketing' }
     },
@@ -657,7 +657,7 @@
         necessary: ['Необходими', 'Нужни за работата на сайта, напр. за запазване на този избор, за формуляри, количка или вход.'],
         media: ['Външни медии', 'Съдържание от други платформи, като карти, видеоклипове или публикации в социални мрежи.'],
         analytics: ['Статистика', 'Помага ни да разберем как посетителите използват сайта, за да можем да го подобрим.'],
-        marketing: ['Маркетинг', 'Служи за показване на по-подходящи реклами в други платформи и за измерване на тяхната ефективност.']
+        marketing: ['Маркетинг', 'Служи за измерване на ефективността на нашата реклама (напр. дали поръчката е дошла чрез Google) – без персонализирана реклама.']
       },
       listCat: { media: 'външни медии', analytics: 'услуги за статистика', marketing: 'маркетингови услуги' }
     },
@@ -691,7 +691,7 @@
         necessary: ['Απαραίτητα', 'Απαραίτητα για τη λειτουργία του ιστότοπου, π.χ. για την αποθήκευση αυτής της επιλογής, για τις φόρμες, το καλάθι ή τη σύνδεση.'],
         media: ['Εξωτερικά μέσα', 'Περιεχόμενο από άλλες πλατφόρμες, όπως χάρτες, βίντεο ή αναρτήσεις μέσων κοινωνικής δικτύωσης.'],
         analytics: ['Στατιστικά', 'Μας βοηθούν να κατανοήσουμε πώς χρησιμοποιούν οι επισκέπτες τον ιστότοπο, ώστε να μπορούμε να τον βελτιώσουμε.'],
-        marketing: ['Μάρκετινγκ', 'Χρησιμεύουν για την προβολή πιο σχετικών διαφημίσεων σε άλλες πλατφόρμες και για τη μέτρηση της αποτελεσματικότητάς τους.']
+        marketing: ['Μάρκετινγκ', 'Χρησιμεύουν για τη μέτρηση της αποτελεσματικότητας της διαφήμισής μας (π.χ. αν μια παραγγελία ήρθε μέσω Google) – χωρίς εξατομικευμένη διαφήμιση.']
       },
       listCat: { media: 'εξωτερικά μέσα', analytics: 'υπηρεσίες στατιστικών', marketing: 'υπηρεσίες μάρκετινγκ' }
     },
@@ -725,7 +725,7 @@
         necessary: ['Nepieciešamās', 'Nepieciešamas tīmekļa vietnes darbībai, piem., lai saglabātu šo izvēli, veidlapām, iepirkumu grozam vai pieteikšanās vajadzībām.'],
         media: ['Ārējie mediji', 'Saturs no citām platformām, piemēram, kartes, video vai sociālo tīklu ieraksti.'],
         analytics: ['Statistika', 'Palīdz mums saprast, kā apmeklētāji izmanto tīmekļa vietni, lai mēs to varētu uzlabot.'],
-        marketing: ['Mārketings', 'Tiek izmantotas, lai citās platformās rādītu atbilstošāku reklāmu un mērītu tās efektivitāti.']
+        marketing: ['Mārketings', 'Tiek izmantotas, lai mērītu mūsu reklāmas efektivitāti (piem., vai pasūtījums ienācis caur Google) – bez personalizētas reklāmas.']
       },
       listCat: { media: 'ārējos medijus', analytics: 'statistikas pakalpojumus', marketing: 'mārketinga pakalpojumus' }
     },
@@ -759,7 +759,7 @@
         necessary: ['Būtinieji', 'Būtini svetainei veikti, pvz., šiam pasirinkimui išsaugoti, formoms, krepšeliui ar prisijungimui.'],
         media: ['Išorinė medija', 'Kitų platformų turinys, pavyzdžiui, žemėlapiai, vaizdo įrašai ar socialinių tinklų įrašai.'],
         analytics: ['Statistika', 'Padeda mums suprasti, kaip lankytojai naudojasi svetaine, kad galėtume ją tobulinti.'],
-        marketing: ['Rinkodara', 'Naudojami tam, kad kitose platformose būtų rodoma tinkamesnė reklama ir matuojamas jos veiksmingumas.']
+        marketing: ['Rinkodara', 'Naudojami mūsų reklamos veiksmingumui matuoti (pvz., ar užsakymas gautas per Google) – be suasmenintos reklamos.']
       },
       listCat: { media: 'išorinę mediją', analytics: 'statistikos paslaugas', marketing: 'rinkodaros paslaugas' }
     }

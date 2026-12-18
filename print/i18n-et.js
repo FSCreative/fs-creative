@@ -6,6 +6,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Näidisfoto – sinu värv:",
+"Korrekturabzug:": "Korrektuur:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Enne trükki tehakse ja kontrollitakse sinu logo korrektuur – trükitakse alles pärast kinnitamist.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Sinu logo eristub toote värvist vaevu – vali teine trükivärv või tootevärv.",
+"AGB": "müügitingimustega",
 // Lücken aus der Prüfung auf deutsche Reste (16.12.2026)
 "des Umschlags": "kaane",
 "Fertigstellung": "Viimistlemine",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "salvestatakse 30 päevaks",
 "Positiv": "Positiivne",
 "Negativ": "Negatiivne",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Suure tellimuste ja pakkide mahu tõttu ei saa tarneaegu praegu 100% garanteerida. Täname mõistva suhtumise eest!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Tarnekuupäevad on alati eeldatavad – praegu võib kullerfirmade kättetoimetamine hilineda. Täname mõistva suhtumise eest!",
 "Umschläge": "Ümbrikud",
 "Ohne Umschläge": "Ilma ümbrikuteta",
 "Weihnachtsrot": "Jõulupunane",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "Kahepoolsete toodete puhul vahetate ülal lehekülgede vahel; tagakülge saab ka kopeerida.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(enamasti alates keskmistest tiraažidest) – väikeste tiraažide korral või kui ofsettrükk oleks oluliselt kallim, trükime",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Trükitakse CMYK-s. RGB-failid teisendame automaatselt; väga erksad ekraanivärvid (nt neoonroheline) võivad seejuures veidi tuhmimaks muutuda. Disainer pakub trükisõbralike värvide paletti.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Veebis Mollie kaudu (krediitkaart, Apple Pay, EPS, PayPal jt). Kehtiva KMKR numbriga ettevõtted saavad tellida ka arvega (14 päeva).",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Ainult ettemaksuga, veebis Mollie kaudu (krediitkaart, Apple Pay, pangaülekanne jt). Tarnime ainult kehtiva Eesti KMKR numbriga ettevõtetele.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon on teavitatud ja vastab Teile kohe siin vestluses.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Täname sõnumi eest! Simon ei ole praegu võrgus. Jätke siia oma nimi, e-posti aadress või telefoninumber ja mida soovite – ta võtab Teiega isiklikult ühendust, tavaliselt 1–2 tööpäeva jooksul.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Täname sõnumi eest! Simon ei ole praegu võrgus. Jätke siia oma nimi, e-posti aadress või telefoninumber ja mida soovite – ta võtab Teiega isiklikult ühendust.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Budget-pastakas matistatud",
 "Butterbrotpapier": "Võileivapaber",
 "Buttons": "Märgid",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "või kvaliteetse tindiprinteri meetodiga. Etapis „Teostus“ näete jaotises „Trükimeetod“ mõlemat hinda ja saate ise valida.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "või kvaliteetse tindiprinteri meetodiga. Etapis „Teostus“ näete jaotises „Trükimeetod“ mõlemat hinda ja saate ise valida. Alates 500 eksemplarist trükime alati ofsettrükis.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "või Teie tellimuse kinnituses oleva lingi kaudu. Korduma kippuvad küsimused:",
 "Bänder & Stäbe": "Paelad ja pulgad",
 "Bänder geschnitten auf": "Paelad lõigatud pikkusele",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket tulemasinad Original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket tulemasinad Teie logoga.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) mullümbrikud",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Kuna trükised valmistatakse Teie juhiste järgi, puudub taganemisõigus (§ 18 lg 1 p 3 FAGG). Teie seadusest tulenevad garantiiõigused jäävad loomulikult kehtima. Üksikasjad leiate meie",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Meie e-pood müüb ainult ettevõtetele – ettevõtetevahelistes lepingutes seadusjärgne taganemisõigus puudub. Lisaks valmistatakse trükised individuaalselt Teie juhiste järgi. Lähemalt tutvuge meie",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Seetõttu võib tarne veidi nihkuda.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Et pärast lõikamist ei jääks valget serva, ulatuvad taustad 2–3 mm üle lõppformaadi (lõikevaru). Olulised tekstid peaksid jääma servast mõne millimeetri kaugusele (ohutusvaru). Disaineris on mõlemad märgitud.",
 "Danach zählt: mindestens": "Seejärel kehtib: vähemalt",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Parool peab olema vähemalt 8 tähemärki.",
 "Das Passwort stimmt nicht.": "Parool ei ole õige.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Need on vihjed, mitte vead, mis takistaksid tellimist. Võite nii tellida, faili asendada (eemaldage positsioon ja laadige uuesti üles) või valida kassas professionaalse andmekontrolli – siis vaatame faili enne trükki isiklikult üle.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Eeldatavat tarnekuupäeva näete otse hinna juures. Valikuga „Ekspress“ läheb kiiremini. Üksikjuhtudel võib pakk saabuda ka järgmisel tööpäeval – saatmist saate jälgida oma tellimuste ülevaate saadetise jälgimise kaudu. Toodetakse meie trükipartneri juures, saadetakse Austria piires.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Eeldatavat tarnekuupäeva näete otse hinna juures. Valikuga „Ekspress“ läheb kiiremini. Üksikjuhtudel võib pakk saabuda ka järgmisel tööpäeval – saatmist saate jälgida oma tellimuste ülevaate saadetise jälgimise kaudu. Toodetakse meie trükipartneri juures, saadetakse Eestisse.",
 "Datei": "Fail",
 "Datei anlegen in": "Looge fail",
 "Datei auf eine Seite ziehen ersetzt sie": "Faili lohistamine leheküljele asendab selle",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "Teie trükised on endiselt ostukorvis ja ootavad Teid. Trükifailid ja teostus on salvestatud – üks klõps ja saate tellida.",
 "Deine Drucksachen sind in Produktion": "Teie trükised on tootmises",
 "Deine Drucksachen sind unterwegs ·": "Teie trükised on teel ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Teie oma jalgpallurikaart Ultimate-Team-stiilis (FC 27) – foto, reitingu ja nimega, 20 × 30 cm tugeval Forex-plaadil.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Teie oma jalgpallurikaart kogumiskaardi stiilis – foto, reitingu ja nimega, 20 × 30 cm tugeval Forex-plaadil.",
 "Deine fertige Gestaltung ist geladen ✓": "Teie valmis kujundus on laaditud ✓",
 "Deine Gestaltung": "Teie kujundus",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Teie konfiguratsioon on endiselt salvestatud – üks klõps ja saate tellida.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Valisite professionaalse andmekontrolli: kontrollime Teie trükifaile isiklikult ja võtame küsimuste korral ühendust enne trükkimist.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Soovisite kassas meeldetuletust.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Soovisite kassas meeldetuletust. Küsimusi? Vastake lihtsalt sellele e-kirjale.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Kontrollime Teie trükifailid veel üle, enne kui need tootmisse lähevad.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Saadame Teile selle e-kirja ühekordselt vastavalt meie privaatsuspoliitikale – meeldetuletust ei järgne.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Tuletame Teile ostukorvi meelde vastavalt meie privaatsuspoliitikale – meeldetuletustest saate igal ajal loobuda allpool oleva lingi kaudu.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Tuletame Teile ostukorvi meelde vastavalt meie privaatsuspoliitikale – meeldetuletustest saate igal ajal loobuda allpool oleva lingi kaudu. Küsimusi? Vastake lihtsalt sellele e-kirjale.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Valisite matt paberi ilma kriimustuskindla kilelamineerimiseta. Matid pinnad on tundlikud – tootmise, järeltöötluse ja transpordi käigus võivad tekkida",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Teil on juba logo (PNG või PDF)? Paigutate selle ise särgidisaineris – või teeme seda professionaalse andmekontrolli raames.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Teil on juba valmis PDF (või JPG/PNG)? Kontrollime formaati, lehekülgi ja resolutsiooni automaatselt.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "puudub: spot-värv puudub „",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Märkige jooksva numbri väli ristkülikuna",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Väli, kuhu trükitakse jooksev number",
-"Felder": "Väljad",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Valmis",
 "Fertig gefalzt geliefert.": "Tarnitakse valmis volditult.",
@@ -3010,7 +3018,7 @@
 "Ja – für jedes Produkt und jede Ausführung. Wähle Format, Papier und Falzart aus und klicke auf": "Jah – iga toote ja iga teostuse jaoks. Valige formaat, paber ja voltimisviis ning klõpsake",
 "Ja – leg einfach jedes Motiv als eigene Position in den Warenkorb und bezahle alles zusammen.": "Jah – lisage lihtsalt iga motiiv ostukorvi eraldi positsioonina ja tasuge kõige eest korraga.",
 "Ja, abbrechen": "Jah, katkesta",
-"Ja, als Firma mit gültiger UID-Nummer. Die Bestellung geben wir dann nach kurzer Prüfung frei.": "Jah, ettevõttena kehtiva KMKR numbriga. Vabastame tellimuse pärast lühikest kontrolli.",
+"Ja, als Firma mit gültiger UID-Nummer. Die Bestellung geben wir dann nach kurzer Prüfung frei.": "Ei – Eestisse tarnitavad tellimused tasutakse ette veebis (kaart, Apple Pay, pangaülekanne); tootmine algab pärast makse laekumist.",
 "Ja, auf Privatkonto umstellen": "Jah, lülita eraisiku kontole",
 "Ja, auf Tragetasche und Box": "Jah, kandekotil ja karbil",
 "Ja, du bekommst automatisch eine ordnungsgemäße Rechnung per E-Mail. Firmen tragen dafür Firmenname und UID ein.": "Jah, saate automaatselt nõuetekohase arve e-posti teel. Ettevõtted sisestavad selleks ettevõtte nime ja KMKR numbri.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Kriimustuskindel matt kilelaminaat",
 "kratzfeste matte Folienkaschierung": "kriimustuskindel matt kilelaminaat",
 "kratzfesten matten Folienkaschierung": "kriimustuskindla matti kilelaminaadi",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Krediitkaart, Apple Pay, EPS, PayPal jt – turvaliselt Mollie kaudu",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Krediitkaart, Apple Pay, pangaülekanne jt – turvaliselt Mollie kaudu",
 "Kreidetafel Folie": "Kriiditahvli kile",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Ristvolt: esmalt põiki, siis piki volditud – leht 2 × 2 välja. Väliskülje alumine rida (leheküljed 3 ja 2) on avatud lehel tagurpidi.",
 "Kreuzfuß faltbar mit Drehgelenk": "Kokkupandav ristjalg pöördliigendiga",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Minu tellimused",
 "Meine Daten herunterladen": "Laadi alla minu andmed",
 "meist günstiger und besonders langlebig.": "enamasti soodsam ja eriti vastupidav.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Palun võtke pärast kättesaamist võimalikult kiiresti meiega ühendust ja saatke paar fotot – lahendame selle oma trükipartneriga ja leiame lahenduse. Kehtivad garantiitingimused vastavalt",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Palun võtke pärast kättesaamist võimalikult kiiresti meiega ühendust ja saatke paar fotot – lahendame selle oma trükipartneriga ja leiame lahenduse. Puuduste korral kehtivad reeglid – tutvuge meie",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Andke julgelt teada, siis leiame koos lahenduse.",
 "Memo-Block Hardcover": "Memoplokk kõvakaanega",
 "Menü": "Menüü",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Niipea kui Teie pakk on teel, saate",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Niipea kui Teie pakk on teel, kuvatakse siin saadetise jälgimine – ja saate selle lisaks ka",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Niipea kui makse on laekunud, kontrollime Teie faile ja anname trükiks loa.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Kohene vastus – soovi korral võtab Simon isiklikult üle",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Kohene vastus – soovi korral võtab Simon isiklikult üle, kui ta on parasjagu võrgus",
 "Sofortbildkamera": "Kiirpildikaamera",
 "Sofortbildkamera mit Tasche": "Kiirpildikaamera kotiga",
 "Soft Blue": "Soft Blue",
@@ -8391,7 +8399,52 @@
 "- Ab 100 Stück - In 14 Farben erhältlich - Trinkverschluss in 11 Farben erhältlich - BPA-frei - Bis zu 4 Pantone- Farben (Siebdruck)": "- Alates 100 tk - Saadaval 14 värvis - Joogikork saadaval 11 värvis - BPA-vaba - Kuni 4 Pantone-värvi (siiditrükk)",
 "Dieses Set ermöglicht die einfache Montage eines Inhaker-Pfostens auf einer für Beachflags üblichen Bodenplatte. - 1 Schraube für die Befestigung des Inhaker Pfostens - 4 Kappen für den Inhaker Pfost": "See komplekt võimaldab Inhaker-posti lihtsalt paigaldada beachflagide jaoks tavalisele aluseplaadile. - 1 kruvi Inhaker-posti kinnitamiseks - 4 korki Inhaker-posti",
 "Estland": "Eesti",
-"Italien": "Itaalia"
+"Italien": "Itaalia",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Seda välgumihklit tarnime praegu ainult Austrias",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "BIC-tooteid me praegu Hispaaniasse ei tarni",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "See toode ei ole kahjuks selle sihtriigi jaoks saadaval",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Reklaamikandjate tarvikud",
+"quer": "rõhtpaigutus",
+"Offen geliefert": "Tarnitakse voltimata",
+"Lose geliefert": "Tarnitakse lahtiselt",
+"Faltart": "Voltimisviis",
+"Einbruchfalz": "Ühekordne volt",
+"Einbruchfalz Links": "Ühekordne volt (vasakul)",
+"Einbruchfalz Oben": "Ühekordne volt (üleval)",
+"Keine abgerundeten Ecken": "Ümardamata nurgad",
+"abgerundeten Ecken": "ümarad nurgad",
+"Keine Perforationslinie": "Perforatsioonita",
+"Perforationslinie": "perforatsioonijoon",
+"Perforationslinien": "perforatsioonijoont",
+"Falzlinien": "voltimisjoont",
+"Keine Rillung": "Bigeerimiseta",
+"Personalisieren": "Isikupärastamine",
+"Personalisieren (max. 1 Design)": "Isikupärastamine (max 1 kujundus)",
+"Aus Excel": "Excelist",
+"(vorne)": "(esikülg)",
+"(hinten)": "(tagakülg)",
+"u. a.": "muu hulgas",
+"Visitenkartenboxen": "Visiitkaardikarbid",
+"Bauzeichnungen": "Ehitusjoonised",
+"Briefpapier": "Firmablanketid",
+"Versandetiketten": "Saatmissildid",
+"Regenschirm": "Vihmavari",
+"Golfschirm": "Golfivihmavari",
+"Holzgriff": "puidust käepide",
+"gebogener Holzgriff": "kõver puidust käepide",
+"mit gebogenem Holzgriff": "kõvera puidust käepidemega",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative trükib flaiereid jätkusuutlikule ja keskkonnasõbralikule paberile.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Trükime teie flaierid HP Indigo trükimasinatel, kvaliteedikontrolliga ja tellimuse alusel.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Valige 100% taaskasutatud paber, mida trükitakse CO2-neutraalsetel masinatel.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "logoga",
+"mit deinem Logo": "teie logoga",
+"mit deinem Logo bedruckt": "teie logoga trükitud",
+"Notizbuch": "Märkmik"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise VOR dem Wörterbuch (sonst „500 Stück“ unübersetzt), mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8418,6 +8471,13 @@
   ];
   // eigene Ergänzungen (Simon 16.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "soovitatav vähemalt 1000 px pikemal küljel või vektor-PDF",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "kasuta vähemalt 1000 px pikemal küljel või vektor-PDF-i",
+"mindestens 1000 px an der langen Seite": "vähemalt 1000 px pikemal küljel",
+"halbe A4-Seite": "pool A4-lehte",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– iga asukoha jaoks saad valida eraldi trükitehnika:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "Kiirem tootmine on siin isegi odavam – valisime selle.",
+"Andere Druckart für diese Menge:": "Muu trükiviis selle koguse jaoks:",
 "Die UID-Nummer (": "KMKR number (",
 ") passt nicht zum Land der ": ") ei vasta ",
 "Rechnungsadresse (": "arveaadressi riigile (",
@@ -8434,12 +8494,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-žÕõÄäÖöÜüŠšŽž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8477,8 +8539,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

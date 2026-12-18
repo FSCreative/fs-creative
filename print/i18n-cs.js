@@ -9,6 +9,18 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Ukázková fotografie – tvoje barva:",
+"Korrekturabzug:": "Korektura:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Před tiskem se vytvoří a zkontroluje korektura tvého loga – tiskne se až po schválení.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Tvoje logo se od barvy produktu téměř neodlišuje – zvol jinou barvu tisku nebo produktu.",
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "doporučeno alespoň 1000 px na delší straně nebo vektorové PDF",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "použij alespoň 1000 px na delší straně nebo vektorové PDF",
+"mindestens 1000 px an der langen Seite": "alespoň 1000 px na delší straně",
+"halbe A4-Seite": "polovina stránky A4",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– pro každou pozici můžeš zvolit jinou techniku tisku:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "Rychlejší výroba je tu dokonce levnější – vybrali jsme ji.",
+"Andere Druckart für diese Menge:": "Jiný druh tisku pro toto množství:",
+"AGB": "obchodní podmínky",
 // Lücken aus der Prüfung auf deutsche Reste (16.12.2026)
 "des Umschlags": "obálky",
 "Fertigstellung": "Dokončení",
@@ -56,7 +68,7 @@
 "wird 30 Tage gespeichert": "uložen po dobu 30 dnů",
 "Positiv": "Pozitivní",
 "Negativ": "Negativní",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Kvůli vysokému objemu objednávek a zásilek nelze dodací lhůty v současnosti zaručit na 100 %. Děkujeme za pochopení!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Termíny dodání jsou vždy předpokládané – doručení přepravními společnostmi se může v současnosti zpozdit. Děkujeme za pochopení!",
 "Umschläge": "Obálky",
 "Ohne Umschläge": "Bez obálek",
 "Weihnachtsrot": "Vánoční červená",
@@ -182,7 +194,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "U oboustranných produktů přepínáte mezi stranami nahoře; zadní stranu lze také zkopírovat.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(většinou od středních nákladů) – u malých nákladů nebo pokud by byl ofset výrazně dražší, tiskneme",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Tiskne se v CMYK. Soubory RGB převádíme automaticky; velmi zářivé barvy obrazovky (např. neonově zelená) přitom mohou být o něco matnější. Designer nabízí paletu barev vhodných pro tisk.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online přes Mollie (platební karta, Apple Pay, bankovní převod aj.). Při dodání do zahraničí platíte předem.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online přes Mollie (platební karta, Apple Pay, bankovní převod aj.). Při dodání do zahraničí platíte předem.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon je informován a odpoví Vám hned zde v chatu.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Děkujeme za Vaši zprávu! Simon právě není online. Zanechte nám zde prosím své jméno, e-mailovou adresu nebo telefonní číslo a čeho se dotaz týká – ozve se Vám osobně, většinou do 1–2 pracovních dnů.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Děkujeme za Vaši zprávu! Simon právě není online. Zanechte nám zde prosím své jméno, e-mailovou adresu nebo telefonní číslo a čeho se dotaz týká – ozve se Vám osobně.",
@@ -1483,7 +1495,7 @@
 "Budget-Kugelschreiber mattiert": "Budget kuličkové pero matné",
 "Butterbrotpapier": "Svačinový papír",
 "Buttons": "Buttony",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "případně vysoce kvalitní inkoustovou technologií. V kroku „Provedení“ uvidíte u „Tiskové technologie“ obě ceny a můžete si sami vybrat.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "případně vysoce kvalitní inkoustovou technologií. V kroku „Provedení“ uvidíte u „Tiskové technologie“ obě ceny a můžete si sami vybrat. Od 500 kusů tiskneme vždy ofsetem.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "případně přes odkaz v potvrzení objednávky. Časté dotazy:",
 "Bänder & Stäbe": "Stuhy a tyčky",
 "Bänder geschnitten auf": "Pásky nařezané na",
@@ -1549,7 +1561,7 @@
 "Cricket Feuerzeuge Original": "Cricket zapalovače Original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Zapalovače Cricket s Vaším logem.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) bublinkové obálky",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Jelikož se tiskoviny vyrábějí podle Vašich požadavků, právo na odstoupení neexistuje (§ 18 odst. 1 bod 3 FAGG). Vaše zákonná práva z odpovědnosti za vady samozřejmě zůstávají zachována. Podrobnosti v našich",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Náš obchod prodává výhradně podnikatelům – u smluv mezi podnikateli zákonné právo na odstoupení neexistuje. Tiskoviny se navíc vyrábějí individuálně podle Vašich požadavků. Podrobnosti – viz",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Dodání se tím může mírně posunout.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Aby po oříznutí nezůstal bílý okraj, přesahují pozadí koncový formát o 2–3 mm (spadávka). Důležité texty by měly mít od okraje odstup několik milimetrů (bezpečnostní okraj). V designeru je obojí zakresleno.",
 "Danach zählt: mindestens": "Poté platí: minimálně",
@@ -1585,7 +1597,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Heslo musí mít alespoň 8 znaků.",
 "Das Passwort stimmt nicht.": "Heslo není správné.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Jde o upozornění, nikoli o chyby, které by bránily objednávce. Můžete objednat takto, soubor nahradit (odstranit položku a nahrát znovu) nebo v pokladně zvolit Profi kontrolu dat – pak se na něj před tiskem osobně podíváme.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Předpokládané datum dodání vidíte přímo u ceny. S možností „Express“ to jde rychleji. Ojediněle může balík dorazit až následující pracovní den – zásilku můžete sledovat přes sledování zásilek v přehledu objednávek. Vyrábí se u našeho tiskového partnera, odesílá se do ČR.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Předpokládané datum dodání vidíte přímo u ceny. S možností „Express“ to jde rychleji. Ojediněle může balík dorazit až následující pracovní den – zásilku můžete sledovat přes sledování zásilek v přehledu objednávek. Vyrábí se u našeho tiskového partnera, odesílá se do ČR.",
 "Datei": "Soubor",
 "Datei anlegen in": "Soubor vytvořte v",
 "Datei auf eine Seite ziehen ersetzt sie": "Přetažením souboru na stranu ji nahradíte",
@@ -1694,7 +1706,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "Vaše tiskoviny jsou stále v košíku a čekají na Vás. Tisková data a provedení jsou uložena – jedno kliknutí a můžete objednat.",
 "Deine Drucksachen sind in Produktion": "Vaše tiskoviny jsou ve výrobě",
 "Deine Drucksachen sind unterwegs ·": "Vaše tiskoviny jsou na cestě ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Vlastní fotbalová hráčská karta ve stylu Ultimate Team (FC 27) – s fotografií, hodnocením a jménem, 20 × 30 cm na pevné desce Forex.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Vlastní fotbalová hráčská karta ve stylu sběratelských karet – s fotografií, hodnocením a jménem, 20 × 30 cm na pevné desce Forex.",
 "Deine fertige Gestaltung ist geladen ✓": "Váš hotový návrh je načten ✓",
 "Deine Gestaltung": "Váš návrh",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Vaše konfigurace je stále uložena – jedno kliknutí a můžete objednat.",
@@ -1999,6 +2011,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Zvolili jste Profi kontrolu dat: Vaše tisková data osobně zkontrolujeme a v případě dotazů se Vám ozveme dříve, než se začne tisknout.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Připomenutí jste si přáli v pokladně.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Připomenutí jste si přáli v pokladně. Dotazy? Jednoduše odpovězte na tento e-mail.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Vaše tisková data ještě zkontrolujeme, než půjdou do výroby.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Tento e-mail vám zasíláme jednorázově v souladu s našimi zásadami ochrany osobních údajů – žádné další připomenutí nebude následovat.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Na váš košík vám připomínáme v souladu s našimi zásadami ochrany osobních údajů – odhlásit se můžete kdykoli pomocí odkazu níže.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Na váš košík vám připomínáme v souladu s našimi zásadami ochrany osobních údajů – odhlásit se můžete kdykoli pomocí odkazu níže. Dotazy? Stačí odpovědět na tento e-mail.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Zvolili jste matný papír bez laminace odolné proti poškrábání. Matné povrchy jsou choulostivé – při výrobě, dokončovacím zpracování a přepravě může docházet k",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Už máte logo (PNG nebo PDF)? Umístíte si jej sami v designeru triček – nebo to zařídíme s Profi kontrolou dat.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Už máte hotové PDF (nebo JPG/PNG)? Formát, strany a rozlišení zkontrolujeme automaticky.",
@@ -2282,7 +2298,6 @@
 "fehlt: keine Sonderfarbe „": "chybí: žádná přímá barva „",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Pole pro průběžné číslování označte jako obdélník",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Pole, do kterého se tiskne průběžné číslo",
-"Felder": "Pole",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Hotovo",
 "Fertig gefalzt geliefert.": "Dodáno již složené.",
@@ -3018,7 +3033,7 @@
 "Ja – für jedes Produkt und jede Ausführung. Wähle Format, Papier und Falzart aus und klicke auf": "Ano – pro každý produkt a každé provedení. Zvolte formát, papír a typ lomu a klikněte na",
 "Ja – leg einfach jedes Motiv als eigene Position in den Warenkorb und bezahle alles zusammen.": "Ano – stačí vložit každý motiv do košíku jako samostatnou položku a zaplatit vše dohromady.",
 "Ja, abbrechen": "Ano, zrušit",
-"Ja, als Firma mit gültiger UID-Nummer. Die Bestellung geben wir dann nach kurzer Prüfung frei.": "Ano, jako firma s platným DIČ. Objednávku pak uvolníme po krátké kontrole.",
+"Ja, als Firma mit gültiger UID-Nummer. Die Bestellung geben wir dann nach kurzer Prüfung frei.": "Ne – objednávky do České republiky se platí předem online (platební karta, Apple Pay, bankovní převod); výroba začíná po připsání platby.",
 "Ja, auf Privatkonto umstellen": "Ano, přepnout na soukromý účet",
 "Ja, auf Tragetasche und Box": "Ano, na tašku a krabici",
 "Ja, du bekommst automatisch eine ordnungsgemäße Rechnung per E-Mail. Firmen tragen dafür Firmenname und UID ein.": "Ano, automaticky obdržíte řádnou fakturu e-mailem. Firmy k tomu zadají název firmy a DIČ.",
@@ -3244,7 +3259,7 @@
 "Kratzfeste Folienkaschierung matt": "Matná laminace odolná proti poškrábání",
 "kratzfeste matte Folienkaschierung": "matná laminace odolná proti poškrábání",
 "kratzfesten matten Folienkaschierung": "matné laminace odolné proti poškrábání",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Platební karta, Apple Pay, EPS, PayPal aj. – bezpečně přes Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Platební karta, Apple Pay, bankovní převod aj. – bezpečně přes Mollie",
 "Kreidetafel Folie": "Fólie křídová tabule",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Křížový lom: nejprve napříč, pak podélně – arch 2 × 2 pole. Spodní řada vnější strany (strany 3 a 2) je v rozloženém archu vzhůru nohama.",
 "Kreuzfuß faltbar mit Drehgelenk": "Křížová noha skládací s otočným kloubem",
@@ -3542,7 +3557,7 @@
 "Meine Bestellungen": "Moje objednávky",
 "Meine Daten herunterladen": "Stáhnout moje údaje",
 "meist günstiger und besonders langlebig.": "většinou levnější a obzvlášť odolný.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Ozvěte se nám prosím co nejdříve po obdržení a pošlete pár fotografií – vše vyjasníme s naším tiskovým partnerem a postaráme se o řešení. Platí pravidla odpovědnosti za vady podle",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Ozvěte se nám prosím co nejdříve po obdržení a pošlete pár fotografií – vše vyjasníme s naším tiskovým partnerem a postaráme se o řešení. Pro vady platí pravidla – viz",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Klidně se nám ozvěte, společně najdeme řešení.",
 "Memo-Block Hardcover": "Memo blok s pevnou vazbou",
 "Menü": "Menu",
@@ -4673,7 +4688,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Jakmile bude Váš balík na cestě, obdržíte",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Jakmile bude Váš balík na cestě, zobrazí se zde sledování zásilky – a navíc jej obdržíte i přes",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Jakmile obdržíme platbu, zkontrolujeme Vaše data a uvolníme tisk.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Okamžitá odpověď – na přání převezme Simon osobně",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Okamžitá odpověď – na přání převezme Simon osobně, pokud je právě online",
 "Sofortbildkamera": "Fotoaparát s okamžitým tiskem",
 "Sofortbildkamera mit Tasche": "Fotoaparát s okamžitým tiskem s pouzdrem",
 "Soft Blue": "Soft Blue",
@@ -8413,7 +8428,52 @@
 "Bambus und Glas": "Bambus a sklo",
 "Auf den Schnapsgläsern": "Na panácích",
 "- Ab 100 Stück - In 14 Farben erhältlich - Trinkverschluss in 11 Farben erhältlich - BPA-frei - Bis zu 4 Pantone- Farben (Siebdruck)": "- Od 100 ks - K dispozici ve 14 barvách - Uzávěr na pití k dispozici v 11 barvách - Bez BPA - Až 4 barvy Pantone (sítotisk)",
-"Dieses Set ermöglicht die einfache Montage eines Inhaker-Pfostens auf einer für Beachflags üblichen Bodenplatte. - 1 Schraube für die Befestigung des Inhaker Pfostens - 4 Kappen für den Inhaker Pfost": "Tato sada umožňuje snadnou montáž sloupku Inhaker na základovou desku běžnou pro beachflagy. - 1 šroub pro upevnění sloupku Inhaker - 4 krytky pro sloupek Inhak"
+"Dieses Set ermöglicht die einfache Montage eines Inhaker-Pfostens auf einer für Beachflags üblichen Bodenplatte. - 1 Schraube für die Befestigung des Inhaker Pfostens - 4 Kappen für den Inhaker Pfost": "Tato sada umožňuje snadnou montáž sloupku Inhaker na základovou desku běžnou pro beachflagy. - 1 šroub pro upevnění sloupku Inhaker - 4 krytky pro sloupek Inhak",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Tento zapalovač zatím dodáváme pouze v Rakousku",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "Produkty BIC zatím do Španělska nedodáváme",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Tento produkt bohužel není pro tuto zemi doručení k dispozici",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Příslušenství pro reklamní nosiče",
+"quer": "na šířku",
+"Offen geliefert": "Dodáno nesložené",
+"Lose geliefert": "Dodáno volně",
+"Faltart": "Typ skladu",
+"Einbruchfalz": "Jeden lom",
+"Einbruchfalz Links": "Jeden lom (vlevo)",
+"Einbruchfalz Oben": "Jeden lom (nahoře)",
+"Keine abgerundeten Ecken": "Bez zaoblených rohů",
+"abgerundeten Ecken": "zaoblené rohy",
+"Keine Perforationslinie": "Bez perforace",
+"Perforationslinie": "perforační linka",
+"Perforationslinien": "perforační linky",
+"Falzlinien": "linie ohybu",
+"Keine Rillung": "Bez drážkování",
+"Personalisieren": "Personalizace",
+"Personalisieren (max. 1 Design)": "Personalizace (max. 1 design)",
+"Aus Excel": "Z Excelu",
+"(vorne)": "(přední strana)",
+"(hinten)": "(zadní strana)",
+"u. a.": "mj.",
+"Visitenkartenboxen": "Krabičky na vizitky",
+"Bauzeichnungen": "Stavební výkresy",
+"Briefpapier": "Hlavičkový papír",
+"Versandetiketten": "Přepravní etikety",
+"Regenschirm": "Deštník",
+"Golfschirm": "Golfový deštník",
+"Holzgriff": "dřevěná rukojeť",
+"gebogener Holzgriff": "zahnutá dřevěná rukojeť",
+"mit gebogenem Holzgriff": "se zahnutou dřevěnou rukojetí",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative tiskne letáky na udržitelný a ekologický papír.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Vaše letáky tiskneme na tiskových strojích HP Indigo, s kontrolou kvality a na objednávku.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Vyberte si 100% recyklovaný papír, tištěný na CO2 neutrálních strojích.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "s logem",
+"mit deinem Logo": "s vaším logem",
+"mit deinem Logo bedruckt": "potištěný vaším logem",
+"Notizbuch": "Zápisník"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch (sonst „500 Stück“ → „500 pièce(s)“), mit 1 markierte (Anführungszeichen, Abkürzungen, Tausender) danach
   var P = [
@@ -8440,12 +8500,14 @@
   ];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8483,8 +8545,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

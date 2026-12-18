@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Pavyzdinė nuotrauka – tavo spalva:",
+"Korrekturabzug:": "Korektūra:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Prieš spausdinant parengiama ir patikrinama tavo logotipo korektūra – spausdinama tik ją patvirtinus.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Tavo logotipas beveik neišsiskiria iš gaminio spalvos – pasirink kitą spaudos ar gaminio spalvą.",
+"AGB": "pardavimo sąlygomis",
 "des Umschlags": "viršelio",
 "Fertigstellung": "Užbaigimas",
 "Weiterverarbeitung": "Tolesnis apdorojimas",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "bus saugoma 30 dienų",
 "Positiv": "Pozityvas",
 "Negativ": "Negatyvas",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Dėl didelio užsakymų ir siuntų kiekio pristatymo terminų šiuo metu negalime 100 % garantuoti. Dėkojame už supratimą!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Pristatymo datos visada yra numatomos – šiuo metu siuntų vežėjų pristatymas gali vėluoti. Dėkojame už supratimą!",
 "Umschläge": "Vokai",
 "Ohne Umschläge": "Be vokų",
 "Weihnachtsrot": "Kalėdinė raudona",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "Dvipusiams gaminiams puses perjungiate viršuje; antrąją pusę galima ir nukopijuoti.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(dažniausiai nuo vidutinių tiražų) – mažiems tiražams arba kai ofsetas būtų gerokai brangesnis, spausdiname",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Spausdinama CMYK spalvomis. RGB failus konvertuojame automatiškai; labai ryškios ekrano spalvos (pvz., neoninė žalia) gali tapti šiek tiek blankesnės. Dizaineryje rasite spaudai tinkamų spalvų paletę.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Apmokėjimas iš anksto internetu per Mollie (kredito kortele, Apple Pay, SEPA pavedimu ir kt.). Pristatome tik įmonėms su galiojančiu Lietuvos PVM mokėtojo kodu.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Apmokėjimas iš anksto internetu per Mollie (kredito kortele, Apple Pay, SEPA pavedimu ir kt.). Pristatome tik įmonėms su galiojančiu Lietuvos PVM mokėtojo kodu.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon informuotas ir atsakys Jums čia pat, pokalbyje.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Dėkojame už žinutę! Simon šiuo metu neprisijungęs. Palikite čia savo vardą, el. pašto adresą ar telefono numerį ir trumpai aprašykite, kuo galime padėti – jis susisieks asmeniškai, dažniausiai per 1–2 darbo dienas.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Dėkojame už žinutę! Simon šiuo metu neprisijungęs. Palikite čia savo vardą, el. pašto adresą ar telefono numerį ir trumpai aprašykite, kuo galime padėti – jis susisieks asmeniškai.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Ekonominiai matiniai tušinukai",
 "Butterbrotpapier": "Sviestinis popierius",
 "Buttons": "Ženkliukai",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "arba aukštos kokybės rašalinės spaudos būdu. Žingsnyje „Variantas“ prie „Spaudos būdo“ matote abi kainas ir galite rinktis patys.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "arba aukštos kokybės rašalinės spaudos būdu. Žingsnyje „Variantas“ prie „Spaudos būdo“ matote abi kainas ir galite rinktis patys. Nuo 500 vienetų visada spausdiname ofsetu.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "arba per nuorodą Jūsų užsakymo patvirtinime. Dažniausiai užduodami klausimai:",
 "Bänder & Stäbe": "Juostelės ir lazdelės",
 "Bänder geschnitten auf": "Juostelės supjaustytos į",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket žiebtuvėliai originalūs",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket žiebtuvėliai su Jūsų logotipu.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) oriniai burbuliniai vokai",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Kadangi spaudiniai gaminami pagal Jūsų nurodymus, atsisakymo teisės nėra (teisinė išimtis pagal kliento pageidavimą pagamintoms prekėms). Jūsų įstatyminės teisės dėl prekių atitikties, žinoma, išlieka. Daugiau – mūsų",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Mūsų parduotuvė parduoda tik įmonėms – sutartims tarp įmonių įstatyminė atsisakymo teisė netaikoma. Be to, spaudiniai gaminami individualiai pagal Jūsų nurodymus. Daugiau informacijos – susipažinkite su mūsų",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Dėl to pristatymas gali šiek tiek užsitęsti.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Kad po pjovimo nelaikytų baltas kraštas, fonai 2–3 mm išplečiami už galutinio formato (užlaida). Svarbūs tekstai turėtų būti kelių milimetrų atstumu nuo krašto (saugos atstumas). Dizaineryje abu jau nubraižyti.",
 "Danach zählt: mindestens": "Po to skaičiuojama: mažiausiai",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Slaptažodį turi sudaryti mažiausiai 8 simboliai.",
 "Das Passwort stimmt nicht.": "Slaptažodis neteisingas.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Tai pastabos, o ne klaidos, trukdančios užsakyti. Galite užsakyti taip, pakeisti failą (pašalinti poziciją ir įkelti iš naujo) arba kasoje pasirinkti profesionalų duomenų patikrinimą – tada prieš spausdinimą juos asmeniškai peržiūrėsime.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Numatomą pristatymo datą matote tiesiai prie kainos. Pasirinkus „Express“ – greičiau. Kartais siunta gali atvykti tik kitą darbo dieną – siuntą galite sekti per siuntų sekimą užsakymų apžvalgoje. Gamina mūsų spaudos partneris, siunčiama į Lietuvą.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Numatomą pristatymo datą matote tiesiai prie kainos. Pasirinkus „Express“ – greičiau. Kartais siunta gali atvykti tik kitą darbo dieną – siuntą galite sekti per siuntų sekimą užsakymų apžvalgoje. Gamina mūsų spaudos partneris, siunčiama į Lietuvą.",
 "Datei": "Failas",
 "Datei anlegen in": "Failą kurkite",
 "Datei auf eine Seite ziehen ersetzt sie": "Failą nutempus ant puslapio jis pakeičiamas",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "Jūsų spaudiniai vis dar krepšelyje ir laukia Jūsų. Spaudos duomenys ir variantas išsaugoti – vienas paspaudimas ir galite užsakyti.",
 "Deine Drucksachen sind in Produktion": "Jūsų spaudiniai gaminami",
 "Deine Drucksachen sind unterwegs ·": "Jūsų spaudiniai pakeliui ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Jūsų asmeninė futbolininko kortelė „Ultimate Team“ stiliumi (FC 27) – su nuotrauka, reitingu ir vardu, 20 × 30 cm ant tvirtos „Forex“ plokštės.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Jūsų asmeninė futbolininko kortelė kolekcinės kortelės stiliumi – su nuotrauka, reitingu ir vardu, 20 × 30 cm ant tvirtos „Forex“ plokštės.",
 "Deine fertige Gestaltung ist geladen ✓": "Jūsų parengtas dizainas įkeltas ✓",
 "Deine Gestaltung": "Jūsų dizainas",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Jūsų konfigūracija vis dar išsaugota – vienas paspaudimas ir galite užsakyti.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Pasirinkote profesionalų duomenų patikrinimą: asmeniškai tikriname Jūsų spaudos duomenis ir iškilus klausimams susisieksime prieš spausdinant.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Kasoje pageidavote priminimo.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Kasoje pageidavote priminimo. Klausimai? Tiesiog atsakykite į šį laišką.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Dar patikrinsime Jūsų spaudos failus, prieš juos perduodami į gamybą.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Šį laišką Jums siunčiame vieną kartą pagal mūsų privatumo politiką – priminimo daugiau nebus.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Primename apie Jūsų krepšelį pagal mūsų privatumo politiką – atsisakyti priminimų galite bet kada paspaudę žemiau esančią nuorodą.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Primename apie Jūsų krepšelį pagal mūsų privatumo politiką – atsisakyti priminimų galite bet kada paspaudę žemiau esančią nuorodą. Klausimų? Tiesiog atsakykite į šį laišką.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Pasirinkote matinį popierių be įbrėžimams atsparios plėvelės laminacijos. Matiniai paviršiai yra jautrūs – gamybos, tolesnio apdorojimo ir transportavimo metu gali atsirasti",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Jau turite logotipą (PNG arba PDF)? Išdėstote jį patys marškinėlių dizaineryje – arba tai atliekame mes su profesionaliu duomenų patikrinimu.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Jau turite paruoštą PDF (arba JPG/PNG)? Formatą, puslapius ir rezoliuciją tikriname automatiškai.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "trūksta: nėra specialiosios spalvos „",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Pažymėkite stačiakampiu lauką nuosekliam numeriui",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Laukas, į kurį spausdinamas nuoseklus numeris",
-"Felder": "Laukai",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Baigta",
 "Fertig gefalzt geliefert.": "Pristatoma jau sulankstyta.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Įbrėžimams atspari matinė plėvelės laminacija",
 "kratzfeste matte Folienkaschierung": "įbrėžimams atspari matinė plėvelės laminacija",
 "kratzfesten matten Folienkaschierung": "įbrėžimams atsparios matinės plėvelės laminacijos",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Kredito kortelė, Apple Pay, SEPA pavedimas ir kt. – saugiai per Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Kredito kortelė, Apple Pay, SEPA pavedimas ir kt. – saugiai per Mollie",
 "Kreidetafel Folie": "Kreidos lentos plėvelė",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Kryžminis lenkimas: pirma skersai, paskui išilgai – lakštas 2 × 2 laukai. Apatinė išorinės pusės eilė (3 ir 2 puslapiai) atvertame lakšte guli aukštyn kojomis.",
 "Kreuzfuß faltbar mit Drehgelenk": "Sulankstoma kryžminė koja su sukamuoju lankstu",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Mano užsakymai",
 "Meine Daten herunterladen": "Atsisiųsti mano duomenis",
 "meist günstiger und besonders langlebig.": "dažniausiai pigiau ir ypač ilgaamžiai.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Susisiekite kuo greičiau gavę prekę, pridėdami kelias nuotraukas – išsiaiškinsime su savo spaudos partneriu ir pasirūpinsime sprendimu. Taikomos prekių atitikties taisyklės pagal",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Susisiekite kuo greičiau gavę prekę, pridėdami kelias nuotraukas – išsiaiškinsime su savo spaudos partneriu ir pasirūpinsime sprendimu. Dėl defektų taikomos taisyklės – susipažinkite su mūsų",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Susisiekite, kartu rasime sprendimą.",
 "Memo-Block Hardcover": "Užrašų blokas kietais viršeliais",
 "Menü": "Meniu",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Kai tik Jūsų siunta bus išsiųsta, gausite",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Kai tik Jūsų siunta bus išsiųsta, čia atsiras siuntos sekimas – be to, gausite jį ir per",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Gavus apmokėjimą patikriname Jūsų duomenis ir patvirtiname spausdinimą.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Atsakymas iškart – pageidaujant perima Simon asmeniškai",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Atsakymas iškart – pageidaujant perima Simon asmeniškai, jei jis tuo metu prisijungęs",
 "Sofortbildkamera": "Momentinė kamera",
 "Sofortbildkamera mit Tasche": "Momentinė kamera su krepšiu",
 "Soft Blue": "Švelniai mėlyna",
@@ -8403,7 +8411,52 @@
 "Polen": "Lenkija",
 "Portugal": "Portugalija",
 "Schweden": "Švedija",
-"Dänemark": "Danija"
+"Dänemark": "Danija",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Šį žiebtuvėlį šiuo metu pristatome tik Austrijoje",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "BIC produktų šiuo metu į Ispaniją nepristatome",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Deja, šis produktas šiai pristatymo šaliai neprieinamas",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Reklamos laikiklių priedai",
+"quer": "horizontalus",
+"Offen geliefert": "Pristatoma nesulankstyta",
+"Lose geliefert": "Pristatoma atskirai",
+"Faltart": "Lankstymo būdas",
+"Einbruchfalz": "Vienas lenkimas",
+"Einbruchfalz Links": "Vienas lenkimas (kairėje)",
+"Einbruchfalz Oben": "Vienas lenkimas (viršuje)",
+"Keine abgerundeten Ecken": "Be suapvalintų kampų",
+"abgerundeten Ecken": "suapvalinti kampai",
+"Keine Perforationslinie": "Be perforacijos",
+"Perforationslinie": "perforacijos linija",
+"Perforationslinien": "perforacijos linijos",
+"Falzlinien": "lenkimo linijos",
+"Keine Rillung": "Be bigavimo",
+"Personalisieren": "Personalizavimas",
+"Personalisieren (max. 1 Design)": "Personalizavimas (daugiausia 1 dizainas)",
+"Aus Excel": "Iš Excel",
+"(vorne)": "(priekyje)",
+"(hinten)": "(gale)",
+"u. a.": "be kita ko",
+"Visitenkartenboxen": "Vizitinių kortelių dėžutės",
+"Bauzeichnungen": "Statybos brėžiniai",
+"Briefpapier": "Firminiai blankai",
+"Versandetiketten": "Siuntų etiketės",
+"Regenschirm": "Skėtis",
+"Golfschirm": "Golfo skėtis",
+"Holzgriff": "medinė rankena",
+"gebogener Holzgriff": "lenkta medinė rankena",
+"mit gebogenem Holzgriff": "su lenkta medine rankena",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative spausdina skrajutes ant tvaraus ir aplinkai draugiško popieriaus.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Jūsų skrajutes spausdiname HP Indigo spaudos mašinomis, užtikrindami kokybę ir pagal užsakymą.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Rinkitės 100 % perdirbtą popierių, spausdinamą CO2 neutraliomis mašinomis.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "su logotipu",
+"mit deinem Logo": "su jūsų logotipu",
+"mit deinem Logo bedruckt": "su atspausdintu jūsų logotipu",
+"Notizbuch": "Užrašų knygelė"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8434,6 +8487,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "rekomenduojama bent 1000 px ilgojoje kraštinėje arba vektorinis PDF",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "naudok bent 1000 px ilgojoje kraštinėje arba vektorinį PDF",
+"mindestens 1000 px an der langen Seite": "bent 1000 px ilgojoje kraštinėje",
+"halbe A4-Seite": "pusė A4 lapo",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– kiekvienai vietai gali pasirinkti kitą spaudos techniką:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "Greitesnė gamyba čia net pigesnė – ją pasirinkome.",
+"Andere Druckart für diese Menge:": "Kitas spaudos būdas šiam kiekiui:",
 "Die UID-Nummer (": "PVM mokėtojo kodas (",
 ") passt nicht zum Land der ": ") neatitinka šalies: ",
 "Rechnungsadresse (": "sąskaitos adresas (",
@@ -8483,12 +8543,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8526,8 +8588,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

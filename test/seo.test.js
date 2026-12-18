@@ -101,6 +101,22 @@ const srv = http.createServer((q, s) => { let b = ""; q.on("data", c => { b += c
     assert.strictEqual(await SEO.reviewUrl(true), "https://g.page/r/fs-creative/review");
     const n = G.calls.length; assert.strictEqual(await SEO.reviewUrl(), "https://g.page/r/fs-creative/review"); assert.strictEqual(G.calls.length, n, "aus dem Zwischenspeicher");
   });
+  await t("Druckshop-Kopf (print-shop.js seoHead): doppelte Marke entfernt, Titel ≤ 70 und Beschreibung ≤ 160 Zeichen an Wortgrenzen, Kurzes unverändert", async () => {
+    const S = require("../print-shop.js")._seo;
+    assert.strictEqual(S.seoTitle("Drucksachen für Gastronomie | FS Creative Druckshop | FS Creative"), "Drucksachen für Gastronomie | FS Creative Druckshop");
+    const long = S.seoTitle("Weihnachten 2026: Karten, Kalender & Geschenke mit Logo drucken | FS Creative Druckshop");
+    assert.ok(long.length <= 70 && /^Weihnachten 2026: Karten, Kalender & Geschenke mit Logo drucken/.test(long), long);
+    const tt = S.seoTitle("Ein sehr langer Produktname mit vielen Wörtern und noch mehr Beschreibung für Suchmaschinen und Kunden");
+    assert.ok(tt.length <= 70 && !/\s(und|für|mit)$/.test(tt) && "Ein sehr langer Produktname mit vielen Wörtern und noch mehr Beschreibung für Suchmaschinen und Kunden".indexOf(tt) === 0, tt);
+    const d = "Flyer, Visitenkarten, Folder und mehr in derselben Ausführung wie bei der Konkurrenz – bei uns günstiger, Versand in ganz Österreich inklusive, Datencheck und persönliche Beratung.";
+    const c = S.seoCut(d, 160, true); assert.ok(c.length <= 160 && d.indexOf(c.replace(/ …$/, "")) === 0 && /\S( …|\.)$/.test(c), c);
+    const html = '<html><head><title>Kurz | FS Creative</title><meta name="description" content="' + d.replace(/&/g, "&amp;") + '"><meta property="og:title" content="A &amp; B | FS Creative Druckshop | FS Creative"></head><body><svg><title>' + "x".repeat(90) + "</title></svg></body></html>";
+    const out = S.seoHead(html);
+    assert.ok(out.indexOf("<title>Kurz | FS Creative</title>") > -1, "kurzer Titel unverändert");
+    assert.ok(out.indexOf('content="A &amp; B | FS Creative Druckshop"') > -1, "og:title entdoppelt, & maskiert");
+    const md = out.match(/<meta name="description" content="([^"]*)"/)[1]; assert.ok(md.length <= 160, md);
+    assert.ok(out.indexOf("<title>" + "x".repeat(90) + "</title>") > -1, "nur der Kopf wird angefasst");
+  });
   srv.close(); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {}
   console.log("seo: " + pass + " ok, " + fail + " fehlgeschlagen");
   if (fail) { fails.forEach(f => console.log("  ✗ " + f)); process.exit(1); }

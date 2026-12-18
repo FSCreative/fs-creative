@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Example photo – your colour:",
+"Korrekturabzug:": "Proof:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Before printing, a proof of your logo is created and checked – printing only starts after approval.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Your logo barely stands out from the product colour – choose a different print colour or product colour.",
+"AGB": "Terms of Sale",
 "des Umschlags": "of the envelope",
 "Fertigstellung": "Finishing",
 "Weiterverarbeitung": "Further processing",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "is stored for 30 days",
 "Positiv": "Positive",
 "Negativ": "Negative",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Due to the high volume of orders and parcels, delivery times cannot currently be guaranteed 100%. Thank you for your understanding!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Delivery dates are always estimates – parcel carriers may currently cause delays. Thank you for your understanding!",
 "Umschläge": "Envelopes",
 "Ohne Umschläge": "Without envelopes",
 "Weihnachtsrot": "Christmas red",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "For double-sided products you switch between the sides at the top; the back can also be copied.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(usually from medium print runs) – for small runs or where offset would be significantly more expensive, we print",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Printing is done in CMYK. We convert RGB files automatically; very bright screen colours (e.g. neon green) may become somewhat duller in the process. The designer offers a palette of print-friendly colours.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online via Mollie (credit card, Apple Pay and others), payable in advance. Orders are accepted from companies with a valid VAT number.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online via Mollie (credit card, Apple Pay and others), payable in advance. Orders are accepted from companies with a valid VAT number.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon has been notified and will reply right here in the chat.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Thanks for your message! Simon is currently offline. Feel free to leave your name, email address or phone number and what it is about – he will get back to you personally, usually within 1–2 working days.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Thanks for your message! Simon is currently offline. Feel free to leave your name, email address or phone number and what it is about – he will get back to you personally.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Budget ballpoint pens frosted",
 "Butterbrotpapier": "Greaseproof paper",
 "Buttons": "Buttons",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "or using high-quality inkjet printing. In the “Configuration” step, under “Printing method” you see both prices and can choose yourself.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "or using high-quality inkjet printing. In the “Configuration” step, under “Printing method” you see both prices and can choose yourself. From 500 copies we always print offset.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "or via the link in your order confirmation. Frequently asked questions:",
 "Bänder & Stäbe": "Ribbons & rods",
 "Bänder geschnitten auf": "Ribbons cut to",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket lighters original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket lighters with your logo.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) bubble envelopes",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "As printed matter is produced to your specifications, there is no right of withdrawal (statutory exception for custom-made goods). Your statutory warranty rights of course remain unaffected. Details in our",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Our shop sells exclusively to businesses – there is no statutory right of withdrawal for contracts between businesses. In addition, printed matter is produced individually to your specifications. Details in our",
 "Dadurch kann sich die Lieferung etwas verschieben.": "This may delay the delivery slightly.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "So that no white edge remains after cutting, backgrounds extend 2–3 mm beyond the final format (bleed). Important texts should keep a few millimetres of distance from the edge (safety margin). Both are drawn in the designer.",
 "Danach zählt: mindestens": "After that, what counts: at least",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "The password needs at least 8 characters.",
 "Das Passwort stimmt nicht.": "The password is incorrect.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "These are notes, not errors that prevent an order. You can order as is, replace the file (remove the item and upload again) or choose the Professional Data Check at checkout – then we will look at it personally before printing.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "The estimated delivery date is shown right next to the price. “Express” is faster. Occasionally the parcel may only arrive on the following working day – you can follow the shipment via tracking in your order overview. Production takes place at our production partner, dispatched to Ireland, Malta, Cyprus, Estonia, Latvia, Lithuania, Bulgaria, Croatia and Slovenia.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "The estimated delivery date is shown right next to the price. “Express” is faster. Occasionally the parcel may only arrive on the following working day – you can follow the shipment via tracking in your order overview. Production takes place at our production partner, dispatched to Ireland, Malta, Cyprus, Estonia, Latvia, Lithuania, Bulgaria, Croatia and Slovenia.",
 "Datei": "File",
 "Datei anlegen in": "Create file in",
 "Datei auf eine Seite ziehen ersetzt sie": "Dragging a file onto a page replaces it",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "your printed matter is still in the basket waiting for you. Print data and configuration are saved – one click and you can order.",
 "Deine Drucksachen sind in Produktion": "Your printed matter is in production",
 "Deine Drucksachen sind unterwegs ·": "Your printed matter is on its way ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Your own football player card in Ultimate Team look (FC 27) – with photo, rating and name, 20 × 30 cm on sturdy Forex board.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Your own football player card in trading card look – with photo, rating and name, 20 × 30 cm on sturdy Forex board.",
 "Deine fertige Gestaltung ist geladen ✓": "Your finished design has been loaded ✓",
 "Deine Gestaltung": "Your design",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Your configuration is still saved – one click and you can order.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "You chose the Professional Data Check: we check your print data personally and get in touch with any questions before printing.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "You requested the reminder at checkout.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "You requested the reminder at checkout. Questions? Simply reply to this email.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "We will check your print data before it goes into production.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "We are sending you this email once in accordance with our privacy policy – no reminder will follow.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "We are reminding you of your basket in accordance with our privacy policy – you can unsubscribe at any time using the link below.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "We are reminding you of your basket in accordance with our privacy policy – you can unsubscribe at any time using the link below. Questions? Simply reply to this email.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "You chose matt paper without scratch-resistant film lamination. Matt surfaces are delicate – production, further processing and transport can cause",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Already have a logo (PNG or PDF)? You place it yourself in the shirt designer – or we take care of it with the Professional Data Check.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Already have a finished PDF (or JPG/PNG)? We check format, pages and resolution automatically.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "missing: no spot colour “",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Mark the field for the consecutive number as a rectangle",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Field into which the consecutive number is printed",
-"Felder": "Fields",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Done",
 "Fertig gefalzt geliefert.": "Delivered pre-folded.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Scratch-resistant film lamination matt",
 "kratzfeste matte Folienkaschierung": "scratch-resistant matt film lamination",
 "kratzfesten matten Folienkaschierung": "scratch-resistant matt film lamination",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Credit card, Apple Pay and more – securely via Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Credit card, Apple Pay and more – securely via Mollie",
 "Kreidetafel Folie": "Chalkboard film",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Cross fold: folded first across, then lengthwise – sheet of 2 × 2 panels. The lower row of the outside (pages 3 and 2) is upside down in the open sheet.",
 "Kreuzfuß faltbar mit Drehgelenk": "Cross base foldable with swivel joint",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "My orders",
 "Meine Daten herunterladen": "Download my data",
 "meist günstiger und besonders langlebig.": "usually cheaper and especially durable.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Please get in touch as soon as possible after receipt with a few photos – we will clarify this with our production partner and take care of a solution. The statutory warranty rules apply in accordance with",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Please get in touch as soon as possible after receipt with a few photos – we will clarify this with our production partner and take care of a solution. Warranty is governed by our",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Please get in touch and we will find a solution together.",
 "Memo-Block Hardcover": "Memo pad hardcover",
 "Menü": "Menu",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "As soon as your parcel is on its way, you will receive a",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "As soon as your parcel is on its way, shipment tracking will appear here – and you will also receive it by",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "As soon as payment has been received, we will check your data and release the print.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "An instant answer – Simon takes over personally on request",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "An instant answer – Simon takes over personally on request if he is online",
 "Sofortbildkamera": "Instant camera",
 "Sofortbildkamera mit Tasche": "Instant camera with bag",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Poland",
 "Portugal": "Portugal",
 "Schweden": "Sweden",
-"Dänemark": "Denmark"
+"Dänemark": "Denmark",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "We currently deliver this lighter within Austria only",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "We currently do not deliver BIC products to Spain",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Unfortunately, this product is not available for this delivery country",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Accessories for displays",
+"quer": "landscape",
+"Offen geliefert": "Delivered flat",
+"Lose geliefert": "Delivered loose",
+"Faltart": "Fold type",
+"Einbruchfalz": "Single fold",
+"Einbruchfalz Links": "Single fold (left)",
+"Einbruchfalz Oben": "Single fold (top)",
+"Keine abgerundeten Ecken": "No rounded corners",
+"abgerundeten Ecken": "rounded corners",
+"Keine Perforationslinie": "No perforation",
+"Perforationslinie": "perforation line",
+"Perforationslinien": "perforation lines",
+"Falzlinien": "fold lines",
+"Keine Rillung": "No creasing",
+"Personalisieren": "Personalise",
+"Personalisieren (max. 1 Design)": "Personalise (max. 1 design)",
+"Aus Excel": "From Excel",
+"(vorne)": "(front)",
+"(hinten)": "(back)",
+"u. a.": "among others",
+"Visitenkartenboxen": "Business card boxes",
+"Bauzeichnungen": "Construction drawings",
+"Briefpapier": "Letterheads",
+"Versandetiketten": "Shipping labels",
+"Regenschirm": "Umbrella",
+"Golfschirm": "Golf umbrella",
+"Holzgriff": "wooden handle",
+"gebogener Holzgriff": "curved wooden handle",
+"mit gebogenem Holzgriff": "with curved wooden handle",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative prints flyers on sustainable, environmentally friendly paper.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "We print your flyers on HP Indigo presses, quality-assured and on demand.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Choose 100% recycled paper, printed on CO2-neutral presses.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "with logo",
+"mit deinem Logo": "with your logo",
+"mit deinem Logo bedruckt": "printed with your logo",
+"Notizbuch": "Notebook"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8432,6 +8485,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "at least 1000 px on the long side or a vector PDF is recommended",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "please use at least 1000 px on the long side or a vector PDF",
+"mindestens 1000 px an der langen Seite": "at least 1000 px on the long side",
+"halbe A4-Seite": "half an A4 page",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– you can choose a different print method for each position:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "A faster production is even cheaper here – we have selected it.",
+"Andere Druckart für diese Menge:": "Other print type for this quantity:",
 "Die UID-Nummer (": "The VAT number (",
 ") passt nicht zum Land der ": ") does not match the country of the ",
 "Rechnungsadresse (": "billing address (",
@@ -8545,12 +8605,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8588,8 +8650,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

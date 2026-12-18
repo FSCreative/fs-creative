@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Exempelfoto – din färg:",
+"Korrekturabzug:": "Korrektur:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Före tryck tas ett korrektur av din logotyp fram och kontrolleras – vi trycker först efter godkännande.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Din logotyp syns knappt mot produktfärgen – välj en annan tryckfärg eller produktfärg.",
+"AGB": "köpvillkoren",
 "des Umschlags": "för kuvertet",
 "Fertigstellung": "Efterbehandling",
 "Weiterverarbeitung": "Vidarebearbetning",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "sparas i 30 dagar",
 "Positiv": "Positiv",
 "Negativ": "Negativ",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "På grund av den stora mängden beställningar och paket kan vi just nu inte garantera leveranstiderna till 100 %. Tack för din förståelse!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Leveransdatum är alltid preliminära – leveransen med paketbolagen kan just nu bli försenad. Tack för din förståelse!",
 "Umschläge": "Kuvert",
 "Ohne Umschläge": "Utan kuvert",
 "Weihnachtsrot": "Julrött",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "För tvåsidiga produkter byter du mellan sidorna högst upp; baksidan kan också kopieras.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(oftast från medelstora upplagor) – vid små upplagor eller när offset skulle bli markant dyrare trycker vi",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Tryckning sker i CMYK. RGB-filer omvandlar vi automatiskt; mycket lysande skärmfärger (t.ex. neongrönt) kan då bli något matta. Designern erbjuder en palett med tryckvänliga färger.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online via Mollie (kreditkort, Apple Pay, banköverföring m.fl.). Vid leverans till Sverige betalar du i förväg i samband med beställningen.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online via Mollie (kreditkort, Apple Pay, banköverföring m.fl.). Vid leverans till Sverige betalar du i förväg i samband med beställningen.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon har fått besked och svarar dig strax här i chatten.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Tack för ditt meddelande! Simon är inte online just nu. Lämna gärna ditt namn, din e-postadress eller ditt telefonnummer och vad det gäller – han hör av sig personligen, oftast inom 1–2 arbetsdagar.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Tack för ditt meddelande! Simon är inte online just nu. Lämna gärna ditt namn, din e-postadress eller ditt telefonnummer och vad det gäller – han hör av sig personligen.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Budget-kulpenna frostad",
 "Butterbrotpapier": "Smörgåspapper",
 "Buttons": "Knappar (buttons)",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "resp. i högkvalitativ bläckstråleteknik. I steget ”Utförande” ser du under ”Tryckmetod” båda priserna och kan välja själv.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "resp. i högkvalitativ bläckstråleteknik. I steget ”Utförande” ser du under ”Tryckmetod” båda priserna och kan välja själv. Från 500 ex. trycker vi alltid i offset.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "resp. via länken i din orderbekräftelse. Vanliga frågor:",
 "Bänder & Stäbe": "Band och stavar",
 "Bänder geschnitten auf": "Band skurna till",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket-tändare Original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket-tändare med din logotyp.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) bubbelkuvert",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Eftersom trycksaker tillverkas enligt dina specifikationer finns ingen ångerrätt (§ 18 Abs. 1 Z 3 FAGG). Dina lagstadgade garantirättigheter finns självklart kvar. Detaljer finns i våra",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Vår butik säljer uteslutande till företag – vid avtal mellan företag finns ingen lagstadgad ångerrätt. Dessutom tillverkas trycksaker individuellt enligt dina specifikationer. Detaljer finns i",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Därför kan leveransen försenas något.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "För att ingen vit kant ska bli kvar efter skärningen löper bakgrunder 2–3 mm utanför slutformatet (utfall). Viktiga texter bör hålla några millimeters avstånd till kanten (säkerhetsmarginal). I designern är båda inritade.",
 "Danach zählt: mindestens": "Därefter gäller: minst",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Lösenordet måste ha minst 8 tecken.",
 "Das Passwort stimmt nicht.": "Lösenordet stämmer inte.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Det här är anmärkningar, inte fel som hindrar en beställning. Du kan beställa så här, ersätta filen (ta bort positionen och ladda upp på nytt) eller välja proffsdatakontroll i kassan – då tittar vi personligen på den före tryck.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Beräknat leveransdatum ser du direkt vid priset. Med ”Express” går det snabbare. I enstaka fall kan paketet även komma först nästa arbetsdag – du kan följa försändelsen via paketspårningen i din beställningsöversikt. Produktionen sker hos vår tryckpartner, och försändelsen skickas till Sverige.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Beräknat leveransdatum ser du direkt vid priset. Med ”Express” går det snabbare. I enstaka fall kan paketet även komma först nästa arbetsdag – du kan följa försändelsen via paketspårningen i din beställningsöversikt. Produktionen sker hos vår tryckpartner, och försändelsen skickas till Sverige.",
 "Datei": "Fil",
 "Datei anlegen in": "Skapa fil i",
 "Datei auf eine Seite ziehen ersetzt sie": "Att dra en fil till en sida ersätter den",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "dina trycksaker ligger kvar i varukorgen och väntar på dig. Tryckdata och utförande är sparade – ett klick och du kan beställa.",
 "Deine Drucksachen sind in Produktion": "Dina trycksaker är i produktion",
 "Deine Drucksachen sind unterwegs ·": "Dina trycksaker är på väg ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Ditt eget fotbollsspelarkort i Ultimate Team-look (FC 27) – med foto, rating och namn, 20 × 30 cm på stabil Forex-platta.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Ditt eget fotbollsspelarkort i samlarkortslook – med foto, rating och namn, 20 × 30 cm på stabil Forex-platta.",
 "Deine fertige Gestaltung ist geladen ✓": "Din färdiga design är inladdad ✓",
 "Deine Gestaltung": "Din design",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Din konfiguration är fortfarande sparad – ett klick och du kan beställa.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Du har valt proffsdatakontrollen: Vi kontrollerar dina tryckdata personligen och hör av oss vid frågor innan det trycks.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Du önskade påminnelsen i kassan.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Du önskade påminnelsen i kassan. Frågor? Svara bara på det här e-postmeddelandet.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Vi kontrollerar dina tryckfiler innan de går i produktion.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Vi skickar det här e-postmeddelandet en enda gång i enlighet med vår integritetspolicy – ingen påminnelse följer.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Vi påminner dig om din varukorg i enlighet med vår integritetspolicy – du kan när som helst avregistrera dig via länken nedan.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Vi påminner dig om din varukorg i enlighet med vår integritetspolicy – du kan när som helst avregistrera dig via länken nedan. Frågor? Svara bara på det här e-postmeddelandet.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Du har valt matt papper utan reptålig folielaminering. Matta ytor är känsliga – produktion, vidarebearbetning och transport kan leda till",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Har du redan en logotyp (PNG eller PDF)? Du placerar den själv i tröjdesignern – eller så ordnar vi det med proffsdatakontrollen.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Har du redan en färdig PDF (eller JPG/PNG)? Vi kontrollerar format, sidor och upplösning automatiskt.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "saknas: ingen specialfärg ”",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Markera fältet för det löpande numret som en rektangel",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Fält där det löpande numret trycks",
-"Felder": "Fält",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Klar",
 "Fertig gefalzt geliefert.": "Levereras färdigfalsad.",
@@ -3010,7 +3018,7 @@
 "Ja – für jedes Produkt und jede Ausführung. Wähle Format, Papier und Falzart aus und klicke auf": "Ja – för varje produkt och varje utförande. Välj format, papper och falstyp och klicka på",
 "Ja – leg einfach jedes Motiv als eigene Position in den Warenkorb und bezahle alles zusammen.": "Ja – lägg bara varje motiv som en egen position i varukorgen och betala allt tillsammans.",
 "Ja, abbrechen": "Ja, avbryt",
-"Ja, als Firma mit gültiger UID-Nummer. Die Bestellung geben wir dann nach kurzer Prüfung frei.": "Ja, som företag med giltigt momsregistreringsnummer. Beställningen godkänner vi då efter en kort kontroll.",
+"Ja, als Firma mit gültiger UID-Nummer. Die Bestellung geben wir dann nach kurzer Prüfung frei.": "Nej – beställningar till Sverige betalas i förväg online (kort, Apple Pay, banköverföring); produktionen startar när betalningen har kommit in.",
 "Ja, auf Privatkonto umstellen": "Ja, byt till privatkonto",
 "Ja, auf Tragetasche und Box": "Ja, på bärväska och ask",
 "Ja, du bekommst automatisch eine ordnungsgemäße Rechnung per E-Mail. Firmen tragen dafür Firmenname und UID ein.": "Ja, du får automatiskt en korrekt faktura via e-post. Företag anger då företagsnamn och momsregistreringsnummer.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Reptålig folielaminering matt",
 "kratzfeste matte Folienkaschierung": "reptålig matt folielaminering",
 "kratzfesten matten Folienkaschierung": "reptåliga matta folielamineringen",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Kreditkort, Apple Pay m.fl. – säkert via Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Kreditkort, Apple Pay m.fl. – säkert via Mollie",
 "Kreidetafel Folie": "Kritatavlefolie",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Korsfals: först på tvären, sedan på längden – ark 2 × 2 fält. Den nedre raden på utsidan (sidorna 3 och 2) står upp och ned i det öppna arket.",
 "Kreuzfuß faltbar mit Drehgelenk": "Korsfot hopfällbar med vridled",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Mina beställningar",
 "Meine Daten herunterladen": "Ladda ner mina data",
 "meist günstiger und besonders langlebig.": "oftast billigare och särskilt hållbart.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Kontakta oss så snart som möjligt efter mottagandet med några foton – vi reder ut det med vår tryckpartner och ordnar en lösning. Garantireglerna enligt gäller",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Kontakta oss så snart som möjligt efter mottagandet med några foton – vi reder ut det med vår tryckpartner och ordnar en lösning. För reklamationer gäller",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Hör gärna av dig, så hittar vi tillsammans en lösning.",
 "Memo-Block Hardcover": "Memoblock hårdband",
 "Menü": "Meny",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Så fort ditt paket är på väg får du en",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Så fort ditt paket är på väg visas försändelsespårningen här – och du får den dessutom via",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Så fort betalningen har kommit in kontrollerar vi dina data och godkänner trycket.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Direkt svar – på önskemål tar Simon över personligen",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Direkt svar – på önskemål tar Simon över personligen, om han är online",
 "Sofortbildkamera": "Direktbildskamera",
 "Sofortbildkamera mit Tasche": "Direktbildskamera med väska",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Polen",
 "Portugal": "Portugal",
 "Schweden": "Sverige",
-"Dänemark": "Danmark"
+"Dänemark": "Danmark",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Den här tändaren levererar vi för närvarande bara inom Österrike",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "Vi levererar för närvarande inte BIC-produkter till Spanien",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Tyvärr finns den här produkten inte för det här leveranslandet",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Tillbehör för reklambärare",
+"quer": "liggande",
+"Offen geliefert": "Levereras ovikt",
+"Lose geliefert": "Levereras löst",
+"Faltart": "Falsningstyp",
+"Einbruchfalz": "Enkelfals",
+"Einbruchfalz Links": "Enkelfals (vänster)",
+"Einbruchfalz Oben": "Enkelfals (upptill)",
+"Keine abgerundeten Ecken": "Utan rundade hörn",
+"abgerundeten Ecken": "rundade hörn",
+"Keine Perforationslinie": "Utan perforering",
+"Perforationslinie": "perforeringslinje",
+"Perforationslinien": "perforeringslinjer",
+"Falzlinien": "falslinjer",
+"Keine Rillung": "Utan bigning",
+"Personalisieren": "Personifiera",
+"Personalisieren (max. 1 Design)": "Personifiera (max. 1 design)",
+"Aus Excel": "Från Excel",
+"(vorne)": "(fram)",
+"(hinten)": "(bak)",
+"u. a.": "bl.a.",
+"Visitenkartenboxen": "Visitkortsaskar",
+"Bauzeichnungen": "Byggritningar",
+"Briefpapier": "Brevpapper",
+"Versandetiketten": "Fraktetiketter",
+"Regenschirm": "Paraply",
+"Golfschirm": "Golfparaply",
+"Holzgriff": "trähandtag",
+"gebogener Holzgriff": "böjt trähandtag",
+"mit gebogenem Holzgriff": "med böjt trähandtag",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative trycker flygblad på hållbart och miljövänligt papper.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Vi trycker dina flygblad på HP Indigo-tryckpressar, kvalitetssäkrat och on demand.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Välj 100 % returpapper som trycks på koldioxidneutrala tryckpressar.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "med logotyp",
+"mit deinem Logo": "med din logotyp",
+"mit deinem Logo bedruckt": "tryckt med din logotyp",
+"Notizbuch": "Anteckningsbok"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8433,6 +8486,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "minst 1000 px på den långa sidan eller en vektor-PDF rekommenderas",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "använd minst 1000 px på den långa sidan eller en vektor-PDF",
+"mindestens 1000 px an der langen Seite": "minst 1000 px på den långa sidan",
+"halbe A4-Seite": "en halv A4-sida",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– du kan välja en egen tryckmetod för varje position:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "En snabbare produktion är här till och med billigare – vi har valt den.",
+"Andere Druckart für diese Menge:": "Annan tryckmetod för denna mängd:",
 "Die UID-Nummer (": "Momsregistreringsnumret (",
 ") passt nicht zum Land der ": ") stämmer inte med landet för ",
 "Rechnungsadresse (": "faktureringsadressen (",
@@ -8449,12 +8509,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8492,8 +8554,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

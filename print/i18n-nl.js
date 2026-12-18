@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Voorbeeldfoto – jouw kleur:",
+"Korrekturabzug:": "Drukproef:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Voor het drukken wordt een drukproef van je logo gemaakt en gecontroleerd – er wordt pas na goedkeuring gedrukt.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Je logo valt nauwelijks op tegen de productkleur – kies een andere drukkleur of productkleur.",
+"AGB": "algemene voorwaarden",
 "des Umschlags": "van de omslag",
 "Fertigstellung": "Afwerking",
 "Weiterverarbeitung": "Nabewerking",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "wordt 30 dagen bewaard",
 "Positiv": "Positief",
 "Negativ": "Negatief",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Door het hoge bestel- en pakketvolume kunnen levertijden momenteel niet voor 100 % gegarandeerd worden. Dank voor uw begrip!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Leverdata zijn altijd verwacht – de bezorging door de pakketdiensten kan momenteel vertraging oplopen. Dank voor uw begrip!",
 "Umschläge": "Enveloppen",
 "Ohne Umschläge": "Zonder enveloppen",
 "Weihnachtsrot": "Kerstrood",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "Bij tweezijdige producten wisselt u bovenaan tussen de pagina's; de achterkant kan ook worden gekopieerd.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(meestal vanaf middelgrote oplagen) – bij kleine oplagen of wanneer offset duidelijk duurder zou zijn, drukken wij",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Er wordt in CMYK gedrukt. RGB-bestanden zetten wij automatisch om; zeer felle schermkleuren (bv. neongroen) kunnen daardoor iets matter worden. De designer biedt een palet van drukvriendelijke kleuren.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online via Mollie (kredietkaart, Apple Pay, overschrijving), vooraf te betalen. Wij leveren uitsluitend aan bedrijven met een geldig Belgisch btw-nummer.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online via Mollie (kredietkaart, Apple Pay, overschrijving), vooraf te betalen. Wij leveren uitsluitend aan bedrijven met een geldig Belgisch btw-nummer.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon is op de hoogte en antwoordt u zo meteen hier in de chat.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Bedankt voor uw bericht! Simon is momenteel niet online. Laat hier gerust uw naam, e-mailadres of telefoonnummer achter en waar het over gaat – hij neemt persoonlijk contact met u op, meestal binnen 1–2 werkdagen.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Bedankt voor uw bericht! Simon is momenteel niet online. Laat hier gerust uw naam, e-mailadres of telefoonnummer achter en waar het over gaat – hij neemt persoonlijk contact met u op.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Budget-balpen gematteerd",
 "Butterbrotpapier": "Boterhampapier",
 "Buttons": "Buttons",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "resp. in hoogwaardige inkjetdruk. In de stap „Uitvoering” ziet u bij „Drukprocedé” beide prijzen en kunt u zelf kiezen.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "resp. in hoogwaardige inkjetdruk. In de stap „Uitvoering” ziet u bij „Drukprocedé” beide prijzen en kunt u zelf kiezen. Vanaf 500 stuks drukken we altijd in offset.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "resp. via de link in uw orderbevestiging. Veelgestelde vragen:",
 "Bänder & Stäbe": "Linten & stokjes",
 "Bänder geschnitten auf": "Linten gesneden op",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket-aanstekers origineel",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket-aanstekers met uw logo.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) luchtkussenenveloppen",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Aangezien drukwerk volgens uw specificaties wordt vervaardigd, bestaat er geen herroepingsrecht (wettelijke uitzondering voor goederen die volgens de specificaties van de klant zijn vervaardigd). Uw wettelijke garantierechten blijven vanzelfsprekend bestaan. Details in onze",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Onze shop verkoopt uitsluitend aan ondernemingen – bij overeenkomsten tussen ondernemingen bestaat geen wettelijk herroepingsrecht. Bovendien wordt drukwerk individueel volgens uw specificaties vervaardigd. Details in onze",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Hierdoor kan de levering iets opschuiven.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Opdat er na het snijden geen witte rand overblijft, lopen achtergronden 2–3 mm over het eindformaat heen (afloop). Belangrijke teksten moeten enkele millimeters afstand tot de rand houden (veiligheidsmarge). In de designer zijn beide ingetekend.",
 "Danach zählt: mindestens": "Daarna telt: minstens",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Het wachtwoord moet minstens 8 tekens bevatten.",
 "Das Passwort stimmt nicht.": "Het wachtwoord klopt niet.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Dit zijn opmerkingen, geen fouten die een bestelling verhinderen. U kunt zo bestellen, het bestand vervangen (positie verwijderen en opnieuw uploaden) of bij het afrekenen de professionele gegevenscontrole kiezen – dan bekijken wij het vóór de druk persoonlijk.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "De verwachte leverdatum ziet u direct bij de prijs. Met „Express” gaat het sneller. In enkele gevallen kan het pakket pas de daaropvolgende werkdag aankomen – de verzending kunt u volgen via de track-and-trace in uw besteloverzicht. De productie gebeurt bij onze drukpartner, verzonden wordt binnen België.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "De verwachte leverdatum ziet u direct bij de prijs. Met „Express” gaat het sneller. In enkele gevallen kan het pakket pas de daaropvolgende werkdag aankomen – de verzending kunt u volgen via de track-and-trace in uw besteloverzicht. De productie gebeurt bij onze drukpartner, verzonden wordt binnen België.",
 "Datei": "Bestand",
 "Datei anlegen in": "Bestand aanmaken in",
 "Datei auf eine Seite ziehen ersetzt sie": "Een bestand op een pagina slepen vervangt ze",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "uw drukwerk ligt nog in de winkelwagen en wacht op u. Drukgegevens en uitvoering zijn bewaard – met één klik kunt u bestellen.",
 "Deine Drucksachen sind in Produktion": "Uw drukwerk is in productie",
 "Deine Drucksachen sind unterwegs ·": "Uw drukwerk is onderweg ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Uw eigen voetbalspelerskaart in Ultimate Team-look (FC 27) – met foto, rating en naam, 20 × 30 cm op stabiele Forex-plaat.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Uw eigen voetbalspelerskaart in verzamelkaart-look – met foto, rating en naam, 20 × 30 cm op stabiele Forex-plaat.",
 "Deine fertige Gestaltung ist geladen ✓": "Uw afgewerkte ontwerp is geladen ✓",
 "Deine Gestaltung": "Uw ontwerp",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Uw configuratie blijft bewaard – met één klik kunt u bestellen.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "U hebt de professionele gegevenscontrole gekozen: wij controleren uw drukgegevens persoonlijk en nemen bij vragen contact met u op voordat er wordt gedrukt.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "U hebt de herinnering aan de kassa gewenst.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "U hebt de herinnering aan de kassa gewenst. Vragen? Antwoord gewoon op deze e-mail.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "We controleren uw drukbestanden nog voordat ze in productie gaan.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "We sturen u deze e-mail eenmalig in overeenstemming met ons privacybeleid – er volgt geen herinnering.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "We herinneren u aan uw winkelwagen in overeenstemming met ons privacybeleid – u kunt zich op elk moment afmelden via de link hieronder.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "We herinneren u aan uw winkelwagen in overeenstemming met ons privacybeleid – u kunt zich op elk moment afmelden via de link hieronder. Vragen? Antwoord gewoon op deze e-mail.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "U hebt mat papier zonder krasbestendige foliekasjering gekozen. Matte oppervlakken zijn gevoelig – door productie, verdere verwerking en transport kan het komen tot",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Hebt u al een logo (PNG of pdf)? U plaatst het zelf in de shirt-designer – of wij doen dat met de professionele gegevenscontrole.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Hebt u al een kant-en-klare pdf (of JPG/PNG)? Wij controleren formaat, pagina's en resolutie automatisch.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "ontbreekt: geen steunkleur \"",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Veld voor het doorlopende nummer als rechthoek markeren",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Veld waarin het doorlopende nummer wordt gedrukt",
-"Felder": "Velden",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Klaar",
 "Fertig gefalzt geliefert.": "Kant-en-klaar gevouwen geleverd.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Krasbestendige foliekasjering mat",
 "kratzfeste matte Folienkaschierung": "krasbestendige matte foliekasjering",
 "kratzfesten matten Folienkaschierung": "krasbestendige matte foliekasjering",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Kredietkaart, Apple Pay, overschrijving – veilig via Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Kredietkaart, Apple Pay, overschrijving – veilig via Mollie",
 "Kreidetafel Folie": "Krijtbordfolie",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Kruisvouw: eerst dwars, dan in de lengte gevouwen – vel 2 × 2 vlakken. De onderste rij van de buitenzijde (pagina's 3 en 2) staat in het open vel ondersteboven.",
 "Kreuzfuß faltbar mit Drehgelenk": "Kruisvoet opvouwbaar met draaigewricht",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Mijn bestellingen",
 "Meine Daten herunterladen": "Mijn gegevens downloaden",
 "meist günstiger und besonders langlebig.": "meestal voordeliger en bijzonder duurzaam.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Neem na ontvangst zo snel mogelijk contact met ons op met enkele foto's – wij overleggen met onze drukpartner en zorgen voor een oplossing. Het wettelijke garantierecht is van toepassing volgens",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Neem na ontvangst zo snel mogelijk contact met ons op met enkele foto's – wij overleggen met onze drukpartner en zorgen voor een oplossing. Voor de garantie gelden onze",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Neem gerust contact met ons op, dan vinden we samen een oplossing.",
 "Memo-Block Hardcover": "Memoblok hardcover",
 "Menü": "Menu",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Zodra uw pakket onderweg is, ontvangt u een",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Zodra uw pakket onderweg is, verschijnt hier de track-and-trace – en u ontvangt die bovendien per",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Zodra de betaling is ontvangen, controleren wij uw gegevens en geven wij de druk vrij.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Meteen een antwoord – op verzoek neemt Simon het persoonlijk over",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Meteen een antwoord – op verzoek neemt Simon het persoonlijk over, als hij online is",
 "Sofortbildkamera": "Instantcamera",
 "Sofortbildkamera mit Tasche": "Instantcamera met tas",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Polen",
 "Portugal": "Portugal",
 "Schweden": "Zweden",
-"Dänemark": "Denemarken"
+"Dänemark": "Denemarken",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Deze aansteker leveren we momenteel alleen binnen Oostenrijk",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "BIC-producten leveren we momenteel niet naar Spanje",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Dit product is helaas niet beschikbaar voor dit leveringsland",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Accessoires voor reclamedragers",
+"quer": "liggend",
+"Offen geliefert": "Ongevouwen geleverd",
+"Lose geliefert": "Los geleverd",
+"Faltart": "Vouwwijze",
+"Einbruchfalz": "Enkele vouw",
+"Einbruchfalz Links": "Enkele vouw (links)",
+"Einbruchfalz Oben": "Enkele vouw (boven)",
+"Keine abgerundeten Ecken": "Zonder afgeronde hoeken",
+"abgerundeten Ecken": "afgeronde hoeken",
+"Keine Perforationslinie": "Zonder perforatie",
+"Perforationslinie": "perforatielijn",
+"Perforationslinien": "perforatielijnen",
+"Falzlinien": "vouwlijnen",
+"Keine Rillung": "Zonder rillen",
+"Personalisieren": "Personaliseren",
+"Personalisieren (max. 1 Design)": "Personaliseren (max. 1 ontwerp)",
+"Aus Excel": "Uit Excel",
+"(vorne)": "(voorkant)",
+"(hinten)": "(achterkant)",
+"u. a.": "o.a.",
+"Visitenkartenboxen": "Visitekaartjesdozen",
+"Bauzeichnungen": "Bouwtekeningen",
+"Briefpapier": "Briefpapier",
+"Versandetiketten": "Verzendetiketten",
+"Regenschirm": "Paraplu",
+"Golfschirm": "Golfparaplu",
+"Holzgriff": "houten handvat",
+"gebogener Holzgriff": "gebogen houten handvat",
+"mit gebogenem Holzgriff": "met gebogen houten handvat",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative drukt flyers op duurzaam en milieuvriendelijk papier.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Wij drukken uw flyers op HP Indigo-drukpersen, kwaliteitsgecontroleerd en on demand.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Kies voor 100% gerecycled papier, gedrukt op CO2-neutrale drukpersen.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "met logo",
+"mit deinem Logo": "met uw logo",
+"mit deinem Logo bedruckt": "bedrukt met uw logo",
+"Notizbuch": "Notitieboek"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8430,6 +8483,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "aanbevolen: minstens 1000 px aan de lange zijde of een vector-pdf",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "gebruik minstens 1000 px aan de lange zijde of een vector-pdf",
+"mindestens 1000 px an der langen Seite": "minstens 1000 px aan de lange zijde",
+"halbe A4-Seite": "half A4-blad",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– je kunt per positie een andere druktechniek kiezen:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "Een snellere productie is hier zelfs goedkoper – we hebben die gekozen.",
+"Andere Druckart für diese Menge:": "Andere drukmethode voor dit aantal:",
 "Die UID-Nummer (": "Het btw-nummer (",
 ") passt nicht zum Land der ": ") past niet bij het land van het ",
 "Rechnungsadresse (": "factuuradres (",
@@ -8475,12 +8535,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8518,8 +8580,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

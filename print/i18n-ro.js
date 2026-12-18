@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Fotografie exemplu – culoarea ta:",
+"Korrekturabzug:": "Bun de tipar:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Înainte de tipărire se creează și se verifică un bun de tipar al logoului tău – se tipărește doar după aprobare.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Logoul tău abia se distinge de culoarea produsului – alege o altă culoare de tipar sau de produs.",
+"AGB": "termenii și condițiile",
 "des Umschlags": "al copertei",
 "Fertigstellung": "Finisare",
 "Weiterverarbeitung": "Prelucrare ulterioară",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "se păstrează 30 de zile",
 "Positiv": "Pozitiv",
 "Negativ": "Negativ",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Din cauza volumului ridicat de comenzi și colete, termenele de livrare nu pot fi în prezent garantate 100 %. Vă mulțumim pentru înțelegere!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Termenele de livrare sunt întotdeauna estimative – în prezent, livrarea prin firmele de curierat poate întârzia. Vă mulțumim pentru înțelegere!",
 "Umschläge": "Plicuri",
 "Ohne Umschläge": "Fără plicuri",
 "Weihnachtsrot": "Roșu de Crăciun",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "La produsele cu două fețe, comutați între pagini în partea de sus; verso-ul poate fi și copiat.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(de obicei de la tiraje medii) – la tiraje mici sau dacă offsetul ar fi sensibil mai scump, imprimăm",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Se imprimă în CMYK. Fișierele RGB le convertim automat; culorile de ecran foarte strălucitoare (de ex. verde neon) pot deveni astfel puțin mai mate. Designerul oferă o paletă de culori potrivite pentru imprimare.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online prin Mollie (card, Apple Pay, transfer bancar). Plata se face integral în avans, la comandă.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Online prin Mollie (card, Apple Pay, transfer bancar). Plata se face integral în avans, la comandă.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon a fost informat și vă va răspunde imediat aici, în chat.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Vă mulțumim pentru mesaj! Simon nu este online în acest moment. Lăsați-ne aici numele, adresa de e-mail sau numărul de telefon și motivul solicitării – vă va contacta personal, de obicei în 1–2 zile lucrătoare.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Vă mulțumim pentru mesaj! Simon nu este online în acest moment. Lăsați-ne aici numele, adresa de e-mail sau numărul de telefon și motivul solicitării – vă va contacta personal.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Pix Budget mat",
 "Butterbrotpapier": "Hârtie pentru sandvișuri",
 "Buttons": "Butoane (insigne)",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "respectiv în procedeul inkjet de înaltă calitate. La pasul „Variantă”, la „Procedeu de imprimare” vedeți ambele prețuri și puteți alege singur.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "respectiv în procedeul inkjet de înaltă calitate. La pasul „Variantă”, la „Procedeu de imprimare” vedeți ambele prețuri și puteți alege singur. De la 500 de bucăți tipărim întotdeauna offset.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "respectiv prin link-ul din confirmarea comenzii dumneavoastră. Întrebări frecvente:",
 "Bänder & Stäbe": "Panglici și bastoane",
 "Bänder geschnitten auf": "Panglici tăiate la",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Brichete Cricket Original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Brichete Cricket cu logo-ul dumneavoastră.",
 "D/4 (DIN B5) Luftpolsterumschläge": "Plicuri cu bule de aer D/4 (DIN B5)",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Deoarece tipăriturile sunt realizate conform specificațiilor dumneavoastră, nu există drept de retragere (excepție legală pentru bunuri realizate conform specificațiilor clientului). Drepturile dumneavoastră legale de garanție rămân, desigur, valabile. Detalii în",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Magazinul nostru vinde exclusiv către întreprinderi – în contractele dintre întreprinderi nu există un drept legal de retragere. În plus, tipăriturile sunt realizate individual, conform specificațiilor dumneavoastră. Detalii găsiți în",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Din această cauză, livrarea se poate amâna ușor.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Pentru ca după tăiere să nu rămână o margine albă, fundalurile depășesc formatul final cu 2–3 mm (spor de tăiere). Textele importante trebuie să păstreze câțiva milimetri distanță față de margine (distanța de siguranță). În designer, ambele sunt trasate.",
 "Danach zählt: mindestens": "După aceea contează: cel puțin",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Parola trebuie să aibă cel puțin 8 caractere.",
 "Das Passwort stimmt nicht.": "Parola nu este corectă.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Acestea sunt observații, nu erori care să împiedice o comandă. Puteți comanda așa, puteți înlocui fișierul (eliminați poziția și încărcați din nou) sau puteți alege la casă verificarea profesională a datelor – atunci ne uităm personal la ele înainte de imprimare.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Data de livrare estimată o vedeți direct la preț. Cu „Express” merge mai repede. Ocazional, coletul poate sosi abia în ziua lucrătoare următoare – expedierea o puteți urmări prin urmărirea coletului din prezentarea comenzii dumneavoastră. Se produce la partenerul nostru de producție, se expediază în România.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Data de livrare estimată o vedeți direct la preț. Cu „Express” merge mai repede. Ocazional, coletul poate sosi abia în ziua lucrătoare următoare – expedierea o puteți urmări prin urmărirea coletului din prezentarea comenzii dumneavoastră. Se produce la partenerul nostru de producție, se expediază în România.",
 "Datei": "Fișier",
 "Datei anlegen in": "Creați fișierul în",
 "Datei auf eine Seite ziehen ersetzt sie": "Tragerea unui fișier pe o pagină o înlocuiește",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "tipăriturile dumneavoastră se află încă în coș și vă așteaptă. Datele de imprimare și varianta sunt salvate – un clic și puteți comanda.",
 "Deine Drucksachen sind in Produktion": "Tipăriturile dumneavoastră sunt în producție",
 "Deine Drucksachen sind unterwegs ·": "Tipăriturile dumneavoastră sunt pe drum ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Propriul dumneavoastră card de fotbalist în stil Ultimate Team (FC 27) – cu fotografie, rating și nume, 20 × 30 cm pe placă Forex rezistentă.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Propriul dumneavoastră card de fotbalist în stil card de colecție – cu fotografie, rating și nume, 20 × 30 cm pe placă Forex rezistentă.",
 "Deine fertige Gestaltung ist geladen ✓": "Designul dumneavoastră finalizat a fost încărcat ✓",
 "Deine Gestaltung": "Designul dumneavoastră",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Configurația dumneavoastră este în continuare salvată – un clic și puteți comanda.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Ați ales verificarea profesională a datelor: verificăm personal datele dumneavoastră de imprimare și vă contactăm în caz de întrebări, înainte de imprimare.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Ați dorit memento-ul la casă.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Ați dorit memento-ul la casă. Întrebări? Răspundeți pur și simplu la acest e-mail.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Vom verifica fișierele dumneavoastră de tipar înainte ca acestea să intre în producție.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Vă trimitem acest e-mail o singură dată, conform politicii noastre de confidențialitate – nu urmează niciun memento.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Vă reamintim de coșul dumneavoastră conform politicii noastre de confidențialitate – vă puteți dezabona oricând prin linkul de mai jos.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Vă reamintim de coșul dumneavoastră conform politicii noastre de confidențialitate – vă puteți dezabona oricând prin linkul de mai jos. Întrebări? Răspundeți pur și simplu la acest e-mail.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Ați ales hârtie mată fără laminare cu folie rezistentă la zgârieturi. Suprafețele mate sunt sensibile – prin producție, prelucrare ulterioară și transport pot apărea",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Aveți deja un logo (PNG sau PDF)? Îl plasați singur în designerul de tricouri – sau ne ocupăm noi cu verificarea profesională a datelor.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Aveți deja un PDF gata (sau JPG/PNG)? Verificăm automat formatul, paginile și rezoluția.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "lipsește: nicio culoare specială „",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Marcați ca dreptunghi câmpul pentru numărul de ordine",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Câmpul în care se imprimă numărul de ordine",
-"Felder": "Câmpuri",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Gata",
 "Fertig gefalzt geliefert.": "Livrat gata pliat.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Laminare cu folie mată rezistentă la zgârieturi",
 "kratzfeste matte Folienkaschierung": "laminare cu folie mată rezistentă la zgârieturi",
 "kratzfesten matten Folienkaschierung": "laminării cu folie mată rezistentă la zgârieturi",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Card, Apple Pay, transfer bancar – în siguranță prin Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Card, Apple Pay, transfer bancar – în siguranță prin Mollie",
 "Kreidetafel Folie": "Folie pentru tablă de cretă",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Pliere în cruce: mai întâi transversal, apoi longitudinal – coală de 2 × 2 câmpuri. Rândul de jos al feței exterioare (paginile 3 și 2) stă cu capul în jos pe coala deschisă.",
 "Kreuzfuß faltbar mit Drehgelenk": "Picior în cruce pliabil cu articulație rotativă",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Comenzile mele",
 "Meine Daten herunterladen": "Descărcați datele mele",
 "meist günstiger und besonders langlebig.": "de obicei mai avantajos și deosebit de durabil.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Vă rugăm să ne contactați cât mai repede după primire, cu câteva fotografii – clarificăm cu partenerul nostru de producție și ne ocupăm de o soluție. Se aplică regulile de garanție conform",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Vă rugăm să ne contactați cât mai repede după primire, cu câteva fotografii – clarificăm cu partenerul nostru de producție și ne ocupăm de o soluție. Pentru defecte se aplică regulile din",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Contactați-ne cu plăcere, apoi găsim împreună o soluție.",
 "Memo-Block Hardcover": "Bloc memo cu copertă rigidă",
 "Menü": "Meniu",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "De îndată ce coletul dumneavoastră este în drum, primiți un",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "De îndată ce coletul dumneavoastră este în drum, aici apare urmărirea coletului – și o primiți suplimentar prin",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "De îndată ce plata a fost primită, verificăm datele dumneavoastră și aprobăm tipărirea.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Răspuns imediat – la cerere preia Simon personal",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Răspuns imediat – la cerere preia Simon personal, dacă este online",
 "Sofortbildkamera": "Cameră foto instant",
 "Sofortbildkamera mit Tasche": "Cameră foto instant cu geantă",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Polonia",
 "Portugal": "Portugalia",
 "Schweden": "Suedia",
-"Dänemark": "Danemarca"
+"Dänemark": "Danemarca",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Această brichetă o livrăm momentan doar în Austria",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "Momentan nu livrăm produse BIC în Spania",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Din păcate, acest produs nu este disponibil pentru această țară de livrare",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Accesorii pentru suporturi publicitare",
+"quer": "orizontal",
+"Offen geliefert": "Livrat nepliat",
+"Lose geliefert": "Livrat separat",
+"Faltart": "Tip de pliere",
+"Einbruchfalz": "Pliere simplă",
+"Einbruchfalz Links": "Pliere simplă (stânga)",
+"Einbruchfalz Oben": "Pliere simplă (sus)",
+"Keine abgerundeten Ecken": "Fără colțuri rotunjite",
+"abgerundeten Ecken": "colțuri rotunjite",
+"Keine Perforationslinie": "Fără perforare",
+"Perforationslinie": "linie de perforare",
+"Perforationslinien": "linii de perforare",
+"Falzlinien": "linii de pliere",
+"Keine Rillung": "Fără biguire",
+"Personalisieren": "Personalizare",
+"Personalisieren (max. 1 Design)": "Personalizare (max. 1 design)",
+"Aus Excel": "Din Excel",
+"(vorne)": "(față)",
+"(hinten)": "(spate)",
+"u. a.": "printre altele",
+"Visitenkartenboxen": "Cutii pentru cărți de vizită",
+"Bauzeichnungen": "Planuri de construcție",
+"Briefpapier": "Hârtie cu antet",
+"Versandetiketten": "Etichete de expediere",
+"Regenschirm": "Umbrelă",
+"Golfschirm": "Umbrelă de golf",
+"Holzgriff": "mâner din lemn",
+"gebogener Holzgriff": "mâner curbat din lemn",
+"mit gebogenem Holzgriff": "cu mâner curbat din lemn",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative tipărește flyere pe hârtie sustenabilă și ecologică.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Vă tipărim flyerele pe mașini HP Indigo, cu control al calității și la cerere.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Alegeți hârtie 100% reciclată, tipărită pe mașini neutre din punct de vedere al CO2.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "cu logo",
+"mit deinem Logo": "cu logo-ul dumneavoastră",
+"mit deinem Logo bedruckt": "imprimat cu logo-ul dumneavoastră",
+"Notizbuch": "Carnet"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8432,6 +8485,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "se recomandă cel puțin 1000 px pe latura lungă sau un PDF vectorial",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "folosește cel puțin 1000 px pe latura lungă sau un PDF vectorial",
+"mindestens 1000 px an der langen Seite": "cel puțin 1000 px pe latura lungă",
+"halbe A4-Seite": "jumătate de pagină A4",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– poți alege o altă tehnică de imprimare pentru fiecare poziție:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "O producție mai rapidă este aici chiar mai ieftină – am ales-o.",
+"Andere Druckart für diese Menge:": "Alt tip de imprimare pentru această cantitate:",
 "Die UID-Nummer (": "Codul de TVA (",
 ") passt nicht zum Land der ": ") nu corespunde țării ",
 "Rechnungsadresse (": "adresei de facturare (",
@@ -8480,12 +8540,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8523,8 +8585,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

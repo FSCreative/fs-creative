@@ -128,7 +128,8 @@
   // Pfadkürzel aller Auslandsshops aus LANGS (/print/fr, /print/cz … /print/dk) – eine Quelle für Pfad-Erkennung und Link-Ausnahmen
   var LG_PATHS = Object.keys(LANGS).map(function (k) { return LANGS[k].base.slice(7); }).join("|");
   var LANG = window.PS_I18N && LANGS[window.PS_LANG] ? window.PS_LANG : "", LG = LANGS[LANG] || null;
-  var FRS = !!LG, LOC = LG ? LG.loc : "de-AT", TR = function (s) { return FRS ? window.PS_I18N.t(s) : s; };
+  /* NLOC: Zahlen und Preise – deutscher Shop „1.000 Stk.“, „6.438,96 €“ (de-AT schreibt „1 000“ und „€ 6 438,96“; Simon 11.12.2026), Datumsangaben weiter mit LOC (Jänner) */
+  var FRS = !!LG, LOC = LG ? LG.loc : "de-AT", NLOC = LG ? LG.loc : "de-DE", TR = function (s) { return FRS ? window.PS_I18N.t(s) : s; };
   var psPath = function () { return location.pathname.replace(new RegExp("^\\/print\\/(" + LG_PATHS + ")(?=\\/|$)"), "/print"); }, HOME = LG ? LG.base : "/print", CART_KEY = LANG ? "fsc-print-cart-" + LANG : "fsc-print-cart";
   if (FRS) (function () {
     var MAP = LG.map, KEEP = new RegExp("^(api|og|bild|ratgeber|preise|online-designer|qr-code-generator|weihnachten|l|newsletter|projekte|fonts|garments|" + LG_PATHS + "|print-files|eigen|produkte)$|\\.(js|css|ase|jpe?g|png|webp|pdf|md|glb|svg)$");
@@ -177,13 +178,13 @@
   frForce();
   S.page = "home"; S.check = "self"; S.cart = []; S.me = null; S.orders = []; S.view = ""; S.acct = { mode: "login", email: "", msg: "", err: "" };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var eur = function (n) { return (+n || 0).toLocaleString(LOC, { style: "currency", currency: "EUR" }).replace(/\s/g, " "); };   // „€ 95,24“ nie umbrechen
+  var eur = function (n) { return (+n || 0).toLocaleString(NLOC, { style: "currency", currency: "EUR" }).replace(/\s/g, " "); };   // „€ 95,24“ nie umbrechen
   var deDate = function (iso) { var m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return ""; var d = new Date(+m[1], +m[2] - 1, +m[3]); return d.toLocaleDateString(LOC, { weekday: "short", day: "numeric", month: "long" }); };
   // Zahl + Einheit und Datumsangaben bleiben zusammen (geschütztes Leerzeichen)
   var nbsp = function (s) { return String(s).replace(/ /g, " "); };
   // Mengeneinheit des Produkts: meist Stück; Meterware (z. B. Geschenkbänder: Menge = Meter Band) → „m“
   function U(p) { p = p || S.prod || {}; return p.unit || "Stk."; }
-  var stk = function (n) { return (+n || 0).toLocaleString(LOC) + " Stk."; };
+  var stk = function (n) { return (+n || 0).toLocaleString(NLOC) + " Stk."; };
   var pDay = function (v) { var m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})$/), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v || NaN); return isNaN(d) ? null : d; };
   var dNum = function (v) { var d = pDay(v); return d ? d.getDate() + "." + (d.getMonth() + 1) + "." : ""; };   // „4.11.“ (nicht dShort: das ist die Liefertermin-Anzeige „Mi., 4. Nov.“)
   var dLong = function (v, wd) { var d = pDay(v); return d ? nbsp(d.toLocaleDateString(LOC, wd ? { weekday: "short", day: "numeric", month: "long" } : { day: "numeric", month: "long" })) : ""; };
@@ -191,7 +192,12 @@
   // Texte aus dem Print.com-CMS: HTML/Markdown/Links entfernen (teils abgeschnittene <a href=…)
   var txt = function (v) { return String(v || "").replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, "$1").replace(/<[^>]*>?/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/&nbsp;/g, " ").replace(/\*\*|__/g, "").replace(/[ \t]{2,}/g, " ").trim(); };
   // erste Aussage einer Beschreibung (für Untertitel/Karten): keine Aufzählung, max. ~140 Zeichen
-  var lead = function (v) { var t = txt(v); if (/^\s*[-*•]/.test(t)) return ""; t = t.split(/\n| - /)[0]; return t.length > 140 ? t.slice(0, 137).replace(/\s+\S*$/, "") + " …" : t; };
+  /* Rohtext abfangen (Komplett-Check 18.12.2026, „Lookbook Sticky enthält die folgenden Kategorien:“ ohne Liste): Satz mit Doppelpunkt → mit der Aufzählung dahinter, sonst weglassen;
+     Verweise wie „Möchtest du … bestellen? Dann klicke hier“ sind keine Beschreibung */
+  var lead = function (v) { var t = txt(v); if (/^\s*[-*•]/.test(t)) return "";
+    var ls = t.split(/\n/).map(function (x) { return x.trim(); }).filter(function (x) { return x && !/^möchtest\b|^dann klick|klicke? (hier|\[)|\(hier\)$|\[hier\]|findest du hier/i.test(x); }), f = (ls[0] || "").split(/ - /)[0].trim();
+    if (/:$/.test(f)) { var it = ls.slice(1).filter(function (x) { return /^[-*•]/.test(x); }).map(function (x) { return x.replace(/^[-*•]\s*/, ""); }).filter(Boolean); f = it.length ? f.replace(/\s*:$/, ": ") + it.join(", ") : ""; }
+    t = f; return t.length > 140 ? t.slice(0, 137).replace(/\s+\S*$/, "").replace(/[,:;]$/, "") + " …" : t; };
   // Produktbilder (CMS von Print.com auf images.ctfassets.net) über unseren Server laden: /print/bild/… – keine direkte Verbindung zu Contentful
   var CTF = "https://images.ctfassets.net/";
   var viaUs = function (v) { if (typeof v === "string") return v.indexOf(CTF) === 0 ? "/print/bild/" + v.slice(CTF.length) : v; if (v && typeof v === "object") Object.keys(v).forEach(function (k) { v[k] = viaUs(v[k]); }); return v; };
@@ -292,7 +298,7 @@
     if (navigator.share && (navigator.maxTouchPoints > 0 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent))) { navigator.share({ title: title, text: text, url: url }).catch(function () {}); return; }
     copyText(url).then(function () { toast("Link kopiert – einfach einfügen und teilen"); }, function () { window.prompt("Link zum Teilen (kopieren):", url); });
   }
-  function cfgShare() { shareLink(cfgLink(S.prod.key, cfgPack()), S.prod.title + " – FS Creative Druckshop", S.prod.title + " · " + totalCopies().toLocaleString(LOC) + "\u00a0" + U() + "" + (cfgSum() ? " · " + cfgSum() : "") + (S.price ? " · " + eur(S.price.gross) + " inkl. USt & Versand" : "")); }
+  function cfgShare() { shareLink(cfgLink(S.prod.key, cfgPack()), S.prod.title + " – FS Creative Druckshop", S.prod.title + " · " + totalCopies().toLocaleString(NLOC) + "\u00a0" + U() + "" + (cfgSum() ? " · " + cfgSum() : "") + (S.price ? " · " + eur(S.price.gross) + " inkl. USt & Versand" : "")); }
   function cfgSave() {
     var had = cfgSavedNow(); if (had) { savDel(had.id); return; }   // zweiter Klick = wieder entfernen
     var it = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), product: S.prod.key, title: S.prod.title, unit: S.prod.unit || "", img: imgOk(S.prod.img) ? S.prod.img : "", sum: cfgSum(), n: totalCopies(), gross: S.price ? S.price.gross : null, c: cfgPack(), at: new Date().toISOString() };
@@ -307,7 +313,7 @@
     return '<div class="ps-cfgbar"><button type="button" class="ps-cfgb' + (on ? " on" : "") + '" data-act="cfgsave" aria-pressed="' + on + '"><span aria-hidden="true">' + (on ? "♥" : "♡") + "</span>" + (on ? "Gemerkt" : "Merken") + '</button><button type="button" class="ps-cfgb" data-act="cfgshare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>Teilen</button></div>'; }
   function cfgBarUpd() { [].forEach.call(document.querySelectorAll(".ps-cfgbar"), function (b) { b.outerHTML = cfgBarHtml(); }); }
   function savedCard(x) { var url = cfgLink(x.product, x.c);
-    return '<div class="ps-sav"><a class="im" href="' + esc(url) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : "") + '</a><div class="tx"><a href="' + esc(url) + '"><b>' + esc(x.title) + "</b></a><span>" + esc([(+x.n || +x.copies || 0).toLocaleString(LOC) + "\u00a0" + (x.unit || "Stk.") + ""].concat(x.sum ? [x.sum] : []).join(" · ")) + "</span>" +
+    return '<div class="ps-sav"><a class="im" href="' + esc(url) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="" loading="lazy">' : "") + '</a><div class="tx"><a href="' + esc(url) + '"><b>' + esc(x.title) + "</b></a><span>" + esc([(+x.n || +x.copies || 0).toLocaleString(NLOC) + "\u00a0" + (x.unit || "Stk.") + ""].concat(x.sum ? [x.sum] : []).join(" · ")) + "</span>" +
       (x.gross != null ? '<small>beim Merken ' + eur(x.gross) + " · aktueller Preis beim Öffnen</small>" : "") + '</div><div class="ac"><a class="ps-btn primary small" href="' + esc(url) + '">Öffnen</a><button type="button" class="ps-link" data-act="savshare:' + esc(x.id) + '">Teilen</button><button type="button" class="ps-link" data-act="savdel:' + esc(x.id) + '">Entfernen</button></div></div>'; }
 
   // ── Warenkorb (30 Tage im Browser, angemeldet zusätzlich im Konto) ──
@@ -349,7 +355,7 @@
     return '<li class="ps-ci-svc"><span class="ps-ci-svcic" aria-hidden="true">' + (s0.v === "graphic" ? "✎" : "✓") + '</span><div class="ps-ci-bd"><b>' + t + "</b><span>" + (s0.v === "graphic" ? (s0.x.cap ? "Wir machen aus deinen Vorgaben die fertige Stickdatei und senden sie dir vorab zur Freigabe" : "Wir machen die Druckdaten druckfertig und senden dir vorab eine Vorschau zur Freigabe") : "Wir sehen uns die Druckdaten vor dem Druck persönlich an") + " · für: " + esc(s0.x.title) + (s0.x.fileName ? " (" + esc(s0.x.fileName) + ")" : "") + '</span></div><div class="ps-ci-pr"><b>' + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b><small>" + (co ? "netto" : "inkl. USt") + '</small><button type="button" class="ps-link" data-act="svcdel:' + esc(s0.x.id) + '">Entfernen</button></div></li>'; }).join(""); }
   function cartSumList(co) { if (!S.cart.length) return "";
     return '<ul class="ps-sumlist">' + S.cart.map(function (x) { var pr = x.price, dd = pr && pr.deliveryDate;
-      return '<li><div class="r"><span>' + esc(x.title) + (+x.copies > 1 ? ' <small>· ' + (+x.copies).toLocaleString(LOC) + "\u00a0" + esc(x.unit || "Stk.") + "</small>" : "") + '</span><b>' + (pr ? eur(itemTotal(x, co)) : "…") + "</b></div>" +
+      return '<li><div class="r"><span>' + esc(x.title) + (+x.copies > 1 ? ' <small>· ' + (+x.copies).toLocaleString(NLOC) + "\u00a0" + esc(x.unit || "Stk.") + "</small>" : "") + '</span><b>' + (pr ? eur(itemTotal(x, co)) : "…") + "</b></div>" +
         '<div class="ps-sl-d">' + (dd ? '<span class="l1">Lieferung ' + esc(dDue(dd)) + (x.wish ? " (Wunschtermin)" : "") + '</span><span class="l2">Bei Bestellung bis ' + esc(dueCut()) + "</span>" : S.quoting ? '<span class="l1">Liefertermin wird berechnet …</span>' : "") + '<button type="button" class="ps-dayadj" data-act="cartday:' + esc(x.id) + '"><span aria-hidden="true">📅</span> Lieferzeit anpassen</button></div></li>'; }).join("") +
       svcList().map(function (s0) { return '<li><div class="r"><span>' + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + '</span><b>' + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></div></li>"; }).join("") + "</ul>"; }
   function cartDay(id) {
@@ -471,7 +477,7 @@
   function sizeLine(x) { if (!x.textile || !x.textile.sizes) return ""; var l = (x.labels || []).filter(function (q) { return q && /^größen$/i.test(q[0]); })[0];
     var t = l ? String(l[1]) : Object.keys(x.textile.sizes).map(function (k) { return (/^woman-/.test(k) ? "Damen " : "") + k.replace(/^unisex_|^woman-/, "").toUpperCase() + " × " + x.textile.sizes[k]; }).join(", ");
     return t ? '<span class="ps-ci-sz" style="display:block;font-weight:600;margin-top:2px">Größen: ' + esc(t.replace(/Unisex /g, "").replace(/, /g, " · ")) + "</span>" : ""; }
-  function itemLine(x, noQty) { return [x.size, noQty ? "" : (+x.n || +x.copies || 0).toLocaleString(LOC) + "\u00a0" + (x.unit || "Stk.") + ""].concat((x.labels || []).filter(function (l) { return l && l[1] && !/format|größe|auflage/i.test(l[0]) && !NONE_RX.test(String(l[1]).trim()); }).slice(0, 5).map(function (l) { return l[1]; })).filter(Boolean).join(" · "); }
+  function itemLine(x, noQty) { return [x.size, noQty ? "" : (+x.n || +x.copies || 0).toLocaleString(NLOC) + "\u00a0" + (x.unit || "Stk.") + ""].concat((x.labels || []).filter(function (l) { return l && l[1] && !/format|größe|auflage/i.test(l[0]) && !NONE_RX.test(String(l[1]).trim()); }).slice(0, 5).map(function (l) { return l[1]; })).filter(Boolean).join(" · "); }
   function itemThumb(x) { return x.fileId ? '<button type="button" class="ps-ci-pvb" data-act="cpages:' + esc(x.id) + '" title="Alle Seiten ansehen" aria-label="Alle Seiten ansehen">' + itemThumb0(x) + '<i class="ps-ci-pvz" aria-hidden="true">⤢</i></button>' : itemThumb0(x); }
   function itemThumb0(x) { var pp = prodByKey(x.product) || {}, im = imgOk(x.img) ? x.img : imgOk(pp.img) ? pp.img : "";
     var mp = (x.motifs || []).filter(function (m) { return m.preview; }).slice(0, 4);   // mehrere Motive: aufgefächerter Stapel aller Motive
@@ -503,7 +509,7 @@
       var tl = (x.tiers && x.tiers.length ? x.tiers : (prodByKey(x.product) || {}).tiers) || [], canQ = !x.motifs && !(x.textile && x.textile.sizes && Object.keys(x.textile.sizes).length),
         qs = canQ ? '<label class="ps-ciq"><span>Stück</span><input type="number" inputmode="numeric" min="1" step="1" data-cartq="' + esc(x.id) + '" value="' + (+x.copies || 1) + '" list="psq_' + esc(x.id) + '" aria-label="Stückzahl ' + esc(x.title) + '"><datalist id="psq_' + esc(x.id) + '">' + tl.map(function (n) { return '<option value="' + n + '">'; }).join("") + "</datalist></label>" : "";
       h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId && is3dItem(x) ? ' <button type="button" class="ps-btn small ps-ci3d" data-act="c3d:' + esc(x.id) + '">3D-Ansicht</button>' : x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : isCalItem(x) ? "Ansicht mit Bindung" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
-        (x.fileId && !is3dItem(x) ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>" + (x.qtyNext && x.qtyNext.copies ? '<button type="button" class="ps-btn small primary" data-act="cqty:' + esc(x.id) + '">Auf ' + x.qtyNext.copies.toLocaleString(LOC) + " Stk. ändern · " + eur(co ? x.qtyNext.net : x.qtyNext.gross) + "</button>" : "")) +
+        (x.fileId && !is3dItem(x) ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>" + (x.qtyNext && x.qtyNext.copies ? '<button type="button" class="ps-btn small primary" data-act="cqty:' + esc(x.id) + '">Auf ' + x.qtyNext.copies.toLocaleString(NLOC) + " Stk. ändern · " + eur(co ? x.qtyNext.net : x.qtyNext.gross) + "</button>" : "")) +
         (x.textile && x.fileId && !x.draft ? '<button type="button" class="ps-link" data-act="carttex:' + esc(x.id) + '">Im Shirt-Designer öffnen</button> ' : "") + (x.draft ? '<button type="button" class="ps-link" data-act="cartedit:' + esc(x.id) + '">Gestaltung ändern</button> ' : x.fileId && !x.textile ? '<button type="button" class="ps-link" data-act="cartstudio:' + esc(x.id) + '">Im Studio bearbeiten</button> ' : "") +
         (x.needFile ? '<button type="button" class="ps-btn primary ps-ci-up" data-act="cartup:' + esc(x.id) + '">Druckdatei hochladen</button> ' : "") +
         ((x.fileId || x.noFile || x.needFile) && !x.textile && !x.draft ? '<button type="button" class="ps-link" data-act="cartcfg:' + esc(x.id) + '">Ausführung ändern</button> ' : "") +
@@ -585,7 +591,7 @@
       if (m === "login") h += "<h2>Anmelden</h2>" + f(acctField("email", "E-Mail", "email", A.email, "email") + acctField("password", "Passwort", "password", "", "current-password"), "login", "Anmelden") + '<p><button type="button" class="ps-link" data-act="am:forgot">Passwort vergessen?</button></p>';
       else if (m === "register") h += '<h2>Kundenkonto anlegen</h2><p class="sub">Bestellungen im Blick, Adresse gespeichert, Warenkorb auf allen Geräten. Wir schicken dir einen Bestätigungscode per E-Mail.</p>' +
         f('<div class="ps-row2">' + acctField("firstName", "Vorname", "text", "", "given-name") + acctField("lastName", "Nachname", "text", "", "family-name") + "</div>" + acctField("email", "E-Mail", "email", A.email, "email") + acctField("password", "Passwort (mind. 8 Zeichen)", "password", "", "new-password") +
-          (FRS ? "" : '<label class="ps-cb"><input type="checkbox" name="newsletter"><span>Gelegentlich Angebote und Neuheiten per E-Mail erhalten (jederzeit abbestellbar)</span></label>'), "register", "Konto anlegen");   // FR-Shop: kein Newsletter (Simon 02.12.2026)
+          (FRS ? "" : '<label class="ps-cb"><input type="checkbox" name="newsletter"><span>Jeden Montag Druck-Tipps und ein Designer-Tipp, einmal im Monat ein 5-%-Code per E-Mail (jederzeit abbestellbar)</span></label>'), "register", "Konto anlegen");   // FR-Shop: kein Newsletter (Simon 02.12.2026)
       else if (m === "code") h += '<h2>E-Mail bestätigen</h2><p class="sub">Wir haben einen 6-stelligen Code an <b>' + esc(A.email) + "</b> geschickt (15 Minuten gültig). Schau bitte auch im Spam-Ordner nach.</p>" +
         f('<div class="ps-field"><label for="ac_code">Code</label><input id="ac_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="ps-code"></div>', "verify", "Bestätigen") + '<p><button type="button" class="ps-link" data-act="acresend:verify">Code erneut senden</button></p>';
       else if (m === "forgot") h += '<h2>Passwort vergessen</h2><p class="sub">Gib deine E-Mail-Adresse ein – wir schicken dir einen Code zum Zurücksetzen.</p>' + f(acctField("email", "E-Mail", "email", A.email, "email"), "forgot", "Code senden") + '<p><button type="button" class="ps-link" data-act="am:login">Zurück zur Anmeldung</button></p>';
@@ -755,9 +761,9 @@
     var n = S.mot.n, sum = motSum(), ok = sum === +S.copies;
     var segs = [1, 2, 3, 4, 5].filter(function (k) { return k <= mxm; }).map(function (k) { return '<button type="button" class="ps-mn' + (n === k ? " on" : "") + '" data-motn="' + k + '" aria-pressed="' + (n === k) + '">' + k + "</button>"; }).join("") + (mxm <= 5 ? "" : n > 5 ? '<label class="ps-mn on ps-mnin"><input type="number" inputmode="numeric" min="2" max="' + mxm + '" data-motcount="1" value="' + n + '" aria-label="Verschiedene Designs (Motive)"></label>' : '<button type="button" class="ps-mn" data-motn="6">6+</button>');
     var rows = n > 1 ? '<div class="ps-msplit">' + S.mot.split.map(function (v, i) { return '<label class="ps-ms"><span>Motiv ' + (i + 1) + '</span><input type="number" inputmode="numeric" min="1" data-mots="' + i + '" value="' + v + '"><small>' + U() + '</small></label>'; }).join("") +
-      '<p class="ps-msum ' + (ok ? "ok" : "bad") + '">Zusammen: <b>' + sum.toLocaleString(LOC) + "</b> von " + (+S.copies).toLocaleString(LOC) + "\u00a0" + U() + "" + (ok ? " ✓" : " – bitte anpassen") + ' <button type="button" class="ps-link" data-motbal="1">gleichmäßig aufteilen</button></p></div>' : "";
+      '<p class="ps-msum ' + (ok ? "ok" : "bad") + '">Zusammen: <b>' + sum.toLocaleString(NLOC) + "</b> von " + (+S.copies).toLocaleString(NLOC) + "\u00a0" + U() + "" + (ok ? " ✓" : " – bitte anpassen") + ' <button type="button" class="ps-link" data-motbal="1">gleichmäßig aufteilen</button></p></div>' : "";
     DDI.motinfo = [{ val: "1", name: "Was sind Motive?", desc: "Anzahl = wie viele Stück insgesamt gedruckt werden. Motive = wie viele verschiedene Designs (Druckdateien) darin vorkommen. Beispiel: Anzahl 500 Flyer mit 2 Motiven = 250 Stück mit Design A und 250 Stück mit Design B. Die Aufteilung legst du selbst fest, berechnet wird die Gesamtanzahl – ohne Aufpreis je Motiv. Hast du nur ein Design, lass einfach 1 gewählt." }];
-    var cpS = (+S.copies).toLocaleString(LOC) + "\u00a0" + U();
+    var cpS = (+S.copies).toLocaleString(NLOC) + "\u00a0" + U();
     var said = n > 1 ? '<p class="ps-mot-say"><b>' + cpS + "</b> insgesamt, aufgeteilt auf <b>" + n + " verschiedene Designs</b>:</p>" : '<p class="ps-mot-say">Gleiches Design für alle <b>' + cpS + "</b> – hast du verschiedene Designs (z. B. 2 Sorten), hier die Anzahl der Designs wählen, ohne Aufpreis.</p>";
     return '<div class="ps-tile wide ps-mot"><span class="ps-tl">Verschiedene Designs (Motive) <button type="button" class="ps-i sm" data-ddinfo="motinfo|1" aria-label="Was sind Motive?" aria-haspopup="dialog">i</button> <span class="pd-muted">· nicht die Stückzahl – nur wenn du unterschiedliche Druckdateien hast</span></span><div class="ps-mns" role="group" aria-label="Verschiedene Designs (Motive)">' + segs + "</div>" + said + rows +
       (n > 1 && sides() === 2 ? '<label class="ps-cb sm ps-msb"><input type="checkbox" data-motsb="1"' + (S.mot.sameBack !== false ? " checked" : "") + '><span>' + sideNames()[1] + " für alle Motive gleich – nur einmal hochladen</span></label>" : "") +
@@ -778,7 +784,7 @@
   };
   // Klebebuchstaben: „Anzahl der Konturlinien“ verständlich erklären (Wunsch Simon 04.11.2026) – jede geschnittene Form bzw. jedes Loch ist eine Kontur
   var CONTOUR_HELP = "So zählst du: Jede einzeln ausgeschnittene Form ist eine Kontur – jeder Buchstabe, jede Ziffer, jedes Logo-Teil. Löcher in Buchstaben (z. B. bei A, B, O, R, a, e) und i-Punkte/Umlautpunkte zählen extra. Beispiele: „OPEN“ = 6, „Bäckerei“ = 16. Dasselbe Motiv nur einmal in die Datei setzen – mehrere Stück wählst du bei der Menge. Unsicher? Lieber etwas mehr wählen oder uns im Chat fragen.";
-  var PDESC = { "fut-cards": "Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.", "vinyl-cut-letters": "Einzeln aus Folie geschnittene Buchstaben, Zahlen und Logos in vielen Farben – mit Übertragungsfolie zum einfachen Aufkleben, bis zu 8 Jahre haltbar.",
+  var PDESC = { "fut-cards": "Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.", "vinyl-cut-letters": "Einzeln aus Folie geschnittene Buchstaben, Zahlen und Logos in vielen Farben – mit Übertragungsfolie zum einfachen Aufkleben, bis zu 8 Jahre haltbar.",
     "doming-stickers": "Gel-Aufkleber mit 3D-Effekt – geliefert auf Bögen: mehrere pro Bogen, einzeln zum Abziehen (nicht einzeln geschnitten)." };
   function fixLabels(list) { (list || []).forEach(function (p) { if (PDESC[p.key]) p.desc = PDESC[p.key];
     (p.props || []).forEach(function (pr) { if (pr.slug === "number_of_contour_lines") { pr.title = "Anzahl Konturen (Schnittformen)"; pr.options.forEach(function (o) { o.name = /^\d+$/.test(o.slug) ? o.slug + (o.slug === "1" ? " Kontur" : " Konturen") : /^no|none|geen/i.test(o.slug) ? "Keine Kontur" : String(o.name || o.slug).replace(/_/g, " "); o.desc = CONTOUR_HELP; delete o.more; }); }
@@ -867,6 +873,8 @@
   function dlKick() { clearTimeout(dlT); dlT = setTimeout(dlLoad, 250); }
   if (root) root.addEventListener("toggle", function () { if (S.step === 2) dlKick(); }, true);   // aufgeklappte „Weitere Optionen“: deren Aufpreise laden
   function dlLoad() {
+    /* Schnellauswahl zuerst (Komplett-Check 18.12.2026): solange deren Abfrage läuft, warten die Aufpreise neben den Optionen (höchstens 8 s) – sonst teilen sich alle die Print.com-Warteschlange */
+    if (svBusyK && svBusyAt && Date.now() - svBusyAt < 8000) { clearTimeout(dlT); dlT = setTimeout(dlLoad, 700); return; }
     var b = dlBase(); if (!b) return; var want = {};
     [].forEach.call(root.querySelectorAll("[data-dl]"), function (el) { if (!el.parentNode.getClientRects().length) return;   // nur Sichtbares (nicht in eingeklappten Bereichen; der leere Platzhalter selbst ist unsichtbar)
       var v = el.getAttribute("data-dl"), i = v.indexOf("|"), slug = v.slice(0, i), val = v.slice(i + 1), k = b + "|" + slug + "|" + val;
@@ -1073,7 +1081,9 @@
   function plainOf(pr, o) {
     var n = String(o.name || "") + " " + o.slug;
     if (pr.slug === "size" && o.w && o.h) { var a = Math.min(o.w, o.h), b = Math.max(o.w, o.h);
-      for (var i = 0; i < A_FMT.length; i++) if (Math.abs(a - A_FMT[i][0]) <= 2 && Math.abs(b - A_FMT[i][1]) <= 2) return A_FMT[i][2];
+      /* „der Flyer-Klassiker“ nur bei Flyern (Komplett-Check 18.12.2026: Hängeetiketten A5) */
+      var fly = !!S.prod && /flyer|folder/i.test(String(S.prod.key || "") + " " + String(S.prod.title || ""));
+      for (var i = 0; i < A_FMT.length; i++) if (Math.abs(a - A_FMT[i][0]) <= 2 && Math.abs(b - A_FMT[i][1]) <= 2) return fly ? A_FMT[i][2] : A_FMT[i][2].replace(/ – der Flyer-Klassiker$/, "");
       return Math.abs(a - b) <= 2 ? "quadratisch" : ""; }
     if (pr.slug === "material") { var g = n.match(/(\d{2,4})\s*g/), w = g ? +g[1] : 0; if (!w) return "";
       if (/folie|film|vinyl|polyme|monome|jelly|tako|pvc|\bpp\b|_pp_|static|\bdot\b|teslin|synaps|magnet/i.test(n)) return "";   // Folien: Grammatur ≠ Papierstärke („fest, wie dünner Karton“ bei YUPOJelly war falsch, 14.11.2026)
@@ -1264,7 +1274,7 @@
         }
         else if (j.qtyNext !== undefined) {   // ab 500 Stk. nur Offset: Menge nicht druckbar → Pop-up mit nächster Menge
           S.price = null; S.priceErr = j.error || "Diese Anzahl ist nicht druckbar"; var nq = j.qtyNext; altSeq++;
-          S.alts = nq ? [{ sel: Object.assign({}, S.sel), copies: nq.copies, label: "Anzahl " + nq.copies.toLocaleString(LOC) + " " + U(), w: 1, price: { net: nq.net, gross: nq.gross } }] : [];
+          S.alts = nq ? [{ sel: Object.assign({}, S.sel), copies: nq.copies, label: "Anzahl " + nq.copies.toLocaleString(NLOC) + " " + U(), w: 1, price: { net: nq.net, gross: nq.gross } }] : [];
           var qk = S.prod.key + "|" + JSON.stringify(S.sel) + "|" + S.copies; if (S.qtyPopKey !== qk) { S.qtyPopKey = qk; qtyPop(nq, j.error); }
         }
         else { S.price = null; S.priceErr = j.error || "Preis nicht verfügbar"; if (/nach Österreich lieferbar/i.test(S.priceErr)) { altSeq++; S.alts = []; } else findAlts(); }   // regional gesperrt: keine Alternativen suchen (gilt für alle Ausführungen)
@@ -1281,7 +1291,7 @@
     var seq = ++altSeq, p = S.prod; if (!p || kind() === "textile") return; S.alts = "busy"; var auto = S.autoFix === p.key;
     var cands = [], seen = {}, add = function (sel, copies, label, w) { var k = JSON.stringify([sel, copies]); if (seen[k]) return; seen[k] = 1; cands.push({ sel: sel, copies: copies, label: label, w: w }); };
     var tiers = (p.tiers || []).slice().sort(function (a, b) { return Math.abs(a - S.copies) - Math.abs(b - S.copies); }).filter(function (t) { return t !== S.copies; }).slice(0, auto ? 6 : 2);
-    tiers.forEach(function (t) { add(Object.assign({}, S.sel), t, "Anzahl " + t.toLocaleString(LOC) + "\u00a0" + U() + "", 1); });
+    tiers.forEach(function (t) { add(Object.assign({}, S.sel), t, "Anzahl " + t.toLocaleString(NLOC) + "\u00a0" + U() + "", 1); });
     p.props.forEach(function (pr) { var cur = S.sel[pr.slug], opts = pr.options.map(function (o) { return o.slug; }), i = opts.indexOf(cur);
       bestOf(pr).concat([opts[i - 1], opts[i + 1]]).filter(function (v, k, a) { return v && v !== cur && a.indexOf(v) === k; }).slice(0, 3).forEach(function (v) {
         var r = resolveWith(pr.slug, v); if (r === null) return; var sel = Object.assign({}, S.sel, r); sel[pr.slug] = v;
@@ -1351,18 +1361,18 @@
     }).catch(function () {});
   }
   function vinylHintHtml() { var h = S.vinylHint, co = S.ctype === "company"; if (!h || !S.price || !S.prod || S.prod.key !== "aufkleber" || h.n !== +S.copies) return "";
-    return '<p class="ps-tierhint ps-tiermore ps-vinyl">💧 Günstiger und wasserfest: <b>Vinyl-Aufkleber</b> in gleicher Größe (' + h.w + " × " + h.h + " mm, " + h.n.toLocaleString(LOC) + " Stk.) kosten nur <b>" + eur(h.total) + "</b> " + (co ? "netto" : "inkl. USt") + " statt " + eur(h.cur) + " – " + eur(h.cur - h.total) + " weniger. " +
+    return '<p class="ps-tierhint ps-tiermore ps-vinyl">💧 Günstiger und wasserfest: <b>Vinyl-Aufkleber</b> in gleicher Größe (' + h.w + " × " + h.h + " mm, " + h.n.toLocaleString(NLOC) + " Stk.) kosten nur <b>" + eur(h.total) + "</b> " + (co ? "netto" : "inkl. USt") + " statt " + eur(h.cur) + " – " + eur(h.cur - h.total) + " weniger. " +
       "Material: Klebefolie weiß glänzend, wasser- und UV-beständig, einzeln rechteckig zugeschnitten (statt Bogen-Aufkleber aus PP/Papier). " +
       '<button type="button" class="ps-link" data-act="tovinyl">Zu Vinyl-Aufklebern wechseln</button></p>'; }
   function tierHintHtml() { return vinylHintHtml() + tierHintCore(); }
   function tierHintCore() { var h = S.tierHint, sp = S.splitHint, co = S.ctype === "company"; if (!S.price) return "";
-    var spH = sp ? '<p class="ps-tierhint">💡 Tipp: <b>' + sp.k + " × " + sp.t.toLocaleString(LOC) + "\u00a0" + U() + "</b> getrennt bestellt kosten nur <b>" + eur(sp.sum) + "</b> " + (co ? "netto" : "inkl. USt") + " – " + eur(sp.save) + " weniger. " +
+    var spH = sp ? '<p class="ps-tierhint">💡 Tipp: <b>' + sp.k + " × " + sp.t.toLocaleString(NLOC) + "\u00a0" + U() + "</b> getrennt bestellt kosten nur <b>" + eur(sp.sum) + "</b> " + (co ? "netto" : "inkl. USt") + " – " + eur(sp.save) + " weniger. " +
       (S.price.freight ? "Grund: Ab dieser Menge wird per Spedition statt per Paketdienst geliefert, das ist deutlich teurer." : "Grund: Bei dieser Menge ist die Produktion bzw. der Versand pro Stück teurer.") +
-      ' <button type="button" class="ps-link" data-act="settier:' + sp.t + '">' + sp.t.toLocaleString(LOC) + "\u00a0" + U() + " übernehmen</button> und " + sp.k + "× in den Warenkorb legen.</p>" : "";
+      ' <button type="button" class="ps-link" data-act="settier:' + sp.t + '">' + sp.t.toLocaleString(NLOC) + "\u00a0" + U() + " übernehmen</button> und " + sp.k + "× in den Warenkorb legen.</p>" : "";
     if (!h) return spH;
-    if (h.more) return spH + '<p class="ps-tierhint ps-tiermore">🔥 Mehr für weniger: <b>' + h.n.toLocaleString(LOC) + "\u00a0" + U() + "</b> kosten nur <b>" + eur(h.total) + "</b> " + (co ? "netto" : "inkl. USt") + (h.save >= 0.01 ? " – " + eur(h.save) + " weniger als deine Menge" : " – gleich viel wie deine Menge") + ". Grund: Ab dieser Anzahl wird günstiger produziert. " +
-      '<button type="button" class="ps-link" data-act="settier:' + h.n + '">' + h.n.toLocaleString(LOC) + "\u00a0" + U() + " übernehmen</button></p>";
-    return spH + '<p class="ps-tierhint">💡 Ab <b>' + h.n.toLocaleString(LOC) + "\u00a0" + U() + "</b> nur <b>" + (h.unit < 1 ? "€\u00a0" + h.unit.toLocaleString(LOC, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : eur(h.unit)) + "</b> pro " + (U() === "m" ? "Meter" : "Stück") + " (" + Math.round(h.sv * 100) + " % günstiger, gesamt " + eur(h.total) + " " + (co ? "netto" : "inkl. USt") + ') <button type="button" class="ps-link" data-act="settier:' + h.n + '">übernehmen</button></p>'; }
+    if (h.more) return spH + '<p class="ps-tierhint ps-tiermore">🔥 Mehr für weniger: <b>' + h.n.toLocaleString(NLOC) + "\u00a0" + U() + "</b> kosten nur <b>" + eur(h.total) + "</b> " + (co ? "netto" : "inkl. USt") + (h.save >= 0.01 ? " – " + eur(h.save) + " weniger als deine Menge" : " – gleich viel wie deine Menge") + ". Grund: Ab dieser Anzahl wird günstiger produziert. " +
+      '<button type="button" class="ps-link" data-act="settier:' + h.n + '">' + h.n.toLocaleString(NLOC) + "\u00a0" + U() + " übernehmen</button></p>";
+    return spH + '<p class="ps-tierhint">💡 Ab <b>' + h.n.toLocaleString(NLOC) + "\u00a0" + U() + "</b> nur <b>" + (h.unit < 1 ? h.unit.toLocaleString(NLOC, { style: "currency", currency: "EUR", minimumFractionDigits: 3, maximumFractionDigits: 3 }).replace(/\s/g, "\u00a0") : eur(h.unit)) + "</b> pro " + (U() === "m" ? "Meter" : "Stück") + " (" + Math.round(h.sv * 100) + " % günstiger, gesamt " + eur(h.total) + " " + (co ? "netto" : "inkl. USt") + ') <button type="button" class="ps-link" data-act="settier:' + h.n + '">übernehmen</button></p>'; }
   /* ── Verkaufshilfen (Wunsch Simon 03.11.2026) – nur ehrliche, echte Angaben ──
      1 Tab-Titel im Hintergrund · 2 Angebot per Mail · 3 Liefertermin mit Annahmeschluss 14:00
      5 echte Live-/Bestellzahlen · 6 Chat-Hinweis nach 60 s · 7 Vertrauens-Zeile beim Preis */
@@ -1391,9 +1401,9 @@
     // ruhig statt Countdown (06.11.2026): Liefertag groß, Bestellschluss nur als kleine Zeile
     // Bestellschluss wie bei Print.com (Wunsch Simon 07.11.2026): Der Liefertag gilt bei Upload und Bestellung bis 14:00 am nächsten Produktionstag –
     // heute vor 14 Uhr (Mo–Fr), sonst am nächsten Werktag (Fr nach 14 Uhr und am Wochenende: Montag)
-    var dl = new Date(), add = work && left > 0 ? 0 : 1; if (add) { do { dl.setDate(dl.getDate() + 1); } while (dl.getDay() === 0 || dl.getDay() === 6); }
-    var dlTxt = !add ? TR("heute") : (function () { var t = new Date(); t.setDate(t.getDate() + 1); return dl.toDateString() === t.toDateString() ? TR("morgen") : dl.toLocaleDateString(LOC, { weekday: "long", day: "numeric", month: "long" }); })();
-    return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>bei Upload und Bestellung bis <strong>" + esc(dlTxt) + ", 14:00 Uhr</strong>. Die Zustellung kann sich durch den Paketdienst um einen Werktag verschieben.</small></p>"; }
+    /* Bestellschluss aus derselben Quelle wie im Warenkorb (dueCut); fehlt er, Satz ohne Uhrzeit statt „bis . Die Zustellung …“ (Komplett-Check 18.12.2026) */
+    var cut = String(dueCut() || "").trim(), cutOk = /\d/.test(cut) && cut.replace(/[\s,:0-9]|Uhr/g, "").length > 0;
+    return '<p class="ps-due" id="psDue"><span>Lieferung voraussichtlich</span><b>' + esc(day.replace(/\.$/, "")) + "</b><small>" + (cutOk ? "bei Upload und Bestellung bis <strong>" + esc(cut) + "</strong>. " : "") + "Die Zustellung kann sich durch den Paketdienst um einen Werktag verschieben.</small></p>"; }
   setInterval(function () { var e = document.getElementById("psDue"); if (e && !document.hidden) { var t = document.createElement("div"); t.innerHTML = dueHtml(); if (t.firstChild) e.innerHTML = t.firstChild.innerHTML; } }, 30000);
   function socialHtml() { var n = +S.liveSame || 0, w = +S.liveWeek || 0, t = S.prod ? S.prod.title : ""; if (!t) return "";
     var a = n >= 1 ? "👀 Gerade " + (n === 1 ? "sieht sich noch 1 weitere Person" : "sehen sich noch " + n + " weitere Personen") + " " + esc(t) + " an" : "", b = w >= 3 ? "Diese Woche " + w + "× bestellt" : "";
@@ -1405,7 +1415,7 @@
     var labels = (pr && pr.labels ? pr.labels : []).map(function (l) { return l[0] + ": " + l[1]; }), me = S.me || {}, cu = S.customer || {}, back = document.activeElement;
     var m = document.createElement("div"); m.className = "ps-pop"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Angebot per Mail");
     m.innerHTML = '<div class="ps-pop-c ps-brief"><div class="ps-pop-b"><span class="ps-pop-k">' + (exit ? "Noch am Vergleichen?" : "Angebot merken") + '</span><h3>' + (exit ? "Nimm dein Angebot mit" : "Angebot per Mail schicken") + '</h3><p>Du bekommst deine Konfiguration mit Preis und einem Link, mit dem du sie jederzeit wieder öffnen und bestellen kannst.' + (exit ? " Versand in Österreich und Datencheck sind schon inklusive." : "") + '</p>' +
-      '<div class="ps-brief-cfg"><b>' + esc(p.title) + " · " + totalCopies().toLocaleString(LOC) + "\u00a0" + U() + "</b>" + (priceTxt ? "<span>" + esc(priceTxt) + " · Versand inklusive</span>" : "") + "</div>" +
+      '<div class="ps-brief-cfg"><b>' + esc(p.title) + " · " + totalCopies().toLocaleString(NLOC) + "\u00a0" + U() + "</b>" + (priceTxt ? "<span>" + esc(priceTxt) + " · Versand inklusive</span>" : "") + "</div>" +
       '<label class="ps-bf"><span>E-Mail *</span><input id="rmMail" type="email" autocomplete="email" value="' + esc(cu.email || me.email || "") + '"></label>' +
       '<label class="ps-cb"><input type="checkbox" id="rmRem"><span>Erinnere mich morgen einmal daran (optional)</span></label>' +
       '<input type="text" id="rmHp" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">' +
@@ -1418,7 +1428,7 @@
     q("rmCopy").addEventListener("click", function () { var b = this; copyText(link).then(function () { b.textContent = "✓ Link kopiert"; toast("Link kopiert – du kannst ihn weiterschicken"); }, function () { window.prompt("Link kopieren:", link); }); });
     q("rmSend").addEventListener("click", function () { var b = this, mail = q("rmMail").value.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { err("Bitte eine gültige E-Mail-Adresse angeben."); return; }
       err(""); b.disabled = true; b.textContent = "Wird gesendet …";
-      api("/print/api/remember", { email: mail, remind: q("rmRem").checked, title: p.title, copies: totalCopies(), price: priceTxt, link: link, labels: labels, website: q("rmHp").value }).then(function (j) {
+      api("/print/api/remember", { email: mail, remind: q("rmRem").checked, title: p.title, copies: totalCopies(), price: priceTxt, link: link, labels: labels, country: (S.customer && S.customer.country) || S.country || "AT", website: q("rmHp").value }).then(function (j) {
         if (!j.ok) { b.disabled = false; b.textContent = "Angebot schicken"; err(j.error || "Konnte nicht gesendet werden."); return; }
         m.querySelector(".ps-pop-b").innerHTML = '<span class="ps-pop-k">Angebot merken</span><h3>Ist unterwegs ✉️</h3><p>Schau in dein Postfach (' + esc(mail) + "). Mit dem Link öffnest du deine Konfiguration jederzeit wieder.</p>" + '<div class="ps-pop-a"><button type="button" class="ps-btn primary" data-popx="1">Weiter</button></div>';
       }).catch(function () { b.disabled = false; b.textContent = "Angebot schicken"; err("Keine Verbindung – bitte erneut versuchen."); }); });
@@ -1462,8 +1472,8 @@
   function priceHtml(compact) {
     if (!S.prod) return "";
     var p = S.price, co = S.ctype === "company", n = (p && p.copies) || totalCopies();
-    var what = '<p class="what">' + esc(S.prod.title) + " · " + (+n || 0).toLocaleString(LOC) + "\u00a0" + U() + "" + (isCustom() && sizeOf() ? " · " + esc(S.custom.w + " × " + S.custom.h + " " + S.prod.custom.unit) : labelOf("size") ? " · " + esc(labelOf("size")) : "") + "</p>";
-    if (S.mot.n > 1 && motOk()) { var ms = S.mot.split, eq = ms.every(function (v) { return +v === +ms[0]; }); what += '<p class="what ps-pmot">' + S.mot.n + " Motive " + (eq ? "à " + (+ms[0]).toLocaleString(LOC) + "\u00a0" + U() + "" : "(" + ms.map(function (v) { return (+v).toLocaleString(LOC); }).join(" / ") + " Stk.)") + "</p>"; }
+    var what = '<p class="what">' + esc(S.prod.title) + " · " + (+n || 0).toLocaleString(NLOC) + "\u00a0" + U() + "" + (isCustom() && sizeOf() ? " · " + esc(S.custom.w + " × " + S.custom.h + " " + S.prod.custom.unit) : labelOf("size") ? " · " + esc(labelOf("size")) : "") + "</p>";
+    if (S.mot.n > 1 && motOk()) { var ms = S.mot.split, eq = ms.every(function (v) { return +v === +ms[0]; }); what += '<p class="what ps-pmot">' + S.mot.n + " Motive " + (eq ? "à " + (+ms[0]).toLocaleString(NLOC) + "\u00a0" + U() + "" : "(" + ms.map(function (v) { return (+v).toLocaleString(NLOC); }).join(" / ") + " Stk.)") + "</p>"; }
     what += wishHtml();
     if (S.priceErr && !S.priceBusy) return what + '<p class="err">' + esc(S.priceErr) + "</p>" + (/höchstens/.test(S.priceErr) ? longerHtml() : "") + altsHtml();
     if (!p) return what + '<p class="note"><span class="ps-spin"></span> Preis wird berechnet …</p>';
@@ -1474,7 +1484,7 @@
       : '<p class="ps-bonus-tag">★ ' + esc(p.bonus.tier || "Rabatt") + " (" + String(p.bonus.pct).replace(".", ",") + " %) · du sparst " + eur(co ? p.bonus.saved : p.bonus.saved * (1 + (p.rate || 0) / 100)) + "</p>";
     var u = unitOf();
     if (u && u.div > 0) return what + '<div class="sum' + (S.priceBusy ? " loading" : "") + '">' + eur(main / u.div) + '<small>pro ' + u.label + " · " + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" +
-      '<div class="sum2 ps-tot">Gesamt ' + eur(main) + "<small>" + (u.piece ? (+n).toLocaleString(LOC) + "\u00a0" + U() + "" : (+n > 1 ? (+n).toLocaleString(LOC) + "\u00a0" + U() + " · " : "") + String(Math.round(u.div * 100) / 100).replace(".", ",") + " " + u.unit) + (co && p.rate ? " · " + eur(p.gross) + " inkl. USt" : "") + "</small></div>" +
+      '<div class="sum2 ps-tot">Gesamt ' + eur(main) + "<small>" + (u.piece ? (+n).toLocaleString(NLOC) + "\u00a0" + U() + "" : (+n > 1 ? (+n).toLocaleString(NLOC) + "\u00a0" + U() + " · " : "") + String(Math.round(u.div * 100) / 100).replace(".", ",") + " " + u.unit) + (co && p.rate ? " · " + eur(p.gross) + " inkl. USt" : "") + "</small></div>" +
       '<p class="note">' + (p.taxCase === "eu3" ? taxNote(p, co) : co ? "netto zzgl. " + p.rate + " % USt" : "inkl. " + p.rate + " % USt") + " · " + shipNote() + "</p>" + cmpHtml(p) + (compact ? tierHintHtml() : tierHintHtml() + dueHtml() + "<!--CTA-->" + '<details class="ps-pmore"><summary>Preisdetails, Tipps &amp; Teilen</summary>' + socialHtml() + trustHtml()) +
       (compact ? "" : '<dl><dt>Preis je ' + u.label + "</dt><dd>" + eur(main / u.div) + "</dd>" + (+n > 1 && !u.piece ? "<dt>" + (U() === "m" ? "Meterpreis" : "Stückpreis") + "</dt><dd>" + eur(main / n) + "</dd>" : "") + "<dt>Datencheck</dt><dd>automatisch gratis</dd><dt>Versand (" + curCountry() + ")</dt><dd>inklusive</dd>" + (p.deliveryDate ? "<dt>Lieferung voraussichtlich</dt><dd>" + esc(deDate(p.deliveryDate)) + "</dd>" : "") + "</dl>" + (p.deliveryDate ? '<p class="ps-dnote">Zustellung durch den Paketdienst – in Einzelfällen auch erst am darauffolgenden Werktag.</p>' : "") + "</details>") +
       (p.taxNote && p.taxCase !== "eu3" ? '<p class="note">' + esc(p.taxNote) + "</p>" : "");
@@ -1555,11 +1565,11 @@
     var ph = priceHtml(false), hasSlot = ph.indexOf("<!--CTA-->") > -1;
     adminProbe(); if (S.step === 2 && S.isAdmin && S.prod && !isLogo() && kind() !== "textile") cta += '<button type="button" class="ps-btn ps-adm-add" data-act="cartnofile"' + (S.price && !S.priceBusy ? "" : " disabled") + '>+ In den Warenkorb</button>';
     if (b && S.step < 4 && !S.view) b.innerHTML = '<h3>Dein Preis</h3>' + (hasSlot ? ph.replace("<!--CTA-->", cta + (S.step === 2 ? whoHtml() : "")) : ph + cta + (S.step === 2 ? whoHtml() : "")) + meHtml();
-    var m = document.getElementById("psMbar"); if (m && S.prod && (S.step === 2 || S.step === 3) && m.querySelector("button.mp")) { var p = S.price; var szl = labelOf("size").replace(/\s+-\s+.*$/, ""), sm = totalCopies().toLocaleString(LOC) + "\u00a0" + U() + "" + (szl ? " · " + szl : "");
+    var m = document.getElementById("psMbar"); if (m && S.prod && (S.step === 2 || S.step === 3) && m.querySelector("button.mp")) { var p = S.price; var szl = labelOf("size").replace(/\s+-\s+.*$/, ""), sm = totalCopies().toLocaleString(NLOC) + "\u00a0" + U() + "" + (szl ? " · " + szl : "");
       var u0 = p && unitOf(); if (u0 && u0.div > 0) sm = eur((S.ctype === "company" ? p.net : p.gross) / u0.div) + "/" + u0.unit + " · " + sm;
       m.querySelector(".mp").innerHTML = p ? "<b>" + eur(S.ctype === "company" ? p.net : p.gross) + ' <i class="up" aria-hidden="true">⌃</i></b><small>' + esc(sm) + " · " + (S.ctype === "company" ? "netto" : "inkl. USt") + " · inkl. Versand</small>" : '<small>' + (S.priceErr ? esc(S.priceErr) : "Preis wird berechnet …") + "</small>"; }
     var nx = document.getElementById("psNext2"); if (nx) nx.disabled = !S.price || S.priceBusy;
-    var tt = document.getElementById("psTexTotal"); if (tt) tt.textContent = totalCopies().toLocaleString(LOC) + "\u00a0Stk.";
+    var tt = document.getElementById("psTexTotal"); if (tt) tt.textContent = totalCopies().toLocaleString(NLOC) + "\u00a0Stk.";
   }
 
   // Mobil: Preisdetails als Bottom-Sheet (Inhalt = Preisbox)
@@ -1660,8 +1670,7 @@
   }
   function sugHtml(qq) {
     qq = (qq || "").trim().toLowerCase(); if (!qq) return "";
-    var l = S.cat.products.filter(function (p) { var c = p.cat || {}; return prodMatch(p, qq); })
-      .sort(function (a, b) { var at = a.title.toLowerCase().indexOf(qq) === 0, bt = b.title.toLowerCase().indexOf(qq) === 0; return (bt - at) || ((b.pop || 0) - (a.pop || 0)); }).slice(0, 7);
+    var l = relSort(S.cat.products.filter(function (p) { return prodMatch(p, qq); }), qq).slice(0, 7);   // Relevanz statt nur Beliebtheit (18.12.2026)
     var ai = qq.length >= AI_MIN && l.length < 3 ? AIS[qq] : null, have = l.map(function (p) { return p.key; }), aiL = ai ? (ai.keys || []).map(function (k) { return S.cat.products.filter(function (p) { return p.key === k; })[0]; }).filter(function (p, i, a) { var t = p && p.title.toLowerCase(); return p && have.indexOf(p.key) < 0 && !l.some(function (x) { return x.title.toLowerCase() === t; }) && a.findIndex(function (x) { return x && x.title.toLowerCase() === t; }) === i; }).slice(0, 3 - Math.min(l.length, 3) || 3) : [];   // gleiche Namen nur einmal
     var aiH = aiL.length ? '<div class="ps-sug-ai">✨ Passend zu deiner Suche' + (ai.hint ? " <small>" + esc(ai.hint) + "</small>" : "") + "</div>" + aiL.map(function (p) { return '<button type="button" class="ps-sug-it" role="option" data-prod="' + esc(p.key) + '"><span class="im">' + (imgOk(p.img) ? '<img src="' + esc(p.img) + '" alt="">' : esc(p.icon)) + "</span><span><b>" + esc(p.title) + "</b><small>" + esc(lead(p.desc || "") || (p.cat && p.cat.mainName) || "") + "</small></span></button>"; }).join("")
       : qq.length >= AI_MIN && l.length < 3 && heroBusy === qq ? '<div class="ps-sug-ai"><span class="ps-spin"></span> KI sucht passende Produkte …</div>' : "";
@@ -1703,16 +1712,16 @@
     var sels = {}; keys.forEach(function (k) { var p = prodByKey(k); if (!p || p.start) return; var o = fromSel(p); var t = p.tiers || [], bq = t.indexOf(500) > -1 ? 500 : t.indexOf(250) > -1 ? 250 : t[0] === 1 && bigFmt(p) ? 1 : t.indexOf(5) > -1 && t[0] === 1 ? 5 : t[Math.min(1, t.length - 1)]; if (bq) o.__copies = bq; if (Object.keys(o).length) sels[k] = o; });
     api("/print/api/from?keys=" + encodeURIComponent(keys.join(",")) + "&sel=" + encodeURIComponent(JSON.stringify(sels))).then(function (j) { if (!j.ok) return; Object.keys(j.from || {}).forEach(function (k) { FROMP[k] = j.from[k]; document.querySelectorAll('[data-from="' + k + '"]').forEach(function (el) { el.innerHTML = fromTxt(k); }); }); }).catch(function () {}); }
   function fromTxt(k) { var f = FROMP[k], pp = f && prodByKey(k), g0 = f && (S.ctype === "company" ? f.gross / 1.2 : f.gross);
-    if (f && isPromo(pp) && f.copies > 1) return "<b>" + eur(g0 / f.copies).replace(/(,\d\d)\d*/, "$1") + "</b>/Stk. <small>(" + (+f.copies).toLocaleString(LOC) + "\u00a0Stk. " + eur(g0) + ")</small>";   // Werbeartikel: Stückpreis groß
+    if (f && isPromo(pp) && f.copies > 1) return "<b>" + eur(g0 / f.copies).replace(/(,\d\d)\d*/, "$1") + "</b>/Stk. <small>(" + (+f.copies).toLocaleString(NLOC) + "\u00a0Stk. " + eur(g0) + ")</small>";   // Werbeartikel: Stückpreis groß
     // Banner & lange Bahnen: Preis je m² bzw. Laufmeter groß, Größe dazu (sonst weiß niemand, dass „2 Stk.“ beim Vliesbanner 2 × 20 m sind)
     var bd = f && pp && (pp.dims ? { w: pp.dims[0], h: pp.dims[1] } : pp.kind === "banner" && pp.custom ? { w: Math.max(pp.custom.minW, 1000), h: Math.max(pp.custom.minH, 500) } : null);
     if (bd && (pp.kind === "banner" || /banner|plane|bauzaun|mesh|vlies/i.test(pp.key + " " + pp.title)) && !/roll|aufsteller|display/i.test(pp.key + " " + pp.title)) {
       var L = Math.max(bd.w, bd.h), K = Math.min(bd.w, bd.h), lm = L >= 3000 && L / K >= 8, n = +f.copies || 1, dv = L / 1000 * n;
       if (!lm) return (n > 1 ? n + " × " : "") + fmtSize(bd.w, bd.h) + " <b>" + eur(g0) + "</b>";   // kein Preis je m² (verwirrt) – Größe + Gesamtpreis
       return "<b>" + eur(g0 / dv).replace(/(,\d\d)\d*/, "$1") + "</b>/" + (lm ? "lfm" : "m²") + " <small>(" + (n > 1 ? n + " × " : "") + fmtSize(bd.w, bd.h) + " · " + eur(g0) + ")</small>"; }
-    return f ? (+f.copies).toLocaleString(LOC) + "\u00a0" + U(pp) + " <b>" + eur(S.ctype === "company" ? f.gross / 1.2 : f.gross) + "</b>" + (f.copies > 1 ? ' <small>(' + eur((S.ctype === "company" ? f.gross / 1.2 : f.gross) / f.copies).replace(/(,\d\d)\d*/, "$1") + "/Stk.)</small>" : "") : ""; }
+    return f ? (+f.copies).toLocaleString(NLOC) + "\u00a0" + U(pp) + " <b>" + eur(S.ctype === "company" ? f.gross / 1.2 : f.gross) + "</b>" + (f.copies > 1 ? ' <small>(' + eur((S.ctype === "company" ? f.gross / 1.2 : f.gross) / f.copies).replace(/(,\d\d)\d*/, "$1") + "/Stk.)</small>" : "") : ""; }
   function facts(p) { var pr = function (sl) { return (p.props || []).filter(function (x) { return x.slug === sl; })[0]; }, sz = pr("size"), mt = pr("material"), l = [], nS = sz ? sz.options.length : p.nSz || 0, nM = mt ? mt.options.length : p.nMat || 0;
-    if (nS > 1) l.push(nS + " Formate"); if (nM > 1) l.push(nM + " Materialien"); if (p.tiers && p.tiers.length) l.push("ab " + p.tiers[0].toLocaleString(LOC) + "\u00a0" + U(p) + "");
+    if (nS > 1) l.push(nS + " Formate"); if (nM > 1) l.push(nM + " Materialien"); if (p.tiers && p.tiers.length) l.push("ab " + p.tiers[0].toLocaleString(NLOC) + "\u00a0" + U(p) + "");
     if (p.kind === "banner") l.push("Wunschgröße in cm"); if (p.designer) l.push("Online-Designer");
     var rv = S.cat && S.cat.ratings && S.cat.ratings[p.key]; if (rv) l.unshift("★ " + String(rv.avg).replace(".", ",") + " · " + rv.n + " Bewertungen");   // echte Kundenbewertungen (ab 3)
     return l.slice(0, 4); }
@@ -1775,11 +1784,12 @@
     q.addEventListener("submit", hide);
     // „Alle Produkte“: Hauptkategorien mit ihren Unterkategorien (aus dem Katalog), sobald der geladen ist
     var tries = 0, mega = setInterval(function () { if (++tries > 60) clearInterval(mega); if (!S || !S.cat || !S.cat.groups) return; clearInterval(mega);
-      var dd = document.querySelector(".ps-v2dd"); if (!dd) return; var gs = S.cat.groups.filter(function (g) { return g.subs && g.subs.length && S.cat.products.some(function (p) { return (p.cat || {}).main === g.slug; }); });
+      /* alle Hauptgruppen mit Produkten – auch ohne Untergruppen, sonst fehlen deren Produkte in der Summe („Alle 974“ vs. 973, Komplett-Check 18.12.2026) */
+      var dd = document.querySelector(".ps-v2dd"); if (!dd) return; var gs = S.cat.groups.filter(function (g) { return S.cat.products.some(function (p) { return (p.cat || {}).main === g.slug; }); });
       if (!gs.length) return; dd.classList.add("mega");
       dd.innerHTML = '<div class="mg">' + gs.map(function (g) { var n = S.cat.products.filter(function (p) { return (p.cat || {}).main === g.slug; }).length;
         return '<div class="col"><a class="gh" href="/print?produkte&kategorie=' + esc(g.slug) + '" data-nav="produkte" data-navgroup="' + esc(g.slug) + '">' + (imgOk(g.img) ? '<img src="' + esc(g.img) + '" alt="" loading="lazy">' : "") + "<span>" + esc(g.name) + "<small>" + n + " Produkte</small></span></a>" +
-          g.subs.map(function (u) { return '<a href="/print?produkte&kategorie=' + esc(g.slug) + "&unter=" + esc(u.slug) + '" data-nav="produkte" data-navgroup="' + esc(g.slug) + '" data-navsub="' + esc(u.slug) + '">' + esc(u.name) + "</a>"; }).join("") + "</div>"; }).join("") +
+          (g.subs || []).map(function (u) { return '<a href="/print?produkte&kategorie=' + esc(g.slug) + "&unter=" + esc(u.slug) + '" data-nav="produkte" data-navgroup="' + esc(g.slug) + '" data-navsub="' + esc(u.slug) + '">' + esc(u.name) + "</a>"; }).join("") + "</div>"; }).join("") +
         '</div><a class="tot" href="/print?produkte" data-nav="produkte">Alle ' + S.cat.products.length + " Produkte ansehen →</a>"; }, 300);
   }
   // ── Vorschau neue Startseite: Slider auf Bildschirmbreite, Vorteile-Leiste, beliebte Kategorien mit Bildern ──
@@ -1900,7 +1910,20 @@
     plakat: ["plakat", "poster"], plakate: ["plakat", "poster"], poster: ["poster", "plakat", "canvas-print", "auf canvas"], aufkleber: ["aufkleber", "sticker", "etikett"], sticker: ["sticker", "aufkleber"],
     tasse: ["tasse", "becher"], tassen: ["tasse", "becher"], becher: ["becher", "tasse"], kuli: ["kugelschreiber", "kuli"], kulis: ["kugelschreiber", "kuli"],
     shirt: ["shirt"], tshirt: ["t-shirt", "shirt"], pulli: ["hoodie", "sweat", "pullover"], pullover: ["pullover", "hoodie", "sweat"], beutel: ["beutel", "tasche"], tasche: ["tasche", "beutel"], taschen: ["tasche", "beutel"],
-    schild: ["schild", "sign", "dibond", "forex"], schilder: ["schild", "sign", "dibond", "forex"], fahne: ["fahne", "flag", "beachflag"], flagge: ["flagge", "fahne", "flag"], prospekt: ["prospekt", "folder", "broschüre"], handzettel: ["flyer", "handzettel"] };
+    schild: ["schild", "sign", "dibond", "forex"], schilder: ["schild", "sign", "dibond", "forex"], fahne: ["fahne", "flag", "beachflag"], flagge: ["flagge", "fahne", "flag"], prospekt: ["prospekt", "folder", "broschüre"], handzettel: ["flyer", "handzettel"],
+    cap: ["cap", "kappe", "basecap"], caps: ["cap", "kappe", "basecap"], kappe: ["kappe", "cap"], kappen: ["kappe", "cap"], basecap: ["cap", "basecap"], "t-shirt": ["t-shirt", "shirt"], tshirts: ["t-shirt", "shirt"], flyer: ["flyer", "handzettel"] };
+  /* Relevanz (Komplett-Check 18.12.2026: „cap“ zeigte zuerst Verschlusskappen, „tshirt“ Hoodie auf Platz 2, „flyer“ den „Plan“): Ganzwort im Titel ≫ Teilwort im Titel
+     > Kategorie > Produktschlüssel > Beschreibung; Synonyme (cap → Kappe, tshirt → T-Shirt) zählen wie das Suchwort, Beliebtheit erst bei Gleichstand */
+  function relScore(p, q) {
+    q = String(q || "").trim().toLowerCase(); if (!q) return 0; var c = p.cat || {}, ti = String(p.title || "").toLowerCase().replace(/[®™]/g, ""), ca = ((c.mainName || "") + " " + (c.subName || "")).toLowerCase(), ky = String(p.key || "").toLowerCase(), de = String(p.desc || "").toLowerCase();
+    var rx = function (t) { return new RegExp("(^|[^a-z0-9äöüß])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(s|n|e|en|er)?($|[^a-z0-9äöüß])"); };
+    var sc = ti === q ? 300 : ti.indexOf(q) === 0 ? 60 : 0;
+    q.split(/\s+/).forEach(function (w) { var T = [w].concat(SYN[w] || SYN[w.replace(/-/g, "")] || []), best = 0;
+      T.forEach(function (t, i) { var v = rx(t).test(ti) ? 100 : ti.indexOf(t) > -1 ? 40 : rx(t).test(ca) ? 30 : ca.indexOf(t) > -1 ? 20 : ky.indexOf(t) > -1 ? 15 : de.indexOf(t) > -1 ? 5 : 0; if (v && i === 0) v += 5; if (v > best) best = v; });
+      sc += best; });
+    return sc;
+  }
+  function relSort(l, q) { var s = {}; l.forEach(function (p) { s[p.key] = relScore(p, q); }); return l.slice().sort(function (a, b) { return (s[b.key] - s[a.key]) || ((b.best ? 1 : 0) - (a.best ? 1 : 0)) || ((b.pop || 0) - (a.pop || 0)); }); }
   function prodMatch(p, q) {
     q = String(q || "").trim().toLowerCase(); if (!q) return true; var c = p.cat || {}, hay = (p.title + " " + p.desc + " " + (c.mainName || "") + " " + (c.subName || "") + " " + p.key).toLowerCase();
     if (hay.indexOf(q) > -1) return true;
@@ -1952,7 +1975,7 @@
     return '<label class="ps-cv-sort"><span class="ps-cv-sl">Sortieren</span><span class="ps-cv-sv" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg><b>' + SL[so] + '</b></span><select data-sort aria-label="Sortieren">' + Object.keys(SL).map(function (k) { return '<option value="' + k + '"' + (k === so ? " selected" : "") + ">" + SL[k] + "</option>"; }).join("") + "</select></label>"; }
   function gridHtml() {
     var qq = S.q.trim();
-    if (qq) { var ql = qq.toLowerCase(), l = sorted(S.cat.products.filter(function (p) { var c = p.cat || {}; return prodMatch(p, ql); }));
+    if (qq) { var ql = qq.toLowerCase(), l0 = S.cat.products.filter(function (p) { return prodMatch(p, ql); }), l = !S.sort || S.sort === "pop" ? relSort(l0, ql) : sorted(l0);   // Suche: Standard-Sortierung = Relevanz
       if (l.length < 6 && qq.length >= AI_MIN) setTimeout(function () { aiKick(qq, l.map(function (p) { return p.key; })); }, 0);   // wenig Treffer → KI-Suche ergänzt
       return (l.length ? '<div class="ps-cv-bar ps-qbar"><p class="ps-cv-n">' + l.length + " Treffer für „" + esc(qq) + "“</p>" + sortBtn() + '</div><div class="ps-pcs">' + l.map(cardSm).join("") + "</div>"
       : '<p class="pd-muted" id="psNone" style="padding:20px 0">Keine direkten Treffer – ' + (qq.length >= AI_MIN ? "unsere KI sucht passende Produkte …" : 'probier einen anderen Begriff, ' + catA("", "", "ps-link", "stöbere in den Kategorien") + ' oder <a class="ps-link" href="#" data-chat-open>frag uns</a>.') + "</p>") + '<div id="psAi"></div>'; }
@@ -2163,7 +2186,7 @@
   // Freies Format als eigene Zeile: eingeklappt Maß + Grenzen, aufgeklappt Schnellwahl, Breite/Höhe und Hinweis
   function fmtRow(inner) {
     var C = S.prod.custom, u = C.unit, f = u === "cm" ? 10 : 1, sz = sizeOf(), open = S.dd === "fmtc";
-    var val = sz ? (sz.w / f).toLocaleString(LOC) + " × " + (sz.h / f).toLocaleString(LOC) + " " + u : "Maße eingeben";
+    var val = sz ? (sz.w / f).toLocaleString(NLOC) + " × " + (sz.h / f).toLocaleString(NLOC) + " " + u : "Maße eingeben";
     return '<div class="ps-tile' + (open ? " open" : "") + '"><span class="ps-tl">' + (kind() === "banner" ? "Format" : "Eigenes Format") + '</span><button type="button" class="ps-dd" data-dd="fmtc" aria-expanded="' + open + '"><span class="v">' + esc(val) + " <small>frei wählbar · " + rangeTxt(C) + '</small></span><i aria-hidden="true">▾</i><span class="ps-chg" aria-hidden="true">' + (open ? "Fertig" : "Ändern") + "</span></button>" + (open ? '<div class="ps-cfgc">' + inner + "</div>" : "") + "</div>";
   }   // Ausführung als eine ruhige Liste (Zeile je Option)
   function sectionsHtml(p) {
@@ -2198,7 +2221,7 @@
   // Meterware (z. B. Geschenkbänder): Menge = Meter Band; Rollenlänge aus der fixen Verpackung, Motiv-Rapport = Länge des Formats
   function meterHint(p) {
     if (U(p) !== "m") return ""; var n = +S.copies || 0, roll = +((JSON.stringify(p.fixed || {}).match(/(\d+)_meters?_per_roll/) || [])[1]) || 0, sz = sizeOf(), rep = sz ? Math.max(sz.w, sz.h) : 0;
-    return '<span class="ps-td">Die Menge ist in Metern: ' + n.toLocaleString(LOC) + "\u00a0m Band" + (roll && n >= roll ? ", geliefert auf " + Math.ceil(n / roll) + " Rolle" + (Math.ceil(n / roll) === 1 ? "" : "n") + " à " + roll + "\u00a0m" : "") + "." + (rep >= 100 ? " Dein Motiv wiederholt sich alle " + (rep / 10).toLocaleString(LOC) + "\u00a0cm (also ca. " + Math.floor(n * 1000 / rep).toLocaleString(LOC) + "× auf der ganzen Länge)." : "") + "</span>";
+    return '<span class="ps-td">Die Menge ist in Metern: ' + n.toLocaleString(NLOC) + "\u00a0m Band" + (roll && n >= roll ? ", geliefert auf " + Math.ceil(n / roll) + " Rolle" + (Math.ceil(n / roll) === 1 ? "" : "n") + " à " + roll + "\u00a0m" : "") + "." + (rep >= 100 ? " Dein Motiv wiederholt sich alle " + (rep / 10).toLocaleString(NLOC) + "\u00a0cm (also ca. " + Math.floor(n * 1000 / rep).toLocaleString(NLOC) + "× auf der ganzen Länge)." : "") + "</span>";
   }
   /* Große Auflagen direkt zur Auswahl (Simon 27.11.2026, Rümpelfix: Link mit 2.500 Stk., 5.000 fand der Kunde am Handy nur über „eigene Menge“):
      5.000/10.000 dazu, wenn die Mengen-Bereiche des Druckpartners sie erlauben – gerechnet wird wie bei „eigene Menge“ */
@@ -2206,12 +2229,12 @@
     return [1000, 2500, 5000, 10000].filter(function (n) { return n > top && r.some(function (g) { return n >= g.min && n <= g.max && (n - g.min) % (g.step || 1) === 0; }); }); }
   function amountHtml(p) {
     var bt = bestTiers(p), tl = p.tiers.concat(bigTiers(p)), inT = tl.indexOf(S.copies) > -1;
-    var qi = (inT ? [] : [{ val: S.copies, name: (+S.copies).toLocaleString(LOC) + "\u00a0" + U() + " (eigene Menge)" }]).concat(tl.map(function (n) { return { val: n, name: n.toLocaleString(LOC) + "\u00a0" + U() + "", best: bt.indexOf(n) > -1 }; }));
+    var qi = (inT ? [] : [{ val: S.copies, name: (+S.copies).toLocaleString(NLOC) + "\u00a0" + U() + " (eigene Menge)" }]).concat(tl.map(function (n) { return { val: n, name: n.toLocaleString(NLOC) + "\u00a0" + U() + "", best: bt.indexOf(n) > -1 }; }));
     var sel = ddHtml("copies", "Anzahl", qi, S.copies);
     var own = "";
     if (p.qty && p.qty.length) { var r = [].concat.apply([], p.qty.map(function (x) { return x.ranges; })), mn = Math.min.apply(null, r.map(function (g) { return g.min; })), mx = Math.max.apply(null, r.map(function (g) { return g.max; }));
       var st1 = p.own && r.length === 1 && r[0].step > 1 ? r[0].step : 0;   // eigene Feuerzeuge: nur in festen Schritten (z. B. 200er)
-      own = '<label class="ps-own"><span>oder eigene Menge' + (st1 ? " (in " + st1 + "er-Schritten)" : "") + '</span><input id="psQty" class="ps-sel" type="number" inputmode="numeric" min="' + mn + '" max="' + mx + '"' + (st1 ? ' step="' + st1 + '"' : "") + ' value="' + (inT ? "" : S.copies) + '" placeholder="' + mn + "–" + mx.toLocaleString(LOC) + " " + U() + '"></label>'; }
+      own = '<label class="ps-own"><span>oder eigene Menge' + (st1 ? " (in " + st1 + "er-Schritten)" : "") + '</span><input id="psQty" class="ps-sel" type="number" inputmode="numeric" min="' + mn + '" max="' + mx + '"' + (st1 ? ' step="' + st1 + '"' : "") + ' value="' + (inT ? "" : S.copies) + '" placeholder="' + mn + "–" + mx.toLocaleString(NLOC) + " " + U() + '"></label>'; }
     var ur = urTile(p);
     return '<div class="ps-tile' + (bt.indexOf(S.copies) > -1 ? " best" : "") + (S.dd === "copies" ? " open" : "") + '"><span class="ps-tl">' + (U(p) === "m" ? "Länge" : "Anzahl") + (bt.indexOf(S.copies) > -1 ? ' <span class="ps-bb">★ Bestseller</span>' : "") + (U(p) !== "m" && motOk() ? ' <span class="pd-muted">· so viele Stück werden insgesamt gedruckt</span>' : "") + "</span>" + sel + own + meterHint(p) + motNote() + "</div>" + motHtml() + ur   // Motive direkt unter der Auflage, Lieferung/Kalender immer zuletzt (Simon 04.11.2026);
   }
@@ -2223,27 +2246,43 @@
        denselben Tag mit Priority-Versand günstiger schafft (Simon 26.11.2026, Broschüre 04.12.: Standard 198 €, Express 262 €) */
     var first = function (days, dt) { var m = dt || ""; (days || []).forEach(function (x) { if (x && x.d && (!m || x.d < m)) m = x.d; }); return m; };
     p.urgency.forEach(function (u) { var me = u.slug === S.urgency, o = me ? S.price : b && DLT[b + "|@u|" + u.slug], dt = o && first(o.days, me ? (o.defDate || o.deliveryDate) : o.date); if (dt) D[u.slug] = dt; else all = false; });
-    var hid = [];
+    var hid = [], dom = [], PR = {};
+    p.urgency.forEach(function (u) { var v = urPr(u.slug, b); if (v != null) PR[u.slug] = v; });
     if (all) p.urgency.forEach(function (u) { var i = UR_ORD.indexOf(u.slug); if (i > 0 && UR_ORD.slice(0, i).some(function (c) { return D[c] && D[c] <= D[u.slug]; })) hid.push(u.slug); });
-    else if (S.urLast && S.urLast.key === p.key) hid = S.urLast.hid.filter(function (x) { return x !== S.urgency; });   // bis die neuen Termine da sind: letzte Einschätzung
-    if (all) S.urLast = { key: p.key, hid: hid };
-    return { D: D, hid: hid, all: all };
+    /* Komplett-Check 18.12.2026 (T-Shirt: „Schnell“ 126,12 € < Standard 130,08 €): ist eine schnellere Stufe günstiger und mindestens so früh,
+       wird die langsamere ausgeblendet – nie „Schnell“ billiger als „Standard“ anzeigen; die günstigste sichtbare Stufe heißt dann „Standard“ */
+    if (all) p.urgency.forEach(function (u) { var i = UR_ORD.indexOf(u.slug); if (i < 0 || hid.indexOf(u.slug) > -1 || PR[u.slug] == null) return;
+      if (UR_ORD.slice(i + 1).some(function (c) { return hid.indexOf(c) < 0 && PR[c] != null && PR[c] < PR[u.slug] - 0.004 && D[c] && D[c] <= D[u.slug]; })) { hid.push(u.slug); dom.push(u.slug); } });
+    if (!all && S.urLast && S.urLast.key === p.key) { hid = S.urLast.hid.filter(function (x) { return x !== S.urgency; }); dom = (S.urLast.dom || []).filter(function (x) { return x !== S.urgency; }); }   // bis die neuen Termine da sind: letzte Einschätzung
+    if (all) S.urLast = { key: p.key, hid: hid, dom: dom };
+    return { D: D, hid: hid, dom: dom, all: all, PR: PR };
+  }
+  /* Preis einer Produktionszeit (Standardtag): aktuelle Stufe aus dem Preis, andere aus /print/api/deltas – nur echte Zahlen (vorher „ab € 0,00“, wenn die Antwort noch fehlte bzw. „busy“ war) */
+  function urPr(slug, b) {
+    var co = S.ctype === "company", LG = function (o) { var v = o ? +(co ? o.net : o.gross) : NaN; return isFinite(v) && v > 0 ? v : null; }, cur = LG(S.price);
+    if (slug === S.urgency) { if (S.price && S.price.wish && S.price.days) { var df = S.price.days.filter(function (x) { return x.d === S.price.defDate; })[0]; if (df && LG(df) != null) return LG(df); } return cur; }   // Chip zeigt den Standardtag der Stufe
+    var d = b && DLT[b + "|@u|" + slug]; if (!d || d.busy || d.off) return null;
+    if (d.ag != null) return LG({ net: d.an, gross: d.ag });
+    var dv = +(co ? d.net : d.gross); return cur != null && isFinite(dv) && cur + dv > 0 ? cur + dv : null;
   }
   function urTile(p) {
     if (p.urgency.length < 2) return "";   // auch Textilien: Kalender mit Liefertagen (Wunsch Simon 05.11.2026)
     var st = urState(), co = S.ctype === "company", b = dlBase(), cur = S.price ? (co ? S.price.net : S.price.gross) : null;
-    var vis = p.urgency.filter(function (u) { return st.hid.indexOf(u.slug) < 0; }).sort(function (a, b2) { return UR_ORD.indexOf(a.slug) - UR_ORD.indexOf(b2.slug); });
+    var vis = p.urgency.filter(function (u) { var d0 = u.slug !== S.urgency && b && DLT[b + "|@u|" + u.slug]; return st.hid.indexOf(u.slug) < 0 && !(d0 && d0.off); }).sort(function (a, b2) { return UR_ORD.indexOf(a.slug) - UR_ORD.indexOf(b2.slug); });   // off: Stufe für diese Ausführung nicht lieferbar
     var LBL = { standard: ["Standard", "günstigste Lieferung", "g"], quick: ["Schnell", "", "p"], urgent: ["Express", "am schnellsten", "y"] };
+    if (vis.length && UR_ORD.indexOf(vis[0].slug) > 0 && st.dom.indexOf("standard") > -1) LBL[vis[0].slug] = ["Standard", "günstigste Lieferung", "g"];   // schnellere Stufe ist günstiger → gilt als Standard
     // Preise: aktuelle Stufe aus dem Preis (Tage absolut), andere Stufen aus /print/api/deltas (an/ag = Standardtag, days = alle Tage absolut)
-    var LG = function (o) { return o ? (co ? o.net : o.gross) : null; };
-    var opts = vis.map(function (u) { var me = u.slug === S.urgency, d = me ? null : DLT[b + "|@u|" + u.slug], pr = me ? cur : d && (d.ag != null ? LG({ net: d.an, gross: d.ag }) : cur != null ? cur + (co ? d.net : d.gross) : null);
-      if (me && S.price && S.price.wish && S.price.days) { var df = S.price.days.filter(function (x) { return x.d === S.price.defDate; })[0]; if (df) pr = LG(df); }   // Chip zeigt den Standardtag der Stufe
+    var LG = function (o) { var v = o ? +(co ? o.net : o.gross) : NaN; return isFinite(v) && v > 0 ? v : null; };
+    var opts = vis.map(function (u) { var pr = urPr(u.slug, b);
       return { slug: u.slug, name: (LBL[u.slug] || [u.name])[0], sub: (LBL[u.slug] || [])[1] || "", c: (LBL[u.slug] || [])[2] || "g", date: st.D[u.slug] || "", price: pr }; });
     // Liefertage wie bei Print.com: jeder Tag, den Print.com anbietet, mit dem günstigsten Preis über alle Produktionszeiten (Produktionsstandort wird nicht gezeigt)
     var by = {}, add = function (slug, list) { (list || []).forEach(function (x) { var pr = LG(x); if (pr == null || !x.d) return; if (!by[x.d] || pr < by[x.d].price - 0.004 || (Math.abs(pr - by[x.d].price) < 0.005 && UR_ORD.indexOf(slug) < UR_ORD.indexOf(by[x.d].slug))) by[x.d] = { slug: slug, price: pr, c: ((LBL[slug] || [])[2]) || "g" }; }); };
     p.urgency.forEach(function (u) { if (u.slug === S.urgency) add(u.slug, S.price && S.price.days); else { var d = b && DLT[b + "|@u|" + u.slug]; if (d && d.days) add(u.slug, d.days); } });
-    opts.forEach(function (o) { if (o.date && !by[o.date] && o.price != null) by[o.date] = { slug: o.slug, price: o.price, c: o.c }; });   // ältere Antwort ohne Tage
-    var selDay = S.price && S.price.deliveryDate;
+    var selDay = S.price && S.price.deliveryDate, curOk = LG(S.price);
+    /* ältere Antwort ohne Tage: aktuelle Stufe am gewählten Liefertag (wie in der Zusammenfassung „Lieferung voraussichtlich“), nicht am frühesten Tag der Stufe
+       (Komplett-Check 18.12.2026: Kalender 31.12., Zusammenfassung 5. Jänner) – der gewählte Tag steht immer im Kalender */
+    opts.forEach(function (o) { var od = o.slug === S.urgency && selDay ? selDay : o.date, op = o.slug === S.urgency && selDay ? curOk : o.price; if (od && !by[od] && op != null) by[od] = { slug: o.slug, price: op, c: o.c }; });
+    if (selDay && !by[selDay] && curOk != null) by[selDay] = { slug: S.urgency, price: curOk, c: ((LBL[S.urgency] || [])[2]) || "g" };
     var dates = Object.keys(by).sort(), today = new Date(), days = [];
     var start = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1), last = dates.length ? new Date(dates[dates.length - 1] + "T12:00:00") : new Date(start.getTime() + 6 * 864e5);
     for (var d0 = new Date(start); d0 <= last || days.length < 7; d0 = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1)) { days.push(d0); if (days.length > 24) break; }   // Kalendertage (sicher über die Zeitumstellung)
@@ -2267,7 +2306,8 @@
   function urScroll() { var w = root.querySelector(".ps-urs"), on = w && w.querySelector(".c.on"); if (on && w.scrollWidth > w.clientWidth) w.scrollLeft = Math.max(0, on.offsetLeft - w.clientWidth + on.offsetWidth + 8); }   // gewählter Liefertag immer sichtbar
   function urRefresh() {
     if (S.step !== 2 || !S.prod) return; var st = urState();
-    if (st.all && st.hid.indexOf(S.urgency) > -1) { var cur = st.D[S.urgency], to = UR_ORD.filter(function (c) { return st.D[c] && st.D[c] <= cur; })[0];
+    if (st.all && st.hid.indexOf(S.urgency) > -1) { var cur = st.D[S.urgency], isDom = st.dom.indexOf(S.urgency) > -1, to = UR_ORD.filter(function (c) { return st.D[c] && st.D[c] <= cur && st.hid.indexOf(c) < 0; })[0];
+      if (to && to !== S.urgency && isDom) { S.urgency = to; S.dday = ""; toast("Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt."); render(); loadPrice(); return; }
       if (to && to !== S.urgency) { var from = S.urgency; S.urgency = to; S.dday = ""; toast("„" + ((S.prod.urgency.filter(function (u) { return u.slug === from; })[0] || {}).name || from) + "“ bringt hier keinen früheren Liefertermin – wir haben die günstigere Produktion gewählt."); render(); loadPrice(); return; } }
     /* Vorauswahl = frühester Tag zum günstigsten Preis (Review 19.11.2026: 27.11. kostete gleich viel wie der vorausgewählte 30.11.) – nur solange der Kunde selbst nichts gewählt hat */
     if (st.all && !S.urTouched && !S.dday && S.price && S.price.deliveryDate) { var co2 = S.ctype === "company", b2 = dlBase(), best = null, lg = function (x) { return co2 ? x.net : x.gross; };
@@ -2277,9 +2317,9 @@
     var tmp = document.createElement("div"); tmp.innerHTML = h; if (tmp.firstChild) { el.replaceWith(tmp.firstChild); fillRows(); dlPaint(); urScroll(); }
   }
   function qtyHtml(p) {
-    var cp = '<fieldset class="ps-opt"><legend>Anzahl</legend>' + chips("copies", p.tiers.map(function (n) { return { slug: n, name: n.toLocaleString(LOC) + "\u00a0" + U() + "" }; }), S.copies);
+    var cp = '<fieldset class="ps-opt"><legend>Anzahl</legend>' + chips("copies", p.tiers.map(function (n) { return { slug: n, name: n.toLocaleString(NLOC) + "\u00a0" + U() + "" }; }), S.copies);
     if (p.qty && p.qty.length) { var r = [].concat.apply([], p.qty.map(function (x) { return x.ranges; })), mn = Math.min.apply(null, r.map(function (g) { return g.min; })), mx = Math.max.apply(null, r.map(function (g) { return g.max; }));
-      cp += '<div class="ps-qty"><label for="psQty">Andere Menge</label><input id="psQty" type="number" inputmode="numeric" min="' + mn + '" max="' + mx + '" value="' + (p.tiers.indexOf(S.copies) < 0 ? S.copies : "") + '" placeholder="' + mn + "–" + mx.toLocaleString(LOC) + '"></div>'; }
+      cp += '<div class="ps-qty"><label for="psQty">Andere Menge</label><input id="psQty" type="number" inputmode="numeric" min="' + mn + '" max="' + mx + '" value="' + (p.tiers.indexOf(S.copies) < 0 ? S.copies : "") + '" placeholder="' + mn + "–" + mx.toLocaleString(NLOC) + '"></div>'; }
     return cp + "</fieldset>";
   }
   /* Druckart je Position (Simon 26.11.2026: „vorne Stick, hinten Druck“): S.textile.pm = { positions_chest: "embroidery" } – ohne Eintrag gilt S.textile.method */
@@ -2292,7 +2332,9 @@
     var t = S.textile, m = p.methods.filter(function (x) { return x.key === t.method; })[0] || p.methods[0];
     var meth = '<fieldset class="ps-opt"><legend>Druckart</legend>' + chips("tmethod", p.methods.map(function (x) { return { slug: x.key, name: x.label }; }), t.method) + "</fieldset>";
     var pmRows = p.methods.length > 1 ? p.positions.filter(function (x) { return t.positions.indexOf(x.slug) > -1 && texPosM(x.slug).length > 1; }) : [];
-    var pmH = pmRows.length ? '<div class="ps-pm"><p class="ps-help" style="margin:10px 0 6px"><b>Druckart je Position</b> – z. B. vorne Stick, hinten Druck:</p>' + pmRows.map(function (x) { var cur = texPmOf(x.slug);
+    /* Stick nur nennen, wo es Stick gibt (Komplett-Check 18.12.2026: T-Shirt mit Transfer-/Siebdruck zeigte „vorne Stick, hinten Druck“) */
+    var hasStick = p.methods.some(function (x) { return /embroid|stick/i.test(String(x.key || "") + " " + String(x.pm || "") + " " + String(x.label || "")); });
+    var pmH = pmRows.length ? '<div class="ps-pm"><p class="ps-help" style="margin:10px 0 6px"><b>Druckart je Position</b> ' + (hasStick ? "– z. B. vorne Stick, hinten Druck:" : "– für jede Position kannst du eine eigene Druckart wählen:") + "</p>" + pmRows.map(function (x) { var cur = texPmOf(x.slug);
       return '<label class="ps-pmr" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0"><span>' + esc(x.title) + '</span><select name="tpm" data-pos="' + esc(x.slug) + '" style="max-width:62%">' + texPosM(x.slug).map(function (y) { return '<option value="' + esc(y.key) + '"' + (y.key === cur ? " selected" : "") + ">" + esc(y.label.replace(/ \(.*$/, "")) + "</option>"; }).join("") + "</select></label>"; }).join("") + "</div>" : "";
     var pos = '<fieldset class="ps-opt"><legend>Druckpositionen</legend><div class="ps-chips">' + p.positions.map(function (x) { var ok = texPosM(x.slug).length > 0;
       return '<label class="ps-chip"><input type="checkbox" name="tpos" value="' + esc(x.slug) + '"' + (t.positions.indexOf(x.slug) > -1 ? " checked" : "") + (ok ? "" : " disabled") + "><span>" + esc(x.title) + (x.area && x.area[0] ? ' <small class="pd-muted">max. ' + x.area[0] + " × " + x.area[1] + " mm</small>" : "") + "</span></label>"; }).join("") + "</div>" + pmH + '<p class="ps-help">Mindestens eine Position. Jede weitere Position kostet extra – der Preis rechts aktualisiert sich sofort. Pro Position lädst du im nächsten Schritt dein Logo hoch.</p></fieldset>';
@@ -2302,7 +2344,7 @@
     var szTab = '<p class="ps-help"><a class="ps-link" target="_blank" rel="noopener" href="https://www.google.com/search?q=' + encodeURIComponent(p.title + " Größentabelle") + '">📏 Größentabelle des Herstellers ansehen</a> – unsicher bei der Größe? Schreib uns, wir helfen gern.</p>';
     var sz = '<fieldset class="ps-opt"><legend>Größen &amp; Stückzahl</legend>' + szTab + grpS.map(function (G) { return (G.n ? '<p class="ps-szg">' + esc(G.n) + "</p>" : "") + '<div class="ps-sizes">' + G.l.map(function (x) { var v = t.sizes[x.slug] || 0;
       return '<div class="ps-size' + (v ? " on" : "") + '"><span class="sz">' + esc(x.short) + '</span><div class="ps-step"><button type="button" data-tstep="' + esc(x.slug) + '|-1" aria-label="' + esc(G.n + " " + x.short) + ' weniger">−</button><input type="number" inputmode="numeric" min="0" max="5000" data-tsize="' + esc(x.slug) + '" value="' + (v || "") + '" placeholder="0" aria-label="' + esc(G.n + " " + x.short) + ' Stück"><button type="button" data-tstep="' + esc(x.slug) + '|1" aria-label="' + esc(G.n + " " + x.short) + ' mehr">+</button></div></div>'; }).join("") + "</div>"; }).join("") +
-      '<p class="ps-help">Gesamt: <b id="psTexTotal">' + totalCopies().toLocaleString(LOC) + "\u00a0Stk.</b>" + (m.min > 1 ? " · " + esc(m.label.replace(/ \(.*$/, "")) + " ab " + m.min + " Stück" : "") + " · Der Preis hängt nicht von der Größe ab.</p></fieldset>";
+      '<p class="ps-help">Gesamt: <b id="psTexTotal">' + totalCopies().toLocaleString(NLOC) + "\u00a0Stk.</b>" + (m.min > 1 ? " · " + esc(m.label.replace(/ \(.*$/, "")) + " ab " + m.min + " Stück" : "") + " · Der Preis hängt nicht von der Größe ab.</p></fieldset>";
     return meth + pos + sz;
   }
   // Warenkorb/Kasse: Hinweise zur Datei als Pop-up (automatische Prüfung beim Hochladen + Hinweise aus der Vorschau)
@@ -2328,7 +2370,7 @@
     var val = function (k) { return esc(cu[k] || me[k] || ""); };
     var m = document.createElement("div"); m.className = "ps-pop"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); m.setAttribute("aria-label", "Gestaltung anfragen");
     m.innerHTML = '<div class="ps-pop-c ps-brief"><div class="ps-pop-b"><span class="ps-pop-k">Wir gestalten für dich</span><h3>Gestaltung anfragen</h3><p>Sag uns kurz, was drauf soll – wir melden uns mit Entwurf und Angebot. Gedruckt wird erst nach deiner Freigabe.</p>' +
-      '<div class="ps-brief-cfg"><b>' + esc(p.title) + " · " + totalCopies().toLocaleString(LOC) + "\u00a0" + U() + "</b><span>" + esc(labels.map(function (l) { return l[1]; }).join(" · ")) + "</span>" + (priceTxt ? "<span>Druckpreis laut Konfiguration: " + esc(priceTxt) + " (Gestaltung nach Angebot)</span>" : "") + "</div>" +
+      '<div class="ps-brief-cfg"><b>' + esc(p.title) + " · " + totalCopies().toLocaleString(NLOC) + "\u00a0" + U() + "</b><span>" + esc(labels.map(function (l) { return l[1]; }).join(" · ")) + "</span>" + (priceTxt ? "<span>Druckpreis laut Konfiguration: " + esc(priceTxt) + " (Gestaltung nach Angebot)</span>" : "") + "</div>" +
       '<label class="ps-bf"><span>Was soll gestaltet werden? *</span><textarea id="bfText" rows="5" maxlength="4000" placeholder="z. B. Anlass, Texte, Stil, Farben, was dir wichtig ist …"></textarea></label>' +
       '<div class="ps-bf"><span>Dateien (optional) – Logo, Fotos, Texte · max. 5 Dateien à 15 MB</span><label class="ps-drop small ps-bfdrop"><input type="file" id="bfFiles" multiple accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.svg,.ai,.eps,.psd,.tif,.tiff,.zip,.doc,.docx,.txt,.rtf,.odt"><b>Dateien auswählen oder hierher ziehen</b></label><ul class="ps-bfl" id="bfList"></ul></div>' +
       '<div class="ps-bf2"><label class="ps-bf"><span>Name *</span><input id="bfName" autocomplete="name" value="' + esc([cu.firstName || me.firstName, cu.lastName || me.lastName].filter(Boolean).join(" ")) + '"></label><label class="ps-bf"><span>E-Mail *</span><input id="bfMail" type="email" autocomplete="email" value="' + val("email") + '"></label>' +
@@ -2338,7 +2380,7 @@
       '<p class="ps-err" id="bfErr" hidden></p><div class="ps-pop-a"><button type="button" class="ps-btn primary" id="bfSend">Anfrage senden</button><button type="button" class="ps-btn" data-popx="1">Abbrechen</button></div></div>' +
       '<button type="button" class="ps-pop-x" data-popx="1" aria-label="Schließen">×</button></div>';
     var q = function (id) { return m.querySelector("#" + id); }, err = function (t) { var e = q("bfErr"); if (!e) return; e.textContent = t || ""; e.hidden = !t; };
-    var list = function () { q("bfList").innerHTML = files.map(function (f, i) { return "<li><span>📎 " + esc(f.name) + " <small>" + Math.max(1, Math.round(f.size / 1024)).toLocaleString(LOC) + ' KB</small></span><button type="button" class="ps-link" data-bfdel="' + i + '">Entfernen</button></li>'; }).join(""); };
+    var list = function () { q("bfList").innerHTML = files.map(function (f, i) { return "<li><span>📎 " + esc(f.name) + " <small>" + Math.max(1, Math.round(f.size / 1024)).toLocaleString(NLOC) + ' KB</small></span><button type="button" class="ps-link" data-bfdel="' + i + '">Entfernen</button></li>'; }).join(""); };
     var add = function (fl) { [].forEach.call(fl || [], function (f) { if (files.length >= 5) { err("Maximal 5 Dateien."); return; } if (f.size > 15 * 1024 * 1024) { err("„" + f.name + "“ ist größer als 15 MB."); return; } files.push(f); }); list(); };
     var close = function () { m.remove(); document.removeEventListener("keydown", k0); if (back && back.focus) back.focus(); }, k0 = function (e) { if (e.key === "Escape") { e.stopPropagation(); close(); } };
     m.addEventListener("click", function (e) { if (e.target === m || e.target.closest("[data-popx]")) { close(); return; } var d = e.target.closest("[data-bfdel]"); if (d) { files.splice(+d.getAttribute("data-bfdel"), 1); list(); } });
@@ -2370,10 +2412,20 @@
       return [mk(cc)].concat((p.capViews[cc] || []).map(function (v) { return mk(cc + "-" + v); }), im.filter(function (u) { return /[?&]f=multi\b/.test(u); })); }
     if (p.own && S.prod === p && S.sel && S.sel.color && im.length) im = [im[0].replace(/([?&]f=)[^&]*/, "$1" + encodeURIComponent(S.sel.color))].concat(im.slice(1));   // eigenes Feuerzeug: Bild in der gewählten Gehäusefarbe
     return im; }
+  /* Prüfbefund 18.12.2026: BIC-Farben ohne eigenes Foto zeigen das Foto einer anderen Farbe → deutliches Farbfeld + Hinweis „Foto beispielhaft – deine Farbe: …“ */
+  function noPhColor(p) {
+    if (!p || !p.bicNoPh || !p.bicNoPh.length) return null;
+    var cur = S.prod === p && S.sel ? S.sel : (p.defaults || {}), bc = cur.color || (p.defaults && p.defaults.color), bk = p.bicFam ? (cur.ausfuehrung || (p.defaults || {}).ausfuehrung) + "|" + bc : bc;
+    if (p.bicNoPh.indexOf(bk) < 0) return null;
+    var pr = (p.props || []).filter(function (x) { return x.slug === "color"; })[0], o = pr && (pr.options || []).filter(function (x) { return x.slug === bc; })[0];
+    return o ? { name: o.name, hex: o.color || "#cccccc", hex2: o.color2 || "" } : null;
+  }
+  function noPhDot(c, sz) { return '<span aria-hidden="true" style="display:inline-block;vertical-align:middle;flex:none;width:' + sz + "px;height:" + sz + "px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35);background:" + esc(c.hex2 ? "linear-gradient(135deg," + c.hex + " 50%," + c.hex2 + " 50%)" : c.hex) + '"></span>'; }
+  function noPhNote(c) { return c ? '<p class="ps-help" role="note" style="margin:6px 0 0;display:flex;align-items:center;gap:8px">' + noPhDot(c, 22) + "<span>Foto beispielhaft – deine Farbe: <b>" + esc(c.name) + "</b></span></p>" : ""; }
   function galleryHtml(p) {
     var im = galImgs(p); if (!im.length) return "";
-    var i = Math.min(S.gal, im.length - 1);
-    return '<div class="ps-gal' + (p.own ? " own" : "") + '"><div class="main"><img src="' + esc(im[i]) + '" alt="' + esc(p.title) + '" data-galzoom="1"><button type="button" class="ps-gal-z" data-galzoom="1" aria-label="Bild vergrößern" title="Vergrößern">⤢</button>' + (p.glb ? '<button type="button" class="ps-3dbtn" data-own3d="1" aria-label="In 3D ansehen und drehen">↻ 3D ansehen</button>' : "") + (p.own ? '<span class="ps-visnote">Abbildung dient nur zur Visualisierung</span>' : "") + (im.length > 1 ? '<span class="ps-gal-n">' + (i + 1) + " / " + im.length + "</span>" : "") + "</div>" + (im.length > 1 ? '<div class="th">' + im.map(function (u, k) { return '<button type="button" data-gal="' + k + '" aria-label="Bild ' + (k + 1) + '" aria-pressed="' + (k === i) + '"><img src="' + esc(u.replace(/w=\d+/, "w=160")) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") + "</div>";
+    var i = Math.min(S.gal, im.length - 1), np = noPhColor(p);
+    return '<div class="ps-gal' + (p.own ? " own" : "") + '"><div class="main"><img src="' + esc(im[i]) + '" alt="' + esc(p.title) + '" data-galzoom="1"><button type="button" class="ps-gal-z" data-galzoom="1" aria-label="Bild vergrößern" title="Vergrößern">⤢</button>' + (np ? '<span style="position:absolute;top:10px;right:10px;pointer-events:none">' + noPhDot(np, 44) + "</span>" : "") + (p.glb ? '<button type="button" class="ps-3dbtn" data-own3d="1" aria-label="In 3D ansehen und drehen">↻ 3D ansehen</button>' : "") + (p.own ? '<span class="ps-visnote">Abbildung dient nur zur Visualisierung</span>' : "") + (im.length > 1 ? '<span class="ps-gal-n">' + (i + 1) + " / " + im.length + "</span>" : "") + "</div>" + (im.length > 1 ? '<div class="th">' + im.map(function (u, k) { return '<button type="button" data-gal="' + k + '" aria-label="Bild ' + (k + 1) + '" aria-pressed="' + (k === i) + '"><img src="' + esc(u.replace(/w=\d+/, "w=160")) + '" alt="" loading="lazy"></button>'; }).join("") + "</div>" : "") + noPhNote(np) + "</div>";
   }
   /* 3D-Ansicht der eigenen Werbefeuerzeuge (Simon 04.12.2026): Blender-Modell in echten Maßen (GLB) mit Google model-viewer (erst bei Bedarf geladen),
      Gehäusefarbe zum Ansehen umschaltbar, im Logo-Schritt mit dem eigenen Logo vorne/hinten auf der echten Druckfläche (Materialien Logo_vorne/Logo_hinten) */
@@ -2489,7 +2541,7 @@
   function specsHtml(p) {
     var tx = kind() === "textile" || kind() === "promo";   // Textil/Werbeartikel: nur Marke, Material & Co. (Größen/Druck wählt man unten)
     var rows = tx ? (p.specs || []).filter(function (x) { return !/^(size|printtype|quality_level|color.*|textile_sizes)$/.test(x[2]) && !/^variabel$/i.test(x[1]); }).map(function (x) { return [x[0].replace(/\s*\(.*\)$/, ""), x[1]]; }) : specRows(p);
-    if (tx) { var ps = prodSize(p), la = logoPositions(); rows = (ps ? [["Produktgröße", ps]] : []).concat(la.length && la[0].area ? [[la.length > 1 ? "Druckflächen" : "Druckfläche", la.map(function (x) { return (la.length > 1 ? x.title + ": " : "max. ") + x.area[0] + " × " + x.area[1] + " mm"; }).join(" · ")]] : [], rows); }
+    if (tx) { var ps = prodSize(p), la = logoPositions(); rows = (ps ? [["Produktgröße", ps]] : []).concat(la.length && la[0].area ? [[la.length > 1 ? "Druckflächen" : "Druckfläche", la.map(function (x) { return (la.length > 1 ? x.title + ": " : "max. ") + mmF(x.area[0]) + " × " + mmF(x.area[1]) + " mm"; }).join(" · ")]] : [], rows); }
     if (rows.length < (tx ? 1 : 2)) return "";
     return '<details class="ps-specs"' + (!p.props.length ? " open" : "") + '><summary>Technische Daten <span class="pd-muted">· ' + rows.length + " Angaben</span></summary><dl>" + rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl></details>";
   }
@@ -2543,7 +2595,7 @@
   }
   /* Schnellauswahl in drei Stufen (Simon 18.11.2026): Preiswert = wirklich das Günstigste (ohne Veredelung), Durchschnitt = etwas besser
      (unteres Viertel zwischen den beiden, gern der Bestseller), Hochwertig = schweres gestrichenes Material + matte Folie. Aus echten Preisen (/print/api/deltas). */
-  var SV = null, svBusyK = "", svTry = 0, SV_FMT = ["size", "fold", "printtype"];
+  var SV = null, svBusyK = "", svBusyAt = 0, svTry = 0, SV_FMT = ["size", "fold", "printtype"];
   function svProp(sl) { return S.prod.props.filter(function (x) { return x.slug === sl; })[0]; }
   function svQ() { var r = svProp("roll_up_banners"); return r && r.options.length > 1 ? r : svProp("material"); }
   function svOpt(pr, v) { return pr.options.filter(function (o) { return o.slug === v; })[0] || { name: "", slug: "" }; }
@@ -2558,14 +2610,15 @@
     add("base", Object.assign({}, base));
     if (!q) return C;
     var opts = q.options.filter(function (o) { return !NONE_RX.test(String(o.name).trim()) && o.slug !== "none"; });
-    if (opts.length > 12) { opts = opts.slice().sort(function (a, b) { return svGr(a) - svGr(b); }); var st = (opts.length - 1) / 11, pk = []; for (var i = 0; i < 12; i++) if (pk.indexOf(opts[Math.round(i * st)]) < 0) pk.push(opts[Math.round(i * st)]); opts = pk; }
+    /* Komplett-Check 18.12.2026 (Hängeetiketten: „Stufen werden berechnet …“ 15–25 s): höchstens 7 Papiere + 4 veredelte Varianten + Basis = 1 Abfrage (statt 2 × 12) */
+    if (opts.length > 7) { opts = opts.slice().sort(function (a, b) { return svGr(a) - svGr(b); }); var st = (opts.length - 1) / 6, pk = []; for (var i = 0; i < 7; i++) if (pk.indexOf(opts[Math.round(i * st)]) < 0) pk.push(opts[Math.round(i * st)]); opts = pk; }
     opts.forEach(function (o, i) { var s = Object.assign({}, base); s[q.slug] = o.slug; if (none) s.finish = none.slug; add("q" + i, s); if (none && excluded(s)) { var s2 = Object.assign({}, base); s2[q.slug] = o.slug; add("r" + i, s2); } });
     var dbl = base.printtype === "44", lams = fin ? fin.options.filter(function (o) { return /lamin|kaschier/i.test(o.slug + " " + o.name) && /matt/i.test(o.slug + " " + o.name); }) : [];
     var lamScr = lams.filter(function (o) { return /scratch|kratzfest/i.test(o.slug + " " + o.name); }); if (lamScr.length) lams = lamScr;   // Hochwertig: immer kratzfeste Kaschierung, sofern möglich (Simon 24.11.2026)
     lams.sort(function (a, b) { return (/^double|beidseit/i.test(b.slug + b.name) === dbl) - (/^double|beidseit/i.test(a.slug + a.name) === dbl); });
-    q.options.filter(function (o) { return svGr(o) > 0; }).sort(function (a, b) { return (coat(b) - coat(a)) || (svGr(b) - svGr(a)); }).slice(0, 3).forEach(function (h, i) {
+    q.options.filter(function (o) { return svGr(o) > 0; }).sort(function (a, b) { return (coat(b) - coat(a)) || (svGr(b) - svGr(a)); }).slice(0, 2).forEach(function (h, i) {
       lams.slice(0, 2).forEach(function (l, j) { var s = Object.assign({}, base); s[q.slug] = h.slug; s.finish = l.slug; add("p" + i + j, s, { lam: true }); }); });
-    return C.slice(0, 24);
+    var lamC = C.filter(function (c) { return c.lam; }); return C.filter(function (c) { return !c.lam; }).slice(0, 12 - lamC.length).concat(lamC);   // veredelte Varianten (Hochwertig) nie abschneiden
   }
   function svPickFrom(key, ok) {
     var V = { key: key }; if (!ok.length) return V;
@@ -2581,7 +2634,7 @@
     return V;
   }
   function svLoad() {
-    var key = svKey(); if (svBusyK === key) return; svBusyK = key;
+    var key = svKey(); if (svBusyK === key) return; svBusyK = key; if (!svTry) svBusyAt = Date.now();
     var C = svCands(); if (C.length < 2) { SV = { key: key }; svBusyK = ""; return; }
     var cfg = Object.assign(cfgOf(), { pm: "auto", country: S.customer.country || S.country, zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "" }), parts = [];
     for (var i = 0; i < C.length; i += 12) parts.push(C.slice(i, i + 12));   // Server: max. 12 Varianten je Abfrage, Preise relativ zur gleichen Basis
@@ -2672,7 +2725,7 @@
     var who = '<fieldset class="ps-opt"><legend>Preise anzeigen für</legend><div class="ps-who"><div class="ps-seg" role="group" aria-label="Kundentyp"><button type="button" data-ctype="private" aria-pressed="' + (S.ctype === "private") + '">Privat</button><button type="button" data-ctype="company" aria-pressed="' + (S.ctype === "company") + '">Firma</button></div>' +
       '<select class="ps-sel" data-country aria-label="Lieferland">' + S.cat.countries.map(function (c) { return '<option value="' + c.code + '"' + ((S.customer.country || "AT") === c.code ? " selected" : "") + ">Lieferung nach " + esc(c.name) + "</option>"; }).join("") + "</select></div></fieldset>";
     var crumbs = p.cat ? '<p class="ps-crumb">' + esc(p.cat.mainName || "") + (p.cat.subName ? " › " + esc(p.cat.subName) : "") + "</p>" : "";
-    var im = galImgs(p), more = im.slice(1), thumb = im.length ? '<div class="ps-cfg-ims' + (p.own ? " own" : "") + '"><button type="button" class="ps-cfg-im" data-galzoom="1" aria-label="Produktbilder ansehen"><img src="' + esc(String(im[0]).replace(/w=\d+/, "w=400")) + '" alt="' + esc(p.title) + '"></button>' +
+    var np = noPhColor(p), im = galImgs(p), more = im.slice(1), thumb = im.length ? '<div class="ps-cfg-ims' + (p.own ? " own" : "") + '"><button type="button" class="ps-cfg-im" data-galzoom="1" aria-label="Produktbilder ansehen" style="position:relative"><img src="' + esc(String(im[0]).replace(/w=\d+/, "w=400")) + '" alt="' + esc(p.title) + '">' + (np ? '<span style="position:absolute;top:4px;right:4px;pointer-events:none">' + noPhDot(np, 26) + "</span>" : "") + "</button>" +
       (more.length ? '<div class="ps-cfg-th">' + more.slice(0, 4).map(function (u, i) { var rest = i === 3 && more.length > 4 ? more.length - 3 : 0;   // max. 4 kleine Bilder, auf dem vierten „+N“ (Wunsch Simon 04.11.2026)
         return '<button type="button" data-galpop="' + (i + 1) + '" aria-label="' + (rest ? "Alle " + im.length + " Bilder ansehen" : "Bild " + (i + 2) + " ansehen") + '"><img src="' + esc(String(u).replace(/w=\d+/, "w=160")) + '" alt="" loading="lazy">' + (rest ? "<span>+" + rest + "</span>" : "") + "</button>"; }).join("") + "</div>" : "") + "</div>" : "";   // 3D-Knopf hier entfernt (Simon 11.12.2026: nur mit Kundenlogo interessant → bleibt im Schritt Gestalten)
     var fct = facts(p), sz = sizeOf(), b0 = (S.price && S.price.bleed != null) ? S.price.bleed : p.bleed;
@@ -2682,7 +2735,7 @@
     /* Simon 23.11.2026: bei Foldern auf den Plan (vielfach gefaltet, z. B. Orts-/Wanderpläne) verweisen */
     if (p.key === "folder" && prodByKey("maps")) blankNote += '<p class="ps-help ps-info" role="note">Mehr Falzungen nötig – z. B. für einen Orts-, Wander- oder Pistenplan? Dafür gibt es den <a class="ps-link" href="/print/plan" data-prod="maps">Plan</a> (vielfach gefaltet).</p>';
     var foot = blank ? "" : k === "flat" && sz && !p.dimsArea ? '<p class="ps-cfg-foot">' + (U(p) === "m" ? "Motivfläche (wiederholt sich auf dem ganzen Band) " : "Endformat ") + fmtSize(sz.w, sz.h) + (b0 ? " · Eigene Datei: bitte rundherum " + String(b0).replace(".", ",") + " mm mehr Hintergrund anlegen, der beim Schneiden wegfällt (" + mmF(sz.w + 2 * b0) + " × " + mmF(sz.h + 2 * b0) + " mm)" + (p.designer ? " – im Online-Designer automatisch" : "") : "") + (tplBtn("") ? ' · <a class="ps-link" href="' + esc(tplUrl()) + '">Druckvorlage herunterladen</a>' : "") + "</p>" : "";
-    return '<div class="ps-layout ps-cfgv"><div class="ps-cfgm">' + crumbs + '<div class="ps-cfg-h">' + thumb + '<div><h1>' + esc(p.title) + '</h1><p class="sub">' + esc(badDesc(p) ? "Alles ist schon sinnvoll eingestellt – ändere nur, was du brauchst." : lead(p.desc) || "Alles ist schon sinnvoll eingestellt – ändere nur, was du brauchst.") + "</p>" + (fct.length ? '<ul class="ps-facts">' + fct.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") + blankNote + cfgBarHtml() + "</div></div>" +
+    return '<div class="ps-layout ps-cfgv"><div class="ps-cfgm">' + crumbs + '<div class="ps-cfg-h">' + thumb + '<div><h1>' + esc(p.title) + '</h1><p class="sub">' + esc(badDesc(p) ? "Alles ist schon sinnvoll eingestellt – ändere nur, was du brauchst." : lead(p.desc) || "Alles ist schon sinnvoll eingestellt – ändere nur, was du brauchst.") + "</p>" + (fct.length ? '<ul class="ps-facts">' + fct.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul>" : "") + blankNote + noPhNote(np) + (p.proof ? '<p class="ps-help ps-info" role="note"><b>Korrekturabzug:</b> Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.</p>' : "") + cfgBarHtml() + "</div></div>" +
       (function () { var ab = aboutHtml(p), lt = String(lead(p.desc) || "").trim(); return lt && ab.replace(/<[^>]+>/g, "").trim() === lt ? "" : ab; })() + presetHtml(p) + (p.mustTpl ? '<p class="ps-musttpl" role="note"><b>⚠️ Vorlage verwenden:</b> ' + esc(p.mustTpl) + "</p>" : "") + cust + '<div class="ps-cfg">' + sectionsHtml(p) + (k === "textile" ? "" : amountHtml(p)) + "</div>" + (k === "textile" ? '<section class="ps-sec"><h3>Druck &amp; Größen</h3>' + textileHtml(p) + "</section>" + ur : "") + area + mattNote(p) + foot + specsHtml(p) + (isLogo() ? "" : selInfoHtml(p)) + accHtml(p) +
       '<div class="ps-nav"><button type="button" class="ps-btn" data-go="1">Zurück</button><button type="button" class="ps-btn primary" id="psNext2" data-act="next2">' + (isLogo() ? "Weiter zum Logo" : blank ? "Weiter" : "Weiter zur Gestaltung") + "</button></div></div>" +
       '<aside class="ps-price" id="psPrice" aria-live="polite"></aside></div>';
@@ -2725,7 +2778,7 @@
   // fertige Vorlagen von Print.com je Produkt (Simon 16.11.2026: Abreißkalender 2027)
   var PC_TPL = { "tear-off-calendars": [{ ic: "📅", pages: "736", short: "Kalendervorlage 2027 herunterladen", t: "Kalendervorlage 2027 herunterladen (ZIP)", s: "Fertige Tagesblätter 1. Jänner – 31. Dezember 2027 mit Jahresübersicht, als PDF und InDesign-Datei (IDML) zum Bearbeiten – Logo oder Motiv einfach ergänzen. Monatsnamen auf Englisch, in InDesign änderbar.", u: "https://assets.ctfassets.net/ez9mp376cw6o/5JpsCQnDcvkiDfxyXce6yi/6086ec0b0b6bef5192a4c329a413e252/Tear-off-calendar-days-2027.zip" }] };
   // Druckdaten-Anforderungen für genau diese Ausführung: Skizze (Beschnitt, Endformat, Sicherheitsabstand, Falz) + Checkliste + Profi-Details
-  function mmF(v) { return String(Math.round(v * 10) / 10).replace(".", ","); }
+  function mmF(v) { return (Math.round(v * 10) / 10).toLocaleString(NLOC, { maximumFractionDigits: 1, useGrouping: false }); }   /* Maße im Landesformat: „149,9“ (DE), „149.9“ (EN) – Komplett-Check 18.12.2026 */
   // Technische Sonderfarben (Palette /print/sonderfarben.ase): Name → [Anzeigefarbe nur zur Unterscheidung, Bedeutung]
   var SPOTS = {"White":["#8fd3ff","Weißdruck"],"Kisscut":["#ff0000","Anschnitt (Kiss-Cut)"],"Thrucut":["#ff00ff","Konturschnitt (durch)"],"Insidecut":["#800080","Innenschnitt"],"Vcut":["#00ff00","V-Schnitt"],"Perforation":["#ffff00","Perforation"],"Creasing":["#ff8000","Rillung"],"Score":["#80ff00","Ritzlinie"],"Drilling":["#0000ff","Bohrlöcher"],"Numbering":["#000000","Nummerierung"],"Scodix Spot":["#00ffff","Partieller Glanzlack"],"Scodix Sense 40":["#0080ff","3D-Lack 40 µm"],"Scodix Sense 80":["#008080","3D-Lack 80 µm"],"Scodix Foil Gold":["#ffff00","Folie Gold"],"Scodix Foil Silver":["#cccccc","Folie Silber"],"Scodix Foil Copper":["#e36678","Folie Kupfer"],"Scodix Foil Rose":["#ffb200","Folie Roségold"],"Scodix Foil Glitter":["#ff0000","Folie Glitzer"],"Scodix Foil Rainbow":["#00ff00","Folie Regenbogen"],"Cold Foil":["#00ff80","Kaltfolie"]};
   function spotChip(n) { var x = SPOTS[n]; return '<span class="ps-spot"><i style="background:' + (x ? x[0] : "#888") + '"></i>' + esc(n) + "</span>"; }
@@ -2851,8 +2904,8 @@
   }
   function logoReqHtml(pos) {
     return '<div class="ps-req ps-req-logo" ><div class="ps-req-b"><ul class="ps-req-l">' +
-      '<li><span class="ri" aria-hidden="true">🖼️</span><div><b>Beste Qualität</b><span>Vektor-PDF oder <b>PNG mit transparentem Hintergrund</b>, mindestens 1000 px breit</span></div></li>' +
-      '<li><span class="ri" aria-hidden="true">📏</span><div><b>Druckfläche</b><span>' + pos.map(function (x) { return esc(x.title) + " max. " + x.area[0] + " × " + x.area[1] + " mm"; }).join(" · ") + (kind() === "textile" ? " – dein Logo wird in Originalgröße oben mittig platziert, zu große Logos werden verkleinert" : " – dein Logo wird in Originalgröße mittig platziert, zu große Logos werden verkleinert") + "</span></div></li>" +
+      '<li><span class="ri" aria-hidden="true">🖼️</span><div><b>Beste Qualität</b><span>Vektor-PDF oder <b>PNG mit transparentem Hintergrund</b>, <span>mindestens 1000 px an der langen Seite</span></span></div></li>' +
+      '<li><span class="ri" aria-hidden="true">📏</span><div><b>Druckfläche</b><span>' + pos.map(function (x) { return esc(x.title) + " max. " + mmF(x.area[0]) + " × " + mmF(x.area[1]) + " mm"; }).join(" · ") + (kind() === "textile" ? " – dein Logo wird in Originalgröße oben mittig platziert, zu große Logos werden verkleinert" : " – dein Logo wird in Originalgröße mittig platziert, zu große Logos werden verkleinert") + "</span></div></li>" +
       '<li><span class="ri" aria-hidden="true">🎨</span><div><b>' + (S.prod.cap ? "Stick" : "Farben") + "</b><span>" + (S.prod.cap ? "Bis zu 6 der 15 Garnfarben, keine Farbverläufe oder Schatten; Schrift mindestens 6,35 mm hoch, Linien mindestens 1,3 mm, Zwischenräume nicht zu eng – beim 3D-Stick nur kräftige Formen (Linien 5–12,7 mm)" : "Kräftige, klare Farben; sehr feine Linien und Schrift unter 2 mm Höhe werden auf Textil bzw. kleinen Werbeartikeln unscharf") + '</span></div></li>' +
       '<li><span class="ri" aria-hidden="true">✓</span><div><b>Kein Rahmen, kein Hintergrund</b><span>Nur das Logo selbst – weiße Flächen um das Logo werden sonst mitgedruckt</span></div></li></ul></div></div>';
   }
@@ -2887,10 +2940,10 @@
     var spec = sz ? (cl ? "offen " : "") + mmF(sz.w) + " × " + mmF(sz.h) + " mm" + (cl ? ", gefalzt " + mmF(cl.w) + " × " + mmF(cl.h) + " mm" : "") + (b ? " (Datei mit Beschnitt " + mmF(sz.w + 2 * b) + " × " + mmF(sz.h + 2 * b) + " mm)" : "") : "";
     var mtabs = "";
     if (S.mot.n > 1 && motOk()) { motSave(); mtabs = cbackHtml() + '<div class="ps-mtabs" role="tablist" aria-label="Motive">' + S.mot.split.map(function (v, i) { var f = S.mot.files[i], done = f && f.file && !f.file.blocked;
-      return '<button type="button" role="tab" data-moti="' + i + '" aria-selected="' + (i === S.mot.i) + '" class="' + (done ? "done" : "") + '"><b>Motiv ' + (i + 1) + "</b><small>" + v.toLocaleString(LOC) + "\u00a0" + U() + " · " + (done ? "✓ fertig" : "offen") + "</small></button>"; }).join("") + "</div>"; }
+      return '<button type="button" role="tab" data-moti="' + i + '" aria-selected="' + (i === S.mot.i) + '" class="' + (done ? "done" : "") + '"><b>Motiv ' + (i + 1) + "</b><small>" + v.toLocaleString(NLOC) + "\u00a0" + U() + " · " + (done ? "✓ fertig" : "offen") + "</small></button>"; }).join("") + "</div>"; }
     var h = '<div class="ps-panel">' + mtabs + '<h2>' + (S.mot.n > 1 && motOk() ? "Motiv " + (S.mot.i + 1) + ": gestalten oder hochladen" : "Gestalten oder Datei hochladen") + '</h2><p class="sub">' + esc(p.title) + (spec ? (p.dimsArea ? (prodSize(p) ? " · Produkt " + esc(prodSize(p)) : "") + " · Druckfläche " : " · Endformat ") + esc(spec) : " · Format bitte laut Produktbeschreibung anlegen") + " · " + (pagesNeeded() ? pagesNeeded() + " Seiten (inkl. Umschlag)" : sd === 2 ? (p.key === "folder" ? "Außen- und Innenseite" : "Vorder- und Rückseite") : "einseitig") + "</p>";
     if (S.file) {   // Upload-/Ergebnis-Ansicht: links große Vorschau (auf dem Produkt / mit Druckrändern), rechts Datei, Status, Anpassen, Prüfungen
-      var f = S.file, tab = S.pvTab === "mock" ? "mock" : "pfv", sum = [p.title].concat(p.props.slice(0, 3).map(function (pr) { return labelOf(pr.slug); }).filter(Boolean)).concat(S.mot.n > 1 && motOk() && S.mot.split[S.mot.i] ? [(+S.mot.split[S.mot.i]).toLocaleString(LOC) + " von " + (+S.copies).toLocaleString(LOC) + "\u00a0" + U() + ""] : S.copies ? [(+S.copies).toLocaleString(LOC) + "\u00a0" + U() + ""] : []).join(" · ");
+      var f = S.file, tab = S.pvTab === "mock" ? "mock" : "pfv", sum = [p.title].concat(p.props.slice(0, 3).map(function (pr) { return labelOf(pr.slug); }).filter(Boolean)).concat(S.mot.n > 1 && motOk() && S.mot.split[S.mot.i] ? [(+S.mot.split[S.mot.i]).toLocaleString(NLOC) + " von " + (+S.copies).toLocaleString(NLOC) + "\u00a0" + U() + ""] : S.copies ? [(+S.copies).toLocaleString(NLOC) + "\u00a0" + U() + ""] : []).join(" · ");
       var ch = f.checks || [], okN = ch.filter(function (c) { return c.level === "ok"; }), top = ch.filter(function (c) { return c.level !== "ok"; }).concat(okN), shown = top.slice(0, 4), rest = top.slice(4);
       return studioHtml(f, mtabs, sum, spec, top, shown, rest);
     } else if (S.mode === "upload" && !S.upWho) {   /* vor dem Hochladen: selbst einrichten oder Profi – als hervorgehobene Box unter der Auswahl, keine neue Ansicht (Simon 19.11.2026) */
@@ -2945,7 +2998,7 @@
     return '<div class="ps-texd"><button type="button" class="ps-btn primary" data-act="texdesign">👕 ' + (S.texDesign ? "Shirt-Design bearbeiten" : "Im Shirt-Designer gestalten") + '</button><span class="pd-muted">Text, Logo, Bilder, Formen und QR-Code direkt auf dem ' + esc(texKindName()) + ' in deiner Farbe platzieren – gratis.</span></div>' + pv + hint;
   }
   // Preis-Anzeige im Shirt-Designer (wird nach jeder Preisberechnung aktualisiert)
-  function texPriceText() { if (S.priceBusy) return "Preis wird berechnet …"; if (!S.price) return S.priceErr || ""; var co = S.ctype === "company"; return eur(co ? S.price.net : S.price.gross) + (co ? " netto" : "") + " · " + totalCopies().toLocaleString(LOC) + " Stk. inkl. Versand"; }
+  function texPriceText() { if (S.priceBusy) return "Preis wird berechnet …"; if (!S.price) return S.priceErr || ""; var co = S.ctype === "company"; return eur(co ? S.price.net : S.price.gross) + (co ? " netto" : "") + " · " + totalCopies().toLocaleString(NLOC) + " Stk. inkl. Versand"; }
   function texPriceTell() { if (kind() === "textile" && window.PrintDesigner && window.PrintDesigner.price) { window.PrintDesigner.price(texPriceText()); var e = document.getElementById("pdTsPrice"); if (e) e.textContent = texPriceText(); } }
   function texKindName() { var t = (S.prod.title || "").toLowerCase(); return /hoodie|kapuz/.test(t) ? "Hoodie" : /polo/.test(t) ? "Poloshirt" : /sweat|pullover/.test(t) ? "Pullover" : /jacke|weste/.test(t) ? "Kleidungsstück" : "Shirt"; }
   function texColor() { var pr = (S.prod.props || []).filter(function (x) { return /^color/.test(x.slug); })[0], o = pr && pr.options.filter(function (x) { return x.slug === S.sel[pr.slug]; })[0]; return o ? { hex: colHex(o) || "#ffffff", name: colName(o.name), img: imgOk(o.img) ? String(o.img).replace(/^https:\/\/images\.ctfassets\.net\//, "/print/bild/").replace(/\?.*$/, "") + "?fm=png&w=1200" : "" } : { hex: "#ffffff", name: "Weiß", img: "" }; }   // Produktfoto der Farbe über unseren Bild-Proxy (gleicher Ursprung → Freistellen im Browser möglich)
@@ -2965,14 +3018,14 @@
       return '<label class="pd-tsz' + (v ? " on" : "") + '"><span>' + esc(x.short) + '</span><input type="number" inputmode="numeric" min="0" max="5000" data-tssize="' + esc(x.slug) + '" value="' + (v || "") + '" placeholder="0" aria-label="' + esc((G.n ? G.n + " " : "") + x.short) + ' Stück"></label>'; }).join("") + "</div>"; }).join("");
     el.innerHTML = '<div class="pd-sec"><h4>Produkt</h4>' + prodSel + "</div>" + (colH ? '<div class="pd-sec"><h4>Farbe</h4>' + colH + "</div>" : "") +
       '<div class="pd-sec"><h4>Druckbereiche</h4>' + posH + '<p class="pd-muted">Je Druckbereich eine Seite im Designer – oben umschalten.</p></div>' +
-      '<div class="pd-sec"><h4>Größen &amp; Stückzahl</h4>' + szH + '<p class="pd-muted">Gesamt: <b id="pdTsTot">' + totalCopies().toLocaleString(LOC) + "\u00a0Stk.</b>" + (m.min > 1 ? " · ab " + m.min + " Stück" : "") + "</p></div>" +
+      '<div class="pd-sec"><h4>Größen &amp; Stückzahl</h4>' + szH + '<p class="pd-muted">Gesamt: <b id="pdTsTot">' + totalCopies().toLocaleString(NLOC) + "\u00a0Stk.</b>" + (m.min > 1 ? " · ab " + m.min + " Stück" : "") + "</p></div>" +
       '<div class="pd-sec pd-tsprice"><b id="pdTsPrice">' + esc(texPriceText()) + "</b></div>";
     if (el.__ts) return; el.__ts = 1; var tm = 0;
     el.addEventListener("change", function (e) { var x = e.target;
       if (x.hasAttribute("data-tsprod") && x.value !== S.prod.key) return texSwitch(x.value);
       if (x.hasAttribute("data-tspos")) { var sl = x.getAttribute("data-tspos"); if (x.checked) dapi.add(sl); else dapi.del(sl); setTimeout(function () { texSide(el, dapi); }, 400); } });
     el.addEventListener("input", function (e) { var x = e.target; if (!x.hasAttribute("data-tssize")) return; var n = Math.max(0, Math.min(5000, parseInt(x.value, 10) || 0)), sl = x.getAttribute("data-tssize");
-      if (n) S.textile.sizes[sl] = n; else delete S.textile.sizes[sl]; x.closest(".pd-tsz").classList.toggle("on", !!n); var tt = el.querySelector("#pdTsTot"); if (tt) tt.textContent = totalCopies().toLocaleString(LOC) + "\u00a0Stk.";
+      if (n) S.textile.sizes[sl] = n; else delete S.textile.sizes[sl]; x.closest(".pd-tsz").classList.toggle("on", !!n); var tt = el.querySelector("#pdTsTot"); if (tt) tt.textContent = totalCopies().toLocaleString(NLOC) + "\u00a0Stk.";
       clearTimeout(tm); tm = setTimeout(function () { S.file = null; loadPrice(); }, 450); });
     el.addEventListener("click", function (e) { var b = e.target.closest("[data-tscol]"); if (!b || !cpr) return; S.sel[cpr.slug] = b.getAttribute("data-tscol"); fixSel(); S.file = null; loadPrice();
       if (window.PrintDesigner && window.PrintDesigner.texColor) window.PrintDesigner.texColor(texColor().hex, texColor().name); texSide(el, dapi); });
@@ -3257,7 +3310,7 @@
     var co = S.ctype === "company", pr = S.price, mot = S.mot.n > 1 && motOk(), key = f.fileId + (S.pfvOff ? ":0" : ":1");
     var price = pr && (pr.gross || pr.net) ? '<span class="ps-stu-pr"><b>' + eur(co ? pr.net : pr.gross) + "</b><small>" + (co ? "exkl. USt" : "inkl. USt") + "</small></span>" : "";
     var cvN = coverNeed(), cvMiss = cvN && !(S.cover && !S.cover.blocked);
-    var qtyChip = S.copies ? '<em class="ps-stu-qty" title="Anzahl = so viele Stück werden gedruckt">' + (U() === "m" ? "Länge " : "Anzahl ") + (+S.copies).toLocaleString(LOC) + "\u00a0" + U() + (mot ? " · " + S.mot.n + " Motive" : "") + "</em>" : "";
+    var qtyChip = S.copies ? '<em class="ps-stu-qty" title="Anzahl = so viele Stück werden gedruckt">' + (U() === "m" ? "Länge " : "Anzahl ") + (+S.copies).toLocaleString(NLOC) + "\u00a0" + U() + (mot ? " · " + S.mot.n + " Motive" : "") + "</em>" : "";
     var go = cvMiss && !blk(f) ? '<span class="ps-stu-blk">Bitte noch den Umschlag hochladen</span>' : !blk(f) ? '<button type="button" class="ps-btn primary" data-act="next3">' + (mot ? "Weiter" : S.cartEdit ? (cartChanged(f) ? "Änderung übernehmen" : "Fertig") : f.edgeErr ? "Trotzdem in den Warenkorb" : "In den Warenkorb") + " →</button>" : '<button type="button" class="ps-btn primary" data-act="fixbyus:1" title="Profi-Datencheck: wir prüfen und richten die Datei vor dem Druck">Profi-Datencheck buchen (+' + eur(PRO_CHECK) + ")</button>";
     return '<div class="ps-stu" role="dialog" aria-modal="true" aria-label="Studio">' +
       '<header class="ps-stu-top"><div class="ps-stu-brand"><b>STUDIO</b>' + qtyChip + '<span>' + esc(sum) + (spec ? " · " + esc(spec) : "") + '</span></div>' +
@@ -3688,7 +3741,7 @@
   }
   function pagesView(id) {
     var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x || !x.fileId) return;
-    var src = (x.motifs && x.motifs.length ? x.motifs : [x]).map(function (m, i, a) { return { url: "/print/api/file/" + encodeURIComponent(m.fileId) + "?t=" + encodeURIComponent(m.fileToken) + "&pdf=1&pv=1", label: a.length > 1 ? "Motiv " + (i + 1) + " (" + (+m.copies || 0).toLocaleString(LOC) + " Stk.)" : "" }; });
+    var src = (x.motifs && x.motifs.length ? x.motifs : [x]).map(function (m, i, a) { return { url: "/print/api/file/" + encodeURIComponent(m.fileId) + "?t=" + encodeURIComponent(m.fileToken) + "&pdf=1&pv=1", label: a.length > 1 ? "Motiv " + (i + 1) + " (" + (+m.copies || 0).toLocaleString(NLOC) + " Stk.)" : "" }; });
     // eigene Umschlag-Datei (Notizblock-Deckblatt, Broschüren-Umschlag …) gehört mit in die Seitenansicht (Simon 13.11.2026) – vorne als „Umschlag“
     if (x.coverId && x.coverToken) { src.forEach(function (s0) { if (!s0.label) s0.label = "Innenteil"; }); src.unshift({ url: "/print/api/file/" + encodeURIComponent(x.coverId) + "?t=" + encodeURIComponent(x.coverToken) + "&pdf=1&pv=1", label: "Umschlag" }); }
     var back = document.activeElement, ov = document.createElement("div"); ov.className = "ps-pv"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Seitenansicht " + x.title);
@@ -3742,12 +3795,38 @@
     if (!jobs || !jobs.length) { box.hidden = true; return; }
     Promise.all(jobs).then(function (L) { L = L.filter(Boolean); var b2 = document.getElementById("psPmk"); if (!b2 || (S.file ? S.file.fileId : "") !== fid) return; S.pmkL = L;   // auch für die 3D-Ansicht (own3dPop)
       if (!L.length) { b2.hidden = true; return; }
+      if (isLogo()) pmkContrast(L);
       if (!isLogo() && S.file && S.file.kind === "upload" && !S.previews && L[0].pages) S.previews = (L[0].all || L[0].pages).map(function (u) { return thumbOf(u); }).filter(Boolean);   // Warenkorb-Vorschau für hochgeladene Dateien
       if (kind() === "textile" && isLogo() && !S.prod.mock) { texPmk(b2.querySelector(".ps-pmk-c"), L); return; }
       if (S.prod.cap && isLogo()) { var cseq = (S.pmkTx = (S.pmkTx || 0) + 1), dtf = S.sel && S.sel.stick === "druck"; Promise.all(L.map(function (l) { if (dtf) { return new Promise(function (res) { var im = new Image(); im.onload = function () { l.stick = { w: im.naturalWidth || 1, h: im.naturalHeight || 1, src: l.src, colors: [], dtf: true }; res(l); }; im.onerror = function () { l.stick = null; res(l); }; im.src = l.src; }); } return stickify(l.src, S.prod.threads || [], S.sel && S.sel.stick === "3d").then(function (r) { l.stick = r; return l; }); }))
         .then(function () { var b3 = document.getElementById("psPmk"); if (cseq !== S.pmkTx || !b3) return; b3.querySelector(".ps-pmk-c").innerHTML = capMock(L); pmkLayout(); }); return; }
       if (S.prod.bicView && isLogo()) { b2.querySelector(".ps-pmk-c").innerHTML = bicMock(L); return; }   // BIC: je bedruckbarer Seite das Foto mit Druckfläche (ohne 3D)
       b2.querySelector(".ps-pmk-c").innerHTML = onPhoto() ? photoMock(L) : sheetMock(L[0].pages || [L[0].src]); if (onPhoto()) pmkLayout(); else mount3d(b2.querySelector(".ps-pmk-c"), L[0].all || L[0].pages || [L[0].src]); });
+  }
+  /* Prüfbefund 18.12.2026: Logo-Hauptfarbe zu ähnlich der Produktfarbe → nur Hinweis unter der Vorschau (nichts wird gesperrt oder geändert).
+     Hauptfarbe = häufigste Farbe der deckenden Logo-Pixel (ohne Hintergrund: transparent bzw. Farbe der Ecken), Vergleich im Lab-Farbraum (ΔE). */
+  function hexRgb(h) { var m = /^#?([0-9a-f]{6})$/i.exec(String(h || "").trim()); if (!m) return null; var n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function rgbLab(c) { var f = function (v) { v /= 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; }, r = f(c[0]), g = f(c[1]), b = f(c[2]);
+    var x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047, y = r * 0.2126 + g * 0.7152 + b * 0.0722, z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883, t = function (v) { return v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116; };
+    return [116 * t(y) - 16, 500 * (t(x) - t(y)), 200 * (t(y) - t(z))]; }
+  function logoMain(src) { return new Promise(function (res) { var im = new Image(); im.onload = function () { try {
+      var W = 64, H = Math.max(1, Math.round(64 * (im.naturalHeight || 1) / (im.naturalWidth || 1))), cv = document.createElement("canvas"); cv.width = W; cv.height = H; var cx = cv.getContext("2d"); cx.drawImage(im, 0, 0, W, H);
+      var d = cx.getImageData(0, 0, W, H).data, bg = d[3] > 200 ? [d[0], d[1], d[2]] : null, cnt = {}, best = null;
+      for (var i = 0; i < d.length; i += 4) { if (d[i + 3] < 160) continue; if (bg && Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) < 40) continue;
+        var k = (d[i] >> 4) + "," + (d[i + 1] >> 4) + "," + (d[i + 2] >> 4), e = cnt[k] || (cnt[k] = { n: 0, r: 0, g: 0, b: 0 }); e.n++; e.r += d[i]; e.g += d[i + 1]; e.b += d[i + 2]; if (!best || e.n > best.n) best = e; }
+      res(best && best.n >= 12 ? [best.r / best.n, best.g / best.n, best.b / best.n] : null); } catch (e) { res(null); } }; im.onerror = function () { res(null); }; im.src = src; }); }
+  function pmkContrast(L) {
+    var p = S.prod, seq = (S.pmkCt = (S.pmkCt || 0) + 1), old = document.getElementById("psPmkCt"); if (old) old.remove();
+    if (!p || p.cap) return;   // Caps: Garnfarben werden eigens gewählt
+    var pr = (p.props || []).filter(function (x) { return x.slug === "color"; })[0], cs = S.sel && S.sel.color, o = pr && (pr.options || []).filter(function (x) { return x.slug === cs; })[0], pc = o && hexRgb(o.color);
+    if (!pc) return; var pl = rgbLab(pc);
+    Promise.all((L || []).map(function (l) { return l && l.src ? logoMain(l.src) : null; })).then(function (cols) {
+      var b = document.getElementById("psPmk"); if (seq !== S.pmkCt || !b) return;
+      var lum = function (c) { var f = function (v) { v /= 255; return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      var bad = cols.some(function (c) { if (!c) return false; var a = rgbLab(c), l1 = lum(c), l2 = lum(pc), cr = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        return Math.sqrt(Math.pow(a[0] - pl[0], 2) + Math.pow(a[1] - pl[1], 2) + Math.pow(a[2] - pl[2], 2)) < 20 || (cr < 1.25 && Math.abs(a[0] - pl[0]) < 12); });
+      if (!bad || document.getElementById("psPmkCt")) return;
+      var n = document.createElement("p"); n.id = "psPmkCt"; n.className = "ps-musttpl"; n.setAttribute("role", "note"); n.textContent = "Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe."; b.appendChild(n); });
   }
   /* BIC-Designer ohne 3D (Simon 17.12.2026): je Ansicht (Vorder-/Rückseite …) das Foto der gewählten Farbe, darauf jede Druckfläche als Rahmen in echter Lage
      (Lage vom Server: mk = Anteile des Ansichtsbildes, aus dem Foto ermittelt) und das Logo mittig eingepasst – so wird gedruckt. Nur Vorschau. */
@@ -4050,7 +4129,7 @@
   }
   function cartAside() {
     var co = S.ctype === "company", t = cartTotals();
-    return '<aside class="ps-price" id="psPrice" aria-live="polite"><h3>Warenkorb</h3><ul class="ps-mini">' + S.cart.map(function (x) { return "<li><span>" + esc(x.title) + " · " + (+x.n || +x.copies || 0).toLocaleString(LOC) + "\u00a0" + (x.unit || "Stk.") + "</span><b>" + (x.price ? eur(itemTotal(x, co)) : "…") + "</b></li>"; }).join("") +
+    return '<aside class="ps-price" id="psPrice" aria-live="polite"><h3>Warenkorb</h3><ul class="ps-mini">' + S.cart.map(function (x) { return "<li><span>" + esc(x.title) + " · " + (+x.n || +x.copies || 0).toLocaleString(NLOC) + "\u00a0" + (x.unit || "Stk.") + "</span><b>" + (x.price ? eur(itemTotal(x, co)) : "…") + "</b></li>"; }).join("") +
       svcList().map(function (s0) { return "<li><span>" + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + "</span><b>" + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></li>"; }).join("") + "</ul>" +
       '<div class="sum' + (S.quoting ? " loading" : "") + '">' + eur(co ? t.net : t.gross) + "<small>" + (isAbroad() ? "netto, ohne USt" : co ? "exkl. USt" : "inkl. USt") + "</small></div>" + '<p class="note">' + shipNote() + '</p>' +
       (S.step === 5 ? '<button type="button" class="ps-btn primary ps-pcta" data-act="next4">Weiter zur Kasse →</button>' : S.step === 6 ? '<button type="button" class="ps-btn primary ps-pcta" data-act="order"' + (S.busy || S.quoting ? " disabled" : "") + ">" + "Zahlungspflichtig bestellen</button>" : "") + "</aside>";   // Button-Lösung (§ 8 FAGG): Beschriftung muss die Zahlungspflicht nennen
@@ -4109,7 +4188,7 @@
       sec(2, "Lieferung", addrCard, '<button type="button" class="ps-link" data-go="5">ändern</button>') +
       sec(3, "Datencheck", chk + (co ? '<label class="ps-cb ps-protect"><input type="checkbox" data-protect' + (S.protect ? " checked" : "") + '><span><b>Sorglos-Schutz bei Transportschäden · ' + eur(protNet(S.cart.reduce(function (a, x) { return a + (x.price ? +x.price.net || 0 : 0) + (x.designFee ? +x.designFee.net || 0 : 0); }, 0))) + ' netto</b><small>Kommt etwas beim Transport beschädigt an, leisten wir Ersatz: leicht beschädigt 20 % Gutschrift · Teilschaden 80 % der unbrauchbaren Menge als Nachdruck oder Gutschrift · mehr als die Hälfte unbrauchbar: kompletter Nachdruck. Meldung binnen 48 Stunden mit Fotos. Für Firmen, 3 % vom Warenwert (mind. € 2,90, max. € 29). <a href="/print/agb" target="_blank" rel="noopener">Details in den AGB</a></small></span></label>' : "")) +
       sec(4, "Zahlung", internPay + (!co && S.cat.payments.mollie && !S.isAdmin ?'<div class="ps-pay1"><span class="ps-lbl">Zahlung</span><p><b>Online bezahlen</b> – Kreditkarte, Apple Pay, EPS u. a., sicher über Mollie</p></div>' : ('<fieldset class="ps-pay" style="border:0;padding:0"><legend class="ps-lbl">Zahlung</legend>' +
-      '<label class="ps-radio' + (S.cat.payments.mollie ? "" : " dis") + '"><input type="radio" name="pay" value="mollie"' + (S.payment === "mollie" ? " checked" : "") + (S.cat.payments.mollie ? "" : " disabled") + '><span><b>Online bezahlen</b><small>Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie' + (S.cat.payments.mollie ? "" : " (gerade nicht verfügbar)") + "</small></span></label>" +
+      '<label class="ps-radio' + (S.cat.payments.mollie ? "" : " dis") + '"><input type="radio" name="pay" value="mollie"' + (S.payment === "mollie" ? " checked" : "") + (S.cat.payments.mollie ? "" : " disabled") + '><span><b>Online bezahlen</b><small>Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie' + (S.cat.payments.mollie ? "" : " (gerade nicht verfügbar)") + "</small></span></label>" +
       (co ? '' : '<!--') + '<label class="ps-radio' + (invOk ? "" : " dis") + '"><input type="radio" name="pay" value="invoice"' + (S.payment === "invoice" ? " checked" : "") + (invOk ? "" : " disabled") + '><span><b>Rechnung (14 Tage)</b><small>' + (invOk ? "Für Firmen mit geprüfter UID – wir geben die Bestellung nach kurzer Prüfung frei." : isAbroad() ? "Bei Lieferung ins Ausland bezahlst du vorab online – die Produktion startet nach Zahlungseingang." : "Nur für Firmen mit gültiger UID-Nummer (bei der Lieferadresse eintragen und prüfen).") + "</small></span></label>" + (co ? "" : "-->") + "</fieldset>"))) +
       sec(5, "Bestätigen", acct + '<label class="ps-cb"><input type="checkbox" data-acc="proof"' + (S.accept.proof ? " checked" : "") + '><span><b>Druckdaten geprüft:</b> Ich habe Texte, Rechtschreibung, Bilder, Farben und Format ' + (n > 1 ? "aller " + n + " Positionen " : "") + "geprüft und gebe die Daten so zum Druck frei.</span></label>" +
       '<label class="ps-cb"><input type="checkbox" data-acc="terms"' + (S.accept.terms ? " checked" : "") + '><span>Ich akzeptiere die <a href="/print/agb" target="_blank" rel="noopener">AGB</a> und habe die <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen.</span></label>' +
@@ -4122,7 +4201,7 @@
   /* Zusammenfassung rechts (Handy: darunter) – Positionen, Summen, Gutschein, Bestellknopf (Button-Lösung § 8 FAGG), Vertrauenszeilen */
   function coAside(money, vch, dl) {
     var co = S.ctype === "company";
-    return '<aside class="ps-price ps-co-aside" id="psPrice" aria-live="polite"><h3>Deine Bestellung</h3><ul class="ps-mini">' + S.cart.map(function (x) { return "<li><span>" + esc(x.title) + "<small>" + (+x.n || +x.copies || 0).toLocaleString(LOC) + "\u00a0" + esc(x.unit || "Stk.") + "</small></span><b>" + (x.price ? eur(itemTotal(x, co)) : "…") + "</b></li>"; }).join("") + "</ul>" +
+    return '<aside class="ps-price ps-co-aside" id="psPrice" aria-live="polite"><h3>Deine Bestellung</h3><ul class="ps-mini">' + S.cart.map(function (x) { return "<li><span>" + esc(x.title) + "<small>" + (+x.n || +x.copies || 0).toLocaleString(NLOC) + "\u00a0" + esc(x.unit || "Stk.") + "</small></span><b>" + (x.price ? eur(itemTotal(x, co)) : "…") + "</b></li>"; }).join("") + "</ul>" +
       '<div class="ps-co-ship"><span>Versand</span><b>gratis</b></div><div class="ps-sum ps-co-sum">' + money + "</div>" + vch +
       '<button type="button" class="ps-btn primary ps-pcta" data-act="order"' + (S.busy || S.quoting ? " disabled" : "") + ">" + (S.busy ? '<span class="ps-spin"></span> Wird gesendet …' : "Zahlungspflichtig bestellen") + "</button>" +
       '<ul class="ps-co-trust"><li>🔒 ' + (S.payment === "invoice" ? "Rechnung mit 14 Tagen Zahlungsziel" : "Sicher bezahlen über Mollie") + "</li>" + (dl ? "<li>🚚 Voraussichtlich bei dir am " + esc(dl) + "</li>" : "") + "<li>✓ " + (anyCheck() ? "Persönlicher Datencheck vor dem Druck" + (S.cart.every(function (x) { return itemCheck(x) !== "self"; }) ? "" : " (gewählte Positionen)") : "Automatischer Datencheck") + "</li><li>💬 Fragen? Wir helfen im Chat</li></ul></aside>";
@@ -4208,9 +4287,9 @@
     if (k === "cfglink") { var lk = ""; try { lk = cfgLink(S.prod.key, cfgPack()); } catch (e2) {} if (!lk) return; copyText(lk).then(function () { toast("Link kopiert – damit öffnet jeder genau diese Konfiguration"); }, function () { window.prompt("Link kopieren:", lk); }); return; }
     if (k === "tovinyl") { var vh = S.vinylHint; if (!vh) return; S.vinylHint = null;
       pickProduct("sticker-vinyl", function () { Object.keys(vh.sel).forEach(function (s) { if (S.prod.props.some(function (pr) { return pr.slug === s && pr.options.some(function (o) { return o.slug === vh.sel[s]; }); })) S.sel[s] = vh.sel[s]; });
-        S.custom = { w: String(vh.w), h: String(vh.h) }; S.copies = vh.n; S.mot = { n: 1, split: [], files: [], i: 0 }; fixSel(); S.presetBase = Object.assign({}, S.sel); render(); loadPrice(); toast("Vinyl-Aufkleber " + vh.w + " × " + vh.h + " mm, " + vh.n.toLocaleString(LOC) + " Stk. übernommen"); });
+        S.custom = { w: String(vh.w), h: String(vh.h) }; S.copies = vh.n; S.mot = { n: 1, split: [], files: [], i: 0 }; fixSel(); S.presetBase = Object.assign({}, S.sel); render(); loadPrice(); toast("Vinyl-Aufkleber " + vh.w + " × " + vh.h + " mm, " + vh.n.toLocaleString(NLOC) + " Stk. übernommen"); });
       return; }
-    if (k === "settier") { var tn = +v; if (tn > 0) { S.copies = tn; S.tierHint = null; var qx2 = document.getElementById("psQty"); if (qx2) qx2.value = ""; render(); loadPrice(); toast(tn.toLocaleString(LOC) + "\u00a0Stück übernommen"); } return; }
+    if (k === "settier") { var tn = +v; if (tn > 0) { S.copies = tn; S.tierHint = null; var qx2 = document.getElementById("psQty"); if (qx2) qx2.value = ""; render(); loadPrice(); toast(tn.toLocaleString(NLOC) + "\u00a0Stück übernommen"); } return; }
     if (k === "xmall") { var xs = t.closest(".xm-sec"); if (xs) xs.classList.add("open"); t.remove(); return; }   // Weihnachtsabteilung (Handy): alle Ideen eines Themas
     if (k === "cwarn") { warnPop(v); return; }
     if (k === "brief") { briefPop(); return; }
@@ -4261,7 +4340,7 @@
     if (k === "cfgsave") { cfgSave(); return; }
     if (k === "cfgshare") { cfgShare(); return; }
     if (k === "savdel") { savDel(v); return; }
-    if (k === "savshare") { var sx = savedList().filter(function (x) { return x.id === v; })[0]; if (sx) shareLink(cfgLink(sx.product, sx.c), sx.title + " – FS Creative Druckshop", sx.title + " · " + (+sx.n || +sx.copies || 0).toLocaleString(LOC) + "\u00a0" + (sx.unit || "Stk.") + (sx.sum ? " · " + sx.sum : "")); return; }
+    if (k === "savshare") { var sx = savedList().filter(function (x) { return x.id === v; })[0]; if (sx) shareLink(cfgLink(sx.product, sx.c), sx.title + " – FS Creative Druckshop", sx.title + " · " + (+sx.n || +sx.copies || 0).toLocaleString(NLOC) + "\u00a0" + (sx.unit || "Stk.") + (sx.sum ? " · " + sx.sum : "")); return; }
     if (k === "recentclr") { try { localStorage.removeItem("fsc-print-recent"); } catch (e) {} render(); return; }
     if (k === "stuview") { S.stuView = v === "1" ? 1 : 0; var vb9 = document.querySelector(".ps-stu-view"); if (vb9) vb9.classList.toggle("v3", !!S.stuView); document.querySelectorAll(".ps-stu [data-act^=stuview]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-act") === "stuview:" + v)); }); var sp9 = document.getElementById("psStuPages"); if (sp9) { sp9.removeAttribute("data-3d"); if (!S.stuView) sp9.innerHTML = '<div class="ps-stu-load"><span class="ps-spin"></span> Seiten werden geladen …</div>'; } studioPaint(); return; }
     if (k === "pfvbg") { S.pfvBg = v === "1"; var sp0 = document.getElementById("psStuPages"); if (sp0) sp0.classList.toggle("tr", S.pfvBg); document.querySelectorAll(".ps-stu [data-act^=pfvbg]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-act") === "pfvbg:" + v)); }); var pb = document.getElementById("psPfv"); if (pb) { pb.classList.toggle("tr", S.pfvBg); pb.querySelectorAll("[data-act^=pfvbg]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-act") === "pfvbg:" + v)); }); } return; }
@@ -4275,7 +4354,7 @@
     if (k === "cartedit") { var ce = S.cart.filter(function (x) { return x.id === v; })[0]; if (!ce || !ce.draft) return; S.cartEdit = ce.id; loadDraft(ce.draft.id, ce.draft.t, ce); return; }
     if (k === "cpages") { pagesView(v); return; }
     if (k === "c3d") { cart3d(v); return; }
-    if (k === "cqty") { var cq = S.cart.filter(function (c) { return c.id === v; })[0]; if (!cq || !cq.qtyNext) return; cq.copies = cq.n = cq.qtyNext.copies; delete cq.qtyNext; cq.price = null; S.cartErr = {}; cartSave(); requoteCart(); render(); toast("Anzahl auf " + cq.copies.toLocaleString(LOC) + " Stk. geändert"); return; }   // Menge im Warenkorb nicht druckbar (ab 500 nur Offset) → nächste Menge
+    if (k === "cqty") { var cq = S.cart.filter(function (c) { return c.id === v; })[0]; if (!cq || !cq.qtyNext) return; cq.copies = cq.n = cq.qtyNext.copies; delete cq.qtyNext; cq.price = null; S.cartErr = {}; cartSave(); requoteCart(); render(); toast("Anzahl auf " + cq.copies.toLocaleString(NLOC) + " Stk. geändert"); return; }   // Menge im Warenkorb nicht druckbar (ab 500 nur Offset) → nächste Menge
     if (k === "carttex") { var ct0 = S.cart.filter(function (x) { return x.id === v; })[0]; if (ct0 && ct0.fileId) cartTexDesigner(ct0); return; }
     if (k === "cartday") { cartDay(v); return; }
     if (k === "svcdel") { var sx = S.cart.filter(function (x) { return x.id === v; })[0]; if (sx) { sx.check = "self"; if (S.check !== "self" && S.cart.every(function (x) { return x.check; })) {} cartSave(true); render(); toast("Datencheck-Leistung entfernt"); } return; }
@@ -4335,7 +4414,7 @@
         var tryQ = function () { if (i >= cand.length) { setQ(nq); return; } var q = cand[i++];
           api("/print/api/price", { product: cx.product, sel: cx.sel, copies: q, urgency: cx.urgency, wish: cx.wish, pm: cx.pm, custom: cx.custom, textile: cx.textile, country: S.customer.country || "AT", zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "", voucher: S.voucher || "" }).then(function (j) {
             if (!j || !j.ok) { tryQ(); return; }
-            if (q !== nq) toast("Diese Menge gibt es nur in festen Schritten – auf " + q.toLocaleString(LOC) + " Stk. " + (q > nq ? "aufgerundet" : "abgerundet"));
+            if (q !== nq) toast("Diese Menge gibt es nur in festen Schritten – auf " + q.toLocaleString(NLOC) + " Stk. " + (q > nq ? "aufgerundet" : "abgerundet"));
             setQ(q); }).catch(function () { setQ(q); }); };
         tryQ(); }).catch(function () { setQ(nq); });
       return; }
@@ -4424,9 +4503,9 @@
   }
   // Menge nicht druckbar (ab 500 Stk. nur Offset) → nächste mögliche Menge mit Preis anbieten
   function qtyPop(nx, msg) {
-    var co = S.ctype === "company", n0 = (+S.copies).toLocaleString(LOC);
+    var co = S.ctype === "company", n0 = (+S.copies).toLocaleString(NLOC);
     if (!nx) { choicePop({ title: "Diese Anzahl geht nicht", html: "<p>" + esc(msg || n0 + " Stk. können wir in dieser Ausführung nicht drucken.") + "</p>" }); return; }
-    var n1 = nx.copies.toLocaleString(LOC);
+    var n1 = nx.copies.toLocaleString(NLOC);
     choicePop({ title: "Diese Anzahl geht nicht", html: "<p><b>" + n0 + " Stk.</b> können wir in dieser Ausführung nicht drucken – die nächste mögliche Menge ist <b>" + n1 + " Stk.</b> zum Preis von <b>" + eur(co ? nx.net : nx.gross) + "</b> " + (co ? "exkl." : "inkl.") + " USt.</p>",
       btns: [{ label: n1 + " Stk. übernehmen", primary: true, fn: function () { S.copies = nx.copies; S.alts = null; S.priceErr = ""; render(); loadPrice(); } }], cancel: "Andere Anzahl wählen" });
   }
@@ -4836,7 +4915,7 @@
     else if (st === "problem") { r.key = "problem"; r.icon = "⏳"; r.title = "Wir klären gerade etwas zu deiner Bestellung";
       r.html = p("Bei deiner Bestellung ist eine Rückfrage aufgetaucht. Wir kümmern uns darum und melden uns spätestens am nächsten Werktag bei dir\u00a0– du musst vorerst nichts tun.") + p("Dadurch kann sich die Lieferung etwas verschieben. " + contact); }
     else if (fresh) { r.key = "fresh"; r.icon = "🎉"; r.title = "Danke für deine Bestellung!";
-      r.html = p((pay.method === "invoice" ? "Wir prüfen deine Bestellung und geben sie in Kürze frei. Die " + nw("Rechnung kommt per E-Mail") + "." : "Die Zahlung ist eingegangen. " + (st === "paid" && o.check === "graphic" ? "Wir machen deine Grafik jetzt druckfertig und schicken sie dir zur Freigabe – gedruckt wird erst danach." : st === "paid" && (o.check === "pro" || o.check === "review") ? "Wir prüfen deine Druckdaten persönlich und geben sie dann in Produktion." : "Deine Druckdaten gehen jetzt " + (st === "paid" ? "direkt " : "") + "in Produktion.")) +
+      r.html = p((pay.method === "invoice" ? "Wir prüfen deine Bestellung und geben sie in Kürze frei. Die " + nw("Rechnung kommt per E-Mail") + "." : "Die Zahlung ist eingegangen. " + (st === "paid" && o.check === "graphic" ? "Wir machen deine Grafik jetzt druckfertig und schicken sie dir zur Freigabe – gedruckt wird erst danach." : st === "paid" && o.check === "pro" ? "Wir prüfen deine Druckdaten persönlich und geben sie dann in Produktion." : st === "paid" && o.check === "review" ? "Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen." : "Deine Druckdaten gehen jetzt " + (st === "paid" ? "direkt " : "") + "in Produktion.")) +
         " Eine Bestätigung ist unterwegs an\u00a0" + nw(F.esc(o.email)) + ".") + (exp ? p("Lieferung voraussichtlich " + exp + later) : ""); }
     else if (st === "ordered" || st === "in_production") { r.key = "production"; r.icon = "🖨️"; r.title = "Deine Drucksachen sind in Produktion";
       r.html = p(exp ? "Lieferung voraussichtlich " + exp + later : "Sobald dein Paket unterwegs ist, bekommst du eine " + nw("E-Mail") + " mit der Sendungsverfolgung."); }

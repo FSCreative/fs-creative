@@ -91,10 +91,10 @@ const imgs = h => (h.match(/<img [^>]*>/g) || []).map(i => (i.match(/ src="([^"]
     assert.ok(/>Weihnachtsideen ansehen<\/a>/.test(h) && h.indexOf('href="https://www.fs-creative.at/print/weihnachten?utm_source=newsletter&amp;utm_campaign=kw45" style="display:inline-block;background:#b3261e') > -1, "Button");
     assert.ok(/rechtzeitig bestellen: Bei jedem Produkt steht, wann es voraussichtlich ankommt/.test(h));
     ["Weihnachtskarten", "Adventskalender", "Geschenkpapier"].forEach(n => assert.ok(h.indexOf(">" + n + "</div>") > -1, n));
-    assert.ok(/ab <b[^>]*>€ 45,72<\/b> <span[^>]*>für 250 Stk\.<\/span>/.test(h) && /Lieferung voraussichtlich ab <span[^>]*>Do\. 12\.11\.<\/span>/.test(h), "Preis und Liefertermin");
+    assert.ok(/ab <b[^>]*>45,72\u00a0€<\/b> <span[^>]*>für 250 Stk\.<\/span>/.test(h) && /Lieferung voraussichtlich ab <span[^>]*>Do\. 12\.11\.<\/span>/.test(h), "Preis und Liefertermin");
     assert.ok(/<style>@media only screen and \(max-width:520px\)\{td\.nl-c\{display:block!important/.test(h) && (h.match(/<td class="nl-c"/g) || []).length === 6, "am Handy untereinander (3 Weihnachts- + 3 Empfehlungskarten)");
     assert.ok(h.indexOf("/print?produkt=gift-wrapping&amp;menge=500&amp;utm_source=newsletter&amp;utm_campaign=kw45") > -1, "andere Menge als die Startauflage: Link mit Menge");
-    assert.ok(/ab <b[^>]*>€ 1\u00a0669,44<\/b> <span[^>]*>für 500 Stk\.<\/span>/.test(h), "Tausendertrennzeichen wie auf der Weihnachtsseite");
+    assert.ok(/ab <b[^>]*>1\.669,44\u00a0€<\/b> <span[^>]*>für 500 Stk\.<\/span>/.test(h), "Tausendertrennzeichen wie auf der Weihnachtsseite");
     assert.ok(h.indexOf("Kartensets") < 0 && h.indexOf("Kugeln") < 0, "zu spät für Weihnachten bzw. ohne Preis: nicht vorgeschlagen");
     assert.ok(h.indexOf("ez9mp376cw6o/NU31pWTaiPaj8IRMpPGoO/") > -1 && h.indexOf("?fm=jpg&amp;w=400&amp;h=300&amp;fit=fill&amp;q=80") > -1, "Weihnachtsfoto der Karte, einheitlich 4:3");
     imgs(h).forEach(s => { assert.ok(/^https:\/\/www\.fs-creative\.at\/(print\/bild\/ez9mp376cw6o\/|logos\/)/.test(s), "nur eigene Bild-URLs: " + s); assert.ok(!/fm=webp/.test(s), "kein WebP: " + s); });
@@ -102,7 +102,7 @@ const imgs = h => (h.match(/<img [^>]*>/g) || []).map(i => (i.match(/ src="([^"]
     assert.ok(/Fotos sind Beispiele\. Liefertermine sind voraussichtliche Termine/.test(h), "Hinweis in den Pflichtangaben");
     // Text-Teil
     assert.ok(/\nWEIHNACHTEN MIT DEINEM DESIGN\n/.test(r.text) && r.text.indexOf("Weihnachtsideen ansehen: https://www.fs-creative.at/print/weihnachten?utm_source=newsletter&utm_campaign=kw45") > -1, r.text);
-    assert.ok(r.text.indexOf("• Weihnachtskarten – ab € 45,72 für 250 Stk., Lieferung voraussichtlich ab Do. 12.11.") > -1, "Vorschläge im Text-Teil");
+    assert.ok(r.text.indexOf("• Weihnachtskarten – ab 45,72\u00a0€ für 250 Stk., Lieferung voraussichtlich ab Do. 12.11.") > -1, "Vorschläge im Text-Teil");
     assert.ok(r.text.indexOf("DEIN MONATSCODE") < r.text.indexOf("WEIHNACHTEN MIT DEINEM DESIGN") && r.text.indexOf("WEIHNACHTEN MIT DEINEM DESIGN") < r.text.indexOf("EMPFEHLUNGEN DER WOCHE"));
   });
 

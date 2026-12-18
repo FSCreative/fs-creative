@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Primjer fotografije – tvoja boja:",
+"Korrekturabzug:": "Probni otisak:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Prije tiska izrađuje se i provjerava probni otisak tvog logotipa – tiska se tek nakon odobrenja.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Tvoj se logotip jedva ističe na boji proizvoda – odaberi drugu boju tiska ili proizvoda.",
+"AGB": "uvjete poslovanja",
 "des Umschlags": "omota",
 "Fertigstellung": "Dovršetak",
 "Weiterverarbeitung": "Dorada",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "sprema se 30 dana",
 "Positiv": "Pozitiv",
 "Negativ": "Negativ",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Zbog velikog broja narudžbi i paketa rokovi isporuke trenutačno se ne mogu jamčiti 100 %. Hvala na razumijevanju!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Rokovi isporuke uvijek su okvirni – dostava putem dostavnih službi trenutačno se može odgoditi. Hvala na razumijevanju!",
 "Umschläge": "Omotnice",
 "Ohne Umschläge": "Bez omotnica",
 "Weihnachtsrot": "Božićno crvena",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "Kod dvostranih proizvoda gore prelazite između stranica; poleđina se može i kopirati.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(uglavnom od srednjih naklada) – kod malih naklada ili kada bi ofset bio znatno skuplji tiskamo",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Tiska se u CMYK-u. RGB datoteke automatski pretvaramo; vrlo svijetle boje zaslona (npr. neon zelena) pritom mogu postati malo mutnije. Dizajner nudi paletu boja pogodnih za tisak.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Plaćanje unaprijed online putem usluge Mollie (kreditna kartica, Apple Pay, bankovni prijenos). Isporuka je moguća samo tvrtkama s valjanim PDV ID brojem u Hrvatskoj.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Plaćanje unaprijed online putem usluge Mollie (kreditna kartica, Apple Pay, bankovni prijenos). Isporuka je moguća samo tvrtkama s valjanim PDV ID brojem u Hrvatskoj.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Simon je obaviješten i odgovorit će Vam odmah ovdje u chatu.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Hvala na Vašoj poruci! Simon trenutačno nije online. Ostavite ovdje svoje ime, adresu e-pošte ili broj telefona i o čemu se radi – javit će Vam se osobno, uglavnom unutar 1–2 radna dana.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Hvala na Vašoj poruci! Simon trenutačno nije online. Ostavite ovdje svoje ime, adresu e-pošte ili broj telefona i o čemu se radi – javit će Vam se osobno.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Budget kemijska olovka matirana",
 "Butterbrotpapier": "Papir za sendviče",
 "Buttons": "Bedževi (buttoni)",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "odnosno u visokokvalitetnom inkjet postupku. U koraku „Izvedba“ pod „Postupak tiska“ vidite obje cijene i možete sami odabrati.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "odnosno u visokokvalitetnom inkjet postupku. U koraku „Izvedba“ pod „Postupak tiska“ vidite obje cijene i možete sami odabrati. Od 500 komada uvijek tiskamo offsetom.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "odnosno putem poveznice u potvrdi narudžbe. Česta pitanja:",
 "Bänder & Stäbe": "Trake i štapovi",
 "Bänder geschnitten auf": "Trake izrezane na",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Cricket upaljači original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Cricket upaljači s Vašim logotipom.",
 "D/4 (DIN B5) Luftpolsterumschläge": "D/4 (DIN B5) zračne omotnice",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Budući da se tiskanice izrađuju prema Vašim specifikacijama, ne postoji pravo na odustanak (zakonska iznimka za robu izrađenu prema specifikacijama kupca). Vaša zakonska prava iz jamstva naravno ostaju. Pojedinosti u našim",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Naša trgovina prodaje isključivo poduzetnicima – kod ugovora između poduzetnika ne postoji zakonsko pravo na odustanak. Osim toga, tiskanice se izrađuju pojedinačno prema Vašim specifikacijama. Pojedinosti – pogledajte naše",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Time se isporuka može malo odgoditi.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Kako nakon rezanja ne bi ostao bijeli rub, pozadine se protežu 2–3 mm izvan završnog formata (dodatak za rezanje). Važni tekstovi trebaju biti nekoliko milimetara od ruba (sigurnosni razmak). U dizajneru je oboje ucrtano.",
 "Danach zählt: mindestens": "Nakon toga vrijedi: najmanje",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Zaporka mora imati najmanje 8 znakova.",
 "Das Passwort stimmt nicht.": "Zaporka nije točna.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Ovo su napomene, a ne pogreške koje sprječavaju narudžbu. Možete naručiti ovako, zamijeniti datoteku (ukloniti poziciju i ponovno učitati) ili na blagajni odabrati stručnu provjeru podataka – tada ćemo je prije tiska osobno pregledati.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Predviđeni datum isporuke vidite izravno uz cijenu. Uz „Express“ ide brže. Pojedinačno paket može stići i tek sljedećeg radnog dana – otpremu možete pratiti putem praćenja pošiljke u pregledu narudžbe. Proizvodi se kod našeg tiskarskog partnera, a isporučuje se u Hrvatsku.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Predviđeni datum isporuke vidite izravno uz cijenu. Uz „Express“ ide brže. Pojedinačno paket može stići i tek sljedećeg radnog dana – otpremu možete pratiti putem praćenja pošiljke u pregledu narudžbe. Proizvodi se kod našeg tiskarskog partnera, a isporučuje se u Hrvatsku.",
 "Datei": "Datoteka",
 "Datei anlegen in": "Izradite datoteku u",
 "Datei auf eine Seite ziehen ersetzt sie": "Povlačenje datoteke na stranicu zamjenjuje je",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "Vaše tiskanice još su u košarici i čekaju Vas. Podaci za tisak i izvedba su spremljeni – jedan klik i možete naručiti.",
 "Deine Drucksachen sind in Produktion": "Vaše tiskanice su u proizvodnji",
 "Deine Drucksachen sind unterwegs ·": "Vaše tiskanice su na putu ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Vaša vlastita nogometna igračka kartica u Ultimate Team izgledu (FC 27) – s fotografijom, ocjenom i imenom, 20 × 30 cm na stabilnoj Forex ploči.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Vaša vlastita nogometna igračka kartica u izgledu kolekcionarske kartice – s fotografijom, ocjenom i imenom, 20 × 30 cm na stabilnoj Forex ploči.",
 "Deine fertige Gestaltung ist geladen ✓": "Vaš gotov dizajn je učitan ✓",
 "Deine Gestaltung": "Vaš dizajn",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Vaša konfiguracija i dalje je spremljena – jedan klik i možete naručiti.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Odabrali ste stručnu provjeru podataka: osobno provjeravamo Vaše podatke za tisak i javljamo se u slučaju pitanja prije tiska.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Željeli ste podsjetnik na blagajni.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Željeli ste podsjetnik na blagajni. Pitanja? Jednostavno odgovorite na ovu e-poruku.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Vaše podatke za tisak još ćemo provjeriti prije nego što krenu u proizvodnju.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Ovu poruku šaljemo vam jednokratno u skladu s našom politikom privatnosti – podsjetnik neće uslijediti.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Podsjećamo vas na vašu košaricu u skladu s našom politikom privatnosti – odjaviti se možete bilo kada putem poveznice u nastavku.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Podsjećamo vas na vašu košaricu u skladu s našom politikom privatnosti – odjaviti se možete bilo kada putem poveznice u nastavku. Pitanja? Jednostavno odgovorite na ovu e-poruku.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Odabrali ste mat papir bez kaširanja folijom otpornom na grebanje. Mat površine su osjetljive – tijekom proizvodnje, dorade i transporta može doći do",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Već imate logotip (PNG ili PDF)? Sami ga postavljate u dizajneru majica – ili to obavljamo mi uz stručnu provjeru podataka.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Već imate gotov PDF (ili JPG/PNG)? Format, stranice i razlučivost provjeravamo automatski.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "nedostaje: nema posebne boje „",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Označite polje za redni broj kao pravokutnik",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Polje u koje se tiska redni broj",
-"Felder": "Polja",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Gotovo",
 "Fertig gefalzt geliefert.": "Isporučuje se gotovo savijeno.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Kaširanje mat folijom otpornom na grebanje",
 "kratzfeste matte Folienkaschierung": "kaširanje mat folijom otpornom na grebanje",
 "kratzfesten matten Folienkaschierung": "kaširanja mat folijom otpornom na grebanje",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Kreditna kartica, Apple Pay, bankovni prijenos – sigurno putem usluge Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Kreditna kartica, Apple Pay, bankovni prijenos – sigurno putem usluge Mollie",
 "Kreidetafel Folie": "Folija za školsku ploču",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Križno savijanje: najprije poprečno, zatim uzdužno – arak 2 × 2 polja. Donji red vanjske strane (stranice 3 i 2) u otvorenom arku stoji naopako.",
 "Kreuzfuß faltbar mit Drehgelenk": "Križna noga sklopiva sa zglobom",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Moje narudžbe",
 "Meine Daten herunterladen": "Preuzmi moje podatke",
 "meist günstiger und besonders langlebig.": "uglavnom povoljnije i posebno dugotrajno.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Javite nam se što prije nakon primitka s nekoliko fotografija – razjašnjavamo to s našim tiskarskim partnerom i brinemo se za rješenje. Vrijede pravila o jamstvu prema",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Javite nam se što prije nakon primitka s nekoliko fotografija – razjašnjavamo to s našim tiskarskim partnerom i brinemo se za rješenje. Za nedostatke vrijede pravila – pogledajte naše",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Slobodno nam se javite, zajedno ćemo pronaći rješenje.",
 "Memo-Block Hardcover": "Memo blok s tvrdim uvezom",
 "Menü": "Izbornik",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Čim Vaš paket krene na put, dobit ćete",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Čim Vaš paket krene na put, ovdje će se pojaviti praćenje pošiljke – a dobit ćete ga i putem",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Čim uplata stigne, provjerit ćemo Vaše podatke i odobriti tisak.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Odmah odgovor – na želju preuzima Simon osobno",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Odmah odgovor – na želju preuzima Simon osobno, ako je upravo na mreži",
 "Sofortbildkamera": "Instant fotoaparat",
 "Sofortbildkamera mit Tasche": "Instant fotoaparat s torbicom",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Poljska",
 "Portugal": "Portugal",
 "Schweden": "Švedska",
-"Dänemark": "Danska"
+"Dänemark": "Danska",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Ovaj upaljač trenutačno isporučujemo samo unutar Austrije",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "BIC proizvode trenutačno ne isporučujemo u Španjolsku",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Ovaj proizvod nažalost nije dostupan za ovu zemlju dostave",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Pribor za reklamne nosače",
+"quer": "položeno",
+"Offen geliefert": "Isporučeno nesavijeno",
+"Lose geliefert": "Isporučeno zasebno",
+"Faltart": "Vrsta savijanja",
+"Einbruchfalz": "Jednostruko savijanje",
+"Einbruchfalz Links": "Jednostruko savijanje (lijevo)",
+"Einbruchfalz Oben": "Jednostruko savijanje (gore)",
+"Keine abgerundeten Ecken": "Bez zaobljenih kutova",
+"abgerundeten Ecken": "zaobljeni kutovi",
+"Keine Perforationslinie": "Bez perforacije",
+"Perforationslinie": "linija perforacije",
+"Perforationslinien": "linije perforacije",
+"Falzlinien": "linije savijanja",
+"Keine Rillung": "Bez žlijebljenja",
+"Personalisieren": "Personalizacija",
+"Personalisieren (max. 1 Design)": "Personalizacija (najviše 1 dizajn)",
+"Aus Excel": "Iz Excela",
+"(vorne)": "(sprijeda)",
+"(hinten)": "(straga)",
+"u. a.": "među ostalim",
+"Visitenkartenboxen": "Kutije za posjetnice",
+"Bauzeichnungen": "Građevinski nacrti",
+"Briefpapier": "Memorandumi",
+"Versandetiketten": "Otpremne naljepnice",
+"Regenschirm": "Kišobran",
+"Golfschirm": "Golf kišobran",
+"Holzgriff": "drvena ručka",
+"gebogener Holzgriff": "zakrivljena drvena ručka",
+"mit gebogenem Holzgriff": "sa zakrivljenom drvenom ručkom",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "FS Creative tiska letke na održivom i ekološki prihvatljivom papiru.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Vaše letke tiskamo na strojevima HP Indigo, uz kontrolu kvalitete i po narudžbi.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Odaberite 100 % reciklirani papir, tiskan na CO2-neutralnim strojevima.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "s logotipom",
+"mit deinem Logo": "s vašim logotipom",
+"mit deinem Logo bedruckt": "otisnut vašim logotipom",
+"Notizbuch": "Bilježnica"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8432,6 +8485,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "preporučuje se najmanje 1000 px na duljoj stranici ili vektorski PDF",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "koristi najmanje 1000 px na duljoj stranici ili vektorski PDF",
+"mindestens 1000 px an der langen Seite": "najmanje 1000 px na duljoj stranici",
+"halbe A4-Seite": "pola stranice A4",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– za svaku poziciju možeš odabrati drugu tehniku tiska:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "Brža izrada ovdje je čak i jeftinija – odabrali smo je.",
+"Andere Druckart für diese Menge:": "Druga vrsta tiska za ovu količinu:",
 "Die UID-Nummer (": "PDV ID broj (",
 ") passt nicht zum Land der ": ") ne odgovara državi ",
 "Rechnungsadresse (": "adrese za račun (",
@@ -8480,12 +8540,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8523,8 +8585,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

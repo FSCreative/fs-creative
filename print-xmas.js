@@ -282,6 +282,13 @@ function visible(t, data, shown) {
 const pick = (data, shown) => THEMES.map(t => ({ t, items: visible(t, data || {}, shown) })).filter(x => x.items.length >= 2);
 // Anzahl Vorschläge (verschiedene Produkte) für den Teaser
 const count = (data, shown) => new Set([].concat.apply([], pick(data, shown).map(x => x.items.map(i => i[0])))).size;
+/* „Für Lieferung vor dem 24. Dezember: rechtzeitig bestellen“ nur, solange es noch klappen kann (Prüfbefund 18.12.2026): mindestens ein Vorschlag mit
+   voraussichtlichem Liefertermin bis zum letzten sinnvollen Zustelltag (SEASON.last); ohne Liefertermine (noch keine Preisprüfung) bis zum 10.12. */
+function xmasReachable(data, allowed, sea) {
+  const ds = Object.keys(allowed || {}).map(k => data && data[k] && data[k].date).filter(d => d && d >= sea.today);
+  if (!ds.length) return sea.today <= sea.year + "-12-10";
+  return ds.some(d => d <= sea.deadline);
+}
 function render(data, shown, sea, opts) {
   data = data || {}; opts = opts || {};
   const themes = pick(data, shown), allowed = {}; themes.forEach(x => x.items.forEach(i => { allowed[i[0]] = 1; }));
@@ -289,7 +296,8 @@ function render(data, shown, sea, opts) {
     '<img src="' + escH(img(HERO.img, 1600)) + '" srcset="' + escH(srcset(HERO.img, [1000, 1600, 2000])) + '" sizes="(max-width: 1760px) 96vw, 1680px" width="1600" height="696" alt="' + escH(HERO.alt) + '" fetchpriority="high" decoding="async"></picture>' + hotspotsHtml("hero", HERO.ratio, 72, data, shown, null, allowed) +
     '<div class="xm-hero-t"><span class="xm-eb">Weihnachten ' + sea.year + "</span><h1 id=\"xmH\">Weihnachten mit deinem Design</h1>" +
     "<p>Karten, Kalender, Verpackung und kleine Geschenke – mit Logo, Foto oder eigenem Motiv gedruckt und in ganz Österreich geliefert.</p>" +
-    (sea.before ? '<p class="xm-note">Bei jedem Produkt steht, wann es voraussichtlich ankommt. Für Lieferung vor dem 24.&nbsp;Dezember: rechtzeitig bestellen und die Druckdaten gleich mitschicken.</p>' : "") +
+    (sea.before && xmasReachable(data, allowed, sea) ? '<p class="xm-note">Bei jedem Produkt steht, wann es voraussichtlich ankommt. Für Lieferung vor dem 24.&nbsp;Dezember: rechtzeitig bestellen und die Druckdaten gleich mitschicken.</p>'
+      : sea.on ? '<p class="xm-note">Bei jedem Produkt steht, wann es voraussichtlich ankommt – die Zustellung durch die Paketdienste kann sich verzögern. Ideal auch für Neujahrsgrüße und das neue Jahr.</p>' : "") +
     '<a class="ps-btn primary" href="#xm-themen">Ideen ansehen</a></div></section>';
   const tiles = '<h2 class="xm-h" id="xm-themen">Ideen nach Thema</h2><nav class="xm-tiles" aria-label="Themen der Weihnachtsabteilung">' + themes.map(x => '<a class="xm-tile" href="#' + x.t.slug + '"><span class="xm-tph"><img src="' + escH(img(x.t.tile[0], 400)) + '" srcset="' + escH(srcset(x.t.tile[0], [300, 400, 600])) + '" sizes="(max-width: 560px) 46vw, 220px" width="400" height="300" alt="" loading="lazy" decoding="async"></span><b>' + escH(x.t.nav) + "</b><small>" + x.items.length + " Ideen</small></a>").join("") + "</nav>";
   const secs = themes.map(x => {

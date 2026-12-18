@@ -223,7 +223,8 @@ const stop = srv => new Promise(r => { srv.once("exit", r); srv.kill(); });
       const r = await fetch(B + "/print/weihnachten"), h = await r.text(); assert.strictEqual(r.status, 200);
       assert.ok(!/999,99/.test(h) && !/3\.12\./.test(h), "veralteter Preis/Liefertermin aus dem Vorjahr wird nicht gezeigt");
       assert.ok(h.indexOf("Hängeetiketten $& $' Gold") > -1 && (h.match(/<\/head>/g) || []).length === 1 && (h.match(/<title>/g) || []).length === 1, "Sonderzeichen in Namen verändern das HTML nicht: " + (h.match(/"@type":"ItemList".{0,600}/) || [""])[0] + " head=" + (h.match(/<\/head>/g) || []).length + " title=" + (h.match(/<title>/g) || []).length);
-      assert.ok(/<title>Weihnachten \d{4}: Karten, Kalender &amp; Geschenke mit Logo drucken \| FS Creative Druckshop<\/title>/.test(h), "Titel");
+      assert.ok(/<title>Weihnachten \d{4}: Karten, Kalender &amp; Geschenke mit Logo \| FS Creative<\/title>/.test(h), "Titel (≤ 70 Zeichen)");
+      assert.ok(!/href="\/print\?produkt=/.test(h.replace(/<script[\s\S]*?<\/script>/g, "")) && /href="\/print\/[a-z0-9-]+(\?menge=\d+)?" data-prod="/.test(h), "Produktlinks direkt auf die Produktadresse");
       assert.ok(/<link rel="canonical" href="https:\/\/www\.fs-creative\.at\/print\/weihnachten"/.test(h) && /<meta name="description" content="Weihnachtskarten/.test(h));
       assert.ok(/"@type":"CollectionPage"/.test(h) && /"@type":"BreadcrumbList".*"name":"Weihnachten"/.test(h), "strukturierte Daten");
       assert.ok(/<h1 id="xmH">/.test(h) && /class="ps-loading ps-xmas-ssr"/.test(h) && /rel="preload" as="image"/.test(h));
@@ -252,7 +253,7 @@ const stop = srv => new Promise(r => { srv.once("exit", r); srv.kill(); });
       let mon = ""; for (let i = 1; i < 400 && !mon; i++) { const iso = X.viennaDay(Date.now() + i * 864e5), md = iso.slice(5); if (new Date(iso + "T12:00:00Z").getUTCDay() === 1 && md >= "07-01" && md <= "12-16") mon = iso; }
       const pv = await admin("/admin/api/print/newsletter", { op: "preview", monday: mon }), h = pv.html || "";
       assert.ok(pv.ok && /Weihnachten mit deinem Design<\/div>/.test(h) && /Weihnachtsideen ansehen<\/a>/.test(h) && /\/print\/weihnachten\?utm_source=newsletter&amp;utm_campaign=kw\d+/.test(h), "Weihnachtsblock: " + (pv.error || h.slice(0, 200)));
-      assert.ok((h.match(/ab <b[^>]*>€ [\d.,]+<\/b> <span[^>]*>für [\d.]+ Stk\.<\/span>/g) || []).length >= 2, "Vorschläge mit Preis aus dem Zwischenspeicher");
+      assert.ok((h.match(/ab <b[^>]*>[\d.,]+\u00a0€<\/b> <span[^>]*>für [\d.]+ Stk\.<\/span>/g) || []).length >= 2, "Vorschläge mit Preis aus dem Zwischenspeicher");
       (h.match(/<img [^>]*>/g) || []).forEach(im => { assert.ok(/ src="https?:\/\/[^/"]+\/(print\/bild\/ez9mp376cw6o\/[^"]*fm=jpg|logos\/)/.test(im), "Bild über unseren Proxy (JPG): " + im.slice(0, 160)); });
       assert.ok(!/images\.ctfassets\.net|fm=webp/.test(h) && !/print\.?com/i.test(h), "nie Contentful direkt, kein WebP, kein Lieferanten-Name");
       const n0 = M.mails.length; await admin("/admin/api/print/newsletter", { op: "test", monday: mon, to: "simon@fs-creative.at" });

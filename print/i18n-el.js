@@ -7,6 +7,11 @@
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PS_I18N = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var D = {
+"Foto beispielhaft – deine Farbe:": "Ενδεικτική φωτογραφία – το χρώμα σου:",
+"Korrekturabzug:": "Δοκίμιο:",
+"Vor dem Druck wird ein Korrekturabzug deines Logos erstellt und geprüft – gedruckt wird erst nach der Freigabe.": "Πριν από την εκτύπωση δημιουργείται και ελέγχεται ένα δοκίμιο του λογότυπού σου – η εκτύπωση γίνεται μόνο μετά την έγκριση.",
+"Dein Logo hebt sich kaum von der Produktfarbe ab – wähle eine andere Druckfarbe oder Produktfarbe.": "Το λογότυπό σου μόλις που ξεχωρίζει από το χρώμα του προϊόντος – επίλεξε άλλο χρώμα εκτύπωσης ή προϊόντος.",
+"AGB": "όρους πώλησης",
 "des Umschlags": "του εξωφύλλου",
 "Fertigstellung": "Ολοκλήρωση",
 "Weiterverarbeitung": "Περαιτέρω επεξεργασία",
@@ -48,7 +53,7 @@
 "wird 30 Tage gespeichert": "αποθηκεύεται για 30 ημέρες",
 "Positiv": "Θετικό",
 "Negativ": "Αρνητικό",
-"Aufgrund des hohen Bestell- und Paketaufkommens können Lieferzeiten derzeit nicht zu 100 % garantiert werden. Danke für dein Verständnis!": "Λόγω του μεγάλου όγκου παραγγελιών και δεμάτων, οι χρόνοι παράδοσης δεν μπορούν προς το παρόν να εγγυηθούν κατά 100 %. Σας ευχαριστούμε για την κατανόηση!",
+"Liefertermine sind immer voraussichtlich – derzeit kann sich die Zustellung durch die Paketdienste verzögern. Danke für dein Verständnis!": "Οι ημερομηνίες παράδοσης είναι πάντα ενδεικτικές – αυτή την περίοδο η παράδοση από τις εταιρείες courier μπορεί να καθυστερήσει. Σας ευχαριστούμε για την κατανόηση!",
 "Umschläge": "Φάκελοι",
 "Ohne Umschläge": "Χωρίς φακέλους",
 "Weihnachtsrot": "Χριστουγεννιάτικο κόκκινο",
@@ -174,7 +179,7 @@
 "Bei zweiseitigen Produkten wechselst du oben zwischen den Seiten; die Rückseite lässt sich auch kopieren.": "Στα προϊόντα δύο όψεων μπορείτε να εναλλάσσεστε επάνω μεταξύ των σελίδων· η πίσω όψη μπορεί επίσης να αντιγραφεί.",
 "(meist ab mittleren Auflagen) – bei kleinen Auflagen oder wenn Offset deutlich teurer wäre, drucken wir": "(συνήθως από μεσαίες ποσότητες) – για μικρές ποσότητες ή όταν το όφσετ θα ήταν σαφώς ακριβότερο, εκτυπώνουμε",
 "Gedruckt wird in CMYK. RGB-Dateien wandeln wir automatisch um; sehr leuchtende Bildschirmfarben (z. B. Neon-Grün) können dabei etwas matter werden. Der Designer bietet eine Palette druckfreundlicher Farben.": "Η εκτύπωση γίνεται σε CMYK. Τα αρχεία RGB τα μετατρέπουμε αυτόματα· πολύ φωτεινά χρώματα οθόνης (π. χ. φωσφορίζον πράσινο) μπορεί να γίνουν κάπως πιο θαμπά. Ο σχεδιαστής προσφέρει μια παλέτα χρωμάτων φιλικών προς την εκτύπωση.",
-"Online über Mollie (Kreditkarte, Apple Pay, EPS, PayPal u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Ηλεκτρονικά μέσω Mollie (πιστωτική κάρτα, Apple Pay κ.ά.). Παραγγελίες γίνονται μόνο από επιχειρήσεις με έγκυρο ΑΦΜ (EL + 9 ψηφία), με προπληρωμή.",
+"Online über Mollie (Kreditkarte, Apple Pay, EPS u. a.). Firmen mit gültiger UID-Nummer können auch auf Rechnung (14 Tage) bestellen.": "Ηλεκτρονικά μέσω Mollie (πιστωτική κάρτα, Apple Pay κ.ά.). Παραγγελίες γίνονται μόνο από επιχειρήσεις με έγκυρο ΑΦΜ (EL + 9 ψηφία), με προπληρωμή.",
 "Simon ist informiert und antwortet dir gleich hier im Chat.": "Ο Simon ενημερώθηκε και θα σας απαντήσει αμέσως εδώ στη συνομιλία.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich, meist innerhalb von 1–2 Werktagen.": "Ευχαριστούμε για το μήνυμά σας! Ο Simon δεν είναι αυτή τη στιγμή online. Αφήστε εδώ το όνομά σας, τη διεύθυνση email ή τον αριθμό τηλεφώνου σας και το θέμα – θα επικοινωνήσει προσωπικά μαζί σας, συνήθως εντός 1–2 εργάσιμων ημερών.",
 "Danke für deine Nachricht! Simon ist gerade nicht online. Hinterlass hier gern deinen Namen, deine E-Mail-Adresse oder Telefonnummer und worum es geht – er meldet sich persönlich.": "Ευχαριστούμε για το μήνυμά σας! Ο Simon δεν είναι αυτή τη στιγμή online. Αφήστε εδώ το όνομά σας, τη διεύθυνση email ή τον αριθμό τηλεφώνου σας και το θέμα – θα επικοινωνήσει προσωπικά μαζί σας.",
@@ -1475,7 +1480,7 @@
 "Budget-Kugelschreiber mattiert": "Οικονομικό στυλό ματ",
 "Butterbrotpapier": "Λαδόχαρτο",
 "Buttons": "Buttons (καρφίτσες)",
-"bzw. im hochwertigen Inkjet-Verfahren. Im Schritt „Ausführung“ siehst du bei „Druckverfahren“ beide Preise und kannst selbst wählen.": "ή με ποιοτική μέθοδο inkjet. Στο βήμα «Εκτέλεση» βλέπετε στην ενότητα «Μέθοδος εκτύπωσης» και τις δύο τιμές και μπορείτε να επιλέξετε μόνοι σας.",
+"bzw. im hochwertigen Inkjet-Verfahren. Ab 500 Stück wird immer im Offset gedruckt; darunter siehst du im Schritt „Ausführung“ bei „Druckverfahren“ beide Preise, wenn beide möglich sind, und kannst selbst wählen.": "ή με ποιοτική μέθοδο inkjet. Στο βήμα «Εκτέλεση» βλέπετε στην ενότητα «Μέθοδος εκτύπωσης» και τις δύο τιμές και μπορείτε να επιλέξετε μόνοι σας. Από 500 τεμάχια τυπώνουμε πάντα σε όφσετ.",
 "bzw. über den Link in deiner Bestellbestätigung. Häufige Fragen:": "ή μέσω του συνδέσμου στην επιβεβαίωση παραγγελίας σας. Συχνές ερωτήσεις:",
 "Bänder & Stäbe": "Ταινίες & ράβδοι",
 "Bänder geschnitten auf": "Ταινίες κομμένες σε",
@@ -1541,7 +1546,7 @@
 "Cricket Feuerzeuge Original": "Αναπτήρες Cricket Original",
 "Cricket-Feuerzeuge mit deinem Logo.": "Αναπτήρες Cricket με το λογότυπό σας.",
 "D/4 (DIN B5) Luftpolsterumschläge": "Φάκελοι με φυσαλίδες αέρα D/4 (DIN B5)",
-"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Επειδή τα έντυπα κατασκευάζονται σύμφωνα με τις προδιαγραφές σας, δεν υπάρχει δικαίωμα υπαναχώρησης (νόμιμη εξαίρεση για αγαθά που κατασκευάζονται σύμφωνα με τις προδιαγραφές του πελάτη). Τα νόμιμα δικαιώματά σας εγγύησης παραμένουν φυσικά ως έχουν. Λεπτομέρειες στους",
+"Da Drucksachen nach deinen Vorgaben angefertigt werden, besteht kein Rücktrittsrecht (§ 18 Abs. 1 Z 3 FAGG). Deine gesetzlichen Gewährleistungsrechte bleiben selbstverständlich bestehen. Details in unseren": "Το κατάστημά μας πωλεί αποκλειστικά σε επιχειρήσεις – στις συμβάσεις μεταξύ επιχειρήσεων δεν υπάρχει νόμιμο δικαίωμα υπαναχώρησης. Επιπλέον, τα έντυπα κατασκευάζονται ατομικά σύμφωνα με τις προδιαγραφές σας. Λεπτομέρειες στους",
 "Dadurch kann sich die Lieferung etwas verschieben.": "Έτσι η παράδοση μπορεί να μετατεθεί ελαφρώς.",
 "Damit nach dem Schneiden kein weißer Rand bleibt, laufen Hintergründe 2–3 mm über das Endformat hinaus (Beschnitt). Wichtige Texte sollten ein paar Millimeter Abstand zum Rand halten (Sicherheitsabstand). Im Designer ist beides eingezeichnet.": "Για να μην μείνει λευκό περιθώριο μετά την κοπή, τα φόντα εκτείνονται 2–3 mm πέρα από το τελικό μέγεθος (περιθώριο κοπής). Τα σημαντικά κείμενα πρέπει να απέχουν μερικά χιλιοστά από την άκρη (περιθώριο ασφαλείας). Στον σχεδιαστή και τα δύο είναι σχεδιασμένα.",
 "Danach zählt: mindestens": "Στη συνέχεια ισχύει: τουλάχιστον",
@@ -1577,7 +1582,7 @@
 "Das Passwort braucht mindestens 8 Zeichen.": "Ο κωδικός πρόσβασης χρειάζεται τουλάχιστον 8 χαρακτήρες.",
 "Das Passwort stimmt nicht.": "Ο κωδικός πρόσβασης δεν είναι σωστός.",
 "Das sind Hinweise, keine Fehler, die eine Bestellung verhindern. Du kannst so bestellen, die Datei ersetzen (Position entfernen und neu hochladen) oder an der Kasse den Profi-Datencheck wählen – dann sehen wir sie uns vor dem Druck persönlich an.": "Αυτές είναι υποδείξεις, όχι σφάλματα που εμποδίζουν μια παραγγελία. Μπορείτε να παραγγείλετε έτσι, να αντικαταστήσετε το αρχείο (αφαίρεση θέσης και νέα μεταφόρτωση) ή να επιλέξετε στο ταμείο τον επαγγελματικό έλεγχο αρχείων – τότε θα το εξετάσουμε προσωπικά πριν από την εκτύπωση.",
-"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, versendet innerhalb Österreichs.": "Την εκτιμώμενη ημερομηνία παράδοσης τη βλέπετε απευθείας δίπλα στην τιμή. Με το «Express» γίνεται πιο γρήγορα. Σε μεμονωμένες περιπτώσεις το δέμα μπορεί να φτάσει και την επόμενη εργάσιμη ημέρα – την αποστολή μπορείτε να την παρακολουθείτε μέσω της παρακολούθησης αποστολής στην επισκόπηση παραγγελιών σας. Η παραγωγή γίνεται στον συνεργάτη εκτύπωσής μας, η αποστολή γίνεται εντός Ελλάδας.",
+"Das voraussichtliche Lieferdatum siehst du direkt beim Preis. Mit „Express“ geht es schneller. Vereinzelt kann das Paket auch erst am darauffolgenden Werktag ankommen – den Versand kannst du über die Sendungsverfolgung in deiner Bestellübersicht mitverfolgen. Produziert wird bei unserem Druckpartner, geliefert wird innerhalb Österreichs – Firmen in weiteren EU-Ländern bestellen über unsere Landesshops.": "Την εκτιμώμενη ημερομηνία παράδοσης τη βλέπετε απευθείας δίπλα στην τιμή. Με το «Express» γίνεται πιο γρήγορα. Σε μεμονωμένες περιπτώσεις το δέμα μπορεί να φτάσει και την επόμενη εργάσιμη ημέρα – την αποστολή μπορείτε να την παρακολουθείτε μέσω της παρακολούθησης αποστολής στην επισκόπηση παραγγελιών σας. Η παραγωγή γίνεται στον συνεργάτη εκτύπωσής μας, η αποστολή γίνεται εντός Ελλάδας.",
 "Datei": "Αρχείο",
 "Datei anlegen in": "Δημιουργία αρχείου σε",
 "Datei auf eine Seite ziehen ersetzt sie": "Σύρσιμο αρχείου σε μια σελίδα την αντικαθιστά",
@@ -1686,7 +1691,7 @@
 "deine Drucksachen liegen noch im Warenkorb und warten auf dich. Druckdaten und Ausführung sind gespeichert – ein Klick und du kannst bestellen.": "τα έντυπά σας βρίσκονται ακόμη στο καλάθι και σας περιμένουν. Τα δεδομένα εκτύπωσης και η εκτέλεση έχουν αποθηκευτεί – ένα κλικ και μπορείτε να παραγγείλετε.",
 "Deine Drucksachen sind in Produktion": "Τα έντυπά σας βρίσκονται στην παραγωγή",
 "Deine Drucksachen sind unterwegs ·": "Τα έντυπά σας είναι καθ' οδόν ·",
-"Deine eigene Fußball-Spielerkarte im Ultimate-Team-Look (FC 27) – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Η δική σας κάρτα ποδοσφαιριστή σε στυλ Ultimate Team (FC 27) – με φωτογραφία, βαθμολογία και όνομα, 20 × 30 cm σε σταθερή πλάκα Forex.",
+"Deine eigene Fußball-Spielerkarte im Sammelkarten-Look – mit Foto, Rating und Namen, 20 × 30 cm auf stabiler Forex-Platte.": "Η δική σας κάρτα ποδοσφαιριστή σε στυλ συλλεκτικής κάρτας – με φωτογραφία, βαθμολογία και όνομα, 20 × 30 cm σε σταθερή πλάκα Forex.",
 "Deine fertige Gestaltung ist geladen ✓": "Ο έτοιμος σχεδιασμός σας φορτώθηκε ✓",
 "Deine Gestaltung": "Ο σχεδιασμός σας",
 "Deine Konfiguration ist weiterhin gespeichert – ein Klick und du kannst bestellen.": "Η διαμόρφωσή σας παραμένει αποθηκευμένη – ένα κλικ και μπορείτε να παραγγείλετε.",
@@ -1991,6 +1996,10 @@
 "Du hast den Profi-Datencheck gewählt: Wir prüfen deine Druckdaten persönlich und melden uns bei Fragen, bevor gedruckt wird.": "Επιλέξατε τον επαγγελματικό έλεγχο αρχείων: Ελέγχουμε προσωπικά τα δεδομένα εκτύπωσής σας και επικοινωνούμε μαζί σας για ερωτήσεις πριν από την εκτύπωση.",
 "Du hast die Erinnerung an der Kasse gewünscht.": "Ζητήσατε την υπενθύμιση στο ταμείο.",
 "Du hast die Erinnerung an der Kasse gewünscht. Fragen? Antworte einfach auf diese Mail.": "Ζητήσατε την υπενθύμιση στο ταμείο. Ερωτήσεις; Απαντήστε απλώς σε αυτό το email.",
+"Wir prüfen deine Druckdaten noch, bevor sie in Produktion gehen.": "Θα ελέγξουμε ακόμη τα αρχεία εκτύπωσής σας πριν περάσουν στην παραγωγή.",
+"Wir schicken dir diese Mail einmalig gemäß unserer Datenschutzerklärung – es folgt keine Erinnerung.": "Σας στέλνουμε αυτό το email μία φορά σύμφωνα με την πολιτική απορρήτου μας – δεν θα ακολουθήσει υπενθύμιση.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten.": "Σας υπενθυμίζουμε το καλάθι σας σύμφωνα με την πολιτική απορρήτου μας – μπορείτε να διαγραφείτε ανά πάσα στιγμή μέσω του παρακάτω συνδέσμου.",
+"Wir erinnern dich gemäß unserer Datenschutzerklärung an deinen Warenkorb – abmelden kannst du dich jederzeit über den Link unten. Fragen? Antworte einfach auf diese Mail.": "Σας υπενθυμίζουμε το καλάθι σας σύμφωνα με την πολιτική απορρήτου μας – μπορείτε να διαγραφείτε ανά πάσα στιγμή μέσω του παρακάτω συνδέσμου. Ερωτήσεις; Απαντήστε απλώς σε αυτό το email.",
 "Du hast mattes Papier ohne kratzfeste Folienkaschierung gewählt. Matte Oberflächen sind empfindlich – durch Produktion, Weiterverarbeitung und Transport kann es zu": "Επιλέξατε ματ χαρτί χωρίς ανθεκτική στις γρατζουνιές πλαστικοποίηση. Οι ματ επιφάνειες είναι ευαίσθητες – λόγω παραγωγής, περαιτέρω επεξεργασίας και μεταφοράς μπορεί να προκύψουν",
 "Du hast schon ein Logo (PNG oder PDF)? Du platzierst es selbst im Shirt-Designer – oder wir erledigen das mit dem Profi-Datencheck.": "Έχετε ήδη λογότυπο (PNG ή PDF); Το τοποθετείτε μόνοι σας στον σχεδιαστή μπλουζών – ή το αναλαμβάνουμε εμείς με τον επαγγελματικό έλεγχο αρχείων.",
 "Du hast schon eine fertige PDF (oder JPG/PNG)? Wir prüfen Format, Seiten und Auflösung automatisch.": "Έχετε ήδη έτοιμο PDF (ή JPG/PNG); Ελέγχουμε αυτόματα το μέγεθος, τις σελίδες και την ανάλυση.",
@@ -2274,7 +2283,6 @@
 "fehlt: keine Sonderfarbe „": "λείπει: κανένα ειδικό χρώμα «",
 "Feld für die fortlaufende Nummer als Rechteck markieren": "Σημειώστε το πεδίο για τον διαδοχικό αριθμό ως ορθογώνιο",
 "Feld, in das die fortlaufende Nummer gedruckt wird": "Πεδίο στο οποίο εκτυπώνεται ο διαδοχικός αριθμός",
-"Felder": "Πεδία",
 "Ferrari Decolit 325 g/m²": "Ferrari Decolit 325 g/m²",
 "Fertig": "Τέλος",
 "Fertig gefalzt geliefert.": "Παραδίδεται έτοιμο διπλωμένο.",
@@ -3236,7 +3244,7 @@
 "Kratzfeste Folienkaschierung matt": "Ανθεκτική στις γρατζουνιές ματ πλαστικοποίηση",
 "kratzfeste matte Folienkaschierung": "ανθεκτική στις γρατζουνιές ματ πλαστικοποίηση",
 "kratzfesten matten Folienkaschierung": "ανθεκτικής στις γρατζουνιές ματ πλαστικοποίησης",
-"Kreditkarte, Apple Pay, EPS, PayPal u. a. – sicher über Mollie": "Πιστωτική κάρτα, Apple Pay κ.ά. – ασφαλώς μέσω Mollie",
+"Kreditkarte, Apple Pay, EPS u. a. – sicher über Mollie": "Πιστωτική κάρτα, Apple Pay κ.ά. – ασφαλώς μέσω Mollie",
 "Kreidetafel Folie": "Φύλλο μαυροπίνακα",
 "Kreuzfalz: erst quer, dann längs gefalzt – Bogen 2 × 2 Felder. Die untere Reihe der Außenseite (Seiten 3 und 2) steht im offenen Bogen auf dem Kopf.": "Σταυροειδής αναδίπλωση: πρώτα εγκάρσια, μετά κατά μήκος – φύλλο 2 × 2 πεδίων. Η κάτω σειρά της εξωτερικής όψης (σελίδες 3 και 2) βρίσκεται ανάποδα στο ανοιχτό φύλλο.",
 "Kreuzfuß faltbar mit Drehgelenk": "Σταυροειδής βάση πτυσσόμενη με περιστρεφόμενη άρθρωση",
@@ -3534,7 +3542,7 @@
 "Meine Bestellungen": "Οι παραγγελίες μου",
 "Meine Daten herunterladen": "Λήψη των δεδομένων μου",
 "meist günstiger und besonders langlebig.": "συνήθως φθηνότερο και ιδιαίτερα ανθεκτικό.",
-"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Επικοινωνήστε μαζί μας το συντομότερο δυνατό μετά την παραλαβή με μερικές φωτογραφίες – θα το διευκρινίσουμε με τον συνεργάτη εκτύπωσής μας και θα φροντίσουμε για λύση. Ισχύουν οι κανόνες εγγύησης σύμφωνα με",
+"Melde dich bitte möglichst rasch nach Erhalt mit ein paar Fotos – wir klären das mit unserem Druckpartner und kümmern uns um eine Lösung. Es gelten die Gewährleistungsregeln laut": "Επικοινωνήστε μαζί μας το συντομότερο δυνατό μετά την παραλαβή με μερικές φωτογραφίες – θα το διευκρινίσουμε με τον συνεργάτη εκτύπωσής μας και θα φροντίσουμε για λύση. Για ελαττώματα ισχύουν οι κανόνες που αναφέρονται στους",
 "Melde dich gern, dann finden wir gemeinsam eine Lösung.": "Επικοινωνήστε μαζί μας, και θα βρούμε μαζί μια λύση.",
 "Memo-Block Hardcover": "Μπλοκ σημειώσεων με σκληρό εξώφυλλο",
 "Menü": "Μενού",
@@ -4665,7 +4673,7 @@
 "Sobald dein Paket unterwegs ist, bekommst du eine": "Μόλις το δέμα σας είναι καθ’ οδόν, θα λάβετε ένα",
 "Sobald dein Paket unterwegs ist, erscheint hier die Sendungsverfolgung – und du bekommst sie zusätzlich per": "Μόλις το δέμα σας είναι καθ’ οδόν, θα εμφανιστεί εδώ η παρακολούθηση αποστολής – και θα τη λάβετε επιπλέον με",
 "Sobald die Zahlung eingegangen ist, prüfen wir deine Daten und geben den Druck frei.": "Μόλις εισπραχθεί η πληρωμή, ελέγχουμε τα δεδομένα σας και εγκρίνουμε την εκτύπωση.",
-"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich": "Άμεση απάντηση – κατόπιν αιτήματος αναλαμβάνει προσωπικά ο Simon",
+"Sofort eine Antwort – auf Wunsch übernimmt Simon persönlich, sofern er gerade online ist": "Άμεση απάντηση – κατόπιν αιτήματος αναλαμβάνει προσωπικά ο Simon, εφόσον είναι συνδεδεμένος",
 "Sofortbildkamera": "Φωτογραφική μηχανή στιγμιαίας εκτύπωσης",
 "Sofortbildkamera mit Tasche": "Φωτογραφική μηχανή στιγμιαίας εκτύπωσης με θήκη",
 "Soft Blue": "Soft Blue",
@@ -8403,7 +8411,52 @@
 "Polen": "Πολωνία",
 "Portugal": "Πορτογαλία",
 "Schweden": "Σουηδία",
-"Dänemark": "Δανία"
+"Dänemark": "Δανία",
+// Prüfung Auslandsshops 18.12.2026
+"Dieses Feuerzeug liefern wir derzeit nur innerhalb Österreichs": "Αυτόν τον αναπτήρα τον παραδίδουμε προς το παρόν μόνο εντός Αυστρίας",
+"BIC-Produkte liefern wir derzeit nicht nach Spanien": "Προς το παρόν δεν παραδίδουμε προϊόντα BIC στην Ισπανία",
+"Dieses Produkt ist für dieses Lieferland leider nicht erhältlich": "Δυστυχώς αυτό το προϊόν δεν είναι διαθέσιμο για αυτή τη χώρα παράδοσης",
+"Gaschurn im Montafon": "Gaschurn, Montafon (AT)",
+"Gaschurn im Montafon, Vorarlberg": "Gaschurn, Montafon, Vorarlberg (AT)",
+"Zubehör für Werbeträger": "Αξεσουάρ για διαφημιστικά μέσα",
+"quer": "οριζόντιο",
+"Offen geliefert": "Παραδίδεται ανοιχτό",
+"Lose geliefert": "Παραδίδεται χωριστά",
+"Faltart": "Τύπος διπλώματος",
+"Einbruchfalz": "Μονό δίπλωμα",
+"Einbruchfalz Links": "Μονό δίπλωμα (αριστερά)",
+"Einbruchfalz Oben": "Μονό δίπλωμα (πάνω)",
+"Keine abgerundeten Ecken": "Χωρίς στρογγυλεμένες γωνίες",
+"abgerundeten Ecken": "στρογγυλεμένες γωνίες",
+"Keine Perforationslinie": "Χωρίς διάτρηση",
+"Perforationslinie": "γραμμή διάτρησης",
+"Perforationslinien": "γραμμές διάτρησης",
+"Falzlinien": "γραμμές διπλώματος",
+"Keine Rillung": "Χωρίς πύκμανση",
+"Personalisieren": "Εξατομίκευση",
+"Personalisieren (max. 1 Design)": "Εξατομίκευση (έως 1 σχέδιο)",
+"Aus Excel": "Από Excel",
+"(vorne)": "(μπροστά)",
+"(hinten)": "(πίσω)",
+"u. a.": "μεταξύ άλλων",
+"Visitenkartenboxen": "Κουτιά για επαγγελματικές κάρτες",
+"Bauzeichnungen": "Αρχιτεκτονικά σχέδια",
+"Briefpapier": "Επιστολόχαρτα",
+"Versandetiketten": "Ετικέτες αποστολής",
+"Regenschirm": "Ομπρέλα",
+"Golfschirm": "Ομπρέλα γκολφ",
+"Holzgriff": "ξύλινη λαβή",
+"gebogener Holzgriff": "κυρτή ξύλινη λαβή",
+"mit gebogenem Holzgriff": "με κυρτή ξύλινη λαβή",
+"FS Creative druckt Flyer auf nachhaltigem und umweltfreundlichem Papier.": "Η FS Creative τυπώνει φυλλάδια σε βιώσιμο και φιλικό προς το περιβάλλον χαρτί.",
+"Wir drucken deine Flyer auf HP Indigo-Druckmaschinen, qualitätsgesichert und im On-Demand-Druck.": "Τυπώνουμε τα φυλλάδιά σας σε μηχανές HP Indigo, με έλεγχο ποιότητας και κατά παραγγελία.",
+"Wähle 100% Recyclingpapier, das auf CO2-neutralen Druckmaschinen gedruckt wird.": "Επιλέξτε 100% ανακυκλωμένο χαρτί, τυπωμένο σε μηχανές ουδέτερες ως προς το CO2.",
+"© 2026 FS Creative · Simon Felder · Gaschurn im Montafon, Vorarlberg": "© 2026 FS Creative · Simon Felder · Gaschurn, Montafon (AT)",
+// Prüfung Auslandsshops 18.12.2026 – „mit Logo“
+"mit Logo": "με λογότυπο",
+"mit deinem Logo": "με το λογότυπό σας",
+"mit deinem Logo bedruckt": "τυπωμένο με το λογότυπό σας",
+"Notizbuch": "Σημειωματάριο"
   };
   // Muster für Texte mit Zahlen: Einheiten/Preise/Datum VOR dem Wörterbuch, mit 1 markierte (Abkürzungen, Tausender) danach
   var P = [
@@ -8432,6 +8485,13 @@
   ];
   // eigene Ergänzungen (Simon 17.12.2026) – gehen vor D
   var X = {
+"empfohlen sind mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "συνιστώνται τουλάχιστον 1000 px στη μεγάλη πλευρά ή διανυσματικό PDF",
+"bitte mindestens 1000 px an der langen Seite oder eine Vektor-PDF": "χρησιμοποίησε τουλάχιστον 1000 px στη μεγάλη πλευρά ή διανυσματικό PDF",
+"mindestens 1000 px an der langen Seite": "τουλάχιστον 1000 px στη μεγάλη πλευρά",
+"halbe A4-Seite": "μισή σελίδα A4",
+"– für jede Position kannst du eine eigene Druckart wählen:": "– μπορείς να επιλέξεις διαφορετική τεχνική εκτύπωσης για κάθε θέση:",
+"Eine schnellere Produktion ist hier sogar günstiger – wir haben sie gewählt.": "Η ταχύτερη παραγωγή εδώ είναι ακόμη και φθηνότερη – την επιλέξαμε.",
+"Andere Druckart für diese Menge:": "Άλλος τύπος εκτύπωσης για αυτή την ποσότητα:",
 "Die UID-Nummer (": "Ο ΑΦΜ (",
 ") passt nicht zum Land der ": ") δεν αντιστοιχεί στη χώρα ",
 "Rechnungsadresse (": "της διεύθυνσης τιμολόγησης (",
@@ -8482,12 +8542,14 @@
   for (var xk in X) if (Object.prototype.hasOwnProperty.call(X, xk)) D[xk] = X[xk];
   var WORD = /[A-Za-zÀ-ÖØ-öø-ÿĀ-ž]/, SKIPW = { "Mo": 1, "Di": 1, "Mi": 1, "Do": 1, "Fr": 1, "Sa": 1, "So": 1 };
   var IX = null, PROT = {};
+  /* Eigennamen nie übersetzen (18.12.2026: „Felder“ → „Pole“ machte aus Simon Felder „Simon Pole“) – gleich lautende Einträge (v === k) schützen ebenfalls */
+  ["FS Creative", "Simon Felder", "Simon Leonhard Felder", "Felder", "Gaschurn", "Montafon"].forEach(function (n) { PROT[n] = 1; });
   var norm = function (s) { return String(s).replace(/­/g, "").replace(/[\s  ]+/g, " ").trim(); };
   var tok = function (s, i) { var c = s.charAt(i); if (!WORD.test(c)) return c; var j = i + 1; while (j < s.length && WORD.test(s.charAt(j))) j++; return s.slice(i, j); };
   function add(k, v) { var t0 = tok(k, 0); (IX[t0] || (IX[t0] = [])).push([k, v]); }
   function index() {
     IX = {};
-    Object.keys(D).forEach(function (k) { var v = D[k]; if (v === k || !k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
+    Object.keys(D).forEach(function (k) { var v = D[k]; if (!k) return; var one = !/[\s\d.,:;!?()–·…„“"«»\/+-]/.test(k); if (one && (k.length < 4 || SKIPW[k])) return; if (!one && k.length < 3) return; add(k, v); });
     Object.keys(PROT).forEach(function (k) { add(k, k); });
     Object.keys(IX).forEach(function (t0) { IX[t0].sort(function (a, b) { return b[0].length - a[0].length; }); });
   }
@@ -8525,8 +8587,8 @@
   function deLeft(s) { return (String(s).match(DE_RX) || []).length; }
   function keepWs(orig, v) { var a = orig.match(/^[\s ]*/)[0], b = orig.match(/[\s ]*$/)[0]; return (a ? " " : "") + v + (b && b.length < orig.length ? " " : ""); }
   // HTML-Text (Server): Text zwischen Tags und sichtbare Attribute, nie <script>/<style>
-  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "" };
-  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
+  var ENT = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&shy;": "", "&copy;": "©", "&reg;": "®", "&trade;": "™", "&euro;": "€", "&middot;": "·", "&ndash;": "–", "&mdash;": "—", "&hellip;": "…", "&times;": "×", "&laquo;": "«", "&raquo;": "»", "&bdquo;": "„", "&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’" };
+  var dec = function (s) { return s.replace(/&(amp|lt|gt|quot|#39|nbsp|shy|copy|reg|trade|euro|middot|ndash|mdash|hellip|times|laquo|raquo|bdquo|ldquo|rdquo|lsquo|rsquo);/g, function (m) { return ENT[m]; }).replace(/&#(\d+);/g, function (m, d) { return String.fromCharCode(+d); }); };
   var encT = function (s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
   var encA = function (s) { return encT(s).replace(/"/g, "&quot;"); };
   function html(h) {

@@ -64,6 +64,36 @@ const clean = s => String(s || "").replace(/BIC\s*Graphic(\s*Europe)?/gi, "BIC")
 const noHtml = s => clean(String(s || "").replace(/<\s*(br|\/p|\/li)\s*\/?>/gi, "\n").replace(/<li[^>]*>/gi, "- ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n"));
 const tiers = a => (Array.isArray(a) ? a : []).map(x => [Math.round(+x.minQty || 0), Math.round(num(x.price) * 10000) / 10000]).filter(x => x[0] > 0 && x[1] > 0).sort((a, b) => a[0] - b[0]);
 const imgOf = (list, st) => { const i = (Array.isArray(list) ? list : []).find(x => x && x.subtype === st && x.url); return i ? String(i.url) : ""; };
+// Prüfbefund 18.12.2026 (gleiches Bild für alle Farben): Foto der Farbe auch mit anderer Bildart (Packshot, Produktfoto …) nutzen, wenn die drei bekannten fehlen
+const imgAny = list => { const i = (Array.isArray(list) ? list : []).find(x => x && x.url && !/^(Configurator|Imprinted|Unimprinted) Image$/.test(String(x.subtype || ""))); return i ? String(i.url) : ""; };
+/* Farbnamen bereinigen (Prüfbefund 18.12.2026: „Schwarz Schwarz Tinte“, „Blaue tinte“, „MINT 565c“, „Säurerosa“, „Marineblaues liniertes Papier“ …) – reine Anzeige,
+   allgemein für alle BIC-Farben (Slug bleibt der alte, damit Warenkörbe/Links gültig bleiben). Idempotent: ein bereinigter Name bleibt gleich. */
+const COLW = ["Schwarz", "Weiß", "Grau", "Rot", "Orange", "Gelb", "Grün", "Blau", "Violett", "Lila", "Rosa", "Pink", "Braun", "Gold", "Silber", "Marineblau", "Apfelgrün", "Dunkelblau", "Dunkelgrün", "Hellblau", "Hellgrün", "Türkis", "Fuchsia"];
+const LANG_ADJ = { deutsch: "deutsche", deutschland: "deutsche", englisch: "englische", "französisch": "französische", frankreich: "französische", italienisch: "italienische", italiennisch: "italienische", italien: "italienische", spanisch: "spanische", spanien: "spanische" };
+function colName(s, hex) {
+  let t = String(s || "").replace(/\s+/g, " ").trim(); if (!t) return t;
+  t = t.replace(/^(Ballpen|Feiner Kugelschreiber|Mit Lanyard-Kugelschreiber|Kugelschreiber)\s+/i, "").replace(/\bSchwarzer Körper\b/i, "Schwarz").replace(/\bWeiße Wache\b/i, "Weiß").replace(/^INTERCO\s+/i, "");
+  let ink = "";   // Tinte am Ende: „Schwarz Tinte“, „Schwarze Tinte Schwarz Tinte“, „, Blaue tinte“ → „…, schwarze/blaue Tinte“
+  t = t.replace(/[,\s]*(?:Schwarze\s+Tinte\s+)?(Schwarz|Schwarze|Blau|Blaue)\s+Tinte$/i, (m, c) => { ink = /^schwarz/i.test(c) ? "schwarze Tinte" : "blaue Tinte"; return ""; }).replace(/[,\s]+$/, "");
+  t = t.replace(/\s*\(#[0-9a-f]{6}\)/gi, "").replace(/\b(?:Pantone\s*)?\d{3,4}\s?[CU]\b/gi, "").replace(/\bMINT\b/, "Mintgrün").replace(/\bS(ä|ae)ure(\w)/gi, (m, a, c) => "Neon" + c.toLowerCase())
+    .replace(/\bKlare\s+(\S+?)e\b/g, "Klares $1").replace(/\bRe'?New\b/gi, "ReNew").replace(/\bBlack\b/g, "Schwarz").replace(/\bWhite\b/g, "Weiß")
+    .replace(/\bGoldglace\b/gi, "Gold Glacé").replace(/\bSilberglat[ée](?=$|[\s,])|\bSilberglasur\b/gi, "Silber Glacé").replace(/\bGlasiert\b|\bGlace\b/g, "Glacé").replace(/\b(Blau|Grün|Rot)es Glacé/g, "$1 Glacé").replace(/\bRecycelt\b/g, "recycelt")
+    .replace(/\((F(ü|ue)r|fuer) Digital\)/gi, "(für Digitaldruck)").replace(/\bGesch(ä|a)rft\b/g, "gespitzt").replace(/\bUngesch(ä|a)rft\b/g, "ungespitzt").replace(/\b(Ungespitzt|Gespitzt)\b/g, w => w.toLowerCase())
+    .replace(/\s+In (\S+) Geschrieben$/i, (m, l) => LANG_ADJ[l.toLowerCase()] ? " (" + LANG_ADJ[l.toLowerCase()] + " Aufschrift)" : m)
+    .replace(/\s*[–-]\s*(Deutschland|Französisch|Frankreich|Italien|Italienisch|Spanien|Spanisch)$/i, (m, l) => " (" + LANG_ADJ[l.toLowerCase()] + " Aufschrift)").replace(/\s*[–-]\s*Alle Sprachen$/i, " (mehrsprachige Aufschrift)")
+    .replace(/\bholz\b/g, "Holz").replace(/\s+-\s*|\s*-\s+/g, ", ").replace(/\s+/g, " ").trim();
+  // Notizbuch: „Marineblaues liniertes Papier“ / „Rot Liniertes Papier“ → „Marineblau, liniertes Papier“
+  t = t.replace(/^(\S+?)(es)?\s+liniertes\s+Papier$/i, (m, c, e) => c + (e && COLW.indexOf(c) < 0 ? e : "") + ", liniertes Papier");
+  // Teile: Doppeltes weg, Eigenschaftswort nach dem Komma klein („Weißes, Schwarzes Holz“ → „Weiß, schwarzes Holz“), erstes Wort als Farbe („Weißes“ → „Weiß“)
+  let parts = t.split(/\s*,\s*/).filter(Boolean).filter((x, i, a) => i === 0 || x.toLowerCase() !== a[i - 1].toLowerCase());
+  parts = parts.map((x, i) => { const w = x.split(" ");
+    if (i === 0 && w.length === 1 && parts.length > 1 && /es$/.test(w[0]) && COLW.indexOf(w[0].slice(0, -2)) > -1) return w[0].slice(0, -2);
+    if (i > 0 && w.length > 1 && /(es|e)$/.test(w[0]) && /^[A-ZÄÖÜ]/.test(w[0]) && COLW.indexOf(w[0]) < 0) w[0] = w[0].toLowerCase();
+    return w.join(" "); });
+  if (ink) parts.push(ink);
+  t = parts.join(", ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : hexName(hex) || String(s).trim();
+}
 // nicht sinnvoll bestellbar: 10er-Box (Weiterverkaufsverpackung) und Produkte ohne Druck oder ohne Farbe
 const SKIP_CODES = [];   // Simon 17.12.2026: die Djeep-Box (34600008D1) doch aufnehmen – Einheit siehe boxOf
 // Technik → eigener Slug + deutscher Name (Du-Form, ohne Lieferantenbegriffe)
@@ -148,7 +178,7 @@ function compact(j) {
     Object.keys(gs).forEach(k => { const g = gs[k]; if (g.length < 2) return; if (g.length === 2 && g[0].hex !== g[1].hex) { const s2 = g.slice().sort((a, b) => L(a.hex) - L(b.hex)); s2[0].cn = k + " dunkel"; s2[1].cn = k + " hell"; } else g.forEach(r => { r.cn = k + " (" + r.hex + ")"; }); }); }
   const colors = [], seen = {};
   raw.forEach(r => { const cn = r.cn.charAt(0).toUpperCase() + r.cn.slice(1); let s = slugify(cn) || "farbe"; if (seen[s]) s += "-" + (++seen[s]); else seen[s] = 1;
-    colors.push(Object.assign({ id: String(r.o.id), slug: s, name: cn, hex: r.hex, stock: Math.round(num(r.o.availableStock)), cfg: imgOf(r.o.images, "Configurator Image"), imp: imgOf(r.o.images, "Imprinted Image"), unimp: imgOf(r.o.images, "Unimprinted Image") }, r.hex2 ? { hex2: r.hex2 } : {})); });
+    colors.push(Object.assign({ id: String(r.o.id), slug: s, name: cn, hex: r.hex, stock: Math.round(num(r.o.availableStock)), cfg: imgOf(r.o.images, "Configurator Image"), imp: imgOf(r.o.images, "Imprinted Image"), unimp: imgOf(r.o.images, "Unimprinted Image") || imgAny(r.o.images) }, r.hex2 ? { hex2: r.hex2 } : {})); });
   /* Druckpositionen (Simon 17.12.2026: „Seite A (Vorderseite, Rad rechts)“ kapiert niemand, Positionen doppelt): BIC liefert je Technik einen Eintrag, teils mit
      eigener ID für dieselbe Stelle (Siebdruck und britePix auf Seite A) → nach Positionsname zusammengefasst, je Technik die eigene ID (pid) für die Bestellung;
      Anzeige-Name kurz („Vorderseite“, „Rückseite“, „Rundum (vollflächig)“), der BIC-Name bleibt als orig (Hinweis, Bestelltext). Reihenfolge nach Priorität. */
@@ -293,4 +323,4 @@ async function syncCatalog(prev, opt) {
   const seen = {}; items.forEach(it => { let s = it.slug; if (seen[s]) s = s + "-" + (++seen[s]); else seen[s] = 1; it.slug = s; });
   return { at: new Date().toISOString(), items, errors, count: arr.length };
 }
-module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, deTitle, hexName, nameHex, posName, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };
+module.exports = { on, missing, api, probeAllowed, product, products, integration, order, createOrder, artwork, compact, techOf, deTitle, hexName, nameHex, colName, posName, analyze, layoutRel, viewCrops, layoutOf, syncCatalog, raster, pngSize, fetchBuf, slugify, clean, noHtml };
