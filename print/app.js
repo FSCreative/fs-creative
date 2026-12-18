@@ -1106,6 +1106,28 @@
   // Seitenzahl verständlich machen (Simon 16.11.2026, Abreißkalender): wie viele Blätter das sind, mit/ohne 4-seitigem Umschlag
   function sheetsTxt(pr, v) { var n = parseFloat(v), t = String(pr.title || ""); if (!(n > 0)) return ""; var cov = /4-seitig/i.test(t), inner = cov ? n - 4 : n, b = Math.round(inner / 2); if (b < 1) return "";
     var cal = /abrei|tear-off/i.test(String(S.prod.key) + " " + String(S.prod.title)); return cal ? "2 Seiten entsprechen einem Blatt im Kalender" : b + " Blätter" + (cov ? " Innenteil + Umschlag" : ""); }
+  // Optionen ohne Bild, die an eine Option MIT Bild gebunden sind (z. B. Beachflag-Größen „Square-Flag L“ ↔ Flaggenform): Bild + Name der
+  // zugehörigen Form auf die Kachel, statt nur „ändert Flagge“ (Simon 18.12.2026: „Woher weiß ein Kunde, was was ist?“) – für alle Produkte
+  function linkImgs(pr, items) {
+    var p = S.prod; if (!p || items.length < 2 || items.length > 16 || pr.options.some(function (o) { return imgOk(o.img); })) return;
+    var Q = p.props.filter(function (q) { return q.slug !== pr.slug && q.options.length >= 2 && q.options.every(function (o) { return imgOk(o.img); }); }); if (!Q.length) return;
+    var chs = items.map(function (it) { if (it.off) return null; if (String(it.val) === String(S.sel[pr.slug])) return {}; try { return resolveWith(pr.slug, it.val); } catch (e) { return null; } });
+    var q = Q.filter(function (q) { return chs.some(function (c) { return c && c[q.slug] != null; }); })[0]; if (!q) return;
+    items.forEach(function (it, i) { var c = chs[i]; if (!c) return; var v = c[q.slug] != null ? c[q.slug] : S.sel[q.slug], o = q.options.filter(function (x) { return x.slug === v; })[0]; if (!o) return;
+      if (!it.img) it.img = o.img;
+      if (it.warn && Object.keys(c).length === 1) it.warn = ""; it.sub = (it.sub ? it.sub + " · " : "") + o.name; });
+  }
+  // „Erst Form, dann Größe“ (Simon 18.12.2026, Beachflags): Eigenschaft mit Skizzen je Option (z. B. Flaggenform), von der die Größen abhängen →
+  // steht vor dem Format, die Größenliste zeigt nur die Größen der gewählten Form (andere Größen kommen über die Form, nichts geht verloren)
+  function shapeProp() {
+    var p = S.prod; if (!p || !p.props) return null; if (p._shapeQ !== undefined) return p._shapeQ;
+    var sz = p.props.filter(function (x) { return x.slug === "size"; })[0], r = null;
+    if (sz && sz.options.length >= 3 && sz.options.length <= 40 && !sz.options.some(function (o) { return imgOk(o.img); })) {
+      var Q = p.props.filter(function (q) { return q.slug !== "size" && q.options.length >= 2 && q.options.length <= 12 && q.options.every(function (o) { return imgOk(o.img); }); });
+      r = Q.filter(function (q) { return sz.options.some(function (o) { if (o.slug === S.sel.size) return false; try { var c = resolveWith("size", o.slug); return c && c[q.slug] != null; } catch (e) { return false; } }); })[0] || null;
+    }
+    return (p._shapeQ = r);
+  }
   function propItems(pr) {
     var gname = function (o) { var g = (pr.groups || []).filter(function (x) { return x.slug === o.parent; })[0]; return g ? g.name : ""; }, open = S.dd === "prop:" + pr.slug || pr.options.length <= 4;
     var items = optsOf(pr).map(function (o) { var it = { val: o.slug, name: o.name, best: isBest(pr, o.slug), plain: plainOf(pr, o), desc: txt(o.desc) || glossOf(pr, o), img: imgOk(o.img) ? o.img : "", more: !!o.more, group: gname(o) };
@@ -1115,6 +1137,9 @@
       if (pr.slug === "size" && o.slug === "custom" && S.prod.custom) { var C0 = S.prod.custom, f0 = C0.unit === "cm" ? 10 : 1; it.sub = "frei wählbar · " + rangeTxt(C0); if (S.sel.size === "custom" && sizeOf()) it.name = o.name + " (" + fmtSize(sizeOf().w, sizeOf().h) + ")"; }
       if (open && o.slug !== S.sel[pr.slug]) { var ch = resolveWith(pr.slug, o.slug); if (ch === null) it.off = true; else if (Object.keys(ch).length) it.warn = changesText(ch); }
       return it; });
+    var shp = pr.slug === "size" && shapeProp();
+    if (shp) { var fit = items.filter(function (it) { if (String(it.val) === String(S.sel.size)) return true; var c = resolveWith("size", it.val); return c && c[shp.slug] == null; }); if (fit.length) items = fit; }
+    linkImgs(pr, items);
     var bo = bestOf(pr); items.sort(function (a, b) { return a.best && b.best ? bo.indexOf(a.val) - bo.indexOf(b.val) : 0; });
     foldPrint(items);
     if (!(S.step === 2) && mobLite() && items.length > 4) {   // Handy: lange Listen nur mit Bestsellern (+ aktueller Auswahl), sonst die ersten 5 – der Rest „am PC“
@@ -2192,7 +2217,8 @@
   function sectionsHtml(p) {
     var props = p.props.filter(function (pr) { return propVisible(pr); }), inS = function (l) { return props.filter(function (pr) { return l.indexOf(pr.slug) > -1; }); };
     var ausf = p.bicFam ? inS(["ausfuehrung"]) : [];   // BIC-Familie (17.12.2026): „Ausführung“ ganz oben
-    var fmt = inS(SECT_FORMAT), mat = inS(SECT_MAT), rest = props.filter(function (pr) { return fmt.indexOf(pr) < 0 && mat.indexOf(pr) < 0 && ausf.indexOf(pr) < 0; });
+    var shq = shapeProp(), shape = shq ? props.filter(function (pr) { return pr === shq; }) : [];   // Form vor der Größe (Beachflags u. ä.)
+    var fmt = shape.concat(inS(SECT_FORMAT).filter(function (pr) { return pr !== shq; })), mat = inS(SECT_MAT).filter(function (pr) { return pr !== shq; }), rest = props.filter(function (pr) { return fmt.indexOf(pr) < 0 && mat.indexOf(pr) < 0 && ausf.indexOf(pr) < 0; });
     var isNone = function (pr) { var d = (p.defaults || {})[pr.slug], o = pr.options.filter(function (x) { return x.slug === d; })[0]; return o && NONE_RX.test(String(o.name).trim()); };
     var keep = function (pr) { return pr.slug === "finish" || !isNone(pr); };   // Veredelung immer sichtbar
     var main = rest.filter(keep), minor = rest.filter(function (pr) { return !keep(pr); }), changed = minor.filter(function (pr) { return S.sel[pr.slug] !== (p.defaults || {})[pr.slug]; }).length;
