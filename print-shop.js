@@ -1864,9 +1864,14 @@ module.exports = function (D) {
      bewerben (auch wenn das Produkt von Hand freigeschaltet ist). Auslandsshops/-feeds rechnen mit ihrem eigenen Lieferland und lassen Produkte ohne Preis selbst weg. */
   const atRegionNo = key => { const r = REGION.get((CAT && keySkuOf(CAT)[key]) || key); return !!(r && r.hid && Date.now() - r.last < 7 * 864e5); };
   const regionErr =() => Object.assign(new Error("Dieses Produkt ist derzeit leider nicht nach Österreich lieferbar – schreib uns gern, wir suchen eine Alternative"), { status: 400, region: true });
-  function regionHit(prod) {
-    const now = Date.now(), r = REGION.get(prod.sku) || { first: now }; r.last = now; REGION.set(prod.sku, r); if (REGION.size > 500) REGION.clear();
-    if (r.hid || now - r.first < 30 * 60e3 || OWN.isOwn(prod.key) || !SKU_RX.test(String(prod.sku || ""))) return; r.hid = true;
+  /* Fund 18.12.2026 (Visitenkarten mit Folienkaschierung): EINE Ausführung ohne Versandantwort für Österreich sperrte eine Stunde lang das ganze Produkt (und hätte es beim
+     zweiten Fund ausgeblendet). Jetzt: die Stunden-Sperre gilt nur für genau diese Ausführung (REGION_K); ausgeblendet wird erst, wenn zwei verschiedene Ausführungen
+     betroffen sind und dazwischen keine einzige nach Österreich lieferbar war (jeder Preis mit Versand nach Österreich löscht den Verdacht wieder). */
+  const REGION_K = new Map();
+  function regionHit(prod, key) {
+    const now = Date.now(), r = REGION.get(prod.sku) || { first: now, keys: {} }; r.last = now; r.keys = r.keys || {}; if (key) r.keys[key] = 1; REGION.set(prod.sku, r); if (REGION.size > 500) REGION.clear();
+    if (key) { REGION_K.set(key, now); if (REGION_K.size > 3000) REGION_K.clear(); }
+    if (r.hid || now - r.first < 30 * 60e3 || Object.keys(r.keys).length < 2 || OWN.isOwn(prod.key) || !SKU_RX.test(String(prod.sku || ""))) return; r.hid = true;
     settings().then(async st => { if (st.enabled[prod.sku] === true || st.enabled[prod.sku] === false || ((st.products[prod.key] || {}).enabled === false)) return;
       st.auditHid[prod.sku] = nowIso(); st.enabled[prod.sku] = false; await store.setMeta("print_settings", st); SETTINGS = st;
       log("Druckshop: " + (prod.title || prod.sku) + " ausgeblendet – kein Versand nach Österreich (nur andere Länder)"); }).catch(e => log("Regional gesperrt:", e.message));
@@ -1877,7 +1882,7 @@ module.exports = function (D) {
     if (n.nocache) { PRICE_CACHE.delete(key); NOPRICE.delete(key); }   // Einkaufspreis neu prüfen: genau diesen Eintrag frisch holen
     const hit = PRICE_CACHE.get(key); if (hit && Date.now() - hit.at < (n.fresh ? 5 * 60e3 : 6 * 3600e3)) return hit.v;
     const np = NOPRICE.get(key); if (np && Date.now() - np.at < 10 * 60e3) throw np.e;
-    const rg = country === "AT" && !n.nocache && REGION.get(prod.sku); if (rg && Date.now() - rg.last < 3600e3) throw regionErr();   // gerade erst festgestellt: Print.com nicht erneut fragen
+    const rg = country === "AT" && !n.nocache && REGION_K.get(key); if (rg && Date.now() - rg < 3600e3) throw regionErr();   // gerade erst festgestellt: Print.com nicht erneut fragen
     if (n.cacheOnly) throw Object.assign(new Error("busy"), { status: 429, busy: true });   // Andrang: Nebensächliches nur aus dem Zwischenspeicher
     if (INFLIGHT.has(key)) return INFLIGHT.get(key);
     const run = purchase1(prod, n, country, postcode, key); INFLIGHT.set(key, run);
@@ -1920,8 +1925,9 @@ module.exports = function (D) {
     poss.sort((a, b) => cost(a) - cost(b) || String(a.deliveryDate).localeCompare(String(b.deliveryDate)));
     if (!poss.length && country === "AT") {   // andere Länder ja, Österreich nein → regional gesperrt (keine Störung)
       const ex = await pcApi("POST", "/shipping/shipping-possibilities", { item: { sku: prod.sku, options: n.pcOpts, deliveryPromise: 0 }, address: { country: "NL", postcode: "1011" }, numberOfDays: 21 }, lo).catch(() => null);
-      if (((ex && ex.results) || []).some(r => (r.possibilities || []).length)) { regionHit(prod); throw regionErr(); }
+      if (((ex && ex.results) || []).some(r => (r.possibilities || []).length)) { regionHit(prod, key); throw regionErr(); }
     }
+    if (poss.length && country === "AT" && REGION.has(prod.sku)) REGION.delete(prod.sku);   // nach Österreich lieferbar → kein regional gesperrtes Produkt
     if (!poss.length) throw Object.assign(new Error("Versand in dieses Land ist für diese Auswahl gerade nicht möglich"), { status: 400, shipping: true });   // 400 statt 502: Cloudflare ersetzt 502-Antworten durch eine HTML-Fehlerseite (Shop zeigte nur „Fehler 502“); andere Menge/Ausführung kann gehen. shipping: oft nur kurze Störung (Weihnachtsseite, Aufpreise: wie Störung behandeln)
     const fastest = poss.slice().sort((a, b) => String(a.deliveryDate).localeCompare(String(b.deliveryDate)) || cost(a) - cost(b))[0];
     // Standard/Schnell: günstigste Lieferung, Express: schnellste (Wunsch Simon). Kostet ein früherer Tag höchstens 10 Cent mehr Versand, gilt der frühere –
@@ -11269,7 +11275,7 @@ module.exports = function (D) {
       }
       // Einkaufspreise von Print.com neu laden (Simon 16.11.2026): Einstellungen leeren den Preis-Zwischenspeicher nicht mehr – bei Bedarf hier gezielt
       if (p === "/admin/api/print/printful-sync") { let m; try { m = await pfCapSync(b.force !== false); } catch (e) { return J(res, 200, { ok: false, error: e.message }); } return J(res, 200, { ok: true, sync: m, state: OWN.pfState() }); }   // Caps-Abgleich sofort (nur lesend)
-      if (p === "/admin/api/print/pricecache") { const n = PRICE_CACHE.size; PRICE_CACHE.clear(); PC_DIRTY = true; NOPRICE.clear(); REGION.clear(); return J(res, 200, { ok: true, cleared: n }); }
+      if (p === "/admin/api/print/pricecache") { const n = PRICE_CACHE.size; PRICE_CACHE.clear(); PC_DIRTY = true; NOPRICE.clear(); REGION.clear(); REGION_K.clear(); return J(res, 200, { ok: true, cleared: n }); }
       if (p === "/admin/api/print/settings") { const s = await saveSettings(b); return J(res, 200, { ok: true, settings: s }); }   // PRICE_CACHE bleibt: Schlüssel = reiner Print.com-Einkaufspreis (SKU/Optionen/Land), Aufschlag/Sortiment rechnet quote() jedes Mal neu (Simon 16.11.2026)
       if (p === "/admin/api/print/catalog") { const cat = await catalog(true); return J(res, 200, { ok: true, at: cat && cat.at, errors: (cat && cat.errors) || [], count: cat && cat.products ? cat.products.length : 0 }); }
       if (p === "/admin/api/print/op") {
