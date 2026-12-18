@@ -227,7 +227,9 @@ function ptrEnd(){ if(!PTR) return; var p=PTR; p.style.transition=""; if(p.class
 var SH=null;
 document.addEventListener("touchstart",function(e){
   SH=null; if(!mob()||e.touches.length!==1) return; var tg=e.target; if(!tg.closest) return;
-  var dlg=tg.closest(".modal .dialog"), dr=tg.closest("#drawer.on");
+  /* Verfassen-Fenster hat eigene Geste (post-compose.js: nur an der Griffleiste ziehen → verkleinern). Vorher griff diese hier auch dort:
+     Scrollen im Text schob das ganze Fenster, Loslassen ließ es halb unten hängen (F.closeModal schließt #mcompose nicht) – Simon 18.12.2026 */
+  var dlg=tg.closest("#mcompose")?null:tg.closest(".modal .dialog"), dr=tg.closest("#drawer.on");
   if(dlg&&dlg.scrollTop<=0&&!tg.closest("input,textarea,select")) SH={el:dlg,kind:"sheet",y:e.touches[0].clientY,x:e.touches[0].clientX,d:0};
   else if(dr&&e.touches[0].clientX<40) SH={el:dr,kind:"drawer",y:e.touches[0].clientY,x:e.touches[0].clientX,d:0};
 },{passive:true});

@@ -214,10 +214,11 @@ var TBI={ul:'<circle cx="4.5" cy="6.5" r="1.3" fill="currentColor" stroke="none"
   ol:'<path d="M10 6.5h10M10 12h10M10 17.5h10"/><path d="M3.5 5l1.5-1v5M3.2 14.2c.3-.8 2.6-1 2.6.4 0 1.2-2.6 2-2.6 3.4h2.8" stroke-width="1.6"/>',
   q:'<path d="M5 6v12M9 8h11M9 12h11M9 16h7"/>',
   link:'<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>',
-  clr:'<path d="M5 6h11M10.5 6l-3 12M14 14l6 6M20 14l-6 6"/>'};
+  clr:'<path d="M5 6h11M10.5 6l-3 12M14 14l6 6M20 14l-6 6"/>',
+  down:'<path d="m6 9 6 6 6-6"/>', up:'<path d="m6 15 6-6 6 6"/>'};
 /* Handy: Fenster an den sichtbaren Bereich über der Tastatur anpassen (iOS verkleinert sonst nichts) */
 function vvFit(){ var h=document.getElementById("mcompose"), vv=window.visualViewport; if(!h) return;
-  if(!C.open||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches)){ h.style.height=""; h.style.top=""; h.classList.remove("kb"); return; }
+  if(!C.open||C.min||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches)){ h.style.height=""; h.style.top=""; h.classList.remove("kb"); return; }
   h.style.height=Math.round(vv.height)+"px"; h.style.top=Math.round(vv.offsetTop)+"px"; h.classList.toggle("kb",vv.height<window.innerHeight-140); }
 if(window.visualViewport){ visualViewport.addEventListener("resize",vvFit); visualViewport.addEventListener("scroll",vvFit); }
 /* Formatleiste zeigt an, was am Cursor aktiv ist */
@@ -226,6 +227,7 @@ document.addEventListener("selectionchange",function(){ if(!C.open) return; var 
 function openCompose(title,to,subj,bodyHtml,opts){
   opts=opts||{};
   if(C.open){ saveIfMeaningful(true); }
+  miniOff();
   var accs=accList(), want=opts.account||(UI.macct&&UI.macct!=="all"?UI.macct:M.primaryAcct());
   if(!accs.some(function(a){ return a.key===want; })) want=accs[0].key;
   C={open:true,atts:(opts.atts||[]).slice(),title:title==="Verfassen"?"Neue Nachricht":(title||"Neue Nachricht"),inReplyTo:opts.inReplyTo||"",source:opts.source||null,draftId:opts.draftId||null,account:want,autoT:null,
@@ -239,9 +241,13 @@ function openCompose(title,to,subj,bodyHtml,opts){
   /* Empfänger als Chips: fertige Adressen stehen in C.rc, im Eingabefeld steht nur die gerade getippte */
   var rcf=function(id,ph){ return '<span class="mcin" data-rcf="'+id+'"><span class="mcchips" id="'+id+'C"></span><input class="f" id="'+id+'" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="next"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></span>'; };
   h.innerHTML='<div class="dialog mcd" id="mcDlg">'+
-    '<div class="mchead"><h2 id="mcTitle">'+esc(C.title)+'</h2><span id="mcSaved">'+(opts.draftId?"Entwurf":"")+'</span>'+
-      '<button type="button" class="btn primary mcsend-top" data-act="mcsend">'+M.ic("send")+' Senden</button>'+
-      '<button type="button" class="btn icon mcx" data-act="mcclose" title="Schließen – wird als Entwurf gespeichert (Esc)" aria-label="Schließen">'+F.svg("close")+'</button></div>'+
+    /* Handy: Griffleiste wie bei iOS Mail – antippen oder nach unten ziehen verkleinert das Fenster zu einer Leiste unten */
+    '<button type="button" class="mcgrip" data-act="mcmin" aria-label="Verkleinern – Entwurf bleibt erhalten"><span></span></button>'+
+    '<div class="mchead"><button type="button" class="btn icon mcminb" data-act="mcmin" title="Verkleinern – kurz im Cockpit nachschauen, Entwurf bleibt" aria-label="Verkleinern">'+tbi(TBI.down)+'</button>'+
+      '<div class="mctt"><h2 id="mcTitle">'+esc(C.title)+'</h2><span id="mcSaved">'+(opts.draftId?"Entwurf":"")+'</span></div>'+
+      '<button type="button" class="btn icon mcx" data-act="mcclose" title="Schließen – wird als Entwurf gespeichert (Esc)" aria-label="Schließen">'+F.svg("close")+'</button>'+
+      '<button type="button" class="btn primary mcsend-top" data-act="mcsend">'+M.ic("send")+' Senden</button></div>'+
+    '<button type="button" class="mcsum" data-act="mcsumx" aria-label="Empfänger und Betreff anzeigen"><span class="mcsum-t" id="mcSumT"></span>'+tbi(TBI.down)+'</button>'+
     '<div class="mcfields">'+
       (accs.length>1?'<div class="mcf"><label for="mcFrom">Von</label><select class="f" id="mcFrom">'+accs.map(function(a){ return '<option value="'+esc(a.key)+'"'+(a.key===want?" selected":"")+'>'+esc(a.label||a.key)+(a.user?' &lt;'+esc(a.user)+'&gt;':'')+'</option>'; }).join("")+'</select></div>':'')+
       '<div class="mcf"><label for="mcTo">An</label>'+rcf("mcTo","Name oder Adresse")+(showCc?'':'<button type="button" class="link" data-act="mccc" id="mcCcT">Cc/Bcc</button>')+'</div>'+
@@ -313,10 +319,68 @@ function saveIfMeaningful(silent){
   var d=data(), sigLen=htmlToText(getSig(composeAcct()).html).replace(/\s+/g,"").length;
   if(dirty()&&(d.to||d.subject||d.text.replace(/\s+/g,"").length>sigLen+2)) saveDraft(silent);
 }
-function hide(){ clearTimeout(C.autoT); C.open=false; vvFit(); var h=host(); h.hidden=true; h.innerHTML=""; document.body.classList.remove("mc-open"); if(F.current==="post"||F._mcDeferred){ F._mcDeferred=false; F.render(); } }
+function hide(){ clearTimeout(C.autoT); C.open=false; C.min=false; miniOff(); vvFit(); var h=host(); h.hidden=true; h.innerHTML=""; document.body.classList.remove("mc-open"); if(F.current==="post"||F._mcDeferred){ F._mcDeferred=false; F.render(); } }
 function closeCompose(){ if(!C.open) return; saveIfMeaningful(false); hide(); }
 M.closeCompose=closeCompose;
-M.composeOpen=function(){ return C.open; };
+M.composeOpen=function(){ return C.open&&!C.min; };   /* verkleinert: Postfach-Tasten & Co. wieder frei */
+
+/* ---------- Verkleinern (Handy): Fenster wird zur Leiste unten, Entwurf bleibt komplett im Speicher – antippen/hochziehen öffnet wieder ---------- */
+function isMob(){ return !!(window.matchMedia&&matchMedia("(max-width:900px)").matches); }
+function miniOff(){ var m=document.getElementById("mcMini"); if(m) m.remove(); document.body.classList.remove("mc-min"); }
+function miniPaint(){
+  var m=document.getElementById("mcMini"); if(!m){ m=document.createElement("div"); m.id="mcMini"; m.className="mcmini"; document.body.appendChild(m); bindMini(m); }
+  var d=data(), to=rcList("mcTo").map(function(a){ var x=a.match(/^\s*"?([^"<]*?)"?\s*<[^>]+>\s*$/); return x&&x[1]?x[1]:a; }).join(", ")||splitAddr($("mcTo")&&$("mcTo").value).join(", ");
+  m.innerHTML='<button type="button" class="mcm-o" data-act="mcmax" aria-label="Mail weiterschreiben"><span class="mcm-i">'+tbi(TBI.up)+'</span><span class="mcm-t"><b>'+esc(d.subject||C.title||"Neue Nachricht")+'</b><span>'+esc(to?"An "+to:"Noch kein Empfänger")+'</span></span></button>'+
+    '<button type="button" class="mcm-x" data-act="mcclose" title="Schließen – wird als Entwurf gespeichert" aria-label="Schließen">'+F.svg("close")+'</button>';
+}
+function minimize(){
+  if(!C.open||C.min) return;
+  acHide(); var a=document.activeElement; if(a&&a.blur&&host().contains(a)) a.blur();
+  saveIfMeaningful(true);
+  C.min=true; var h=host(), dl=$("mcDlg"); if(dl){ dl.style.transition=""; dl.style.transform=""; }
+  h.hidden=true; document.body.classList.remove("mc-open"); document.body.classList.add("mc-min"); vvFit(); miniPaint();
+  if(F._mcDeferred||F.current==="post"){ F._mcDeferred=false; F.render(); }   /* während des Schreibens aufgeschobene Ansicht nachholen */
+}
+function restore(){
+  if(!C.open||!C.min) return;
+  C.min=false; miniOff(); var h=host(); h.hidden=false; document.body.classList.add("mc-open"); vvFit();
+}
+M.minimizeCompose=minimize; M.restoreCompose=restore;
+F.action("mcmin",minimize);
+F.action("mcmax",restore);
+/* Leiste nach oben ziehen öffnet ebenfalls */
+function bindMini(m){
+  var y0=null;
+  m.addEventListener("touchstart",function(e){ y0=e.touches.length===1?e.touches[0].clientY:null; },{passive:true});
+  m.addEventListener("touchmove",function(e){ if(y0==null) return; var dy=e.touches[0].clientY-y0; m.style.transform=dy<0?"translateY("+Math.max(dy,-60)+"px)":""; },{passive:true});
+  m.addEventListener("touchend",function(e){ if(y0==null) return; var t=e.changedTouches&&e.changedTouches[0], dy=t?t.clientY-y0:0; y0=null; m.style.transform=""; if(dy<-40) restore(); },{passive:true});
+}
+/* Fenster an Griffleiste/Kopfzeile nach unten ziehen → verkleinern (nicht im Text, der scrollt ungestört) */
+var SD=null;
+document.addEventListener("touchstart",function(e){
+  SD=null; if(!C.open||C.min||!isMob()||e.touches.length!==1) return; var t=e.target; if(!t.closest) return;
+  var g=t.closest("#mcompose .mcgrip,#mcompose .mchead"); if(!g) return;
+  if(t.closest(".mchead button:not(.mcgrip),.mchead input,.mchead select")) return;
+  SD={y:e.touches[0].clientY,x:e.touches[0].clientX,t:Date.now(),d:0,el:$("mcDlg")};
+},{passive:true});
+document.addEventListener("touchmove",function(e){
+  if(!SD||!SD.el) return; var tt=e.touches[0], dy=tt.clientY-SD.y;
+  if(dy<=0||Math.abs(tt.clientX-SD.x)>dy){ SD.d=0; SD.el.style.transform=""; return; }
+  if(e.cancelable) e.preventDefault();
+  SD.d=dy; SD.el.style.transition="none"; SD.el.style.transform="translateY("+dy+"px)";
+},{passive:false});
+function sdEnd(){
+  if(!SD||!SD.el) { SD=null; return; } var s=SD; SD=null; var el=s.el, fast=s.d>40&&(Date.now()-s.t)<250;
+  el.style.transition="transform .2s cubic-bezier(.2,.8,.2,1)";
+  if(s.d>90||fast){ el.style.transform="translateY(100%)"; setTimeout(function(){ el.style.transition=""; el.style.transform=""; minimize(); },190); }
+  else { el.style.transform=""; setTimeout(function(){ el.style.transition=""; },220); }
+}
+document.addEventListener("touchend",sdEnd,{passive:true});
+document.addEventListener("touchcancel",sdEnd,{passive:true});
+/* Kopfzeilen kompakt, solange die Tastatur im Text offen ist: Empfänger/Betreff als eine Kurzzeile (antippen zeigt alles) */
+function sumPaint(){ var el=$("mcSumT"); if(!el) return; var d=data(), to=rcList("mcTo").map(function(a){ var x=a.match(/^\s*"?([^"<]*?)"?\s*<[^>]+>\s*$/); return x&&x[1]?x[1]:a; });
+  el.innerHTML='<b>'+esc(to.length?to.join(", "):"Kein Empfänger")+'</b>'+(d.subject?' · '+esc(d.subject):''); }
+F.action("mcsumx",function(){ var h=host(); h.classList.remove("bf"); var t=$("mcTo"); if(t) t.focus(); });
 
 function renderAtts(){
   var h=$("mcAtts"); if(!h) return;
@@ -400,6 +464,11 @@ function bindHost(h){
       else if(e.key==="Backspace"&&!t.value&&rcList(t.id).length){ e.preventDefault(); t.value=C.rc[t.id].pop(); rcPaint(t.id); }   /* letzten Chip wieder zum Bearbeiten ins Feld */
     }
   });
+  /* Text hat den Fokus → Klasse bf (mit Tastatur: Kopfzeilen kompakt) */
+  h.addEventListener("focusin",function(e){ if(e.target.id==="mcBody"){ sumPaint(); h.classList.add("bf"); } else if(!(e.target.closest&&e.target.closest(".mctb,.mclink"))) h.classList.remove("bf"); });
+  h.addEventListener("focusout",function(e){ if(e.target.id==="mcBody") setTimeout(function(){ var a=document.activeElement; if(!a||a===document.body||!h.contains(a)) h.classList.remove("bf"); },120); });
+  /* iOS schiebt beim Tippen auch Behälter mit overflow:hidden – das Fenster selbst darf nie scrollen, nur der Text darin */
+  h.addEventListener("scroll",function(e){ var t=e.target; if(t&&t.id==="mcDlg"&&t.scrollTop&&isMob()) t.scrollTop=0; },true);
   h.addEventListener("focusout",function(e){ var t=e.target; if(/^mc(To|Cc|Bcc)$/.test(t.id)) setTimeout(function(){ var a=document.activeElement; if(!a||!a.closest||!a.closest("#mcAc")){ acHide(); if(C.open&&document.body.contains(t)) rcCommit(t,"valid"); } },150); });
   /* Klick ins Empfängerfeld (neben die Chips) setzt den Cursor ins Eingabefeld */
   h.addEventListener("click",function(e){ var f=e.target.closest&&e.target.closest(".mcin"); if(!f||e.target.closest("button,input")) return; var i=f.querySelector("input"); if(i) i.focus(); });
@@ -453,7 +522,7 @@ F.action("mclinkx",function(){ $("mcLink").hidden=true; $("mcBody").focus(); });
 
 /* Tastatur: vor dem Kern abfangen, damit Esc das Fenster mit Entwurf schließt (statt es zu verwerfen) */
 window.addEventListener("keydown",function(e){
-  if(!C.open) return;
+  if(!C.open||C.min) return;
   if(F.modalOpen()) return; // Bestätigung darüber: der Kern schließt sie
   if((e.metaKey||e.ctrlKey)&&e.key==="Enter"){ e.preventDefault(); e.stopPropagation(); doSend(); }
   else if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); if(!$("mcLink").hidden){ $("mcLink").hidden=true; return; } if(AC.items.length){ acHide(); return; } closeCompose(); }
@@ -461,7 +530,7 @@ window.addEventListener("keydown",function(e){
   else if((e.metaKey||e.ctrlKey)&&(e.key==="k"||e.key==="K")){ e.stopPropagation(); }
 },true);
 /* Klick daneben schließt nicht mehr (Simon 23.11.2026: Text markieren und mit gedrückter Maus über den Rand hinaus ziehen landete als Klick auf dem Hintergrund → Mail zu, im Entwurf). Schließen nur über X oder Esc. */
-window.addEventListener("click",function(e){ if(C.open&&e.target===host()) e.stopPropagation(); },true);
+window.addEventListener("click",function(e){ if(C.open&&!C.min&&e.target===host()) e.stopPropagation(); },true);
 window.addEventListener("pagehide",function(){ if(C.open) saveIfMeaningful(true); });
 
 /* ---------- F.compose für alle Module: {title,to,cc,bcc,subject,text,html,inReplyTo,account,atts,after} ----------
@@ -484,7 +553,17 @@ F.css([
 ".mcd{width:min(880px,100%);position:relative;gap:12px}",
 "#mcompose .mcd{border:0;border-radius:24px;box-shadow:0 0 0 1px var(--line),var(--shadow-pop)}",
 ".mchead{display:flex;align-items:center;gap:10px;min-width:0}",
-".mchead h2{font-size:20px;font-weight:800;letter-spacing:-.01em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".mctt{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}",
+".mchead h2{font-size:20px;font-weight:800;letter-spacing:-.01em;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+".mcgrip,.mcminb,.mcsum{display:none}",
+/* Verkleinert: Leiste unten (Handy über der Reiterleiste) – antippen öffnet die Mail wieder */
+".mcmini{position:fixed;z-index:64;left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 8px;border-radius:18px;background:var(--panel-solid,var(--panel));box-shadow:0 0 0 1px var(--line),var(--shadow-pop,0 10px 30px rgba(0,0,0,.25));transition:transform .2s cubic-bezier(.2,.8,.2,1)}",   /* bewusst ohne Einblend-Animation: im Ruhemodus (.fsc-idle) pausiert sie und die Leiste bliebe unsichtbar */
+"@media (min-width:901px){.mcmini{bottom:20px;right:20px;left:auto;width:380px}}",
+".mcm-o{flex:1;min-width:0;display:flex;align-items:center;gap:10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:4px;min-height:48px;border-radius:12px}",
+".mcm-i{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--glow-soft);color:var(--glow-ink)}.mcm-i svg{width:20px;height:20px}",
+".mcm-t{min-width:0;display:grid;line-height:1.25}.mcm-t b,.mcm-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcm-t b{font-size:15px}.mcm-t span{font-size:12.5px;color:var(--ink-3)}",
+".mcm-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--sunk);color:var(--ink-2);display:grid;place-items:center}.mcm-x svg{width:18px;height:18px}",
+"body.mc-min .mfabx,body.mc-min .mfab{transform:translateY(-66px)}",
 "#mcSaved{font-size:12.5px;color:var(--ink-3);white-space:nowrap}",
 ".mcsend-top{display:none}",
 ".mcd .btn svg{width:16px;height:16px}",
@@ -537,10 +616,14 @@ F.css([
 "  #mcompose .mcd{width:100%;max-width:none;max-height:none;height:100%;border-radius:0;border:0;padding:0;gap:0;display:flex;flex-direction:column;overflow:hidden;animation:none;background:var(--panel-solid,var(--panel))}",
 "  #mcompose .mcd:before{display:none}",
 "  #mcompose .mcd>*{flex:none}",
-"  .mchead{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;gap:8px;border-bottom:1px solid var(--line)}",
-"  .mchead .mcx{order:-1;width:40px;height:40px;border-radius:50%;background:var(--sunk);border:0}",
-"  .mchead h2{font-size:17px;font-weight:700}",
-"  #mcSaved{display:inline;font-size:12px}",
+"  .mcgrip{display:block;flex:none;width:100%;height:calc(18px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 0 0;border:0;background:none;touch-action:none;cursor:grab}",
+"  .mcgrip span{display:block;width:40px;height:5px;border-radius:99px;background:var(--line-2,var(--line));margin:6px auto 0}",
+"  .mchead{padding:2px 12px 8px;gap:8px;border-bottom:1px solid var(--line);touch-action:none}",
+"  .mchead .mcx,.mchead .mcminb{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:var(--sunk);border:0;padding:0}",
+"  .mchead .mcminb svg{width:22px;height:22px}",
+"  .mctt{flex-direction:column;align-items:flex-start;gap:0}",
+"  .mchead h2{font-size:17px;font-weight:700;max-width:100%}",
+"  #mcSaved{display:block;font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}#mcSaved:empty{display:none}",
 "  .mcsend-top{display:inline-flex;min-height:40px;padding:0 16px;border-radius:99px;font-size:15px;font-weight:700}",
 "  .mcfields{gap:0;padding:0 16px}",
 "  .mcf{grid-template-columns:54px minmax(0,1fr) auto;gap:6px;min-height:50px;border-bottom:1px solid var(--line)}",
@@ -549,7 +632,7 @@ F.css([
 "  .mcin input.f{font-size:16px}",
 "  .mcchip{min-height:32px;font-size:14.5px}.mcchip button{width:30px;height:30px}",
 "  .mced-wrap{flex:1 1 auto!important;min-height:0;display:flex;flex-direction:column;border:0;border-radius:0;box-shadow:none!important;background:#fff}",
-"  .mced{flex:1 1 auto;min-height:0;max-height:none;padding:16px;font-size:16px;line-height:1.55;-webkit-overflow-scrolling:touch}",
+"  .mced{flex:1 1 auto;min-height:0;max-height:none;padding:16px;font-size:16px;line-height:1.55;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}",
 "  .mctb{order:3;flex:none;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px;padding:6px 10px;min-height:52px;align-items:center;border-top:1px solid var(--line);border-bottom:0;background:var(--panel-solid,var(--sunk))}",
 "  .mctb::-webkit-scrollbar{display:none}",
 "  .mctb button{flex:none;width:44px;height:40px;min-height:40px;padding:0;justify-content:center;border-radius:10px;color:var(--ink)}",
@@ -570,6 +653,11 @@ F.css([
 "  .mctb{gap:2px;padding:6px 8px}.mctb button{width:38px}",
 /* Tastatur offen: Fußleiste weg, damit Text und Formatleiste Platz haben */
 "  #mcompose.kb .foot,#mcompose.kb #mcAtts{display:none}",
+/* … und beim Schreiben im Text: Griff weg, Empfänger/Betreff nur als eine Kurzzeile – der Text bekommt den Platz und scrollt für sich */
+"  #mcompose.kb .mcgrip{height:calc(6px + env(safe-area-inset-top,0px))}#mcompose.kb .mcgrip span{display:none}",
+"  #mcompose.kb.bf .mcfields{display:none}",
+"  #mcompose.kb.bf .mcsum{display:flex;align-items:center;gap:8px;flex:none;width:100%;min-height:40px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--panel-solid,var(--panel));color:var(--ink-3);font:inherit;font-size:14px;text-align:left}",
+"  .mcsum-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcsum-t b{color:var(--ink);font-weight:600}.mcsum svg{width:18px;height:18px;flex:none}",
 "}",
 "@media (prefers-reduced-motion:reduce){.mcin,.mctb button{transition:none}}"
 ].join("\n"));
