@@ -1137,6 +1137,7 @@
       if (pr.slug === "size" && o.slug === "custom" && S.prod.custom) { var C0 = S.prod.custom, f0 = C0.unit === "cm" ? 10 : 1; it.sub = "frei wählbar · " + rangeTxt(C0); if (S.sel.size === "custom" && sizeOf()) it.name = o.name + " (" + fmtSize(sizeOf().w, sizeOf().h) + ")"; }
       if (open && o.slug !== S.sel[pr.slug]) { var ch = resolveWith(pr.slug, o.slug); if (ch === null) it.off = true; else if (Object.keys(ch).length) it.warn = changesText(ch); }
       return it; });
+    if (shapeProp() === pr) { var szT = propTitle("size") + " → "; items.forEach(function (it) { if (it.warn && it.warn.indexOf(szT) === 0 && it.warn.indexOf(" · ") < 0) it.warn = ""; }); }   // Form wählen stellt die Größe still um
     var shp = pr.slug === "size" && shapeProp();
     if (shp) { var fit = items.filter(function (it) { if (String(it.val) === String(S.sel.size)) return true; var c = resolveWith("size", it.val); return c && c[shp.slug] == null; }); if (fit.length) items = fit; }
     linkImgs(pr, items);
@@ -4517,6 +4518,8 @@
   }
   // Option braucht Änderungen an anderen Optionen → fragen statt still umstellen
   function comboAsk(slug, val, ch) {
+    // Form gewählt (Beachflags u. ä.): Größe passt sich still an – die Größenliste darunter zeigt danach die Größen dieser Form (Simon 18.12.2026)
+    var shp = shapeProp(); if (shp && shp.slug === slug && Object.keys(ch).every(function (k) { return k === "size"; })) { setProp(slug, val, true); return; }
     choicePop({ title: "Das geht nur mit einer Änderung", html: "<p>„" + esc(optName(slug, val)) + "“ (" + esc(propTitle(slug)) + ") ist nur in dieser Kombination lieferbar:</p><ul class=\"ps-cpop-l\">" +
       Object.keys(ch).map(function (k) { return "<li><b>" + esc(propTitle(k)) + ":</b> " + esc(optName(k, S.sel[k])) + " → <b>" + esc(optName(k, ch[k])) + "</b></li>"; }).join("") + "</ul>",
       btns: [{ label: "So übernehmen", primary: true, fn: function () { setProp(slug, val, true); } }], cancel: "Abbrechen – Auswahl behalten" });
