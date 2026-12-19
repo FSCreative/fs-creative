@@ -247,11 +247,11 @@ function vZahl(ctx){
   var sl=ctx.r.slug, key="e:pay:"+sl, d=KD.get(key,"payment-methods?slug="+enc(sl)), w=ui.wait(d,key);
   if(!w[1]) return w[0];
   var x=w[1];
-  if(S.pay.slug!==sl||!S.pay.draft){ S.pay.slug=sl; S.pay.draft={payCash:x.payCash!==undefined&&x.payCash!==null?!!x.payCash:true,payMollie:!!x.payMollie,payWimo:!!x.payWimo,sevdeskContactId:x.sevdeskContactId||""}; S.pay.dirty=false; }
+  if(S.pay.slug!==sl||!S.pay.draft){ S.pay.slug=sl; S.pay.draft={payCash:x.payCash!==undefined&&x.payCash!==null?!!x.payCash:true,payMollie:!!x.payMollie,payWimo:!!x.payWimo,mollieSoon:x.mollieSoon===true,sevdeskContactId:x.sevdeskContactId||""}; S.pay.dirty=false; }
   var dr=S.pay.draft, none=!dr.payCash&&!dr.payMollie&&!dr.payWimo;
   var warn=dr.payMollie&&!x.mollieConnected?'<div class="kde-banner bad">'+F.svg("alertCircle")+'<span>Online-Zahlung ohne Mollie Connect – das Geld läuft über FS Creative. Unten das eigene Mollie-Konto verbinden, damit Zahlungen direkt beim Restaurant ankommen.</span></div>':"";
   var out=warn+ui.card("Zahlungsmöglichkeiten","",'<p class="muted">Welche Zahlungsarten werden den Kunden im Checkout angeboten? Pro Restaurant einzeln einstellbar.</p><div class="kde-sws">'+
-    METH.map(function(m){ return ui.sw("kdepm:"+m[0],dr[m[0]],m[1],m[2]); }).join("")+'</div>'+
+    METH.map(function(m){ return ui.sw("kdepm:"+m[0],dr[m[0]],m[1],m[2]); }).join("")+ui.sw("kdepm:mollieSoon",dr.mollieSoon,"„Onlinezahlung folgt“ anzeigen","Online-Zahlung wird im Checkout angekündigt, ist aber noch nicht wählbar.")+'</div>'+
     (none?'<p class="bad-t kde-sm"><b>Mindestens eine Zahlungsart sollte aktiv sein, sonst kann nicht bestellt werden.</b></p>':""));
   out+=ui.card("Mollie-Konto verbinden","",'<p class="muted">Jedes Restaurant verbindet sein EIGENES Mollie-Konto – Online-Zahlungen dieses Restaurants gehen direkt auf dessen Konto, die kochdu-Provision wird automatisch abgezogen.</p>'+
     (x.mollieConnected?'<div class="kdx-tools">'+F.nk.pill("Verbunden"+(x.mollieOrgName?" – "+esc(x.mollieOrgName):""),"ok",true)+'<button class="btn danger" data-act="kdemd">Verbindung trennen</button></div>':
@@ -263,7 +263,7 @@ function vZahl(ctx){
 }
 F.action("kdepm",function(k){ if(!S.pay.draft) return; var inp=document.querySelector('form[data-form="kdePay"] [name=sevdeskContactId]'); if(inp) S.pay.draft.sevdeskContactId=inp.value.trim(); S.pay.draft[k]=!S.pay.draft[k]; S.pay.dirty=true; F.render(); });
 F.form("kdePay",function(f){ var sl=S.pay.slug, dr=S.pay.draft; if(!dr) return; dr.sevdeskContactId=ui.fv(f,"sevdeskContactId");
-  call("payment-methods?slug="+enc(sl),{method:"PATCH",body:{payCash:dr.payCash,payMollie:dr.payMollie,payWimo:dr.payWimo,sevdeskContactId:dr.sevdeskContactId}}).then(function(){ F.toast("Gespeichert"); S.pay.draft=null; KD.drop("e:pay:"+sl); F.renderSoon(); },onErr); });
+  call("payment-methods?slug="+enc(sl),{method:"PATCH",body:{payCash:dr.payCash,payMollie:dr.payMollie,payWimo:dr.payWimo,mollieSoon:!!dr.mollieSoon,sevdeskContactId:dr.sevdeskContactId}}).then(function(){ F.toast("Gespeichert"); S.pay.draft=null; KD.drop("e:pay:"+sl); F.renderSoon(); },onErr); });
 F.action("kdemd",function(){ var sl=S.pay.slug;
   F.confirm("Mollie-Verbindung für dieses Restaurant trennen?","Trennen",function(){
     call("payment-methods?slug="+enc(sl),{method:"PATCH",body:{mollieDisconnect:true}}).then(function(){ F.toast("Mollie getrennt"); S.pay.draft=null; KD.drop("e:pay:"+sl); F.renderSoon(); },onErr); },true); });
