@@ -7971,28 +7971,50 @@ module.exports = function (D) {
     const d = today(); if (VISITS && VISITS.date === d) return Promise.resolve(VISITS);
     if (visitsP) return visitsP;
     return visitsP = store.getMeta("print_visits").catch(() => null).then(m => { visitsP = null; const d2 = today();
-      if (VISITS && VISITS.date !== d2) { vhistAdd(VISITS.date, VISITS.ids.size, VISITS.ch, false, VISITS.co); VISITS = { date: d2, ids: new Set(), ch: {}, co: {}, salt: crypto.randomBytes(16).toString("hex"), prev: { date: VISITS.date, n: VISITS.ids.size }, dirty: true, since: null }; }   // Tageswechsel: ganzer Tag gezählt (und in den Verlauf)
-      else if (!VISITS) { if (m && m.date && m.date !== d2) vhistAdd(m.date, (m.ids || []).length, m.ch, false, m.co); else if (m && m.prev && m.prev.date) vhistAdd(m.prev.date, m.prev.n, null, true);
-        VISITS = m && m.date === d2 ? { date: d2, ids: new Set(m.ids || []), ch: m.ch || {}, co: m.co || {}, salt: m.salt || crypto.randomBytes(16).toString("hex"), prev: m.prev || null, dirty: false, since: m.since || (!m.prev && m.date === "2026-11-03" ? "2026-11-03T11:00:00.000Z" : null) } : { date: d2, ids: new Set(), salt: crypto.randomBytes(16).toString("hex"), prev: m && m.date ? { date: m.date, n: (m.ids || []).length } : null, dirty: true, since: m && m.date ? null : nowIso() }; if (!VISITS.ch) VISITS.ch = {}; if (!VISITS.co) VISITS.co = {}; }   // erster Start überhaupt: Zählung beginnt jetzt
+      if (VISITS && VISITS.date !== d2) { vhistAdd(VISITS.date, VISITS.ids.size, VISITS.ch, false, VISITS.co, VISITS.rq, VISITS.rs); VISITS = { date: d2, ids: new Set(), ch: {}, co: {}, salt: crypto.randomBytes(16).toString("hex"), prev: { date: VISITS.date, n: VISITS.ids.size }, dirty: true, since: null }; }   // Tageswechsel: ganzer Tag gezählt (und in den Verlauf)
+      else if (!VISITS) { if (m && m.date && m.date !== d2) vhistAdd(m.date, (m.ids || []).length, m.ch, false, m.co, m.rq, m.rs); else if (m && m.prev && m.prev.date) vhistAdd(m.prev.date, m.prev.n, null, true);
+        VISITS = m && m.date === d2 ? { date: d2, ids: new Set(m.ids || []), ch: m.ch || {}, co: m.co || {}, salt: m.salt || crypto.randomBytes(16).toString("hex"), prev: m.prev || null, dirty: false, since: m.since || (!m.prev && m.date === "2026-11-03" ? "2026-11-03T11:00:00.000Z" : null) } : { date: d2, ids: new Set(), salt: crypto.randomBytes(16).toString("hex"), prev: m && m.date ? { date: m.date, n: (m.ids || []).length } : null, dirty: true, since: m && m.date ? null : nowIso() }; if (!VISITS.ch) VISITS.ch = {}; if (!VISITS.co) VISITS.co = {}; VISITS.rq = (m && m.date === d2 && m.rq) || {}; VISITS.rs = (m && m.date === d2 && m.rs) || {}; }   // erster Start überhaupt: Zählung beginnt jetzt
       return VISITS; });
   }
   let VISIT_AT = 0;   // letzter Shop-Besuch (für das Vorwärmen der Preise: ohne Besucher kein Vorwärmen)
   // Simon 01.12.2026: Besucher-Verlauf je Tag mit Herkunft (Google, ChatGPT, Direkt …) – Kanal wie bei Bestellungen (originOf), gezählt beim ersten Besuch des Tages
   let VHIST = null, vhistP = null;
   function vhistLoad() { if (VHIST) return Promise.resolve(VHIST); return vhistP = vhistP || store.getMeta("print_visits_hist").catch(() => null).then(m => { vhistP = null; VHIST = VHIST || { days: (m && m.days) || {} }; return VHIST; }); }
-  function vhistAdd(date, n, ch, onlyNew, co) { if (!date) return; vhistLoad().then(h => { if (onlyNew && h.days[date]) return; h.days[date] = { n: +n || 0, ch: ch && Object.keys(ch).length ? ch : null, co: co && Object.keys(co).length ? co : null }; const keep = {}; Object.keys(h.days).sort().slice(-400).forEach(k => { keep[k] = h.days[k]; }); h.days = keep; return store.setMeta("print_visits_hist", { days: keep }); }).catch(() => {}); }
+  function vhistAdd(date, n, ch, onlyNew, co, rq, rs) { if (!date) return; vhistLoad().then(h => { if (onlyNew && h.days[date]) return; h.days[date] = { n: +n || 0, ch: ch && Object.keys(ch).length ? ch : null, co: co && Object.keys(co).length ? co : null }; if (rq && Object.keys(rq).length) h.days[date].rq = rq; if (rs && Object.keys(rs).length) h.days[date].rs = rs; const keep = {}; Object.keys(h.days).sort().slice(-400).forEach(k => { keep[k] = h.days[k]; }); h.days = keep; return store.setMeta("print_visits_hist", { days: keep }); }).catch(() => {}); }
   // Simon 03.12.2026 („51 Anfragen aus China?“): offensichtliche Bots (Headless-Browser, Crawler, Skripte) nicht als Besucher zählen;
   // Stichprobe der letzten neuen Besucher (Land, Browser-Kennung gekürzt, Sprache, Herkunft, Seite) fürs Cockpit – nur im Speicher, keine IP
   const BOT_UA = /headless|bot\b|bot\/|crawl|spider|slurp|bytespider|petalbot|python|curl|wget|go-http|java\/|okhttp|axios|node-fetch|phantom|puppeteer|playwright|selenium|lighthouse|pagespeed|gtmetrix|scrapy|httpclient|preview|facebookexternalhit|embedly|whatsapp|telegram|discord/i;
   const VSAMPLE = [];
   const oldChrome = ua => { const m = String(ua || "").match(/Chrome\/(\d+)\./); return !!m && +m[1] < 100 && !/Android [4-7]\b/.test(String(ua)); };   // Chrome < 100 (2022) aktualisiert sich bei Menschen von selbst – typisch für Crawler mit falscher Kennung (z. B. aus China, 03.12.2026)
-  function visitCount(ip, ua, o, cc, al, path) { if (BOT_UA.test(String(ua || "")) || !ua || oldChrome(ua)) { VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), bot: true }); if (VSAMPLE.length > 300) VSAMPLE.shift(); return; } VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
+  /* Simon 19.12.2026 („KI-Bots nicht als Besucher zeigen, sondern als Anfragen von KI und Suche“): automatische Zugriffe werden je Dienst gezählt –
+     auch Rechenzentren mit normaler Browser-Kennung (Linux-Desktop mit en-US, Zugriffe von außerhalb Europas). Je Dienst, Adresse und Seite einmal pro Tag;
+     dazu je Shop (Land), damit sichtbar ist, ob Google & Co. die neuen Länderseiten schon einlesen. Gespeichert werden nur Zähler. */
+  const BOT_NAMES = [[/googlebot|google-inspectiontool|googleother|storebot-google|adsbot-google|mediapartners-google|google-extended|Nexus 5X Build\/MMB29P/i, "Google"], [/bingbot|bingpreview|msnbot|adidxbot/i, "Bing"],
+    [/gptbot|chatgpt|oai-searchbot|openai/i, "ChatGPT"], [/claudebot|claude-user|claude-searchbot|anthropic/i, "Claude"], [/perplexity/i, "Perplexity"], [/mistral/i, "Mistral"],
+    [/meta-webindexer|meta-external|facebookexternalhit|facebot/i, "Meta"], [/applebot/i, "Apple"], [/duckduck/i, "DuckDuckGo"], [/seznam/i, "Seznam"], [/yandex/i, "Yandex"], [/baiduspider/i, "Baidu"],
+    [/bytespider|tiktok/i, "TikTok"], [/amazonbot/i, "Amazon"], [/petalbot/i, "Huawei"], [/ahrefs|semrush|mj12bot|dotbot|dataforseo|serpstat|seokicks/i, "SEO-Dienste"]];
+  const EUROPE = new Set("AT DE CH LI IT FR ES PT BE NL LU IE GB DK SE NO FI IS EE LV LT PL CZ SK HU SI HR RO BG GR CY MT".split(" "));
+  const RQ_UNK = "Unbekannt (außerhalb Europas)";
+  function autoKind(ua, cc, al) { const s = String(ua || ""); for (const b of BOT_NAMES) if (b[0].test(s)) return b[1];
+    if (!s || BOT_UA.test(s) || oldChrome(s)) return "Andere Crawler";
+    if (/X11; Linux x86_64/.test(s) && !/android/i.test(s) && /^(en-us|$)/i.test(String(al || "").trim())) return "Unbekannt (Rechenzentrum)";
+    if (/^[A-Z0-9]{2}$/.test(cc || "") && cc !== "XX" && !EUROPE.has(cc)) return RQ_UNK;
+    return ""; }
+  const RQ_SEEN = new Set(); let rqDay = "";
+  function reqCount(kind, ip, path) { visitsLoad().then(v => { if (rqDay !== v.date) { RQ_SEEN.clear(); rqDay = v.date; }
+    const pth = String(path || "/print").replace(/[?#].*$/, "").slice(0, 120), k = crypto.createHash("sha256").update(v.salt + "|" + kind + "|" + ip + "|" + pth).digest("hex").slice(0, 12);
+    if (RQ_SEEN.has(k) || RQ_SEEN.size > 200000) return; RQ_SEEN.add(k);
+    const m = pth.match(/^\/print\/([a-z]{2})(\/|$)/), sh = m && LG_BY_PATH[m[1]] ? m[1].toUpperCase() : "AT";
+    v.rq = v.rq || {}; if (v.rq[kind] || Object.keys(v.rq).length < 40) v.rq[kind] = (v.rq[kind] || 0) + 1;
+    v.rs = v.rs || {}; if (v.rs[sh] || Object.keys(v.rs).length < 60) v.rs[sh] = (v.rs[sh] || 0) + 1; v.dirty = true; }).catch(() => {}); }
+  const nonEu = co => Object.keys(co || {}).reduce((a, k) => a + (k !== "??" && !EUROPE.has(k) ? +co[k] || 0 : 0), 0);   // früher als Besucher gezählte Zugriffe von außerhalb Europas
+  function visitCount(ip, ua, o, cc, al, path) { const ak = autoKind(ua, cc, al); if (ak) { VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), bot: true, kind: ak }); if (VSAMPLE.length > 300) VSAMPLE.shift(); reqCount(ak, ip, path); return; } VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
     if (!v.ids.has(id) && v.ids.size < 100000) { v.ids.add(id); v.dirty = true; let c = "ohne Angabe"; try { if (o) c = originOf(o, ua).channel || c; } catch (e) {} VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), ch: c }); if (VSAMPLE.length > 300) VSAMPLE.shift(); v.ch = v.ch || {}; if (v.ch[c] || Object.keys(v.ch).length < 60) v.ch[c] = (v.ch[c] || 0) + 1;
       /* Simon 03.12.2026: Land der Besucher aus der Cloudflare-Kopfzeile CF-IPCountry – nur der Ländercode, keine IP gespeichert */
       const k = /^[A-Z]{2}$/.test(cc || "") && cc !== "XX" ? (cc === "T1" ? "TOR" : cc) : "??"; v.co = v.co || {}; if (v.co[k] || Object.keys(v.co).length < 120) v.co[k] = (v.co[k] || 0) + 1; livePush(); } }).catch(() => {}); }
   // Simon 16.11.2026: Besucherstand alle 5 min speichern (vorher alle 30 s). Die Kennungen (gehasht, wechseln täglich) bleiben dabei, damit nach einem
   // Neustart niemand doppelt zählt; verloren gehen höchstens die Besuche der letzten Minuten vor dem Neustart (werden dann ggf. neu gezählt).
-  const visitsTimer = setInterval(() => { if (VISITS && VISITS.dirty) { VISITS.dirty = false; store.setMeta("print_visits", { date: VISITS.date, salt: VISITS.salt, ids: Array.from(VISITS.ids), ch: VISITS.ch || {}, co: VISITS.co || {}, prev: VISITS.prev, since: VISITS.since || null }).catch(() => { VISITS.dirty = true; }); } if (VISITS && VISITS.date !== today()) visitsLoad(); }, 5 * 60e3);
+  const visitsTimer = setInterval(() => { if (VISITS && VISITS.dirty) { VISITS.dirty = false; store.setMeta("print_visits", { date: VISITS.date, salt: VISITS.salt, ids: Array.from(VISITS.ids), ch: VISITS.ch || {}, co: VISITS.co || {}, rq: VISITS.rq || {}, rs: VISITS.rs || {}, prev: VISITS.prev, since: VISITS.since || null }).catch(() => { VISITS.dirty = true; }); } if (VISITS && VISITS.date !== today()) visitsLoad(); }, 5 * 60e3);
   if (visitsTimer.unref) visitsTimer.unref();
   // Bestellungen der letzten 7 Tage je Produkt (für den Hinweis im Konfigurator), 10 Min. zwischengespeichert
   let OWEEK = { at: 0, by: {} };
@@ -8136,10 +8158,13 @@ module.exports = function (D) {
   function realOrd() { if (REAL_ORD.p || Date.now() - REAL_ORD.at < 60e3) return; REAL_ORD.p = ordersCached().then(L => { const since = Date.now() - 7 * 864e5, keys = new Set(); (L || []).forEach(o => { if (o && Date.parse(o.createdAt || 0) > since && ["pending_payment", "payment_failed"].indexOf(o.status) < 0) keys.add(o.groupId || o.id); }); REAL_ORD.n = keys.size; REAL_ORD.at = Date.now(); }).catch(() => {}).then(() => { REAL_ORD.p = null; }); }
   function visHist() {
     if (!VHIST) { vhistLoad(); return {}; } const td = VISITS && VISITS.date === today() ? VISITS : null, days = VHIST.days, ks = Object.keys(days).filter(k => !td || k < td.date).sort().slice(-13);
-    const vh = ks.map(k => [k, days[k].n]); if (td) vh.push([td.date, td.ids.size]);
-    const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => [k, o[k]]), w = {}, wc = {};
-    ks.slice(-6).concat(td ? [null] : []).forEach(k => { const c = k ? days[k].ch : td.ch; Object.keys(c || {}).forEach(x => { w[x] = (w[x] || 0) + c[x]; }); const cc = k ? days[k].co : td.co; Object.keys(cc || {}).forEach(x => { wc[x] = (wc[x] || 0) + cc[x]; }); });
-    return { vh, vchT: td ? top(td.ch || {}) : [], vch7: top(w), vcoT: td ? top(td.co || {}).slice(0, 30) : [], vco7: top(wc).slice(0, 30) };
+    const vh = ks.map(k => [k, Math.max(0, days[k].n - nonEu(days[k].co))]); if (td) vh.push([td.date, Math.max(0, td.ids.size - nonEu(td.co))]);
+    const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => [k, o[k]]), w = {}, wc = {}, wr = {}, ws = {};
+    const add = (t, c) => Object.keys(c || {}).forEach(x => { t[x] = (t[x] || 0) + c[x]; }), eu = l => l.filter(a => a[0] === "??" || EUROPE.has(a[0]));
+    const unk = (t, co) => { const ne = nonEu(co); if (ne) t[RQ_UNK] = (t[RQ_UNK] || 0) + ne; return t; };   // Altbestand: Zugriffe von außerhalb Europas wurden bis 19.12.2026 als Besucher gezählt
+    ks.slice(-6).concat(td ? [null] : []).forEach(k => { const d = k ? days[k] : td; add(w, d.ch); add(wc, d.co); add(wr, d.rq); add(ws, d.rs); unk(wr, d.co); });
+    return { vh, vchT: td ? top(td.ch || {}) : [], vch7: top(w), vcoT: td ? eu(top(td.co || {})).slice(0, 30) : [], vco7: eu(top(wc)).slice(0, 30),
+      vrqT: td ? top(unk(Object.assign({}, td.rq || {}), td.co)) : [], vrq7: top(wr), vrsT: td ? top(td.rs || {}).slice(0, 40) : [], vrs7: top(ws).slice(0, 40) };
   }
   function liveState() {
     const pages = {}, steps = {}, prods = {}, carts = []; let cart = 0, bg = 0;
@@ -8147,7 +8172,7 @@ module.exports = function (D) {
     for (const v of LIVE.values()) { if (v.bg) bg++; pages[v.path] = (pages[v.path] || 0) + 1; const st = v.bg && v.chg && v.chg < idle0 ? "Inaktiv (über 12 h)" : v.view || STEP_DE[v.step] || "Übersicht"; steps[st] = (steps[st] || 0) + 1; if (v.prod) prods[v.prod] = (prods[v.prod] || 0) + 1; if (v.cart) { cart++; carts.push({ step: st, items: v.items || [], n: v.cart }); } }
     const top = o => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => [k, o[k]]);
     const fun = funSummary(7); realOrd(); if (REAL_ORD.n != null) { fun.ordered = REAL_ORD.n; fun.real = true; }
-    return { funnel: fun, at: new Date().toISOString(), total: LIVE.size, bg, cart, carts: carts.slice(0, 20), today: VISITS && VISITS.date === today() ? VISITS.ids.size : 0, yesterday: VISITS && VISITS.prev ? VISITS.prev.n : null, ...visHist(), todaySince: VISITS && VISITS.date === today() ? VISITS.since || null : null, pages: top(pages).slice(0, 20), steps: top(steps), prods: top(prods).slice(0, 10) };
+    return { funnel: fun, at: new Date().toISOString(), total: LIVE.size, bg, cart, carts: carts.slice(0, 20), today: VISITS && VISITS.date === today() ? Math.max(0, VISITS.ids.size - nonEu(VISITS.co)) : 0, yesterday: VISITS && VISITS.prev ? Math.max(0, VISITS.prev.n - (VHIST && VHIST.days[VISITS.prev.date] ? nonEu(VHIST.days[VISITS.prev.date].co) : 0)) : null, ...visHist(), todaySince: VISITS && VISITS.date === today() ? VISITS.since || null : null, pages: top(pages).slice(0, 20), steps: top(steps), prods: top(prods).slice(0, 10) };
   }
   // Rechenintensive PDF-Arbeit (Designer-PDF, Logos, Beschnitt, Upload-Prüfung): höchstens 2 gleichzeitig, weitere warten (max. 12 in der Schlange, 180 s – große Dateien brauchen länger)
   /* Zwei getrennte Schlangen (20.11.2026 – Uploads hingen minutenlang, laut Log „Beschnitt beim Hochladen ergänzen: Gerade sehr viel los“):
@@ -9717,7 +9742,7 @@ module.exports = function (D) {
         const items = (Array.isArray(b.items) ? b.items : []).slice(0, 8).map(x => ({ t: clip(String((x && x.t) || ""), 60), n: Math.max(0, Math.min(1e6, +(x && x.n) || 0)), u: (x && x.u) === "m" ? "m" : "", g: Math.max(0, Math.min(1e6, Math.round((+(x && x.g) || 0) * 100) / 100)) })).filter(x => x.t);
         /* Simon 16.12.2026 („jemand auf /print/cz, aber keine Besucher aus CZ“): Googlebot & Co. führen das Shop-Skript aus und meldeten sich als Live-Besucher –
            Bots zählen weder live noch im Bestellweg (in der Besucher-Stichprobe bleiben sie als „bot“ sichtbar) */
-        const isBot = BOT_UA.test(String(req.headers["user-agent"] || "")) || !req.headers["user-agent"] || oldChrome(req.headers["user-agent"]);
+        const isBot = !!autoKind(req.headers["user-agent"], String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"]);
         if (isBot && sid.length >= 8) { visitCount(ip, req.headers["user-agent"], null, String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"], b.path); return J(res, 200, { ok: true, same: 0, week: 0 }); }
         if (sid.length >= 8) { const prev = LIVE.get(sid);
           const cur = funSeen(prev || FUN_SEEN.get(sid), { at: Date.now(), path: clip(String(b.path || "/print").replace(/[?#].*$/, ""), 120), step: Math.max(0, Math.min(6, +b.step || 0)), prod: clip(String(b.prod || ""), 60), view: clip(String(b.view || ""), 20), cart: Math.max(0, Math.min(99, +b.cart || 0)), items, bg: b.bg === true, ord: b.ord === true, pay: clip(String(b.pay || ""), 20) });

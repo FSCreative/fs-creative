@@ -1541,7 +1541,9 @@ function visHtml(L,chips){
   var bars='<div class="prvh-b">'+vh.map(function(x,i){ var d=new Date(x[0]+"T12:00:00"); return '<div class="prvh-c'+(i===vh.length-1?" now":"")+'" title="'+d.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+': '+(x[1]||0)+' Besucher"><b class="num">'+(x[1]||0)+'</b><i><em style="height:'+Math.round((x[1]||0)/mx*100)+'%"></em></i><span>'+wd[d.getDay()]+' '+d.getDate()+'.</span></div>'; }).join("")+'</div>';
   return '<div class="prlv-d prvh"><div class="prlv-col"><div class="prlv-h">Besucher je Tag <span class="muted small">(echte Browser, je Gerät einmal pro Tag)</span></div>'+bars+monHtml()+'</div>'+
     '<div class="prlv-col"><div class="prlv-h">Herkunft der Besucher</div>'+(chips("Heute",L.vchT)+chips("Letzte 7 Tage",L.vch7)||'<div class="muted small">Wird ab jetzt erfasst.</div>')+
-    '<div class="prlv-h" style="margin-top:14px">Länder</div>'+(chips("Heute",coList(L.vcoT))+chips("Letzte 7 Tage",coList(L.vco7))||'<div class="muted small">Wird ab jetzt erfasst (seit 03.12.).</div>')+'</div></div>';
+    '<div class="prlv-h" style="margin-top:14px">Länder</div>'+(chips("Heute",coList(L.vcoT))+chips("Letzte 7 Tage",coList(L.vco7))||'<div class="muted small">Wird ab jetzt erfasst (seit 03.12.).</div>')+
+    /* Simon 19.12.2026: Suchmaschinen, KI-Assistenten und andere automatische Zugriffe getrennt von den Besuchern */
+    '<div class="prlv-h" style="margin-top:14px">Anfragen von KI und Suche <span class="muted small">(automatisch, keine Besucher)</span></div>'+(chips("Heute",L.vrqT)+chips("Letzte 7 Tage",L.vrq7)+chips("Je Shop (7 Tage)",coList(L.vrs7))||'<div class="muted small">Wird je Dienst seit 19.12. erfasst.</div>')+'</div></div>';
 }
 /* Simon 03.12.2026: unter den Besucher-Tagen Umsatz (netto) und Marge der letzten 4 Monate – gleiche Auftragsauswahl wie die Kennzahlen-Karten */
 function monHtml(){

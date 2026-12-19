@@ -260,6 +260,17 @@ const mm = (pt) => Math.round(pt / 72 * 25.4 * 100) / 100;
     assert.ok((L2.vchT || []).some(c => c[0] === "KI-Assistent" && c[1] >= 1), "Herkunft KI-Assistent (chatgpt.com) gezählt: " + JSON.stringify(L2.vchT));
     assert.ok((L2.vcoT || []).some(c => c[0] === "FR" && c[1] >= 1), "Land FR (CF-IPCountry) gezählt: " + JSON.stringify(L2.vcoT)); assert.ok((L2.vcoT || []).some(c => c[0] === "??"), "ohne Kopfzeile = unbekannt: " + JSON.stringify(L2.vcoT));
     const VH = await (await fetch(B + "/admin/api/print/visits", { headers: { cookie: COOKIE } })).json(); assert.ok(VH.ok && VH.today && VH.today.ch["KI-Assistent"] >= 1 && VH.today.co.FR >= 1, "Verlauf-API: " + JSON.stringify(VH));
+    // Simon 19.12.2026: Suchmaschinen/KI und Zugriffe von außerhalb Europas zählen als Anfragen, nicht als Besucher
+    const hbAs = (ua, cc, path, sid) => fetch(B + "/print/api/hb", { method: "POST", headers: { "x-print-shop": "1", "content-type": "application/json", "user-agent": ua, "cf-ipcountry": cc, "accept-language": "en-US,en;q=0.9" }, body: JSON.stringify({ sid, path }) });
+    await hbAs("Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "US", "/print/cz/letaky", "livetest005");
+    await hbAs("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36", "US", "/print", "livetest006");
+    await hbAs("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36", "US", "/print", "livetest006");
+    await new Promise(r => setTimeout(r, 300)); const L3 = await (await fetch(B + "/admin/api/print/live", { headers: { cookie: COOKIE } })).json();
+    assert.strictEqual(L3.today, L2.today, "automatische Zugriffe sind keine Besucher: " + JSON.stringify([L3.today, L2.today]));
+    assert.ok((L3.vrqT || []).some(c => c[0] === "Google" && c[1] === 1), "Google als Anfrage gezählt: " + JSON.stringify(L3.vrqT));
+    assert.ok((L3.vrqT || []).some(c => /außerhalb Europas/.test(c[0]) && c[1] === 1), "außerhalb Europas einmal je Seite: " + JSON.stringify(L3.vrqT));
+    assert.ok((L3.vrsT || []).some(c => c[0] === "CZ" && c[1] === 1) && (L3.vrsT || []).some(c => c[0] === "AT"), "Anfragen je Shop: " + JSON.stringify(L3.vrsT));
+    assert.ok(!(L3.vcoT || []).some(c => c[0] === "US"), "USA nicht unter den Besucher-Ländern: " + JSON.stringify(L3.vcoT));
     ctl.abort();
   });
   await t("Gestaltungsangebot: fertige Datei + Grafik-Aufschlag im Cockpit → Kunden-Link → Kasse rechnet den Aufschlag fest dazu, Rechnung mit eigener Zeile", async () => {
