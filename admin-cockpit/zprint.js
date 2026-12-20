@@ -2030,6 +2030,17 @@ F.css('.pro-tabs{display:none}.pro-ov{display:grid;grid-template-columns:minmax(
     '.prd-grid{grid-template-columns:minmax(0,1fr)}.pro-hist .pr-hist{max-height:none}.pro-pg{grid-template-columns:minmax(0,1fr)}'+
     '.pro-w[data-sec="ov"] [data-ps]:not([data-ps="ov"]),.pro-w[data-sec="prod"] [data-ps]:not([data-ps="prod"]),.pro-w[data-sec="data"] [data-ps]:not([data-ps="data"]),.pro-w[data-sec="kunde"] [data-ps]:not([data-ps="kunde"]),.pro-w[data-sec="geld"] [data-ps]:not([data-ps="geld"]),.pro-w[data-sec="notiz"] [data-ps]:not([data-ps="notiz"]){display:none!important}}'+
   '@media(max-width:700px){#drawer.prx .pro-tb{margin:0 -14px;padding-left:14px;padding-right:14px}}');
+/* Handy/Tablet: Links mit download öffnen dort nur die PDF-Vorschau – stattdessen Datei laden und das Teilen-Menü zeigen („In Dateien sichern“) */
+document.addEventListener("click",function(e){ var a=e.target&&e.target.closest&&e.target.closest("a[download][href^='/admin/api/print/'],a[href^='/admin/api/print/'][href*='dl=1']"); if(!a||a.dataset.busy) return;
+  var touch=(navigator.maxTouchPoints||0)>0&&/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&(navigator.maxTouchPoints||0)>1);
+  if(!touch||!navigator.share||!window.File) return;
+  e.preventDefault(); if(a._shareFile){ var sf=a._shareFile; a._shareFile=null; if(a._shareOld) a.textContent=a._shareOld; navigator.share({files:[sf]}).catch(function(){}); return; }
+  a.dataset.busy="1"; var old=a.textContent; a.textContent="Lädt …";
+  var done=function(){ delete a.dataset.busy; a.textContent=old; };
+  fetch(a.href,{credentials:"same-origin"}).then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); var cd=r.headers.get("Content-Disposition")||"", m=/filename\*=UTF-8''([^;]+)/i.exec(cd), m2=/filename="?([^";]+)/i.exec(cd), nm=m?decodeURIComponent(m[1]):(m2?m2[1]:(a.getAttribute("download")||"druckdatei.pdf")); return r.blob().then(function(b){ return new File([b],nm,{type:b.type||"application/pdf"}); }); })
+  .then(function(f){ done(); if(navigator.canShare&&!navigator.canShare({files:[f]})) throw new Error("share"); return navigator.share({files:[f]}).catch(function(err){ if(err&&err.name==="NotAllowedError"){ a._shareFile=f; a._shareOld=old; a.textContent="Fertig – nochmal tippen zum Sichern"; return; } if(err&&err.name==="AbortError") return; throw err; }); })
+  .catch(function(){ done(); location.href=a.href; });
+},true);
 document.addEventListener("click",function(e){ var t=e.target; document.querySelectorAll(".pro-more[open]").forEach(function(d){ if(!t||!d.contains(t)||(t.closest&&t.closest(".pro-menu"))) d.removeAttribute("open"); }); },true);
 
 // ── Ratgeber (print-blog.js, Simon 03.12.2026): KI-Entwürfe montags, Freigabe per Klick, Beitrag fürs Google-Profil ──
