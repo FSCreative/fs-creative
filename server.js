@@ -409,6 +409,43 @@ async function kochduSession(force) {
   KD_SESS = { token: j.token, exp: Date.parse(j.expiresAt) || (Date.now() + 3600e3), user: j.user || null };
   return KD_SESS.token;
 }
+// kochdu-Kontakte vervollständigen (Simon 21.12.2026: „Pizzeria da Pietro … keine Mail beim Kontakt“): Die Monatsabrechnung legt den Kunden nur mit
+// Namen an. Hier werden fehlende E-Mail (Rechnungs-Mail, sonst Bestell-Mail), Telefon, Adresse und UID aus kochdu ergänzt – nur was im Kontakt leer ist,
+// nichts wird überschrieben. Zuordnung über exakt gleichen Namen. Läuft nach jeder kochdu-Rechnung und über POST /admin/api/kochdu-contacts.
+let KD_CT_BUSY = null, KD_CT_T = null;
+function kochduContactSyncSoon() { if (!KOCHDU_ADMIN.token) return; clearTimeout(KD_CT_T); KD_CT_T = setTimeout(() => { kochduContactSync(false).then(r => { if (r && r.changed && r.changed.length) console.log("kochdu-Kontakte ergänzt:", r.changed.map(x => x.name).join(", ")); }).catch(e => console.log("kochdu-Kontakte:", e && e.message)); }, 20000); if (KD_CT_T.unref) KD_CT_T.unref(); }
+async function kochduContactSync(dry) {
+  if (!KOCHDU_ADMIN.token) return { ok: false, error: "kochdu_not_configured" };
+  if (KD_CT_BUSY) return KD_CT_BUSY;
+  KD_CT_BUSY = (async () => {
+    const get = async sub => { const call = async force => fetch(KOCHDU_ADMIN.base + "/api/" + sub, { headers: { "Cookie": "session=" + await kochduSession(force), "X-Betreiber": "FS-Cockpit", "Accept": "application/json" }, signal: AbortSignal.timeout(20000) });
+      let r = await call(false); if (r.status === 401) r = await call(true); const j = await r.json().catch(() => null); return Array.isArray(j) ? j : []; };
+    const lists = await Promise.all([get("restaurants?all=true"), get("restaurants?type=shop&all=true").catch(() => [])]), by = {};
+    lists[0].concat(lists[1]).forEach(r => { const k = String(r && r.name || "").trim().toLowerCase(); if (k && !by[k]) by[k] = r; });
+    const cj = await SEV_OPS.contacts(true), changed = [];
+    for (const c of (cj && cj.contacts) || []) {
+      const r = by[String(c.name || "").trim().toLowerCase()]; if (!r || c.person) continue;
+      const mail = [r.billingEmail, r.orderEmail].map(x => String(x || "").trim()).filter(x => /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(x))[0] || "", phone = String(r.phone || r.orderPhone || "").trim();
+      const am = /^(.*?),\s*(\d{4,5})\s+(.+)$/.exec(String(r.address || "").trim()), addr = am ? { street: am[1].trim(), zip: am[2], city: am[3].trim() } : { street: String(r.address || "").trim(), zip: String(r.postalCode || "").trim(), city: String(r.city || "").trim() };
+      const uid = String(r.uid || "").replace(/[\s.\-]/g, "").toUpperCase(), add = {};
+      if (mail && !(c.email && c.email.value)) add.email = mail;
+      if (phone && !(c.phone && c.phone.value)) add.phone = phone;
+      if (!c.address && (addr.street || addr.zip || addr.city)) add.address = addr;
+      if (!c.vat && /^[A-Z]{2}[A-Z0-9]{2,13}$/.test(uid)) add.vat = uid;
+      if (!Object.keys(add).length) continue;
+      changed.push({ id: c.id, name: c.name, add });
+      if (dry) continue;
+      const pl = { confirm: true, id: c.id, person: false, name: c.name, cat: c.cat || "3", note: c.note || "", vat: add.vat || c.vat || "", nr: c.nr || "" };
+      if (c.timeToPay) pl.timeToPay = c.timeToPay;
+      if (add.address) pl.address = add.address;
+      if (add.email) { pl.email = add.email; pl.emailCur = null; }
+      if (add.phone) { pl.phone = add.phone; pl.phoneCur = null; }
+      await SEV_OPS.contactSave(pl);
+    }
+    return { ok: true, dry: !!dry, changed };
+  })();
+  try { return await KD_CT_BUSY; } finally { KD_CT_BUSY = null; }
+}
 // Nur diese kochdu-Schnittstellen sind übers Cockpit erreichbar (alles, was der kochdu-Admin selbst benutzt)
 const KD_ALLOW = /^(admin\/[a-z0-9\/_\-\[\]]+|restaurants?(\/[a-z0-9\-_]+)*|auth\/me|newsletter(\/[a-z0-9\-]+)*|game(\/[a-z0-9\-]+)*|kitchen\/[a-z0-9\/\-]+|payment-methods|feedback(\/[a-z0-9\-]+)*|app-feedback|discount-code|active-discount|restaurant-wish|anfrage|geocode|reverse-geocode|places(\/[a-z0-9\-]+)*|stock(\/[a-z0-9\-]+)*|orders(\/[a-z0-9\-]+)*|order-status|popular|search-dishes|push\/[a-z0-9\-]+|drucker-app|version|wimo(\/[a-z0-9\-]+)*|mollie\/refund-status|call)$/i;
 // VALUERO: Gebühren pro Objekt (Antonhaus über valuero-stats, Alpinappart über /api/fees).
@@ -1732,6 +1769,7 @@ async function finApi(req, res, u, p) {
     const r = await sev(req.method, path, { query, body });
     if (kind === "list" && r && Array.isArray(r.objects)) r.objects = r.objects.filter(o => finApiOwns(who, o));
     if (req.method !== "GET") { SEV_CACHE.at = 0; if (typeof COCKPIT_MEMO !== "undefined") COCKPIT_MEMO.stale(); }   // nur veraltet (Simon 16.11.2026)
+    if (who === "kochdu" && req.method === "POST") kochduContactSyncSoon();   // neuer Kunde/neue Rechnung von kochdu → fehlende Kontaktdaten nachtragen
     return J(200, r);
   } catch (e) { return J(e.status && e.status < 600 ? e.status : 500, { error: { message: String(e.message || e).slice(0, 300) } }); }
 }
@@ -5102,6 +5140,10 @@ async function handleAdmin(req, res, u, p) {
       const buf = Buffer.from(await r.arrayBuffer());
       return send(res, 200, buf, "application/zip", { "Content-Disposition": r.headers.get("content-disposition") || 'attachment; filename="kantine.zip"', "Cache-Control": "no-store" });
     } catch (e) { return send(res, 502, "Kantineur nicht erreichbar", "text/plain; charset=utf-8"); }
+  }
+  if (p === "/admin/api/kochdu-contacts" && req.method === "POST") {   // ?dry=1 = nur zeigen, was ergänzt würde
+    try { return send(res, 200, JSON.stringify(await kochduContactSync(u.searchParams.get("dry") === "1")), TYPES[".json"], { "Cache-Control": "no-store" }); }
+    catch (e) { return send(res, 502, JSON.stringify({ ok: false, error: String(e && e.message || e).slice(0, 300) }), TYPES[".json"]); }
   }
   if (p === "/admin/api/kochdu-settle" && req.method === "POST") {
     if (!KOCHDU.token) return send(res, 503, JSON.stringify({ error: "kochdu_not_configured" }), TYPES[".json"]);
