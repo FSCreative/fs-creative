@@ -86,6 +86,7 @@ function invPill(i){
   if(i.status===100) return pill("draft","Entwurf");
   if(i.writtenOff) return pill("grey","Ausgebucht");
   if(i.status===1000) return pill("paid","Bezahlt");
+  if(i.mpaid) return pill("paid","Bei Mollie bezahlt");   /* Zahlungslink bezahlt, Auszahlung offen – verbucht wird mit dem Mollie-Abruf */
   if(isPart(i)) return pill(i.overdue?"due":"part",i.overdue?"Teilbezahlt · fällig":"Teilbezahlt");
   if(i.sepa) return pill("open","Lastschrift");
   if(i.overdue) return pill("due","Fällig");
@@ -1179,6 +1180,7 @@ function mInvDetail(id){
   if(d.date) hist.push([d.date,draft?"Entwurf erstellt":kind+" erstellt",""]);
   if(d.sent) hist.push([d.sendDate,"Versendet"+(d.sendType?" als "+({VM:"E-Mail",VPR:"Druck",VP:"Post",VPDF:"PDF"}[d.sendType]||d.sendType):""),""]);
   if(d.dunningLevel>0||i0.lastDun){ var _m=i0.lastDun||{}, _lv=Math.max(d.dunningLevel||0,_m.level||0); hist.push([_m.date||d.reminderDeadline||"",(DUN_N[Math.min(3,_lv)-1]||"Mahnstufe "+_lv)+(_m.date?" versendet"+(_m.nr?" ("+_m.nr+")":""):"")+(d.reminderDeadline?" · Frist "+de(d.reminderDeadline):""),""]); }
+  if(d.mpaid) hist.push([String(d.mpaid.at||"").slice(0,10),"Über Zahlungslink bei Mollie bezahlt – Auszahlung offen, wird beim Mollie-Abruf verbucht",eur(d.mpaid.amount)]);
   var pays=[]; if(C.tx&&C.tx.ok) (C.tx.transactions||[]).forEach(function(t){ (t.links||[]).forEach(function(l){ if(l.type==="Invoice"&&l.id===id) pays.push([t.date,"Zahlung "+(t.name||""),eur(l.amount||t.amount)]); }); });
   hist=hist.concat(pays);
   if(canc) hist.push(["","Storniert"+((i0.stornoNr||d.stornoNr)?" ("+(i0.stornoNr||d.stornoNr)+")":""),""]);

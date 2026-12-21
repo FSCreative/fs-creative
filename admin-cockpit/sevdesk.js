@@ -64,6 +64,7 @@ function invStatus(i){
   if(i.cancelled) return ['grey','storniert'];   /* Original bleibt intern „bezahlt“ (Status 1000) – nie als bezahlt anzeigen */
   if(i.type==="SR") return ['grey','Storno'];
   if(i.status===100) return ['grey',isPrintDraft(i)?'wartet auf Druckauftrag':'Entwurf'];
+  if(i.mpaid) return ['ok','bei Mollie bezahlt'];
   if(i.overdue) return ['bad','überfällig'];
   if(i.writtenOff) return ['grey','ausgebucht'];
   if(i.status===1000) return ['ok','bezahlt'];

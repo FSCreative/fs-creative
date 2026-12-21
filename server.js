@@ -1843,8 +1843,32 @@ function printInvoiceIndex() {
   try { if (PRINT && typeof PRINT.invoiceIndex === "function") return withTimeout(PRINT.invoiceIndex(), 4000, {}).then(x => (x && typeof x === "object" ? x : {})); } catch (e) {}
   return Promise.resolve({});
 }
+/* Rechnung über einen Mollie-Zahlungslink bezahlt, Auszahlung aber noch offen (Simon 21.12.2026): Mollie meldet die Zahlung sofort (Webhook im Druckshop),
+   der Umsatz kommt erst Tage später in die Buchhaltung. Bis dahin: Vermerk „bei Mollie bezahlt“, nicht fällig, kein Mahnvorschlag. Verbucht wird weiter erst
+   mit dem Mollie-Abruf. Merker in FIN-Meta "molliepaid" { <Rechnungsnr>: { at, amount, id } }, gilt 30 Tage (danach wieder normal mahnbar). */
+const MOLLIE_PAID = { at: 0, map: {} };
+async function molliePaidMap(force) {
+  if (!process.env.DATABASE_URL) return MOLLIE_PAID.map;
+  if (!force && Date.now() - MOLLIE_PAID.at < 60000) return MOLLIE_PAID.map;
+  try { await FIN.init(); const m = (await FIN.getMeta("molliepaid")) || {}; MOLLIE_PAID.map = m && typeof m === "object" ? m : {}; MOLLIE_PAID.at = Date.now(); } catch (e) {}
+  return MOLLIE_PAID.map;
+}
+function molliePaidOf(nr, open) {
+  const e = nr && MOLLIE_PAID.map[String(nr)]; if (!e || !e.at) return null;
+  if (Date.now() - Date.parse(e.at) > 30 * 864e5) return null;
+  if (open != null && (+e.amount || 0) < (+open || 0) - 0.005) return null;   // nur wenn der bezahlte Betrag den offenen deckt
+  return { at: String(e.at), amount: +e.amount || 0, id: String(e.id || "") };
+}
+async function molliePaidMark(nr, info) {
+  nr = String(nr || "").trim().slice(0, 40); const amount = Math.round((parseFloat(info && info.amount) || 0) * 100) / 100; if (!nr || !(amount > 0) || !process.env.DATABASE_URL) return false;
+  const m = Object.assign({}, await molliePaidMap(true)); if (m[nr] && m[nr].id === String(info.id || "")) return false;
+  Object.keys(m).forEach(k => { if (!m[k] || Date.now() - Date.parse(m[k].at) > 60 * 864e5) delete m[k]; });
+  m[nr] = { at: String(info.at || new Date().toISOString()), amount, id: String(info.id || "").slice(0, 40) };
+  await FIN.setMeta("molliepaid", m); MOLLIE_PAID.map = m; MOLLIE_PAID.at = Date.now(); SEV_CACHE.at = 0; if (SEV_OPS.resetCaches) SEV_OPS.resetCaches();
+  return true;
+}
 async function sevBuild() {
-  const today = viennaToday();
+  const today = viennaToday(); await molliePaidMap();
   const [ver, invRaw, cas, tx, vou, txOpenRaw, vouDraftRaw, pidx, cnRaw] = await Promise.all([
     sev("GET", "/Tools/bookkeepingSystemVersion").catch(() => null),
     sevList("/Invoice", { embed: "contact" }, 30000),
@@ -1869,7 +1893,8 @@ async function sevBuild() {
       mpid: notePid(o.customerInternalNote),   // Kantineur: „Mollie tr_…“ in der Notiz → Zuordnung im Abgleich (KA-5)
       // Lastschrift (z. B. Kantineur-Abo über Mollie, Simon 07.11.2026): wird automatisch eingezogen – nie „fällig“, nie im Mahnlauf, bis die Zahlung zugeordnet ist
       sepa: /per\s+(SEPA-)?Lastschrift\s+(eingezogen|abgebucht)|wird\s+per\s+(SEPA-)?Lastschrift|SEPA-Lastschrift/i.test(String(o.footText || "") + " " + String(o.headText || "")) || undefined,
-      overdue: open > 0.005 && !!due && due < today && !/per\s+(SEPA-)?Lastschrift\s+(eingezogen|abgebucht)|wird\s+per\s+(SEPA-)?Lastschrift|SEPA-Lastschrift/i.test(String(o.footText || "") + " " + String(o.headText || "")) };
+      mpaid: (open > 0.005 && molliePaidOf(o.invoiceNumber, open)) || undefined,   // über Zahlungslink bei Mollie bezahlt, Auszahlung offen → nicht fällig
+      overdue: open > 0.005 && !!due && due < today && !molliePaidOf(o.invoiceNumber, open) && !/per\s+(SEPA-)?Lastschrift\s+(eingezogen|abgebucht)|wird\s+per\s+(SEPA-)?Lastschrift|SEPA-Lastschrift/i.test(String(o.footText || "") + " " + String(o.headText || "")) };
   }).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (parseInt(b.id, 10) - parseInt(a.id, 10)));
   // Storno: sevDesk setzt beim Original kein „storniert“ – erkennbar an der Stornorechnung (SR) mit origin = Original
   { const srOf = {}; all.forEach(i => { if (i.type === "SR" && i.origin) srOf[i.origin] = i.nr || true; }); all.forEach(i => { if (i.type !== "SR" && srOf[i.id]) { i.cancelled = true; i.stornoNr = srOf[i.id] === true ? "" : srOf[i.id]; i.overdue = false; } }); }
@@ -2425,7 +2450,7 @@ setTimeout(finDailyTick, 150 * 1000); setInterval(finDailyTick, 60 * 60 * 1000);
 // Firmen: Pauschale bis 40 € nach § 458 UGB; Privat nur angemessene tatsächliche Kosten (§ 1333 ABGB). Mahngebühren = Schadenersatz → 0 %, nicht in der UVA.
 const DUN_DEF = { enabled: false, mode: "suggest", days: [7, 14, 14], ttp: [7, 10, 7], b2bFees: [0, 10, 30], b2cFees: [0, 5, 5] };
 const DUN_T = ["Zahlungserinnerung", "1. Mahnung", "2. Mahnung"];
-async function dunState() { const m = (await FIN.getMeta("dunning").catch(() => null)) || {}; m.settings = Object.assign({}, DUN_DEF, m.settings || {}); m.settings.mode = "suggest"; m.skip = m.skip || {}; m.log = m.log || []; return m; }
+async function dunState() { const m = (await FIN.getMeta("dunning").catch(() => null)) || {}; m.settings = Object.assign({}, DUN_DEF, m.settings || {}); m.settings.mode = "suggest"; m.skip = m.skip || {}; m.log = m.log || []; await molliePaidMap(); return m; }
 function dunB2B(c) { return !!c && (!!String(c.vatNumber || "").trim() || (!!String(c.name || "").trim() && !c.surename && !c.familyname)); }
 // Firma oder privat (gleiche Regel wie im Mahnlauf) – für das Rechnungsdetail (z. B. Mahngebühr im manuellen Dialog), nur lesen
 async function contactB2B(id) {
@@ -2443,6 +2468,7 @@ function dunProposals(st) {
     if (String(o.invoiceType) !== "RE" || !(+o.status === 200 || +o.status === 750) || o.cancelled || o.noDunning) continue;
     if (notePid(o.customerInternalNote)) continue;   // Kantineur-Abo: schon per Mollie eingezogen, die Zuordnung kommt über den Mollie-Abgleich – nie mahnen (KA-5)
     const open = r2((+o.sumGross || 0) - (+o.paidAmount || 0)), day = sevDay(o.invoiceDate); if (open < 1 || !day) continue;
+    if (molliePaidOf(o.invoiceNumber, open)) continue;   // über Zahlungslink bei Mollie bezahlt, Auszahlung offen – nie mahnen
     const mas = inv.filter(x => String(x.invoiceType) === "MA" && x.origin && String(x.origin.id) === String(o.id));
     if (mas.some(x => String(x.status) === "100")) continue;   // Mahnung erstellt, aber noch nicht versendet
     const lvl = Math.max(+o.dunningLevel || 0, ...mas.map(x => +x.dunningLevel || 0)) + 1; if (lvl > 3) continue;
@@ -5010,6 +5036,7 @@ async function handleAdmin(req, res, u, p) {
     const force = u.searchParams.get("force") === "1";
     try {
       if (p === "/admin/api/sev/invoice" && req.method === "GET") { const d = await SEV_OPS.invoiceDetail(u.searchParams.get("id")); const b2b = await contactB2B(d.contact && d.contact.id);
+        if (d && d.open > 0.005) { await molliePaidMap(); const mp = molliePaidOf(d.nr, d.open); if (mp) d.mpaid = mp; }
         if (u.searchParams.get("kind") === "reminder" && FIN_STATE.local && FIN_LOCAL.reminderHistory) { await FIN_LOCAL.load(); const rf = String(u.searchParams.get("ref") || ""); d.reminderHistory = FIN_LOCAL.reminderHistory(d.id).filter(x => !rf || x.nr !== rf); }
         return J(200, Object.assign({ ok: true, mail: SEV_OPS.mailDefaults(d, u.searchParams.get("kind") || "", u.searchParams.get("ref") || "") }, d, { b2b })); }
       if (p === "/admin/api/sev/invoice-op" && req.method === "POST") { const pl = await sevBody(req), r = await SEV_OPS.invoiceOp(pl);
@@ -6193,6 +6220,7 @@ const PRINT = require("./print-shop.js")({ DATA_DIR, ORIGIN, send, sendGz, fin: 
   mailSend: m => mailApiSend(m), notifyTo: LEAD_TO,
   uidValid: v => STEUER_CALC.uidValid(v), viesCheck: v => viesCheck(v),
   createInvoice: pl => sevCreateInvoice(pl),
+  invPaid: (nr, info) => molliePaidMark(nr, info),   // Rechnungs-Zahlungslink bei Mollie bezahlt → Vermerk, kein Mahnvorschlag
   invoiceNr: id => SEV_OPS.invoiceDetail(id).then(d => (d && d.nr) || ""),
   // Status vor dem Senden prüfen (von Hand schon versendet → nicht doppelt mailen); "" = unbekannt
   invoiceStatus: id => SEV_OPS.invoiceDetail(id).then(d => String((d && d.status) || "")).catch(() => ""),

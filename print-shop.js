@@ -4884,6 +4884,8 @@ module.exports = function (D) {
       const pl = await mollie("GET", "/payment-links/" + paymentId), ps = await mollie("GET", "/payment-links/" + paymentId + "/payments").catch(() => null);
       const arr = (ps && ps._embedded && ps._embedded.payments) || [];
       for (const p of arr) if (String(p.status) === "paid") { if (!p.description) p.description = pl && pl.description; await linkExtraWebhook(p, paymentId); }
+      { const im = String((pl && pl.description) || "").match(/^FS Creative Rechnung (\S+)/), pp = arr.find(p => String(p.status) === "paid");
+        if (im && D.invPaid && (pp || (pl && pl.paidAt))) await D.invPaid(im[1], { amount: ((pp && pp.amount) || pl.amount || {}).value, id: (pp && pp.id) || pl.id, at: (pp && pp.paidAt) || pl.paidAt }).catch(e => log("Rechnung bei Mollie bezahlt:", e.message)); }
       if (!arr.length && pl && pl.paidAt && /Rechnung/.test(String(pl.description || "")) && D.push) D.push("lead", { title: String(pl.description).replace(/^FS Creative /, "") + " online bezahlt", body: (pl.amount ? pl.amount.value + " € · " : "") + "Mollie " + pl.id, url: "/admin#finanzen", tag: "invpay-" + pl.id }).catch(() => {});
       return;
     }
@@ -4894,6 +4896,7 @@ module.exports = function (D) {
     if (/^FS Creative Druck \S+ Aufpreis Ausführung X/.test(String((pay && pay.description) || ""))) { if (String(pay.status) === "paid") await linkExtraWebhook(pay, String(pay.paymentLinkId || "")); return; }
     const invM = String((pay && pay.description) || "").match(/^FS Creative Rechnung (\S+)/);
     if (invM) {   // Zahlungslink für eine Rechnung (Cockpit) – Zuordnung macht der Mollie-Abruf in der Buchhaltung, hier nur Bescheid geben
+      if (String(pay.status) === "paid" && D.invPaid) await D.invPaid(invM[1], { amount: pay.amount && pay.amount.value, id: pay.id, at: pay.paidAt }).catch(e => log("Rechnung bei Mollie bezahlt:", e.message));
       if (String(pay.status) === "paid" && D.push) D.push("lead", { title: "Rechnung " + invM[1] + " online bezahlt", body: (pay.amount ? pay.amount.value + " € · " : "") + "Mollie " + pay.id, url: "/admin#finanzen", tag: "invpay-" + pay.id }).catch(() => {});
       return;
     }
@@ -11480,6 +11483,12 @@ module.exports = function (D) {
           const code = String(b.code || "").trim().toUpperCase(); if (code && !/^[A-Z0-9-]{3,40}$/.test(code)) return J(res, 400, { ok: false, error: "Code ungültig" });
           if (code) { o.printCoupon = code; hist(o, "Print.com-Gutscheincode " + code + " hinterlegt – wird beim Bestellen mitgeschickt"); } else { delete o.printCoupon; hist(o, "Print.com-Gutscheincode entfernt"); }
           await store.putOrder(o); return J(res, 200, { ok: true, printCoupon: o.printCoupon || null });
+        }
+        if (op === "invpaidscan") {   // bezahlte Rechnungs-Zahlungslinks bei Mollie nachtragen (z. B. Webhook während eines Neustarts verpasst)
+          const j = await mollie("GET", "/payment-links?limit=250"), ls = (j && j._embedded && j._embedded.payment_links) || [], hit = [];
+          for (const l of ls) { const im = String(l.description || "").match(/^FS Creative Rechnung (\S+)/); if (!im || !l.paidAt || !D.invPaid) continue;
+            if (await D.invPaid(im[1], { amount: l.amount && l.amount.value, id: l.id, at: l.paidAt })) hit.push(im[1]); }
+          return J(res, 200, { ok: true, links: ls.length, marked: hit });
         }
         if (op === "invlink") {   // Zahlungslink (Mollie) für eine offene Rechnung aus der Buchhaltung (Simon 16.12.2026, überfällige Rechnung)
           const nr = clip(b.nr, 40), amount = r2(parseFloat(String(b.amount == null ? "" : b.amount).replace(",", ".")) || 0);
