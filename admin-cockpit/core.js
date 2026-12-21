@@ -181,7 +181,7 @@ function setHtml(el,html){ if(el&&el._h!==html){ el.innerHTML=html; el._h=html; 
 var NAVFOLD={Plattformen:1,System:1};
 FSC.action("navfold",function(k){ var o=FSC.ls("fsc_nav_open")||{}; o[k]=!o[k]; FSC.ls("fsc_nav_open",o); FSC.renderNav(); });
 FSC.renderNav = function(){
-  var cv=FSC.views.find(function(v){ return v.id===FSC.current; }), cur=cv&&cv.parent||FSC.current, bad=FSC.connErrors(), act=FSC.actions.conn?"conn":"settings";
+  var cv=FSC.views.find(function(v){ return v.id===FSC.current; }), cur=cv&&cv.parent||(FSC.current==="plat"&&{kochdu:"kochdu",blitz:"blitzdings",druck:"print"}[FSC.UI&&FSC.UI.plat])||FSC.current, bad=FSC.connErrors(), act=FSC.actions.conn?"conn":"settings";
   /* Seitenleiste in Gruppen; Seiten ohne Gruppe landen unter „System“ */
   var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Aufträge",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
   /* Simon 14.12.2026: eigene Gruppe „Plattformen“ – Überblick, Druckshop und jede Plattform als eigener Menüpunkt (Druckshop aus „Kunden & Geld“, Plattformen aus „System“) */

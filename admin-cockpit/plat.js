@@ -278,31 +278,50 @@ function vUeb(){
   var p=P(), s=sums(), fsc=fscRevenue(), nc=newCounts();
   var paidAll=s.reduce(function(a,x){return a+x.paid;},0)+(fsc?fsc.paid:0), openAll=s.reduce(function(a,x){return a+x.open;},0)+(fsc?fsc.open:0);
   var refund=(s.find(function(x){return x.id==="valuero";})||{}).refund||0;
-  var ka=p.kantineur, ski=F.D.skikaiser, ps=prStats();
-  var iss=platIssues(), per=iss.per;
-  var card=function(id,title,sub,figs,extra){ return '<button class="panel pl-card" data-act="pltab:'+id+'"><div class="pl-t">'+F.nk.ic(PL_IC[id]||"plat","glow")+'<span class="pl-tt"><h3>'+title+'</h3><span class="muted">'+sub+'</span></span>'+(per[id]?F.nk.pill(per[id]+" offen",per[id+"Bad"]?"bad":"warn"):'')+'</div><dl class="pl-fig">'+figs.map(function(f){ return '<dt>'+f[0]+'</dt><dd'+(f[2]?' class="'+f[2]+'"':'')+'>'+f[1]+'</dd>'; }).join("")+'</dl>'+(extra||"")+'</button>'; };
-  var off=function(n){ return '<div class="muted">Keine Verbindung zu '+n+'.</div>'; };
-  var badge=function(k){ return nc[k]?'<span class="tag glow">'+nc[k]+' neu</span>':''; };
-  var ko=p.kochdu, kt=ko&&ko.totals||{}, bz=p.blitzdings, br=bz&&bz.revenue||{}, va=items("valuero");
-  var cards=
-    (ko?card("kochdu","kochdu",'Bestellplattform '+badge("kochdu"),[["Bezahlt",money((s.find(function(x){return x.id==="kochdu";})||{}).paid||0)],["Bar-Gebühren offen",money(c2e(kt.barOpenCents),kt.barOpenCents>0?"warn-t":""),""],["Restaurants",num((ko.restaurants||[]).length)]]):'<div class="panel pl-card"><h3>kochdu</h3>'+off("kochdu")+'</div>')+
-    (ka?card("kantineur","Kantineur","Vereinskasse",[["Eingenommen",money(c2e(ka.revenueGrossCents))],["MRR",money(c2e(ka.mrrCents))],["Aktive Abos",num((ka.subscribers||{}).active)]].concat(ka.trial?[["In Testzeit (Demo)",num(ka.trial.running)+(ka.trial.endingSoon?' <span class="muted">· '+num(ka.trial.endingSoon)+' enden bald</span>':'')]]:[])):'<div class="panel pl-card"><h3>Kantineur</h3>'+off("Kantineur")+'</div>')+
-    (bz?card("blitz","Blitzdings",'Fotobox &amp; 360° '+badge("blitz"),[["Bezahlt",money(c2e(br.paidCents))],["Offen",money(c2e(br.openCents),br.openCents>0?"warn-t":"")],["Anstehend",num((bz.bookings||{}).upcomingCount!=null?bz.bookings.upcomingCount:(bz.upcoming||[]).length)]]):'<div class="panel pl-card"><h3>Blitzdings</h3>'+off("Blitzdings")+'</div>')+
-    (p.valuero?card("valuero","VALUERO",'Tourismus &amp; Hosting '+badge("valuero"),[["Verrechnet "+esc(F.D.year),money(va.reduce(function(a,x){return a+vaYear(x);},0))],["Offen",money(va.reduce(function(a,x){return a+x.unbilled;},0),"warn-t")]].concat(refund>0.005?[["Zu erstatten",money(refund,"bad-t")]]:[])):'<div class="panel pl-card"><h3>VALUERO</h3>'+off("den VALUERO-Objekten")+'</div>')+
-    (fsc?'<button class="panel pl-card" data-go="web"><div class="pl-t">'+F.nk.ic("web","glow")+'<span class="pl-tt"><h3>FS Creative</h3><span class="muted">Websites</span></span></div><dl class="pl-fig"><dt>Bezahlt</dt><dd>'+money(fsc.paid)+'</dd><dt>Offen</dt><dd>'+money(fsc.open,fsc.open>0.005?"warn-t":"")+'</dd></dl><span class="pl-note">Hosting, Domains &amp; Mail '+esc(F.D.year)+'</span></button>':'')+
-    (ski&&ski.configured&&ski.totals?card("ski","Skikaiser","In-App-Käufe",[["Erlös",money(c2e(ski.totals.proceedsCents))],["Käufe",num(ski.totals.count)]]):card("ski","Skikaiser","In-App-Käufe",[],'<span class="pl-note">'+(ski&&ski.configured?"Statistik antwortet gerade nicht.":"Noch nicht verbunden. Hier steht, was die App liefern muss.")+'</span>'))+
-    (ps?card("druck","Druckshop","Online-Druck",[["Umsatz",money(ps.gross)],["Marge",money(ps.margin)],["Bestellungen",num(ps.n)]]):card("druck","Druckshop","Online-Druck",[],'<span class="pl-note">Zahlen werden geladen …</span>'));
-  var rows=s.filter(function(x){return x.id!=="ski"&&x.id!=="hg";}).map(function(x){ return {label:x.label,right:'<span class="money">'+eur0(x.paid)+' bezahlt'+(x.open>0.005?' · '+eur0(x.open)+' offen':'')+'</span>',parts:[[x.paid,"a","Bezahlt "+eur(x.paid)],[x.open,"b","Offen "+eur(x.open)]]}; });
-  return '<div class="kpis">'+
-      kpi("Bezahlt gesamt",'<span class="money">'+eur0(paidAll)+'</span>',"alle Plattformen"+(fsc?" + Websites":"")+" · "+esc(F.D.year)+(paidAll+openAll>0.005?" · "+Math.round(paidAll/(paidAll+openAll)*100)+" % bezahlt":""),{cls:"hero",prog:paidAll+openAll>0.005?paidAll/(paidAll+openAll)*100:null})+
-      kpi("Offen gesamt",'<span class="money">'+eur0(openAll)+'</span>',"noch nicht bezahlt bzw. verrechnet",{vcls:openAll>0.005?"warn-t":""})+
-      kpi("Kantineur MRR",'<span class="money">'+(ka?eur0(c2e(ka.mrrCents)):"—")+'</span>',ka?'<span class="money">'+eur0(c2e(ka.mrrCents)*12)+'</span> pro Jahr':"keine Verbindung",{act:"pltab:kantineur"})+
-      (refund>0.005?kpi("Zu erstatten",'<span class="money">'+eur0(refund)+'</span>',"VALUERO: mehr verrechnet als angefallen",{act:"pltab:valuero",vcls:"bad-t"})
-        :kpi("Neue Buchungen",num((nc.kochdu||0)+(nc.blitz||0)+(nc.valuero||0)),"seit deinem letzten Besuch"))+
-    '</div>'+F.nk.needs(iss.needs)+F.nk.h2("Plattformen",esc(F.D.year))+
-    '<div class="pl-cards">'+cards+'</div>'+
-    sec("Bezahlt vs. offen je Plattform",'<span class="muted">'+esc(F.D.year)+'</span>',rows.length?hbars(rows,[["Bezahlt","ok"],["Offen","warn"]]):'<div class="empty">Noch keine Plattform-Daten.</div>');
+  var ka=p.kantineur, ski=F.D.skikaiser, ps=prStats(), iss=platIssues();
+  /* Simon 21.12.2026 („intuitiver“): EINE Zeile je Plattform statt Karten + Balken mit denselben Zahlen – größte Einnahmen zuerst, ein Satz was gerade los ist,
+     Betrag mit Balken, daneben was offen ist (und ob du etwas tun musst). Ohne Einnahmen: klein darunter. */
+  var ko=p.kochdu, bz=p.blitzdings, by=function(id){ return s.find(function(x){ return x.id===id; }); }, today=F.D.today;
+  var dS=function(d){ return new Date(d+"T12:00:00").toLocaleDateString("de-AT",{weekday:"short",day:"numeric",month:"numeric"}); }, pl=function(n,a,b){ return num(n)+" "+(+n===1?a:b); };
+  var up=((bz&&bz.upcoming)||[]).filter(function(b){ return String(b.eventDate||"").slice(0,10)>=today; }).sort(function(a,b){ return String(a.eventDate).localeCompare(String(b.eventDate)); });
+  /* unbezahlte bestätigte Termine der nächsten 30 Tage gehören zu „Braucht dich“ */
+  var lim=new Date(today+"T12:00:00"); lim.setDate(lim.getDate()+30); lim=F.ymd(lim);
+  up.filter(function(b){ return b.paymentStatus==="UNPAID"&&b.status!=="CANCELLED"&&b.status!=="PENDING"&&String(b.eventDate).slice(0,10)<=lim; }).forEach(function(b){ iss.needs.push({tone:"warn",icon:"euro",t:esc(b.customerName||"Fotobox-Buchung")+" hat noch nicht bezahlt",sub:"Fotobox am "+esc(dS(String(b.eventDate).slice(0,10)))+(b.totalCents?" · "+eur(c2e(b.totalCents)):""),act:"pltab:blitz~"+esc(b.id)}); });
+  up.filter(function(b){ return b.status==="PENDING"; }).forEach(function(b){ iss.needs.push({tone:"glow",icon:"message",t:"Neue Fotobox-Anfrage: "+esc(b.customerName||""),sub:esc(dS(String(b.eventDate).slice(0,10)))+(b.totalCents?" · "+eur(c2e(b.totalCents)):""),act:"pltab:blitz~"+esc(b.id)}); });
+  var kn=((ko&&ko.lastOrders)||[]).filter(function(o){ return o&&o.at&&F.ymd(new Date(o.at))===today; }).length, vis=function(id){ return F.views.some(function(v){ return v.id===id; }); };
+  var R=[], add=function(id,name,status,money0,open,openTxt,mg,act){ R.push({id:id,name:name,status:status,paid:+money0||0,open:+open||0,openTxt:openTxt,mg:mg,act:act||"pltab:"+id}); };
+  if(ps) add("druck","Druckshop",pl(ps.n,"Bestellung","Bestellungen")+' · Marge <span class="money">'+eur0(ps.margin)+'</span>',ps.gross,ps.open,"auf Rechnung",["Bestellungen","go:print"]);
+  if(bz) add("blitz","Blitzdings",up[0]?"Nächster Termin "+esc(dS(String(up[0].eventDate).slice(0,10)))+(up[0].customerName?" · "+esc(up[0].customerName):""):"Kein Termin gebucht",c2e((bz.revenue||{}).paidCents),c2e((bz.revenue||{}).openCents),pl((bz.bookings||{}).openCount||0,"Buchung unbezahlt","Buchungen unbezahlt"),vis("blitzdings")?["Verwalten","go:blitzdings"]:null);
+  if(ko) add("kochdu","kochdu",(kn?(kn>=5?"mind. ":"")+pl(kn,"Bestellung","Bestellungen")+" heute":"Heute noch keine Bestellung")+" · "+pl((ko.restaurants||[]).length,"Restaurant","Restaurants"),by("kochdu").paid,by("kochdu").open,"wird automatisch verrechnet",vis("kochdu")?["Verwalten","go:kochdu"]:null);
+  if(p.valuero){ var vi=items("valuero"), nb=vi.map(function(x){ return x.nextBilling||""; }).filter(Boolean).sort()[0]; add("valuero","VALUERO",pl((p.valuero.objects||[]).length,"Haus","Häuser")+(nb?" · nächste Abrechnung "+de(nb):""),by("valuero").paid,by("valuero").open,"jetzt verrechnen"); }
+  if(ka) add("kantineur","Kantineur",pl((ka.subscribers||{}).active||0,"aktives Abo","aktive Abos")+' · <span class="money">'+eur0(c2e(ka.mrrCents))+'</span> pro Monat',c2e(ka.revenueGrossCents),0,"");
+  if(fsc) add("web","Websites","Hosting, Domains &amp; Mail",fsc.paid,fsc.open,"Rechnungen offen",null,"go:web");
+  if(ski&&ski.configured&&ski.totals) add("ski","Skikaiser",pl(ski.totals.count||0,"In-App-Kauf","In-App-Käufe"),c2e(ski.totals.proceedsCents),0,"");
+  var act=R.filter(function(x){ return x.paid>0.005||x.open>0.005; }).sort(function(a,b){ return b.paid-a.paid; }), nul=R.filter(function(x){ return act.indexOf(x)<0; }), mx=act.length?act[0].paid||1:1;
+  var AUTO={kochdu:1};
+  var row=function(x){ var n=nc[x.id]||0;
+    return '<li class="pw-r"><button type="button" class="pw-m" data-act="'+x.act+'"><span class="pw-i">'+F.svg(x.id==="web"?"web":PL_IC[x.id]||"plat")+'</span><span class="pw-t"><b>'+x.name+(n?'<em>'+num(n)+' neu</em>':'')+'</b><span>'+x.status+'</span></span>'+
+      '<span class="pw-v"><b class="num money">'+eur0(x.paid)+'</b><u aria-hidden="true"><s style="width:'+Math.max(1.5,x.paid/mx*100).toFixed(1)+'%"></s></u></span>'+
+      '<span class="pw-o'+(AUTO[x.id]?" auto":"")+'">'+(x.open>0.005?'<b class="num money">'+eur0(x.open)+' offen</b><span>'+x.openTxt+'</span>':(x.id==="druck"?'<span>Offenes steht unter Finanzen</span>':'<span class="ok">alles bezahlt</span>'))+'</span></button>'+
+      (x.mg?'<button type="button" class="btn sm" data-act="'+x.mg[1]+'">'+x.mg[0]+'</button>':'<span class="pw-n"></span>')+'</li>'; };
+  return '<div class="pw-sum"><div><span>Umsatz '+esc(F.D.year)+'</span><b class="num money">'+eur0(paidAll)+'</b></div><div><span>Noch offen</span><b class="num money'+(openAll>0.005?" w":"")+'">'+eur0(openAll)+'</b></div>'+(refund>0.005?'<button type="button" data-act="pltab:valuero"><span>Zu erstatten (VALUERO)</span><b class="num money b">'+eur0(refund)+'</b></button>':'')+'</div>'+
+    (iss.needs.length?F.nk.needs(iss.needs):'')+
+    '<ul class="pw">'+act.map(row).join("")+'</ul>'+
+    (nul.length?'<div class="pw-0"><span>Noch ohne Umsatz '+esc(F.D.year)+':</span>'+nul.map(function(x){ return '<button type="button" class="btn sm" data-act="'+x.act+'">'+F.svg(x.id==="web"?"web":PL_IC[x.id]||"plat")+x.name+'</button>'; }).join("")+'</div>':'')+
+    (ps?'':'<p class="muted small">Druckshop-Zahlen werden geladen …</p>');
 }
+/* Zahlen und Verwaltung einer Plattform gehören zusammen: gleicher Umschalter auf beiden Seiten (auch in kd-0.js und kz-blitz.js) */
+F.plSeg=function(id,on){ var S={kochdu:["kochdu","Verwalten"],blitz:["blitzdings","Verwalten"],druck:["print","Bestellungen"]}[id]; if(!S||!F.views.some(function(v){ return v.id===S[0]; })) return "";
+  return '<div class="oa-seg" role="tablist"><button type="button" role="tab" data-act="pltab:'+id+'" aria-selected="'+(on==="zahlen")+'">Zahlen</button><button type="button" role="tab" data-act="go:'+S[0]+'" aria-selected="'+(on!=="zahlen")+'">'+S[1]+'</button></div>'; };
+F.css('.pw-sum{display:flex;flex-wrap:wrap;gap:10px 44px;margin:4px 0 24px}.pw-sum>*{display:grid;gap:2px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left}.pw-sum span{font-size:13.5px;font-weight:600;color:var(--ink-3)}.pw-sum b{font-size:36px;font-weight:800;line-height:1.1;letter-spacing:-.03em}.pw-sum b.w{color:var(--warn)}.pw-sum b.b{color:var(--bad)}'+
+  '.pw{list-style:none;margin:0 0 18px;padding:0;border-radius:var(--r-card);background:var(--panel);overflow:hidden}.pw-r{display:grid;grid-template-columns:minmax(0,1fr) 118px;align-items:center;gap:12px;padding-right:16px;border-top:1px solid var(--line);transition:background .15s}.pw-r:first-child{border-top:0}.pw-r:hover{background:var(--panel-2)}.pw-r>.btn{justify-content:center}'+
+  '.pw-m{display:grid;grid-template-columns:42px minmax(0,1.5fr) minmax(110px,1fr) minmax(120px,.8fr);align-items:center;gap:16px;min-width:0;padding:16px 0 16px 16px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}'+
+  '.pw-i{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:var(--sunk);color:var(--glow)}.pw-i svg{width:20px;height:20px}.pw-t,.pw-v,.pw-o{display:grid;gap:3px;min-width:0}.pw-t b{font-size:16px;font-weight:700}.pw-t b em{margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--lamp,var(--warn));color:var(--on-lamp,#fff);font-style:normal;font-size:11.5px;font-weight:800;vertical-align:1px}.pw-t>span{font-size:13.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  '.pw-v b{font-size:18px;font-weight:800;letter-spacing:-.01em}.pw-v u{display:block;height:5px;border-radius:99px;background:var(--sunk);overflow:hidden}.pw-v s{display:block;height:100%;border-radius:99px;background:var(--glow)}'+
+  '.pw-o b{font-size:14.5px;font-weight:700;color:var(--warn)}.pw-o span{font-size:12.5px;color:var(--ink-3)}.pw-o.auto b{color:var(--ink-2)}.pw-o .ok{color:var(--ok);font-size:13.5px;font-weight:600}'+
+  '.pw-0{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pw-0>span{font-size:13.5px;color:var(--ink-3);margin-right:4px}.pw-0 svg{width:15px;height:15px}'+
+  '@media (min-width:1181px){.view-plat .subnav.pl-sub{display:none}}'+
+  '@media (max-width:900px){.pw-sum{gap:10px 30px;margin-bottom:18px}.pw-sum b{font-size:30px}.pw-r{grid-template-columns:minmax(0,1fr);gap:0;padding:0}.pw-r>.btn{margin:0 16px 14px 70px;min-height:42px}.pw-n{display:none}.pw-m{grid-template-columns:42px minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px}.pw-i{grid-row:1/3}.pw-t>span{white-space:normal}.pw-v{justify-items:end}.pw-v u{display:none}.pw-o{grid-column:2/-1;grid-auto-flow:column;justify-content:start;align-items:baseline;gap:8px}}');
 
 /* ---------- kochdu ---------- */
 function vKochdu(){
@@ -780,9 +799,10 @@ function vPlat(){
   var subnav='<nav class="subnav pl-sub" aria-label="Plattformen">'+TABS.map(function(t){ var n=nc[TAB2SEEN[t[0]]]||(t[0]==="ski"&&F.skikaiserOffen?F.skikaiserOffen():0); return '<button type="button" data-act="pltab:'+t[0]+'" aria-current="'+(t[0]===tab)+'">'+t[1]+(n?'<b>'+n+'</b>':'')+'</button>'; }).join("")+'</nav>';
   var src={kochdu:p.kochdu,kantineur:p.kantineur,blitz:p.blitzdings,valuero:p.valuero}[tab];
   var right=(LINKS[tab]?ext(LINKS[tab][0],LINKS[tab][1]+" öffnen"):'')+(tab!=="ueb"&&tab!=="ski"&&tab!=="hg"&&tab!=="druck"?(F.actions.fin?'<button class="btn" data-act="fin:inv">Rechnungen</button>':'<button class="btn" data-go="geld">Finanzen</button>'):'');
-  var subs={ueb:"Alle eigenen Produkte für "+esc(F.D.year)+" auf einen Blick.",druck:"Online-Druckshop · Umsatz und Marge aus den Bestellungen.",kochdu:"Bestellplattform · Bar-Gebühren rechnet kochdu monatlich selbst ab, Online-Provisionen behält Mollie ein.",kantineur:"Vereinskasse · Abos werden automatisch abgerechnet.",blitz:"Fotobox & 360° · Verfügbarkeit, Buchungen, Zahlungen und Rechnungen.",valuero:"Vermittlungsgebühren je Objekt · Abrechnung per Rechnung.",ski:"App mit In-App-Käufen (Einmalkäufe).",hg:"Idle-Game für iOS mit Edelweiß-Paketen (Einmalkäufe)."};
+  var subs={ueb:"Was jedes Produkt "+esc(F.D.year)+" bringt und wo du etwas tun musst.",druck:"Online-Druckshop · Umsatz und Marge aus den Bestellungen.",kochdu:"Bestellplattform · Bar-Gebühren rechnet kochdu monatlich selbst ab, Online-Provisionen behält Mollie ein.",kantineur:"Vereinskasse · Abos werden automatisch abgerechnet.",blitz:"Fotobox & 360° · Verfügbarkeit, Buchungen, Zahlungen und Rechnungen.",valuero:"Vermittlungsgebühren je Objekt · Abrechnung per Rechnung.",ski:"App mit In-App-Käufen (Einmalkäufe).",hg:"Idle-Game für iOS mit Edelweiß-Paketen (Einmalkäufe)."};
   var body=tab==="kochdu"?vKochdu():tab==="kantineur"?vKantineur():tab==="blitz"?vBlitz():tab==="valuero"?vValuero():tab==="ski"?(F.skikaiserView?F.skikaiserView():F.nk.empty("snow","Skikaiser-Modul fehlt","","warn")):tab==="druck"?vDruck():tab==="hg"?(F.huettengaudiView?F.huettengaudiView():F.nk.empty("snow","Hüttengaudi-Modul fehlt","","warn")):vUeb();
-  return F.head("Plattformen",subs[tab]+(src&&src.fetchedAt?' <span class="muted">· '+esc(stamp(src.fetchedAt))+'</span>':''),right?'<div class="row wrap pl-head-r">'+right+'</div>':'')+subnav+body;
+  var NM={ueb:"Plattformen",kochdu:"kochdu",kantineur:"Kantineur",blitz:"Blitzdings",valuero:"VALUERO",ski:"Skikaiser",druck:"Druckshop",hg:"Hüttengaudi"};
+  return F.head(NM[tab]||"Plattformen",subs[tab]+(src&&src.fetchedAt?' <span class="muted">· '+esc(stamp(src.fetchedAt))+'</span>':''),right?'<div class="row wrap pl-head-r">'+right+'</div>':'')+subnav+F.plSeg(tab,"zahlen")+body;
 }
 F.view({id:"plat",label:"Plattformen",short:"Plattf.",icon:"plat",order:70,
   count:function(){ var n=newCounts(); return (n.kochdu||0)+(n.blitz||0)+(n.valuero||0); },
