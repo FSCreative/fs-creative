@@ -273,6 +273,15 @@ F.action("sddraft",function(id){
     post("/admin/api/sev/invoice-op",{op:"draft",id:id}).then(function(j){ if(!j||!j.ok) return fail(j); F.toast("Wieder Entwurf"); afterOp(id); }).catch(function(){ fail(); });
   });
 });
+/* Entwurf löschen: nur Status Entwurf ohne Zahlung (der Server prüft das noch einmal); danach zurück zur Rechnungsliste */
+F.action("sdinvdel",function(id){
+  var i=S.det[id]||F.D.sev.invoices.find(function(x){return x.id===id;})||{}, nm=i.contact&&i.contact.name?i.contact.name:(typeof i.contact==="string"?i.contact:"");
+  F.confirm("Rechnungsentwurf"+(nm?" für "+nm:"")+" über "+eur(i.gross||0)+" löschen? Das lässt sich nicht rückgängig machen.","Entwurf löschen",function(){
+    post("/admin/api/sev/invoice-op",{op:"delete",id:id}).then(function(j){ if(!j||!j.ok) return fail(j); delete S.det[id]; F.toast("Entwurf gelöscht");
+      var d=document.getElementById("drawer"); if(S.drawerInv===id&&d&&d.classList.contains("on")&&F.closeDrawer) F.closeDrawer();
+      if(F.actions.fin&&F.UI&&/^invd/.test(String(F.UI.fin||""))) F.actions.fin("inv"); F.load(true); }).catch(function(){ fail(); });
+  },true);
+});
 /* Entwurf bearbeiten: immer frisch laden (die Rechnungsseite hält ihr eigenes Detail – früher passierte hier dann nichts) */
 F.action("sdedit",function(id){
   F.api("/admin/api/sev/invoice?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok) return fail(j); S.det[id]=j; editDraft(j); }).catch(function(){ fail(); });

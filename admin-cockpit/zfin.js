@@ -331,6 +331,8 @@ function moreActs(id,d,i1){
   if(d.type==="RE"&&st>=200&&!canc) acts.push(["Als wiederkehrend anlegen","finwkr"]);
   if(open&&!canc&&["RE","AR","ER","TR"].indexOf(d.type||"RE")>-1) acts.push(["Ausbuchen (uneinbringlich, z. B. Konkurs)","finwo",1]);
   if(st===200&&d.type==="RE"&&!canc) acts.push(["Stornieren","sdcancel",1]);
+  /* Entwurf löschen (Simon 21.12.2026): nur echte Entwürfe ohne Zahlung; Druckshop-Entwürfe hängen am Druckauftrag und werden dort storniert */
+  if(draft&&!pr&&!(d.paid>0)) acts.push(["Entwurf löschen","sdinvdel",1]);
   return acts;
 }
 F.action("finmore",function(id,el){

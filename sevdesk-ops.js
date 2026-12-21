@@ -132,6 +132,11 @@ module.exports = function (D) {
       await sev("PUT", "/Invoice/" + id + "/resetToDraft");
     } else if (op === "reopen") {
       await sev("PUT", "/Invoice/" + id + "/resetToOpen");
+    } else if (op === "delete") {   // Rechnungsentwurf löschen (Simon 21.12.2026): nur Status Entwurf, nicht festgeschrieben, ohne Zahlung
+      const inv = await invoiceDetail(id);
+      if ((parseInt(inv.status, 10) || 0) !== 100) throw new Error("Nur Entwürfe können gelöscht werden – versendete Rechnungen bitte stornieren");
+      if ((+inv.paid || 0) > 0.004 || inv.enshrined) throw new Error("Zu diesem Entwurf gibt es schon eine Zahlung – bitte zuerst die Zuordnung lösen");
+      await sev("DELETE", "/Invoice/" + id);
     } else throw new Error("unbekannte Aktion");
     invalidate();
     return out;
