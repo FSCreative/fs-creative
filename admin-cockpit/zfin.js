@@ -1174,6 +1174,7 @@ function mInvDetail(id){
   if(i0.writtenOff) s.push(["finwoundo","Ausbuchen rückgängig"]);
   if(open&&!canc&&["RE","AR","ER","TR"].indexOf(d.type||"RE")>-1) x.push(["finwo","Ausbuchen (uneinbringlich)"]);
   if(st===200&&d.type==="RE"&&!canc) x.push(["sdcancel","Stornieren"]);
+  if(draft&&!pr&&!(d.paid>0)) x.push(["sdinvdel","Entwurf löschen"]);   /* wie am Desktop (moreActs) */
   var pdf='/admin/api/sevdesk/pdf?id='+encodeURIComponent(id);
   var ids=(F.D.sev.invoices||[]).map(function(y){return y.id;}), k=ids.indexOf(id), prev=k>0?ids[k-1]:"", next=k>-1&&k<ids.length-1?ids[k+1]:"";
   var row=function(a,v){ return '<div><dt>'+a+'</dt><dd>'+v+'</dd></div>'; };
