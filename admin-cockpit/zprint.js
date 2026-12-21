@@ -722,11 +722,48 @@ function qrMeasure(r,d,W,H,pxmm,wmm,hmm,inf){ var L=r.location, P=[L.topLeftCorn
   return {data:r.data,box:box,sizeMm:side/pxmm,modMm:mod/pxmm,mods:mods,contrast:(light-dark)/255,inv:inv,clear:clear,cut:cut,edge:edge,safe:inf.safe}; }
 function qrThumb(cv,b){ var p=Math.round((b.x1-b.x0)*0.25), x=Math.max(0,Math.round(b.x0)-p), y=Math.max(0,Math.round(b.y0)-p), w=Math.min(cv.width-x,Math.round(b.x1-b.x0)+2*p), h=Math.min(cv.height-y,Math.round(b.y1-b.y0)+2*p), t=document.createElement("canvas"), sc=Math.min(1,160/Math.max(w,h)); t.width=Math.max(1,Math.round(w*sc)); t.height=Math.max(1,Math.round(h*sc)); t.getContext("2d").drawImage(cv,x,y,w,h,0,0,t.width,t.height); return t.toDataURL("image/png"); }
 function qrMask(d,W,H,b){ var p=4; for(var y=Math.max(0,Math.floor(b.y0)-p);y<Math.min(H,Math.ceil(b.y1)+p);y++) for(var x=Math.max(0,Math.floor(b.x0)-p);x<Math.min(W,Math.ceil(b.x1)+p);x++){ var i=(y*W+x)*4; d[i]=d[i+1]=d[i+2]=255; } }
+/* Unlesbare QR-Codes (Simon 21.12.2026, D-261220-KFDZ: KI-Bild mit QR-Attrappe): nach dem Lesen die drei Suchmuster (Ecken, Verhältnis 1:1:3:1:1) suchen –
+   drei gleich große im rechten Winkel = sieht aus wie ein QR-Code, den jsQR nicht lesen konnte → rote Warnung. Gelesene Codes sind vorher weiß abgedeckt. */
+function qrBin(d,W,H){ var N=W*H, L=new Uint8Array(N), S=new Uint32Array((W+1)*(H+1)), B=new Uint8Array(N), i, x, y;
+  for(i=0;i<N;i++){ var k=i*4; L[i]=(d[k]*77+d[k+1]*150+d[k+2]*29)>>8; }
+  for(y=0;y<H;y++){ var row=0; for(x=0;x<W;x++){ row+=L[y*W+x]; S[(y+1)*(W+1)+x+1]=S[y*(W+1)+x+1]+row; } }
+  var r=Math.max(8,Math.round(Math.min(W,H)/24));
+  for(y=0;y<H;y++){ var y0=Math.max(0,y-r), y1=Math.min(H,y+r+1); for(x=0;x<W;x++){ var x0=Math.max(0,x-r), x1=Math.min(W,x+r+1), sum=S[y1*(W+1)+x1]-S[y0*(W+1)+x1]-S[y1*(W+1)+x0]+S[y0*(W+1)+x0], cnt=(x1-x0)*(y1-y0); if(L[y*W+x]*cnt<sum*0.86) B[y*W+x]=1; } }
+  return B; }
+function qrRatio(a){ var t=a[0]+a[1]+a[2]+a[3]+a[4]; if(t<9) return 0; var m=t/7, e=m*0.7; return Math.abs(a[0]-m)<e&&Math.abs(a[1]-m)<e&&Math.abs(a[3]-m)<e&&Math.abs(a[4]-m)<e&&Math.abs(a[2]-3*m)<1.5*e?t:0; }
+function qrCross(B,W,H,cx,cy,dx,dy,maxLen){ var v=B[cy*W+cx], a=[0,0,0,0,0], x=cx, y=cy, n, c;
+  while(x>=0&&y>=0&&x<W&&y<H&&B[y*W+x]===v){ a[2]++; x-=dx; y-=dy; } var lo=a[2];
+  n=0; while(x>=0&&y>=0&&x<W&&y<H&&B[y*W+x]!==v&&n<maxLen){ n++; x-=dx; y-=dy; } a[1]=n;
+  n=0; while(x>=0&&y>=0&&x<W&&y<H&&B[y*W+x]===v&&n<maxLen){ n++; x-=dx; y-=dy; } a[0]=n;
+  x=cx+dx; y=cy+dy; c=0; while(x>=0&&y>=0&&x<W&&y<H&&B[y*W+x]===v){ c++; x+=dx; y+=dy; } a[2]+=c;
+  n=0; while(x>=0&&y>=0&&x<W&&y<H&&B[y*W+x]!==v&&n<maxLen){ n++; x+=dx; y+=dy; } a[3]=n;
+  n=0; while(x>=0&&y>=0&&x<W&&y<H&&B[y*W+x]===v&&n<maxLen){ n++; x+=dx; y+=dy; } a[4]=n;
+  var t=qrRatio(a); return t?{t:t,c:(dx?cx:cy)-lo+1+(a[2]-1)/2}:null; }
+function qrFinders(B,W,H){ var C=[], y, x;
+  for(y=1;y<H;y+=2){ var runs=[], st=0, v=B[y*W]; for(x=1;x<=W;x++){ if(x===W||B[y*W+x]!==v){ runs.push(st,x-st); st=x; v=x<W?B[y*W+x]:v; } }
+    for(var k=0;k+8<runs.length;k+=2){ var a=[runs[k+1],runs[k+3],runs[k+5],runs[k+7],runs[k+9]], t=qrRatio(a); if(!t) continue;
+      var cx=Math.round(runs[k+4]+runs[k+5]/2), vv=qrCross(B,W,H,cx,y,0,1,t); if(!vv||vv.t<t*0.6||vv.t>t*1.6) continue;
+      var cy=Math.round(vv.c), hh=qrCross(B,W,H,cx,cy,1,0,t*1.5); if(!hh||hh.t<vv.t*0.6||hh.t>vv.t*1.6) continue;
+      var s=(hh.t+vv.t)/2, px=hh.c, pol=B[cy*W+cx], hit=null; for(var j=0;j<C.length;j++){ var c=C[j]; if(c.pol===pol&&Math.abs(c.x-px)<s*0.35&&Math.abs(c.y-cy)<s*0.35){ hit=c; break; } }
+      if(hit){ hit.x=(hit.x*hit.n+px)/(hit.n+1); hit.y=(hit.y*hit.n+cy)/(hit.n+1); hit.s=(hit.s*hit.n+s)/(hit.n+1); hit.n++; } else C.push({x:px,y:cy,s:s,n:1,pol:pol}); } }
+  return C.filter(function(c){ return c.n>=Math.max(1,Math.floor(c.s/7*0.9)); }); }
+function qrGhosts(d,W,H,pxmm){ var B=qrBin(d,W,H), C=qrFinders(B,W,H), out=[], tri=[], ds=function(a,b){ return Math.hypot(a.x-b.x,a.y-b.y); }, sim=function(a,b,t){ return Math.abs(a-b)<=t*Math.max(a,b); };
+  var dens=function(b){ var x0=Math.max(0,Math.round(b.x0)), y0=Math.max(0,Math.round(b.y0)), x1=Math.min(W,Math.round(b.x1)), y1=Math.min(H,Math.round(b.y1)), n=0, k=0, tr=0, st=Math.max(1,Math.round((x1-x0)/120)); for(var y=y0;y<y1;y+=st){ var p=-1; for(var x=x0;x<x1;x+=st){ var v=B[y*W+x]; n++; k+=v; if(p>=0&&v!==p) tr++; p=v; } } return n?{dark:k/n,tr:tr/n}:{dark:0,tr:0}; };
+  var add=function(pts,m){ var xs=pts.map(function(p){ return p.x; }), ys=pts.map(function(p){ return p.y; }), b={x0:Math.min.apply(0,xs)-3.5*m,y0:Math.min.apply(0,ys)-3.5*m,x1:Math.max.apply(0,xs)+3.5*m,y1:Math.max.apply(0,ys)+3.5*m}, q=dens(b);
+    if(q.dark<0.2||q.dark>0.75||q.tr<0.06) return; for(var i=0;i<out.length;i++){ var o=out[i].box; if(b.x0<o.x1&&b.x1>o.x0&&b.y0<o.y1&&b.y1>o.y0) return; }
+    out.push({ghost:true,box:b,sizeMm:Math.max(b.x1-b.x0,b.y1-b.y0)/pxmm,mods:Math.round(Math.max(b.x1-b.x0,b.y1-b.y0)/m),modMm:m/pxmm}); };
+  if(C.length>60) C=C.sort(function(a,b){ return b.n-a.n; }).slice(0,60);
+  for(var i=0;i<C.length;i++) for(var j=i+1;j<C.length;j++) for(var k=j+1;k<C.length;k++){ var T=[C[i],C[j],C[k]]; if(T[0].pol!==T[1].pol||T[0].pol!==T[2].pol||!sim(T[0].s,T[1].s,0.3)||!sim(T[0].s,T[2].s,0.3)||!sim(T[1].s,T[2].s,0.3)) continue;
+    for(var c=0;c<3;c++){ var A=T[c], P=T[(c+1)%3], Q=T[(c+2)%3], l1=ds(A,P), l2=ds(A,Q), hy=ds(P,Q), m=(A.s+P.s+Q.s)/21; if(!sim(l1,l2,0.14)||!sim(hy,(l1+l2)/2*1.4142,0.12)||l1<13*m||l1>172*m) continue;
+      tri.push({p:[A,P,Q,{x:P.x+Q.x-A.x,y:P.y+Q.y-A.y}],m:m,err:Math.abs(l1-l2)/l1+Math.abs(hy/((l1+l2)/2)-1.4142)+Math.abs(A.s-P.s)/A.s+Math.abs(A.s-Q.s)/A.s}); break; } }
+  tri.sort(function(a,b){ return a.err-b.err; }).forEach(function(t){ add(t.p,t.m); });
+  return out; }
 /* alle Codes einer Seite: gefundene Codes weiß abdecken und weitersuchen; helle Codes (z. B. Grau auf Weiß) findet jsQR schlechter als ein Handy –
    dann zweiter Durchgang auf einer Kopie mit kräftigerem Kontrast (gemessen wird immer am Original) */
 function qrFindAll(d,W,H,jsQR,pxmm,wmm,hmm,inf){ var out=[], enh=null, mk=function(){ enh=new Uint8ClampedArray(d.length); for(var i=0;i<d.length;i++) enh[i]=(i&3)===3?255:Math.round(255*Math.pow(d[i]/255,3)); };
   for(var k=0;k<8;k++){ var r=jsQR(d,W,H,{inversionAttempts:"attemptBoth"}); if(!r||!r.location){ if(!enh) mk(); r=jsQR(enh,W,H,{inversionAttempts:"dontInvert"}); } if(!r||!r.location) break;
     var q=qrMeasure(r,d,W,H,pxmm,wmm,hmm,inf); out.push(q); qrMask(d,W,H,q.box); if(enh) qrMask(enh,W,H,q.box); }
+  try{ qrGhosts(d,W,H,pxmm).forEach(function(g){ out.push(g); }); }catch(e){}
   return out; }
 function qrScanDoc(oid,inf,jsQR){ return prdPdf().then(function(L){ return L.getDocument({url:fileUrlOf(oid,inf.fid,false),withCredentials:true,disableAutoFetch:true,disableStream:true,rangeChunkSize:524288}).promise; }).then(function(doc){ var out=[], n=Math.min(doc.numPages,8);
   var one=function(i){ if(i>n){ try{ doc.destroy(); }catch(e){} return out; } return doc.getPage(i).then(function(pg){ var v0=pg.getViewport({scale:1}), wmm=v0.width/72*25.4, hmm=v0.height/72*25.4, pxmm=Math.min(12,4600/Math.max(wmm,hmm)), vp=pg.getViewport({scale:pxmm*25.4/72}), cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
@@ -737,6 +774,7 @@ function qrScanDoc(oid,inf,jsQR){ return prdPdf().then(function(L){ return L.get
   return one(1); }); }
 function qrKind(t){ t=String(t||""); if(/^https?:\/\//i.test(t)) return "Link"; if(/^BEGIN:VCARD/i.test(t)) return "Visitenkarte (vCard)"; if(/^MECARD:/i.test(t)) return "Kontakt (MeCard)"; if(/^WIFI:/i.test(t)) return "WLAN-Zugang"; if(/^mailto:|^MATMSG:/i.test(t)) return "E-Mail"; if(/^tel:/i.test(t)) return "Telefon"; if(/^BCD\n/.test(t)) return "Zahlschein (EPC/GiroCode)"; if(/^geo:/i.test(t)) return "Ort"; if(/^www\./i.test(t)) return "Adresse ohne https://"; return "Text"; }
 function qrChecks(q){ var c=[], f=function(v){ return String(Math.round(v*10)/10).replace(".",","); };
+  if(q.ghost) return [["bad","Sieht aus wie ein QR-Code (ca. "+f(q.sizeMm)+" mm), lässt sich aber nicht lesen"],["bad","Oft ein KI-Bild oder Platzhalter ohne echten Inhalt, sonst unscharf, verzerrt oder zu klein – so funktioniert er gedruckt nicht"],["warn","Mit dem Handy gegenprüfen und beim Kunden einen echten Code bzw. den Link anfordern"]];
   c.push(q.sizeMm<15?["bad","Zu klein: "+f(q.sizeMm)+" mm – mindestens 15 mm, besser 20 mm"]:q.sizeMm<20?["warn","Größe "+f(q.sizeMm)+" mm – ab 20 mm liest jedes Handy sicher"]:["ok","Größe "+f(q.sizeMm)+" mm"]);
   c.push(q.modMm<0.3?["bad","Module nur "+String(Math.round(q.modMm*100)/100).replace(".",",")+" mm ("+q.mods+" × "+q.mods+") – zu fein; kürzerer Link oder größer drucken"]:q.modMm<0.4?["warn","Module "+String(Math.round(q.modMm*100)/100).replace(".",",")+" mm ("+q.mods+" × "+q.mods+") – knapp, kürzerer Link wäre robuster"]:["ok","Module "+String(Math.round(q.modMm*100)/100).replace(".",",")+" mm ("+q.mods+" × "+q.mods+")"]);
   c.push(q.contrast<0.4?["bad","Kontrast zu schwach ("+Math.round(q.contrast*100)+" %)"]:q.contrast<0.6?["warn","Kontrast eher schwach ("+Math.round(q.contrast*100)+" %)"]:["ok","Kontrast gut ("+Math.round(q.contrast*100)+" %)"]);
@@ -762,9 +800,10 @@ function qrRun(oid){ var sec=document.querySelector('.pr-qr[data-prqr="'+oid+'"]
   qrLib().then(function(jsQR){ var all=[], i=0; var nx=function(){ var d=docs[i++]; if(!d) return Promise.resolve(all); return qrScanDoc(oid,d,jsQR).then(function(r){ all=all.concat(r); return nx(); },function(){ all.push({err:d.label}); return nx(); }); }; return nx(); }).then(function(all){
     var errs=all.filter(function(q){ return q.err; }), qs=all.filter(function(q){ return !q.err; });
     if(!qs.length){ body.innerHTML='<p class="muted">Kein QR-Code gefunden'+(errs.length?' (nicht lesbar: '+esc(errs.map(function(e){ return e.err; }).join(", "))+')':'')+'. Sehr kleine (unter ca. 8 mm), verzerrte oder angeschnittene Codes erkennt die Prüfung evtl. nicht – dann bitte selbst mit dem Handy scannen.</p>'; return; }
-    body.innerHTML='<ul class="pr-qr-l">'+qs.map(function(q,k){ var cs=qrChecks(q), lv=cs.some(function(c){ return c[0]==="bad"; })?"bad":cs.some(function(c){ return c[0]==="warn"; })?"warn":"ok", url=/^https?:\/\//i.test(q.data);
-      return '<li class="'+lv+'"><img src="'+q.thumb+'" alt="QR-Code"><div><small>'+esc(q.doc)+(q.pages>1?" · Seite "+q.page:"")+' · '+esc(qrKind(q.data))+'</small><p class="pr-qr-d">'+(url?'<a href="'+esc(q.data)+'" target="_blank" rel="noopener">'+esc(q.data)+'</a>':esc(q.data).replace(/\n/g,"<br>"))+'</p><ul class="pr-qr-c" data-qrk="'+k+'">'+cs.map(function(c){ return '<li class="'+c[0]+'"><i>'+(c[0]==="ok"?"✓":c[0]==="bad"?"✕":"!")+'</i><span>'+esc(c[1])+'</span></li>'; }).join("")+'</ul></div></li>'; }).join("")+'</ul>'+(errs.length?'<p class="muted">Nicht lesbar: '+esc(errs.map(function(e){ return e.err; }).join(", "))+'</p>':'')+'<p class="muted" style="margin:8px 0 0">Gelesen aus der Druckdatei – vor dem Bestellen trotzdem einmal mit dem Handy scannen.</p>';
-    qs.forEach(function(q,k){ if(/^https?:\/\//i.test(q.data)){ var el=body.querySelector('[data-qrk="'+k+'"]'); if(el) qrUrlChk(el,q.data); } });
+    body.innerHTML='<ul class="pr-qr-l">'+qs.map(function(q,k){ var cs=qrChecks(q), lv=cs.some(function(c){ return c[0]==="bad"; })?"bad":cs.some(function(c){ return c[0]==="warn"; })?"warn":"ok", url=!q.ghost&&/^https?:\/\//i.test(q.data);
+      return '<li class="'+lv+'"><img src="'+q.thumb+'" alt="QR-Code"><div><small>'+esc(q.doc)+(q.pages>1?" · Seite "+q.page:"")+' · '+(q.ghost?"nicht lesbar":esc(qrKind(q.data)))+'</small><p class="pr-qr-d">'+(q.ghost?'<b>QR-Code nicht lesbar</b>':url?'<a href="'+esc(q.data)+'" target="_blank" rel="noopener">'+esc(q.data)+'</a>':esc(q.data).replace(/\n/g,"<br>"))+'</p><ul class="pr-qr-c" data-qrk="'+k+'">'+cs.map(function(c){ return '<li class="'+c[0]+'"><i>'+(c[0]==="ok"?"✓":c[0]==="bad"?"✕":"!")+'</i><span>'+esc(c[1])+'</span></li>'; }).join("")+'</ul></div></li>'; }).join("")+'</ul>'+(errs.length?'<p class="muted">Nicht lesbar: '+esc(errs.map(function(e){ return e.err; }).join(", "))+'</p>':'')+'<p class="muted" style="margin:8px 0 0">Gelesen aus der Druckdatei – vor dem Bestellen trotzdem einmal mit dem Handy scannen.</p>';
+    if(qs.some(function(q){ return q.ghost; })) F.toast("Achtung: QR-Code in der Druckdatei ist nicht lesbar",true);
+    qs.forEach(function(q,k){ if(!q.ghost&&/^https?:\/\//i.test(q.data)){ var el=body.querySelector('[data-qrk="'+k+'"]'); if(el) qrUrlChk(el,q.data); } });
   }).catch(function(e){ body.innerHTML='<p class="muted">QR-Prüfung nicht möglich: '+esc(e.message||String(e))+'</p>'; }); }
 function prQrPaint(){ [].slice.call(document.querySelectorAll(".pr-qr:not([data-done])")).forEach(function(s){ s.setAttribute("data-done","1"); qrRun(s.getAttribute("data-prqr")); }); }
 F.action("prqr",function(v){ qrRun(String(v)); });
