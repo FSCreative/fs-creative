@@ -4001,6 +4001,8 @@ module.exports = function (D) {
       // Wire-O-Wandkalender oben gebunden: Kunde hat gewählt, ob wir die geraden Seiten drehen („auto“) oder sie schon gedreht sind („done“) – Simon 12.12.2026, D-261212-RYSK
       if (FLIP_EVEN.has(o.product.key)) { o.flip = x.flip === "done" ? "done" : "auto"; hist(o, o.flip === "done" ? "Kalender: Rückseiten laut Kunde bereits um 180° gedreht – Datei bleibt so" : "Kalender: Rückseiten (gerade Seiten außer der letzten) drehen wir für Print.com automatisch um 180°"); }
       hist(o, "Bestellung eingegangen (" + (method === "invoice" ? "Rechnung" : method === "intern" ? "intern ohne Bezahlung, im Shop als Admin bestellt" : "Mollie") + ", " + (check === "pro" ? "Profi-Datencheck gewünscht" : check === "graphic" ? "Datencheck mit Grafikaufbereitung gewünscht – Grafik druckfertig machen und dem Kunden zur Freigabe senden" : check === "self" ? "Daten vom Kunden direkt freigegeben" : "Prüfung durch FS Creative") + ")" + (groupId ? " · Warenkorb " + groupId + " mit " + prepared.length + " Positionen" : ""));
+      // Im Cockpit für einen Kunden angelegt (Simon 21.12.2026, WAGA): keine Bestellbestätigung an den Kunden – die Rechnung kommt wie gewohnt erst beim Bestellen
+      if (input.__admin === true && input.noConfirm === true && method !== "intern") { o.mails.confirm = "ohne (im Cockpit angelegt)"; hist(o, "Im Cockpit für den Kunden angelegt – keine Bestellbestätigung verschickt"); }
       if (o.clientChecks) hist(o, "Hinweise der automatischen Prüfung im Browser: " + o.clientChecks.join(" | "));
       if (o.brief) hist(o, "Vorgaben des Kunden für die Datenaufbereitung: " + o.brief);
       if (x.fm) { x.fm.orderId = o.id; await store.putFile(x.fm); }
