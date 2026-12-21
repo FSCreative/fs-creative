@@ -43,7 +43,9 @@ function unpredict(buf, W, H, n) {
 
 // ASCII85 (z. B. Haktan 03.12.2026: Riesenbild als [/ASCII85Decode /FlateDecode]) → Bytes
 function a85(buf) {
-  const out = Buffer.alloc(Math.ceil(buf.length * 0.8) + 8); let o = 0, n = 0, v = 0, i = 0;
+  // „z“ steht für 4 Nullbytes (1 Zeichen → 4 Bytes): mitzählen, sonst ist der Puffer zu klein und das Ende fehlt still (Alu Süd 21.12.2026: JPEG ohne Endmarke → nie eine Vorschau)
+  let z = 0; for (let j = 0; j < buf.length; j++) if (buf[j] === 0x7a) z++;
+  const out = Buffer.alloc(Math.ceil(buf.length * 0.8) + 4 * z + 8); let o = 0, n = 0, v = 0, i = 0;
   if (buf[0] === 0x3c && buf[1] === 0x7e) i = 2;   // optionales „<~“
   for (; i < buf.length; i++) {
     const c = buf[i]; if (c === 0x7e) break; if (c <= 32) continue;
@@ -52,6 +54,13 @@ function a85(buf) {
     if (n === 5) { out[o++] = (v >>> 24) & 255; out[o++] = (v >>> 16) & 255; out[o++] = (v >>> 8) & 255; out[o++] = v & 255; n = 0; v = 0; }
   }
   if (n > 0) { const k = n - 1; for (let j = n; j < 5; j++) v = v * 85 + 84; for (let j = 0; j < k; j++) out[o++] = (v >>> (24 - 8 * j)) & 255; }
+  return out.subarray(0, o);
+}
+// ASCIIHex („4A6F…>“) → Bytes
+function ahx(buf) {
+  const out = Buffer.alloc((buf.length >> 1) + 2); let o = 0, hi = -1;
+  for (let i = 0; i < buf.length; i++) { const c = buf[i]; if (c === 0x3e) break; const v = c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 70 ? c - 55 : c >= 97 && c <= 102 ? c - 87 : -1; if (v < 0) continue; if (hi < 0) hi = v; else { out[o++] = hi * 16 + v; hi = -1; } }
+  if (hi >= 0) out[o++] = hi * 16;
   return out.subarray(0, o);
 }
 // sehr große Flate-Bilder ohne Predictor zeilenweise entpacken und gleich verkleinern (Box-Filter) – nie das ganze Rohbild im Speicher (11 811 × 15 748 RGB = 560 MB)
@@ -100,13 +109,18 @@ async function shrinkPdf(buf, opt) {
     const W = +String(d.get(N("Width"))), H = +String(d.get(N("Height"))), bpc = +String(d.get(N("BitsPerComponent")) || 8);
     if (!(W * H > o.maxPx) || bpc !== 8) continue;
     let f = d.get(N("Filter")), a85first = false;
-    if (f instanceof PDFArray) { const l = []; for (let i = 0; i < f.size(); i++) l.push(String(f.get(i))); if (l.length === 2 && (l[0] === "/ASCII85Decode" || l[0] === "/A85")) { a85first = true; l.shift(); } f = l.length === 1 ? l[0] : null; }
-    f = f ? String(f) : "";
+    // Filterketten: Textverpackung (ASCII85/ASCIIHex) und Flate vor einem JPEG zuerst auspacken – z. B. ReportLab [/ASCII85Decode /DCTDecode], andere Programme [/FlateDecode /DCTDecode]
+    const pre = [];
+    if (f instanceof PDFArray) { const l = []; for (let i = 0; i < f.size(); i++) l.push(String(f.get(i)));
+      while (l.length > 1 && (/^\/(ASCII85Decode|A85|ASCIIHexDecode|AHx)$/.test(l[0]) || (/^\/(FlateDecode|Fl)$/.test(l[0]) && !d.get(N("DecodeParms")) && /^\/(DCTDecode|DCT)$/.test(l[l.length - 1])))) pre.push(l.shift());
+      a85first = pre.length > 0; f = l.length === 1 ? l[0] : null; }
+    f = f ? String(f) : ""; if (f === "/DCT") f = "/DCTDecode"; if (f === "/Fl") f = "/FlateDecode";
+    const unpack = b => { for (const p of pre) b = /85/.test(p) ? a85(b) : /Hex|AHx/.test(p) ? ahx(b) : zlib.inflateSync(b); return b; };
     const s = Math.sqrt(o.maxPx / (W * H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
     const hasCs = !!d.get(N("ColorSpace")), n = hasCs ? compsOf(d.get(N("ColorSpace")), ctx, PDFName, PDFArray) : 1;   // ohne ColorSpace: SMask (1 Kanal)
     try {
       let px = null;
-      const contents = a85first ? a85(Buffer.from(obj.contents)) : Buffer.from(obj.contents);
+      const contents = a85first ? unpack(Buffer.from(obj.contents)) : Buffer.from(obj.contents);
       if (f === "/FlateDecode" && n && W * H * n > 150e6 && !d.get(N("DecodeParms"))) {
         px = await flateScale(contents, W, H, n, w, h);   // Riesenbild: zeilenweise
       } else if (f === "/FlateDecode" && n) {

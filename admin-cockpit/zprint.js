@@ -659,7 +659,7 @@ function prdPvGet(oid,fid,k){ var key=fid+"-"+k; if(PRD_MEM[key]) return Promise
 function prdPvKeep(key,val){ PRD_MEM[key]=val; if(!window.caches) return;
   caches.open("pr-pv-1").then(function(c){ return c.put("/__prpv/"+key,new Response(JSON.stringify(val),{headers:{"Content-Type":"application/json"}})).then(function(){ return c.keys(); }).then(function(ks){ ks.slice(0,Math.max(0,ks.length-120)).forEach(function(q){ c.delete(q); }); }); }).catch(function(){}); }
 /* PDF einmal rendern (höchstens 2 Seiten) → { np, k, pages:[{u: JPEG-Data-URL, wmm}] } */
-function prdMake(url,cssW,k){ return prdPdf().then(function(L){ return L.getDocument({url:url,withCredentials:true,disableAutoFetch:true,disableStream:true,rangeChunkSize:524288}).promise; }).then(function(doc){ var n=Math.min(doc.numPages,2), np=doc.numPages, out=[];
+function prdMake(url,cssW,k,ctl){ return prdPdf().then(function(L){ var task=L.getDocument({url:url,withCredentials:true,disableAutoFetch:true,disableStream:true,rangeChunkSize:524288}); if(ctl) ctl.task=task; return task.promise; }).then(function(doc){ var n=Math.min(doc.numPages,2), np=doc.numPages, out=[];
   var one=function(i){ if(i>n){ try{ doc.destroy(); }catch(e){} return {np:np,k:k,pages:out}; }
     return doc.getPage(i).then(function(pg){ var v0=pg.getViewport({scale:1}), sc=Math.min(2,Math.max(0.2,cssW/v0.width*Math.min(2,window.devicePixelRatio||1))), vp=pg.getViewport({scale:sc}), cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
       return pg.render({canvasContext:cv.getContext("2d"),viewport:vp,background:"rgba(0,0,0,0)"}).promise.then(function(){ var dk=prdLight(cv), jc=document.createElement("canvas"); jc.width=cv.width; jc.height=cv.height; var jx=jc.getContext("2d");
@@ -670,10 +670,19 @@ function prdMake(url,cssW,k){ return prdPdf().then(function(L){ return L.getDocu
 function prdLight(cv){ try{ var W=cv.width,H=cv.height,d=cv.getContext("2d").getImageData(0,0,W,H).data,st=Math.max(4,Math.floor(Math.sqrt(W*H/40000))*4),n=0,t=0,lt=0,full=0;
   for(var i=0;i<d.length;i+=st){ t++; if(d[i+3]<40) continue; n++; if(d[i+3]>250) full++; if(d[i]>225&&d[i+1]>225&&d[i+2]>225) lt++; }
   return n>t*0.003&&lt/n>0.85&&full/t<0.97; }catch(e){ return false; } }
+/* Original zeichnen; hängt der PDF-Anzeiger (Simon 21.12.2026, Alu Süd: Roll-up als ein 63-MP-CMYK-Bild – Vorschau kam nie), nach 12 s zusätzlich die leichte Server-Vorschau (pv=1) zeichnen:
+   was zuerst fertig ist, gewinnt; der hängende Lauf wird beendet. Nach 2,5 min ohne Ergebnis: Fehler statt ewig „wird erstellt“. */
+function prdMakeSafe(oid,fid,cssW,k){ return new Promise(function(res,rej){ var done=false, c1={}, c2={}, f1=false, f2=false, t1=null, t2=null;
+  var kill=function(c){ try{ if(c.task) c.task.destroy(); }catch(e){} };
+  var fin=function(v,light){ if(done) return; done=true; clearTimeout(t1); clearTimeout(t2); kill(light?c1:c2); if(light) v.light=1; res(v); };
+  var bad=function(e){ if(done||!f1||!f2) return; done=true; clearTimeout(t1); clearTimeout(t2); rej(e||new Error("Vorschau")); };
+  var light=function(){ if(done||light.on) return; light.on=1; prdMake(fileUrlOf(oid,fid,true),cssW,k,c2).then(function(v){ fin(v,true); },function(e){ f2=true; bad(e); }); };
+  t1=setTimeout(light,12000); t2=setTimeout(function(){ if(done) return; done=true; kill(c1); kill(c2); rej(new Error("Vorschau: Zeit abgelaufen")); },150000);
+  prdMake(fileUrlOf(oid,fid,false),cssW,k,c1).then(function(v){ fin(v,false); },function(e){ f1=true; if(light.on) bad(e); else { clearTimeout(t1); light(); } }); }); }
 /* gemerkte Vorschau holen oder einmal erstellen und merken (läuft je Datei nur einmal gleichzeitig) */
 function prdThumb(oid,fid,k,cssW){ var key=fid+"-"+k; if(PRD_JOB[key]) return PRD_JOB[key];
   var p=PRD_JOB[key]=prdPvGet(oid,fid,k).then(function(c){ if(c) return c;
-    return prdMake(fileUrlOf(oid,fid,false),cssW||520,k).then(function(v){ prdPvKeep(key,v); fetch(prdThUrl(oid,fid),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)}).catch(function(){}); return v; }); });
+    return prdMakeSafe(oid,fid,cssW||520,k).then(function(v){ prdPvKeep(key,v); fetch(prdThUrl(oid,fid),{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(v)}).catch(function(){}); return v; }); });
   var done=function(){ delete PRD_JOB[key]; }; p.then(done,done); return p; }
 /* Aufträge „zur Prüfung“: Vorschauen im Hintergrund vorbereiten, eine Datei nach der anderen */
 function prdWarm(){ var cn=navigator.connection||{}; if(window.innerWidth<900||cn.saveData||/2g|3g/.test(cn.effectiveType||"")) return;   /* nicht am Handy/über Mobilfunk: die Druckdateien sind groß */
