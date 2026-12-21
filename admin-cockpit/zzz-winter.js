@@ -27,11 +27,11 @@ F.css([
 '.view>.head h1{font-size:30px;letter-spacing:-.03em}.view>.head h1::before,.mh-t b::before{display:none!important}',
 /* Menü: ein Farbton, aktive Seite als ruhige Fläche; Zähler = Fensterlicht */
 '.rail{border-right:0!important}.rail .nav-btn svg{color:var(--ink-3);opacity:1;filter:none!important}.rail .nav-btn:hover svg{color:var(--ink);transform:none}',
-'.rail .nav-btn{border-radius:12px;padding:9px 12px;font-size:14.5px}.rail .nav-btn[aria-current="page"],.rail.lq-on .nav-btn[aria-current="page"]{background:var(--sunk);color:var(--ink);box-shadow:none;font-weight:700}.rail .nav-btn[aria-current="page"] svg{color:var(--glow)}.rail .nav-btn[aria-current]::before{display:none}',
+'.rail .nav-btn{border-radius:12px}@media (min-width:1181px){.rail .nav-btn{padding:9px 12px;font-size:14.5px}}.rail .nav-btn[aria-current="page"],.rail.lq-on .nav-btn[aria-current="page"]{background:var(--sunk);color:var(--ink);box-shadow:none;font-weight:700}.rail .nav-btn[aria-current="page"] svg{color:var(--glow)}.rail .nav-btn[aria-current]::before{display:none}',
 '.rail .count,.tabbar .count{background:var(--lamp)!important;color:var(--on-lamp)!important;font-weight:800!important}',
-'.nav-g{font-size:12.5px;letter-spacing:0;text-transform:none;font-weight:700;padding:18px 12px 6px}',
+'@media (min-width:1181px){.nav-g{font-size:12.5px;letter-spacing:0;text-transform:none;font-weight:700;padding:18px 12px 6px}}',
 '.nav-f{display:flex;align-items:center;gap:8px;width:100%;margin:0;border:0;background:none;color:var(--ink-3);font-family:inherit;text-align:left;cursor:pointer}.nav-f:hover{color:var(--ink)}.nav-f svg{width:15px;height:15px;margin-left:auto;transition:transform .2s}.nav-f .count{font-size:11px;padding:0 6px;line-height:18px}.nav-f[aria-expanded=true] svg{transform:rotate(180deg)}.nav-b{display:grid;gap:2px}',
-'@media (min-width:1181px){.nav-b.zu{display:none}}@media (max-width:1180px){.nav-f svg,.nav-f .count{display:none}.nav-f{pointer-events:none}}',
+'@media (min-width:1181px){.nav-b.zu{display:none}}@media (max-width:1180px){.nav-f svg,.nav-f .count{display:none}.nav-f{pointer-events:none;width:auto;border-top:1px solid var(--line)}}',
 /* geschlossene Schublade warf ihren Schatten auf den rechten Seitenrand */
 '.drawer:not(.on){box-shadow:none!important}:root .lq-drop>i{border-radius:12px;background:var(--sunk);box-shadow:none}',
 /* Kopfleiste */

@@ -56,6 +56,7 @@ const srv = http.createServer((q, r) => {
   try {
     for (const [w, h] of [[375, 812], [1024, 768], [1440, 900]]) {
       await size(w, h); await load("heute");
+      if (w === 1024) await t("Schmales Menü: nur Symbole, mittig, Zähler sichtbar", async () => { const r = await ev("var R=document.querySelector('.rail').getBoundingClientRect();return [[...document.querySelectorAll('#nav .nav-btn svg')].every(function(x){var b=x.getBoundingClientRect();return Math.abs((b.left+b.right)/2-(R.left+R.right)/2)<6}),[...document.querySelectorAll('#nav .nav-g')].every(function(x){return parseFloat(getComputedStyle(x).fontSize)===0}),document.querySelectorAll('#nav .count').length>0]"); assert.deepStrictEqual(r, [true, true, true]); });
       const views = await ev("return FSC.views.map(v=>v.id)");
       for (const v of views) { if (only.length && !only.includes(v)) continue;
         await t(v + " @" + w, async () => {
@@ -66,6 +67,10 @@ const srv = http.createServer((q, r) => {
           const wr = writes.slice(w0).filter((x) => !FIX.harmless(x)); assert.deepStrictEqual(wr, [], "Beim Ansehen wurde etwas geschrieben");
         }); }
     }
+    if (!only.length || only.includes("dorf")) { await size(1440, 620); await load("heute");
+      for (const [th, h, ic] of [["dark", 22, "sun"], ["dark", 22, "cloud"], ["dark", 22, "snow"], ["dark", 13, "sun"], ["dark", 15.9, "cloudSun"], ["light", 13, "sun"], ["light", 22, "fog"], ["light", 13, "rain"]]) await t("Bergdorf " + [th, h, ic].join(" "), async () => {
+        await ev("var d=new Date();d.setHours(0,0,0,0);var T=d.getTime()+" + h * 3600e3 + ";window.__dn=window.__dn||Date.now;Date.now=function(){return T};document.documentElement.setAttribute('data-theme','" + th + "');FSC.D.weather.icon='" + ic + "';document.dispatchEvent(new Event('fsc-theme'))"); await wait(700);
+        const n = await ev("return [document.querySelectorAll('.ag-alp .alp-mat image').length,document.querySelectorAll('.ag-alp').length]"); await ev("Date.now=window.__dn"); assert.deepStrictEqual(n, [3, 1]); await shot("dorf-" + th + "-" + h + "-" + ic); }); }
     for (const w of [375, 1440]) { if (only.length && !only.includes("extra")) break; await size(w, 900); await load("heute"); const mob = w < 900;
       await t("Braucht dich @" + w, async () => {
         const L = () => ev("return [...document.querySelectorAll('.hx-nl .feed>li')].map(l=>(l.querySelector('.t')||{}).textContent)");

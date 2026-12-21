@@ -691,16 +691,66 @@ function landscape(fresh,ground,season,move,cab){
     '<path id="alpPineC" d="'+pineCap([[0,-50,2.2,-43],[1,-43,4.6,-35],[2.6,-35,6.6,-26],[4.2,-26,8.6,-16],[5.8,-16,10,-6]])+'"/>'+
     '<path id="alpPine2C" d="'+pineCap([[0,-52,1.6,-44],[.8,-44,3.6,-35],[2,-35,5.4,-25],[3.4,-25,7,-14],[4.6,-14,7.8,-6]])+'"/>'+
     '<path id="alpTreeC" d="M-8.2 -29.6C-7.6 -36 -3.8 -39.8 0 -40.3C3.8 -39.8 7.6 -36 8.2 -29.6C5.6 -32.6 3 -31 .4 -33C-2.2 -31.2 -5 -32.8 -8.2 -29.6Z"/>'+
-    '<filter id="alpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>'+
-    '<g class="k-glowg" filter="url(#alpBlur)">'+hg+XG+'</g>'+hb+XBH+'</svg>'+COW;
-  var frontB=SVF+XB+'<g transform="'+VT+'"><g class="k-glowg" filter="url(#alpBlur)">'+glow+'</g>'+body+'</g></svg>';
+    '<filter id="alpBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter><filter id="alpSpill" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8 5"/></filter></defs>'+
+    '<g class="k-spill" filter="url(#alpSpill)" transform="translate(0 9)">'+hg+XG+'</g><g class="k-glowg" filter="url(#alpBlur)">'+hg+XG+'</g>'+hb+XBH+'</svg>'+COW;
+  var frontB=SVF+XB+'<g transform="'+VT+'"><g class="k-spill" filter="url(#alpSpill)" transform="translate(0 8)">'+glow+'</g><g class="k-glowg" filter="url(#alpBlur)">'+glow+'</g>'+body+'</g></svg>';
   SN.roof=SN.cap=false;
   /* Linie der Schneefallgrenze (gestrichelt, als Höhenlinie) und Höhe für Schild und Niederschlag */
   var sll='', sly=0, spy=0;
   if(fresh){ var prev=null; for(x=0;x<=VW;x+=5){ var yy=yLine(fresh,x); if(yy>VH-3){ prev=null; continue; } sll+=(prev===null||Math.abs(yy-prev)>4?'M':'L')+x+' '+n1(yy); prev=yy; }
     sly=Math.max(26,Math.min(276,yLine(fresh,1565))); spy=yLine(fresh,1420); }
-  return (LCACHE[key]={back:back,back2:back2,gon:GD.gon,front:frontA+VEH+frontB,smoke:smoke,sll:sll,sly:sly,spy:spy});
+  return (LCACHE[key]={mtn:mtn,back:back,back2:back2,gon:GD.gon,front:frontA+VEH+frontB,smoke:smoke,sll:sll,sly:sly,spy:spy});
 }
+
+/* ---------- Material (Simon 21.12.2026: „Dorf aufwerten und realistischer“) ----------
+   Die gezeichneten Flächen bekommen gerechnete Oberflächen: Bergrelief (Grate und Rinnen strahlen von jedem Gipfel aus, Fels an steilen Stellen,
+   Schnee darauf, Licht von rechts oben wie Sonne/Mond) und Schneeverwehungen mit Talnebel im Dorf. Einmal je Lichtstimmung auf eine Leinwand gerechnet
+   (≈ 0,1 s), danach ein ruhendes Bild – im Betrieb kostet es nichts. Klappt es nicht, bleibt einfach die bisherige Zeichnung. */
+var MATC={}, MATN=0;
+function vnoise(seed){ var r=rng(seed), T=new Float32Array(65536), i; for(i=0;i<65536;i++) T[i]=r();
+  return function(x,y){ var xi=Math.floor(x), yi=Math.floor(y), fx=x-xi, fy=y-yi; fx=fx*fx*(3-2*fx); fy=fy*fy*(3-2*fy);
+    var a=T[(yi&255)*256+(xi&255)], b=T[(yi&255)*256+((xi+1)&255)], c=T[((yi+1)&255)*256+(xi&255)], d=T[((yi+1)&255)*256+((xi+1)&255)]; return a+(b-a)*fx+(c-a)*fy+(a-b-c+d)*fx*fy; }; }
+function canvasUrl(w,h,fn){ var c=document.createElement("canvas"); c.width=w; c.height=h; var g=c.getContext("2d"), im=g.createImageData(w,h); fn(im.data); g.putImageData(im,0,0); return c.toDataURL("image/png"); }
+function relief(p,st,mtn){
+  var W=1600, Y0=86, HH=136, N=vnoise(11), M=vnoise(23), pk=peaks(MTN).map(function(k){ return MTN[k]; }), H=new Float32Array(W*HH), top=new Float32Array(W), x, y, i, k;
+  for(x=0;x<W;x++) top[x]=yAt(mtn,x);
+  /* Höhenfeld: je Gipfel ein Kegel mit ausstrahlenden Graten; der höchste Wert gewinnt, dazwischen entstehen Täler */
+  for(y=0;y<HH;y++) for(x=0;x<W;x++){ if(y+Y0<top[x]-3) continue; var best=-1e9;
+    for(k=0;k<pk.length;k++){ var dx=x-pk[k][0], dy=(y+Y0-pk[k][1]+14)*1.35; if(dx>210||dx<-210) continue; var R=Math.sqrt(dx*dx+dy*dy), th=Math.atan2(dx,dy), wa=M(x*.03+k*7,(y+Y0)*.03)*.45,
+      g=1-Math.abs(2*N(th*3.1+k*13+wa,R*.012+k)-1), g2=1-Math.abs(2*N(th*9+k*31+wa*1.3,R*.022+k*3)-1), v=(210-pk[k][1])*.9-R*.62+g*g*Math.min(26,4+R*.24)+g2*g2*Math.min(9,2+R*.08); if(v>best) best=v; }
+    H[y*W+x]=best+(N(x*.12,(y+Y0)*.12)-.5)*3.6+(M(x*.34,(y+Y0)*.34)-.5)*2.4; }
+  var sn=rgba(p.ms), ss=rgba(p.mss), r1=rgba(p.m1), r2=rgba(p.m2), hz=rgba(st.theme==="light"?p.s3:p.hz), night=st.phase==="night", dim=/rain|snow|storm|fog|^cloud$/.test(st.ic)?.62:1, line=st.ground?yM(st.ground+A_LINE):124;
+  var blue=night?[26,44,84]:[70,98,150];
+  return canvasUrl(W,HH,function(D){ for(y=1;y<HH-1;y++) for(x=1;x<W-1;x++){ var Y=y+Y0, e=Y-top[x]; if(e<-.6) continue; i=y*W+x;
+      var gx=(H[i+1]-H[i-1])*.5, gy=(H[i+W]-H[i-W])*.5, sl=Math.sqrt(gx*gx+gy*gy), lt=(-gx*.78+gy*.42)*.62*dim+.56, li=lt<0?0:lt>1?1:lt;
+      /* Schnee hält auf flacheren Stellen; nach unten zur Schneegrenze wird er fleckig */
+      var c=1.28-sl*.62+(M(x*.07,Y*.07)-.5)*.7-Math.max(0,(Y-line+14)/16); c=c<0?0:c>1?1:c; c=c*c*(3-2*c);
+      var rk=.5+li*.62+(N(x*.22,Y*.4)-.5)*.3, h=Math.max(0,Math.min(1,(Y-128)/88)), hf=h*h*(3-2*h)*.8, o=i*4, q;
+      for(q=0;q<3;q++){ var ro=(r1[q]*.62+r2[q]*.18)*rk, sh=ss[q]*.6+blue[q]*.4, sw=sh+(sn[q]-sh)*li, v=ro+(sw-ro)*c; D[o+q]=v+(hz[q]-v)*hf; }
+      D[o+3]=255*Math.max(0,Math.min(1,e+.6))*(Y>204?Math.max(0,1-(Y-204)/17):1); } }); }
+function drifts(p,st,snow){
+  var W=1600, Y0=226, HH=94, N=vnoise(41), M=vnoise(57), G=geo(), night=st.phase==="night", fog=rgba(p.hz), hi=rgba(p.ms), mist=night?.34:st.phase==="dusk"?.3:.16; if(/fog|rain|snow/.test(st.ic)) mist+=.12;
+  return canvasUrl(W,HH,function(D){ for(var x=0;x<W;x++){ var my=G.meadY(x); for(var y=0;y<HH;y++){ var Y=y+Y0, o=(y*W+x)*4, d=(Y-my)/(VH-my);
+      /* Nebelschleier am Waldrand */
+      var a=mist*Math.exp(-Math.pow((Y-my+2)/11,2))*(.45+.9*N(x*.012,Y*.05)), r=fog[0], g=fog[1], b=fog[2];
+      if(snow&&d>0){ /* Verwehungen: flache Wellen, nach vorne größer; Mulden bläulich, Kuppen hell */
+        var z=1/(.3+d), w=N(x*.011*z+3,d*3.4+Y*.012)*.75+M(x*.03*z,d*7)*.25, w2=N((x+14)*.011*z+3,d*3.4+.1+Y*.012)*.75+M((x+14)*.03*z,d*7+.12)*.25, k=(w-w2)*3.2+(w-.5)*.32;
+        var A=Math.min(.24,Math.abs(k)*.5)*Math.min(1,d*4); if(k<0){ r=night?16:104; g=night?32:134; b=night?68:182; } else { r=hi[0]; g=hi[1]; b=hi[2]; if(M(x*.93,Y*.93)>.955) A+=.3; }
+        a=a>A?a:A; }
+      D[o]=r; D[o+1]=g; D[o+2]=b; D[o+3]=255*Math.min(1,a); } } }); }
+/* Wald aus einzelnen Fichten, hinten klein und dunstig, vorne groß und dunkel; rechts Licht, links Schatten; Schnee auf den Ästen ab der Schneefallgrenze.
+   Die Lichtung mit dem Weiler bleibt frei. */
+function wood(p,st){ var W=1600, Y0=170, HH=100, c=document.createElement("canvas"), sc=1.5; c.width=W*sc; c.height=HH*sc; var g=c.getContext("2d"); g.scale(sc,sc); g.translate(0,-Y0); var r=rng(303), G=geo(), T=[], i;
+  for(i=0;i<2600;i++){ var x=r()*(W+20)-10, a=G.nearY(x)+4, b=G.meadY(x)+1, t=Math.pow(r(),.8), y=a+(b-a)*t, ex=(x-1005)/112, ey=(y-252)/27; if(ex*ex+ey*ey<1) continue; T.push([x,y,t,r(),r()]); }
+  T.sort(function(m,n){ return m[1]-n[1]; });
+  T.forEach(function(q){ var x=q[0], y=q[1], t=q[2], h=8+t*13+q[3]*4, w=h*.23, base=mix(mix(p.n1,p.t1,Math.min(1,t*2)),p.t2,Math.max(0,t*1.6-.7)), lite=mix(base,p.g1,.16+q[4]*.14), dark=mix(base,p.rf,.38+q[4]*.2), sn=cover(y<t2Top(x)?altN(x,y):altT2(x,y),st.fresh), k;
+    if(t<.35){ lite=mix(lite,p.hz,.3-t*.6); dark=mix(dark,p.hz,.3-t*.6); }
+    for(k=0;k<3;k++){ var ty=y-h+k*h*.27, by=ty+h*.42, ww=w*(.5+k*.27); g.fillStyle=dark; g.beginPath(); g.moveTo(x,ty); g.lineTo(x-ww,by); g.lineTo(x,by-h*.05); g.closePath(); g.fill(); g.fillStyle=lite; g.beginPath(); g.moveTo(x,ty); g.lineTo(x+ww,by); g.lineTo(x,by-h*.05); g.closePath(); g.fill();
+      if(sn>.1){ g.globalAlpha=Math.min(1,sn)*.82; g.fillStyle=p.ms; g.beginPath(); g.moveTo(x,ty-.3); g.lineTo(x+ww*.92,by-.2); g.lineTo(x+ww*.42,by-h*.1); g.lineTo(x,ty+h*.17); g.closePath(); g.fill(); g.fillStyle=p.mss; g.beginPath(); g.moveTo(x,ty-.3); g.lineTo(x-ww*.85,by-.4); g.lineTo(x-ww*.4,by-h*.12); g.lineTo(x,ty+h*.17); g.closePath(); g.fill(); g.globalAlpha=1; } } });
+  return c.toDataURL("image/png"); }
+function matImg(url,y,h,c){ return '<svg class="alp-mat '+c+'" viewBox="0 0 1600 320" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><image href="'+url+'" x="0" y="'+y+'" width="1600" height="'+h+'" preserveAspectRatio="none"/></svg>'; }
+function material(p,st,L,snow){ var key=[st.theme,st.phase,st.warm,st.ic,st.ground,st.fresh,snow?1:0].join("|"); if(MATC[key]) return MATC[key]; if(++MATN>6){ MATC={}; MATN=1; }
+  try{ return (MATC[key]={m:matImg(relief(p,st,L.mtn),86,136,"mt"),d:matImg(wood(p,st),170,100,"wd")+matImg(drifts(p,st,snow),226,94,"dr")}); }catch(e){ return {m:"",d:""}; } }
 
 /* ---------- Wetter-Ebenen ---------- */
 /* Wolken: aus vielen weichen Ballen zusammengesetzt, flache Unterseite, Verlauf von hell (oben) nach grau (unten) */
@@ -738,7 +788,7 @@ function build(st){
   var clouds=/cloud|rain|snow|storm|fog/.test(ic), sun=st.phase==="day"&&/sun|cloudSun/.test(ic), clear=/sun|cloudSun/.test(ic);   // Sonne nur, solange sie über den Bergen steht
   h+='<div class="alp-sky"></div>';
   if(night&&!/rain|snow|storm|fog/.test(ic)){ for(var g=0;g<3;g++){ h+='<div class="alp-stars" style="animation-delay:-'+(g*1.7).toFixed(1)+'s;animation-duration:'+(4.6+g*1.3).toFixed(1)+'s">';
-      for(i=0;i<(clear?6:3);i++) h+='<i style="left:'+(34+r()*64).toFixed(1)+'%;top:'+(5+r()*40).toFixed(1)+'%;--z:'+(1.2+r()*1.3).toFixed(1)+'px"></i>'; h+='</div>'; } }
+      for(i=0;i<(clear?38:12);i++){ var mg=r(); h+='<i style="left:'+(r()*99).toFixed(1)+'%;top:'+(2+r()*r()*52).toFixed(1)+'%;--z:'+(.7+mg*mg*mg*1.9).toFixed(1)+'px;opacity:'+(.35+mg*.65).toFixed(2)+'"></i>'; } h+='</div>'; } }
   if(night&&!/rain|storm|fog/.test(ic)) h+='<div class="alp-astro alp-moon" data-x="1388" data-y="72"><i></i></div>';
   if(sun) h+='<div class="alp-astro alp-sun" data-sun="1"><i></i></div>';
   if(ic==="storm") h+='<div class="alp-flash"></div>';
@@ -749,14 +799,15 @@ function build(st){
       h+='<div class="alp-cl" style="top:'+(7+((i*29)%22)+r()*5).toFixed(1)+'%;animation-duration:'+dur+'s;animation-delay:-'+Math.round(ph*dur)+'s;--p:'+ph.toFixed(2)+'">'+
         '<svg viewBox="0 0 240 90" style="width:clamp(150px,'+(20+r()*12).toFixed(1)+'%,400px);opacity:'+(.7+r()*.3).toFixed(2)+'"><use href="#alpCl'+(i%4)+'"/></svg></div>'; }
     h+='</div>'; }
-  h+=L.back;
+  var MT=material(p,st,L,sv.v>=.5);
+  h+=L.back+MT.m;
   /* Wolkenbänder hängen vor der mittleren Kette (bedeckt, Regen, Schnee, Nebel, Gewitter) */
   if(/^(cloud|rain|snow|fog|storm)$/.test(ic)) h+='<div class="alp-band" data-band="150" style="animation-duration:84s"><i></i><i></i></div><div class="alp-band b2" data-band="182" style="animation-duration:66s;animation-delay:-30s"><i></i><i></i></div>';
-  h+=L.back2+L.gon;
+  h+=L.back2+MT.d+L.gon;
   /* Schneefallgrenze als gestrichelte Höhenlinie: genau dort, wo der Schnee beginnt (Bergkette, Kamm, Wald, Talwiese) */
   if(st.snowLine&&L.sll) h+='<svg class="alp-sll" viewBox="0 0 1600 320" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><path class="h" d="'+L.sll+'"/><path d="'+L.sll+'"/></svg>';
   if(ic==="fog") for(i=0;i<3;i++) h+='<div class="alp-fog" style="bottom:'+(8+i*12)+'%;animation-duration:'+(38+i*14)+'s;animation-delay:-'+(i*9)+'s"></div>';
-  h+=L.front;
+  h+=L.front+'<div class="alp-grade"></div>';
   h+='<div class="alp-smoke">'; L.smoke.forEach(function(c,j){ h+='<div class="alp-chim'+(c[4]?" "+c[4]:"")+'" data-x="'+n1(c[0])+'" data-y="'+n1(c[1])+'"'+(c[2]!=null?' data-vb="'+c[2]+'" data-k="'+c[3]+'"':'')+'>';
     for(var w=0;w<2;w++) h+='<i style="animation-delay:-'+(w*3.6+j*1.3).toFixed(1)+'s"><svg viewBox="0 0 20 60"><path d="M10 59C6.5 50 13.5 42 10 33C6.5 24 13 15 9.5 3" fill="none" stroke="url(#alpSm)" stroke-width="2.6" stroke-linecap="round"/></svg></i>';
     h+='</div>'; }); h+='</div>';
@@ -936,6 +987,9 @@ F.css(
 ".ag-alp .k-pl,.ag-alp .k-chu{fill:var(--a-pl)}.ag-alp .k-chu{fill:var(--a-ch)}.ag-alp .k-pls{fill:var(--a-pls)}.ag-alp .k-wd{fill:var(--a-wd)}.ag-alp .k-wdk{fill:var(--a-wdk)}"+
 ".ag-alp .k-rf{fill:var(--a-rf)}.ag-alp .k-rfs{fill:none;stroke:var(--a-rf)}.ag-alp .k-rfl{fill:none;stroke:var(--a-rfl)}.ag-alp .k-rs{fill:none;stroke:var(--a-ms);stroke-linecap:round}.ag-alp .k-rsf{fill:var(--a-ms)}"+
 ".ag-alp .k-win{fill:var(--a-win)}.ag-alp .k-wino{fill:var(--a-wino)}.ag-alp .k-sh{fill:var(--a-shut)}.ag-alp .k-sp{fill:var(--a-sp)}.ag-alp .k-spl{fill:var(--a-spl)}.ag-alp .k-spk{fill:none;stroke:var(--a-sp)}"+
+".alp-mat{left:0;top:0;width:100%;height:100%;display:block}.ag-alp .k-spill{opacity:calc(var(--a-glow)*.85)}.ag-alp .k-spill .k-gw{fill:#ffab4a;stroke:#ffab4a;stroke-width:5}"+
+/* Lichtstimmung über allem: nachts kühl von oben, unten bleibt es klar */
+".alp-grade{inset:0;mix-blend-mode:soft-light;background:linear-gradient(180deg,rgba(20,60,130,.55),rgba(60,110,180,.18) 55%,rgba(255,190,110,.16))}.ph-day .alp-grade{background:linear-gradient(180deg,rgba(40,110,200,.3),rgba(255,255,255,0) 60%)}.ph-dusk .alp-grade{background:linear-gradient(180deg,rgba(60,50,140,.4),rgba(255,130,80,.4) 55%,rgba(255,170,90,.12))}"+
 ".ag-alp .k-glowg{opacity:var(--a-glow)}.ag-alp .k-gw{fill:var(--a-glowc)}"+
 /* größeres Dorf: Akzentfarben, Glas, Schrift */
 ".ag-alp .k-rfh{fill:var(--a-rfl)}.ag-alp .k-rss{fill:var(--a-mss)}.ag-alp .k-gls{fill:var(--a-gls)}.ag-alp .k-mtl{fill:var(--a-mtl)}.ag-alp .k-tyre{fill:var(--a-tyre)}"+
