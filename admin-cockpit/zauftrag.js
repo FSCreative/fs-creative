@@ -22,7 +22,7 @@ function A(){ var a=F.D&&F.D.auftraege; return a&&a.tasks?a:{projects:[],tasks:[
    „Kunden & Leads“ – nicht zusätzlich im Board, in „Meine Aufgaben“, Fristen und Zählern (Cockpit-Durchsicht 19.11.2026: keine doppelten Infos).
    Ohne Lead (gelöscht) bleibt sie sichtbar; in der Kundenakte und in der Suche ist sie immer da. */
 function hasLead(x){ return !!x.leadId&&leads().some(function(y){ return y.id===x.leadId; }); }
-/* seit 21.12.2026 stehen alle offenen Anfragen unter „Kunden & Aufträge“ – mit Lead als Kunden-Karte, ohne Lead (Druck) als eigene Karte (F.tkInquiries) */
+/* seit 21.12.2026 stehen alle offenen Anfragen unter „Aufträge“ – mit Lead als Kunden-Karte, ohne Lead (Druck) als eigene Karte (F.tkInquiries) */
 function isLeadInq(x){ if(!x||x.print||!/^Anfrage: /.test(x.title||"")) return false; return hasLead(x)||x.status!=="erledigt"; }
 F.tkInquiries=function(){ return A().tasks.filter(function(x){ return x.status!=="erledigt"&&isLeadInq(x)&&!hasLead(x); }).sort(function(a,b){ return String(a.due||"9999").localeCompare(String(b.due||"9999")); }); };
 F.tkReplyAct=function(t){ return t.offer&&t.offer.ok&&t.offer.text?"tkofferuse:"+t.id:draftText(t)?"tkdraftuse:"+t.id:""; };
@@ -96,7 +96,7 @@ function card(t){ var p=proj(t.projectId), ci=checkInfo(t), dc=dueCls(t), nc=(t.
       (nc?'<span class="tk-mi" title="'+nc+' Kommentar'+(nc===1?"":"e")+'">'+F.svg("message")+nc+'</span>':'')+(ci?'<span class="tk-mi num">'+ci.d+'/'+ci.n+'</span>':'')+'</div></div>'; }
 
 /* ---------- „Aufgaben“ (Simon 21.12.2026): nur noch deine To-dos, nach Zeit geordnet. Kennzahlen und „Braucht dich“ sind entfallen – die Gruppen zeigen dasselbe ohne Doppelung.
-   Anfragen und Aufträge von Kunden stehen unter „Kunden & Aufträge“. ---------- */
+   Anfragen und Aufträge von Kunden stehen unter „Aufträge“. ---------- */
 function zeitListe(l){ var t=today(), we=weekEnd(), open=l.filter(function(x){ return x.status!=="erledigt"; }), done=sortCol("erledigt",l.filter(function(x){ return x.status==="erledigt"; }));
   var G=[["over","Überfällig",function(x){ return x.due&&x.due<t; }],["today","Heute",function(x){ return x.due===t; }],["week","Diese Woche",function(x){ return x.due>t&&x.due<=we; }],["later","Später",function(x){ return x.due>we; }],["none","Ohne Frist",function(x){ return !x.due; }]];
   var row=function(x){ var p=proj(x.projectId), ci=checkInfo(x), dn=x.status==="erledigt", c=COLS.find(function(k){ return k[0]===x.status; })||COLS[0], ld=!p&&x.leadId?leads().find(function(y){ return y.id===x.leadId; }):null;
@@ -114,9 +114,9 @@ F.css('.tz-w{display:grid;gap:18px;max-width:980px}.tz>h2,.tz-dh h2{display:flex
   '.tk-wrap .tk-bar2{max-width:980px}@media (max-width:900px){.tz-r>input{width:26px;height:26px}.tk-new{display:none}}');
 function vAuftraege(){
   var s=stats(), l=filtered(), act=A().projects.filter(function(p){ return p.status!=="abgeschlossen"; }), any=A().projects.length;
-  var head=F.head("Aufgaben",s.open+" offen"+(s.over?" · "+s.over+" überfällig":""),
+  var head=F.head("Aufträge",s.open+" offen"+(s.over?" · "+s.over+" überfällig":""),
     '<div class="seg"><button type="button" data-act="tkview:list" aria-pressed="'+(UI.tkView!=="board")+'">'+F.svg("tklist")+' Liste</button><button type="button" data-act="tkview:board" aria-pressed="'+(UI.tkView==="board")+'">'+F.svg("board")+' Board</button></div>'+
-    '<button type="button" class="btn" data-act="tktrash" title="Gelöschte Aufgaben der letzten 30 Tage">'+F.svg("trash")+'Papierkorb'+((A().trash||[]).length?' ('+A().trash.length+')':'')+'</button>'+'<button type="button" class="btn" data-act="tkprojects">Projekte</button><button type="button" class="btn primary" data-act="tknew:">+ Neue Aufgabe</button>');
+    '<button type="button" class="btn" data-act="tktrash" title="Gelöschte Aufgaben der letzten 30 Tage">'+F.svg("trash")+'Papierkorb'+((A().trash||[]).length?' ('+A().trash.length+')':'')+'</button>'+'<button type="button" class="btn" data-act="tkprojects">Projekte</button><button type="button" class="btn primary" data-act="tknew:">+ Neue Aufgabe</button>')+(F.oaSeg?F.oaSeg("auftraege"):"");
   var bar='<div class="tk-bar2">'+(!any?'':'<select class="f" data-tkf="proj" aria-label="Projekt"><option value="">Alle Projekte</option>'+act.concat(A().projects.filter(function(p){ return p.status==="abgeschlossen"; })).map(function(p){ return '<option value="'+esc(p.id)+'"'+(UI.tkProj===p.id?" selected":"")+'>'+esc(p.name)+(p.status==="abgeschlossen"?" (abgeschlossen)":"")+'</option>'; }).join("")+'</select>')+
     '<select class="f" data-tkf="prio" aria-label="Priorität"><option value="">Jede Priorität</option><option value="hoch"'+(UI.tkPrio==="hoch"?" selected":"")+'>Hoch und dringend</option><option value="dringend"'+(UI.tkPrio==="dringend"?" selected":"")+'>Nur dringend</option></select>'+
     '<input class="f tk-q" type="search" data-tkf="q" data-keepfocus="tkq" placeholder="Aufgabe suchen …" value="'+esc(UI.tkQ)+'" aria-label="Aufgaben filtern"></div>';
@@ -363,7 +363,7 @@ F.css(
 '.tk-kpi{display:grid;align-content:start;gap:4px;min-width:0;text-align:left;padding:16px 18px;border:0;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh);color:var(--ink)}'+
 '.tk-kpi>span{font-size:13px;font-weight:600;color:var(--ink-3)}.tk-kpi>b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.tk-kpi>i{font-style:normal;font-size:12.5px;color:var(--ink-3)}'+
 '.tk-kpi.bad{background:var(--bad-soft)}.tk-kpi.bad>b{color:var(--bad)}.tk-kpi.ok>b{color:var(--ok)}'+
-'.tk-kpi.hero{background:#4f5bd5;color:#fff}.tk-kpi.hero>span,.tk-kpi.hero>i{color:inherit;opacity:.88}'+
+'.tk-kpi.hero{background:#1d5068;color:#fff}.tk-kpi.hero>span,.tk-kpi.hero>i{color:inherit;opacity:.88}'+
 '.tk-kpi.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.tk-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
 /* Braucht dich */
 '.tk-needs{margin:0 0 22px}.tk-nl{border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}'+
@@ -441,7 +441,8 @@ F.css(
 /* Angebote & Rechnungen im Auftrag-Dialog, Aufgaben in der Kundenakte */
 F.css('.tk-docs{display:grid;gap:0}.tk-dr{display:flex;gap:6px;align-items:center;min-width:0}.tk-dr .tk-lr{flex:1;min-width:0}.tk-dr>.btn{flex:none;margin-top:6px}'+
   '.tk-lr b{overflow-wrap:anywhere}.tk-lr b>.tag{display:inline-flex;margin-left:6px;font-size:11px;vertical-align:1px}.tk-lr small>.tk-due{display:inline-flex;font-size:inherit}.tk-lr small>.num{display:inline}.tk-dsum{font-size:12.5px;color:var(--ink-2);margin-top:8px;text-wrap:pretty}');
-F.view({id:"auftraege",label:"Aufgaben",short:"Aufgaben",icon:"board",order:22,mobile:false,
-  count:function(){ var t=today(); return TV().filter(function(x){ return x.status!=="erledigt"&&x.due&&x.due<=t; }).length; },
+F.tkDueCount=function(){ var t=today(); return TV().filter(function(x){ return x.status!=="erledigt"&&x.due&&x.due<=t; }).length; };
+F.tkOpenCount=function(){ return TV().filter(function(x){ return x.status!=="erledigt"; }).length; };
+F.view({id:"auftraege",label:"Aufgaben",short:"Aufgaben",icon:"board",order:22,mobile:false,hidden:true,parent:"kunden",count:F.tkDueCount,
   render:vAuftraege});
 })();

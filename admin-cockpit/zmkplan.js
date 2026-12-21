@@ -295,7 +295,7 @@ F.css(
 '.mp-kpi span{font-size:13px;font-weight:600;color:var(--ink-3)}.mp-kpi b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}.mp-kpi i{font-style:normal;font-size:12.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
 '.mp-kpi .mp-of{font:700 17px var(--f-body);letter-spacing:0;opacity:.8}'+
 '.mp-kpi.warn{background:var(--warn-soft)}.mp-kpi.warn b{color:var(--warn)}'+
-'.mp-kpi.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px color-mix(in srgb,#4f5bd5 32%,transparent)}.mp-kpi.hero span,.mp-kpi.hero i{color:inherit;opacity:.88}'+
+'.mp-kpi.hero{background:#1d5068;color:#fff;box-shadow:0 10px 26px color-mix(in srgb,#1d5068 32%,transparent)}.mp-kpi.hero span,.mp-kpi.hero i{color:inherit;opacity:.88}'+
 '.mp-kpi.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.mp-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
 '@media (max-width:700px){.mp-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:2px 16px 8px;scroll-padding:16px;scrollbar-width:none}.mp-kpis::-webkit-scrollbar{display:none}.mp-kpi{flex:0 0 62%;scroll-snap-align:start}.mp-kpi.hero{flex-basis:84%}}'+
 /* „Braucht dich“ */

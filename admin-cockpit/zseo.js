@@ -91,7 +91,7 @@ F.css(
 /* Kennzahlen als eigene Karten (oben im Überblick) */
 '.view-seo .seo-kpis.top{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px;padding:0;margin:0 0 18px}'+
 '.view-seo .seo-kpis.top .seo-k{background:var(--panel);box-shadow:var(--card-sh);border-radius:22px;padding:16px 18px}'+
-'.view-seo .seo-k.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px color-mix(in srgb,#4f5bd5 32%,transparent)}.view-seo .seo-kpis.top .seo-k.hero{background:#4f5bd5}'+
+'.view-seo .seo-k.hero{background:#1d5068;color:#fff;box-shadow:0 10px 26px color-mix(in srgb,#1d5068 32%,transparent)}.view-seo .seo-kpis.top .seo-k.hero{background:#1d5068}'+
 '.view-seo .seo-k.hero .l,.view-seo .seo-k.hero .s{color:inherit;opacity:.88}.view-seo .seo-k.hero .s span{color:inherit!important}'+
 '.view-seo .seo-k.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.view-seo .seo-k.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
 '.view-seo .seo-kpis.top .seo-k.bad,.view-seo .seo-k.bad{background:var(--bad-soft)}.view-seo .seo-k.bad .v{color:var(--bad)}'+

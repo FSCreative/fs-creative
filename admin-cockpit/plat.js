@@ -815,7 +815,7 @@ F.css(
 '.view-plat .kpi .k{font-size:13px;font-weight:600;color:var(--ink-3);text-transform:none;letter-spacing:0}'+
 '.view-plat .kpi .v{font-family:var(--f-body);font-size:28px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}'+
 '.view-plat .kpi .s{font-size:12.5px}'+
-'.view-plat .kpi.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px rgba(79,91,213,.28)}'+
+'.view-plat .kpi.hero{background:#1d5068;color:#fff;box-shadow:0 10px 26px rgba(79,91,213,.28)}'+
 '.view-plat .kpi.hero .k,.view-plat .kpi.hero .s{color:#fff;opacity:.9}.view-plat .kpi.hero .v,.view-plat .kpi.hero .v *,.view-plat .kpi.hero .s *{color:#fff!important}'+
 '.view-plat .kpi .pl-prog{display:block;height:6px;margin:6px 0 2px;border-radius:99px;background:var(--sunk);overflow:hidden}.view-plat .kpi .pl-prog s{display:block;height:100%;border-radius:99px;background:var(--ok)}'+
 '.view-plat .kpi.hero .pl-prog{background:rgba(255,255,255,.25)}.view-plat .kpi.hero .pl-prog s{background:#fff}'+

@@ -360,7 +360,7 @@ function projectsPanel(){
   /* Kunden in „In Arbeit“ und Angebote, die liegen geblieben sind (Simon 21.12.2026) */
   var W=F.leadsWork?F.leadsWork():[], I=F.leadsIdle?F.leadsIdle():[];
   if(W.length||I.length){ var lr=function(act,b,m,cl){ return '<button type="button" class="ab-r" data-act="'+act+'"><span class="ab-t"><b>'+esc(b)+'</b><span class="ab-m'+(cl||"")+'">'+esc(m)+'</span></span></button>'; };
-    return '<section class="hx-card hx-proj">'+hdr("Kunden & Aufträge",lnk("Alle",'data-go="kunden"'))+'<div class="ab">'+W.slice(0,4).map(function(l){ return lr("lead:"+esc(l.id),l.company||l.name,"in Arbeit"); }).join("")+(I.length?lr("leadgo:angebot",I.length+(I.length===1?" Angebot wartet":" Angebote warten")+" schon lange","nachfassen"," warn-t"):"")+
+    return '<section class="hx-card hx-proj">'+hdr("Aufträge",lnk("Alle",'data-go="kunden"'))+'<div class="ab">'+W.slice(0,4).map(function(l){ return lr("lead:"+esc(l.id),l.company||l.name,"in Arbeit"); }).join("")+(I.length?lr("leadgo:angebot",I.length+(I.length===1?" Angebot wartet":" Angebote warten")+" schon lange","nachfassen"," warn-t"):"")+
       P.map(function(x){ return lr("tkprojopen:"+esc(x.p.id),x.p.name,x.open?x.open+" offen":"alles erledigt",x.over?" bad-t":""); }).join("")+'</div></section>'; }
   var body=P.length?P.map(function(x){ var c=PC[x.p.color||0]||PC[0];
     return '<button type="button" class="ab-r" data-act="tkprojopen:'+esc(x.p.id)+'" title="'+esc(x.p.name)+'"><span class="ab-t"><i style="background:'+c+'"></i><b>'+esc(x.p.name)+'</b><span class="ab-m'+(x.over?" bad-t":"")+'">'+(x.open?x.open+" offen":"alles erledigt")+(x.over?" · überfällig":x.due?" · Abgabe "+esc(deShort?deShort(x.due):de(x.due)):"")+'</span></span><span class="ab-b"><span style="width:'+x.pct+'%;background:'+c+'"></span></span></button>'; }).join("")
@@ -577,7 +577,7 @@ F.css(
 ".view-heute .hx-kpi>span{max-width:100%;font-size:13px;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
 ".view-heute .hx-kpi>b{max-width:100%;font-size:28px;font-weight:800;line-height:1.1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}"+
 ".view-heute .hx-kpi>i{font-style:normal;font-size:12.5px;line-height:1.4;color:var(--ink-3);text-wrap:pretty}"+
-".view-heute .hx-kpi.hero{flex-grow:1.7;background:#4f5bd5;color:#fff;box-shadow:0 10px 24px color-mix(in srgb,#4f5bd5 28%,transparent)}"+
+".view-heute .hx-kpi.hero{flex-grow:1.7;background:#1d5068;color:#fff;box-shadow:0 10px 24px color-mix(in srgb,#1d5068 28%,transparent)}"+
 ".view-heute .hx-kpi.hero>span,.view-heute .hx-kpi.hero>i{color:inherit;opacity:.9}.view-heute .hx-kpi.hero strong{font-weight:800}"+
 ".view-heute .hx-kpi.hero u{display:block;width:100%;height:6px;margin:6px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.view-heute .hx-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}"+
 ".view-heute .hx-kpi.bad{background:var(--bad-soft)}.view-heute .hx-kpi.bad>b{color:var(--bad)}"+

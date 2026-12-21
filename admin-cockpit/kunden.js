@@ -1,4 +1,4 @@
-/* Ansicht "Kunden & Aufträge": Pipeline + Kundenakte. */
+/* Ansicht "Aufträge": Pipeline + Kundenakte. */
 (function(){
 "use strict";
 var F=window.FSC, esc=F.esc, eur=F.eur, eur0=F.eur0, de=F.de, deShort=F.deShort;
@@ -328,7 +328,7 @@ F.form("newlead",function(f){ var before={}, btn=f.querySelector("[type=submit]"
     var nl=(j.leads||[]).find(function(l){ return !before[l.id]; }); F.closeModal(); F.toast("Lead angelegt");
     if(!stay&&F.current!=="kunden") F.go("kunden"); else F.render();
     if(nl) openLead(nl.id); }); });
-F.searcher(function(q){ return F.D.leads.filter(function(l){ return (l.name+" "+(l.company||"")+" "+(l.email||"")+" "+(l.topic||"")).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(l){ return {group:"Kunden & Aufträge",label:l.company||l.name,sub:(l.topic||"")+" · "+((STAGES.find(function(s){return s[0]===(l.stage||"anfrage");})||[0,"verloren"])[1]),act:"lead:"+l.id}; }); });
+F.searcher(function(q){ return F.D.leads.filter(function(l){ return (l.name+" "+(l.company||"")+" "+(l.email||"")+" "+(l.topic||"")).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(l){ return {group:"Aufträge",label:l.company||l.name,sub:(l.topic||"")+" · "+((STAGES.find(function(s){return s[0]===(l.stage||"anfrage");})||[0,"verloren"])[1]),act:"lead:"+l.id}; }); });
 
 /* ---------- Übersicht im neuen Design (Simon 03.12.2026): Kennzahlen als Karten, „Braucht dich“, Phasen-Chips, Lead-Karten; am PC zusätzlich Pipeline mit Ziehen ---------- */
 function mob(){ return window.innerWidth<=900; }
@@ -350,7 +350,7 @@ function stPill(st){ st=st==="live"?"erledigt":(st||"anfrage"); return '<span cl
 function av(n,big){ var t=String(n||"").replace(/[^A-Za-zÄÖÜäöüß0-9 ]/g," ").trim(), w=t.split(/\s+/).filter(Boolean), h=0; for(var i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))%997;
   return '<span class="ku-av t'+(h%4)+(big?' lg':'')+'" aria-hidden="true">'+esc(((w[0]?w[0][0]:"?")+(w[1]?w[1][0]:"")).toUpperCase())+'</span>'; }
 function byRecent(a,b){ return String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||"")); }
-/* ---------- „Kunden & Aufträge“ (Simon 21.12.2026: „logisch und intuitiv“): EIN Weg von links nach rechts – Neue Anfragen → Angebot → In Arbeit, darunter Erledigt/Verloren.
+/* ---------- „Aufträge“ (Simon 21.12.2026: „logisch und intuitiv“): EIN Weg von links nach rechts – Neue Anfragen → Angebot → In Arbeit, darunter Erledigt/Verloren.
    Druck-Anfragen (Aufgaben „Anfrage: …“ ohne Lead) stehen hier mit dabei. Jede Karte hat genau einen Hauptknopf: den nächsten Schritt. Nur Anzeige – Phasen und Daten bleiben wie bisher. ---------- */
 var STEPS=[["neu","Neue Anfragen","anfrage","Keine offene Anfrage"],["angebot","Angebot","angebot","Kein Angebot offen"],["arbeit","In Arbeit","auftrag","Gerade nichts in Arbeit"]];
 var STILL=14;   /* ab so vielen Tagen ohne Änderung: nachfassen */
@@ -430,7 +430,7 @@ F.css(
   '.ku-kpi:hover{box-shadow:var(--card-sh-hi)}.ku-kpi:active{transform:scale(.97)}'+
   '.ku-kpi>span{font-size:13px;font-weight:600;color:var(--ink-3)}.ku-kpi>b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}.ku-kpi>i{font-style:normal;font-size:12.5px;color:var(--ink-3)}'+
   '.ku-kpi.warn{background:var(--warn-soft)}.ku-kpi.warn>b{color:var(--warn)}.ku-kpi.ok>b{color:var(--ok)}'+
-  '.ku-kpi.hero{background:#4f5bd5;color:#fff}.ku-kpi.hero>span,.ku-kpi.hero>i{color:inherit;opacity:.88}.ku-kpi.hero strong{font-weight:800}'+
+  '.ku-kpi.hero{background:#1d5068;color:#fff}.ku-kpi.hero>span,.ku-kpi.hero>i{color:inherit;opacity:.88}.ku-kpi.hero strong{font-weight:800}'+
   '.ku-kpi.hero u{display:block;height:6px;margin:8px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.ku-kpi.hero s{display:block;height:100%;border-radius:99px;background:#fff}'+
   /* Braucht dich */
   '.ku-needs{margin:0 0 22px}.ku-needs>.ku-h2{margin:0 0 10px}'+
@@ -563,7 +563,7 @@ F.css(
 F.action("leaddoneall",function(){ F.UI.doneAll=!F.UI.doneAll; F.render(); });
 /* Lead löschen: mit Bestätigung; Rechnungen und Angebote in der Buchhaltung bleiben */
 F.action("leaddel",function(id){ var l=(F.D.leads||[]).find(function(x){ return x.id===id; }); if(!l) return;
-  F.confirm("„"+(l.company||l.name)+"“ aus „Kunden & Aufträge“ löschen? Rechnungen und Angebote in der Buchhaltung bleiben erhalten. Das lässt sich nicht rückgängig machen.","Löschen",function(){
+  F.confirm("„"+(l.company||l.name)+"“ aus „Aufträge“ löschen? Rechnungen und Angebote in der Buchhaltung bleiben erhalten. Das lässt sich nicht rückgängig machen.","Löschen",function(){
     leadPost({op:"delete",id:id,confirm:true}).then(function(j){ if(!j) return; if(F.UI.leadSel===id){ F.UI.leadSel=null; if(F.closeDrawer) F.closeDrawer(); } F.toast("Gelöscht"); F.render(); }); },true); });
 /* Drag & Drop: Karte in eine andere Spalte ziehen → Phase ändern */
 var LDRAG=null;
@@ -576,14 +576,18 @@ F.listen("drop","[data-ldrop]",function(el,e){ if(!LDRAG) return; e.preventDefau
   leadPost({op:"update",id:id,patch:{stage:st}}).then(function(j){ F.render(); if(!j) return;
     var nm=(l.company||l.name)+" → "+((STAGES.find(function(s){ return s[0]===st; })||[0,st])[1]);
     if(st==="auftrag"&&F.actions.tkprojfromlead&&!(F.tkLeadProjects&&F.tkLeadProjects(id).length)) F.toast(nm,false,"Auftrag anlegen",function(){ F.actions.tkprojfromlead(id); }); else F.toast(nm); }); });
-F.view({id:"kunden",label:"Kunden & Aufträge",short:"Kunden",icon:"kunden",order:20,mobile:true,
-  count:function(){ return F.newLeads().length+(F.tkInquiries?F.tkInquiries().filter(function(t){ return t.status==="offen"; }).length:0); },
+/* EINE Seite „Aufträge“ (Simon 21.12.2026: „zusammenführen, doppelt nervt“): Umschalter Kunden | Aufgaben; die Aufgaben-Ansicht (zauftrag.js) hat keinen eigenen Menüpunkt mehr */
+F.oaSeg=function(on){ var k=(F.D.leads||[]).filter(function(l){ var s=stepOf(l); return s==="neu"||s==="angebot"||s==="arbeit"; }).length+(F.tkInquiries?F.tkInquiries().length:0), a=F.tkOpenCount?F.tkOpenCount():0;
+  return '<div class="oa-seg" role="tablist" aria-label="Aufträge">'+[["kunden","Kunden",k],["auftraege","Aufgaben",a]].map(function(x){ return '<button type="button" role="tab" data-go="'+x[0]+'" aria-selected="'+(on===x[0])+'">'+x[1]+(x[2]?'<span>'+x[2]+'</span>':'')+'</button>'; }).join("")+'</div>'; };
+F.css('.oa-seg{display:flex;gap:26px;margin:0 0 18px;border-bottom:1px solid var(--line)}.oa-seg button{display:inline-flex;align-items:center;gap:8px;min-height:46px;margin:0 0 -1px;padding:0 2px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-3);font:700 16px/1 var(--f-body);cursor:pointer}.oa-seg button:hover{color:var(--ink)}.oa-seg button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--glow)}.oa-seg span{font-size:13px;color:var(--ink-3);font-weight:700}');
+F.view({id:"kunden",label:"Aufträge",short:"Aufträge",icon:"board",order:20,mobile:true,
+  count:function(){ return F.newLeads().length+(F.tkInquiries?F.tkInquiries().filter(function(t){ return t.status==="offen"; }).length:0)+(F.tkDueCount?F.tkDueCount():0); },
   after:function(){ if(F.D.sevConfigured!==false&&!OFF.busy&&(!OFF.at||Date.now()-OFF.at>120000)) F.offersLoad(false);
     if(F.D.sevConfigured!==false) metaWarm(function(){ if(F.current==="kunden"&&!drawerOn()&&!(F.modalOpen&&F.modalOpen())) F.render(); }); },   /* Kontakte für die exakte Zuordnung per E-Mail */
   render:function(){
     var D=F.D, st=F.leadsIdle().length;
-    var head=F.head("Kunden & Aufträge",st?st+(st===1?" Angebot wartet":" Angebote warten")+" seit über "+STILL+" Tagen – nachfassen":"Von der Anfrage bis zur Rechnung",'<button class="btn" data-act="newoffer">Neues Angebot</button><button class="btn primary" data-act="newlead">Neuer Kunde</button>');
-    return head+'<div class="ku"><div class="ka-top"><input class="f" type="search" data-leadq data-keepfocus="leadq" placeholder="Kunde oder Thema suchen …" aria-label="Kunden durchsuchen" value="'+esc(F.UI.leadQ||"")+'"></div>'+
+    var head=F.head("Aufträge",st?st+(st===1?" Angebot wartet":" Angebote warten")+" seit über "+STILL+" Tagen – nachfassen":"Von der Anfrage bis zur Rechnung",'<button class="btn" data-act="newoffer">Neues Angebot</button><button class="btn primary" data-act="newlead">Neuer Kunde</button>');
+    return head+'<div class="ku">'+F.oaSeg("kunden")+'<div class="ka-top"><input class="f" type="search" data-leadq data-keepfocus="leadq" placeholder="Kunde oder Thema suchen …" aria-label="Kunden durchsuchen" value="'+esc(F.UI.leadQ||"")+'"></div>'+
       kaBoard()+needs()+kaDone("erledigt","Erledigt")+kaDone("verloren","Verloren")+(D.sevConfigured===false?'':offersPanel())+srcCard()+'</div>';
   }
 });

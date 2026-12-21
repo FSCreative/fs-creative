@@ -4,6 +4,7 @@
    Braucht nur Node ≥ 22 und Google Chrome (keine weiteren Pakete, keine Verbindung nach außen).
    Aufruf: node test/cockpit-ui.test.js            alles
            SHOTS=<ordner> node test/cockpit-ui.test.js   zusätzlich Bilder speichern
+           THEME=light …                            helle Darstellung
            ONLY=heute,kunden …                      nur diese Seiten */
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), http = require("http"), cp = require("child_process"), assert = require("assert");
@@ -50,7 +51,7 @@ const srv = http.createServer((q, r) => {
     const H = full ? Math.min(5000, await ev("return document.documentElement.scrollHeight")) : 0, m = await ev("return [innerWidth,innerHeight]"); if (H) { await size(m[0], Math.max(H, m[1])); await wait(250); }
     const r = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(process.env.SHOTS, n + ".png"), Buffer.from(r.data, "base64")); if (H) await size(m[0], m[1]); };
   let pass = 0; const fails = []; const t = async (n, f) => { const e0 = errors.length; try { await f(); assert.deepStrictEqual(errors.slice(e0), [], "Skriptfehler"); pass++; } catch (e) { fails.push(n + "\n    " + String(e.message || e).slice(0, 900)); } };
-  const load = async (hash) => { await send("Page.navigate", { url: base + "/admin/?t=" + ++id + "#" + (hash || "heute") }); for (let i = 0; i < 100; i++) { await wait(100); if (await ev("return !!(window.FSC&&FSC.D&&document.querySelector('#main')&&!document.querySelector('#main .loading'))").catch(() => 0)) break; } await ev("var s=document.getElementById('fsSplash'); if(s) s.remove(); localStorage.setItem('fsc_hint','1')"); await wait(300); };
+  const load = async (hash) => { await send("Page.navigate", { url: base + "/admin/?t=" + ++id + "#" + (hash || "heute") }); for (let i = 0; i < 100; i++) { await wait(100); if (await ev("return !!(window.FSC&&FSC.D&&document.querySelector('#main')&&!document.querySelector('#main .loading'))").catch(() => 0)) break; } await ev("var s=document.getElementById('fsSplash'); if(s) s.remove(); localStorage.setItem('fsc_hint','1')" + (process.env.THEME ? ";document.documentElement.setAttribute('data-theme','" + process.env.THEME + "')" : "")); await wait(300); };
   const only = (process.env.ONLY || "").split(",").filter(Boolean);
   try {
     for (const [w, h] of [[375, 812], [1024, 768], [1440, 900]]) {
@@ -77,6 +78,7 @@ const srv = http.createServer((q, r) => {
         const c = await ev("return [...document.querySelectorAll('.ka-col')].map(k=>[k.id,[...k.querySelectorAll('.ka-card')].map(x=>[x.querySelector('.ka-t b').textContent,[...x.querySelectorAll('.ka-b .btn.primary')].map(b=>b.dataset.act)])])"), all = c.flatMap((k) => k[1]);
         assert.deepStrictEqual(c.map((k) => k[1].length), [3, 1, 1], JSON.stringify(c)); assert.ok(all.every((x) => x[1].length === 1), JSON.stringify(all)); assert.strictEqual(new Set(all.map((x) => x[0])).size, all.length, "doppelt");
         assert.ok(/^tkofferuse:t1/.test(c[0][1][0][1][0]), JSON.stringify(c[0])); assert.ok(/^leadnudge:/.test(c[1][1][0][1][0]), "liegen gebliebenes Angebot: " + JSON.stringify(c[1])); });
+      await t("Ein Menüpunkt „Aufträge“ für Kunden und Aufgaben @" + w, async () => { await ev("FSC.go('auftraege')"); await wait(300); const r = await ev("var n=document.querySelector(innerWidth<900?'#tabItems':'#nav');return [n.querySelectorAll('[data-go=auftraege]').length,(n.querySelector('[data-go=kunden][aria-current]')||{}).innerText||'',document.querySelectorAll('.oa-seg button').length]"); assert.strictEqual(r[0], 0); assert.ok(/Aufträge/.test(r[1]), JSON.stringify(r)); assert.strictEqual(r[2], 2); await ev("FSC.go('kunden')"); await wait(300); });
       await t("Zusage schiebt den Kunden weiter @" + w, async () => { const w0 = writes.length; await ev("FSC.actions.leadstep('l2|auftrag')"); await wait(200); const x = writes.slice(w0); assert.strictEqual(x.length, 1); assert.deepStrictEqual([x[0].p, x[0].b.op, x[0].b.patch], ["/admin/api/leads", "update", { stage: "auftrag" }]); });
       await t("Aufgaben: nach Zeit, ohne Anfragen @" + w, async () => { await ev("FSC.go('auftraege')"); await wait(400); const h = await ev("return [...document.querySelectorAll('.tz>h2')].map(x=>x.firstChild.textContent)"), x = await ev("return document.getElementById('main').innerText"); assert.ok(h[0] === "Heute" && h[h.length - 1] === "Ohne Frist", h.join()); assert.ok(!/Anfrage:/.test(x), "Anfragen stehen noch bei den Aufgaben"); });
       await load("geld");

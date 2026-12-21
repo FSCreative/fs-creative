@@ -47,7 +47,7 @@ function setStatus(id,type,email){
   var o=offer(id); email=email||o.email||"";
   return F.api("/admin/api/sevdesk/offer-status",{body:{confirm:true,id:id,status:200,sendType:type,email:email}})
     .then(function(j){ if(j&&j.ok){ if(OD[id]) OD[id].status=200; if(F.offersLoad) F.offersLoad(true);
-      /* Server legt den Kunden unter „Kunden & Aufträge“ an bzw. verknüpft ihn (Phase Angebot) → Liste neu laden */
+      /* Server legt den Kunden unter „Aufträge“ an bzw. verknüpft ihn (Phase Angebot) → Liste neu laden */
       if(j.lead){ if(F.load) F.load(true); setTimeout(function(){ F.toast(j.lead.created?"Neuer Kunde angelegt: "+j.lead.name:"Kunde „"+j.lead.name+"“ verknüpft · Phase Angebot",false,"Öffnen",function(){ F.go("kunden"); if(F.actions.lead) F.actions.lead(j.lead.id); }); },2600); } }
       return j||{ok:false}; })
     .catch(function(){ return {ok:false,error:"Keine Verbindung zum Server."}; }); }
@@ -67,7 +67,7 @@ F.offerDeliver=function(o,opt){
     '<div class="od-opts" role="group" aria-labelledby="odQ">'+
       card("offmail:"+id,"send","Per Mail senden","Öffnet eine Mail mit dem PDF im Anhang"+(x.email?" an "+x.email:"")+" zum Prüfen. Gesendet wird erst, wenn du auf „Senden“ klickst.","glow")+
       card("offprint:"+id,"printer","Drucken / persönlich übergeben","Druckt das PDF. Danach kannst du es als übergeben markieren – es geht keine Mail raus.","ok")+
-      card("offlater:"+id,"clock","Später entscheiden","Bleibt Entwurf. Senden oder drucken jederzeit unter Kunden & Aufträge → Angebote.","grey")+
+      card("offlater:"+id,"clock","Später entscheiden","Bleibt Entwurf. Senden oder drucken jederzeit unter Aufträge → Angebote.","grey")+
     '</div><p class="err od-err" id="odErr" role="alert"></p></div>',"narrow");
   focusIn('.od-c');
 };

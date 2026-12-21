@@ -42,7 +42,7 @@ F.css(
 '.nk-kpi>span{font-size:13px;font-weight:600;color:var(--ink-3)}'+
 '.nk-kpi>b{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.nk-kpi>i{font-style:normal;font-size:12.5px;color:var(--ink-3);line-height:1.35}'+
-'.nk-kpi.hero{background:#4f5bd5;color:#fff;box-shadow:0 10px 26px rgba(79,91,213,.28)}.nk-kpi.hero>span,.nk-kpi.hero>i{color:inherit;opacity:.9}.nk-kpi.hero strong{font-weight:800}'+
+'.nk-kpi.hero{background:#1d5068;color:#fff;box-shadow:0 10px 26px rgba(79,91,213,.28)}.nk-kpi.hero>span,.nk-kpi.hero>i{color:inherit;opacity:.9}.nk-kpi.hero strong{font-weight:800}'+
 '.nk-kpi.hero>u{display:block;align-self:stretch;height:6px;margin:6px 0 2px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}.nk-kpi.hero>u>s{display:block;height:100%;border-radius:99px;background:#fff}'+
 '.nk-kpi.warn{background:var(--warn-soft)}.nk-kpi.warn>b{color:var(--warn)}.nk-kpi.bad{background:var(--bad-soft)}.nk-kpi.bad>b{color:var(--bad)}.nk-kpi.ok>b{color:var(--ok)}'+
 '.nk-needs{margin:0 0 22px}.nk-needs-l{border-radius:20px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh);overflow:hidden}'+
@@ -110,7 +110,7 @@ F.icons.bolt=F.icons.bolt||'<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>';
 F.icons.eye=F.icons.eye||'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>';
 F.icons.refresh=F.icons.refresh||'<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>';
 
-var GROUP_ICON={"Seiten":null,"Aktionen":"bolt","Mails":"post","To-Dos":"todo","Termine":"kal","Rechnungen":"euro","Kunden & Aufträge":"kunden","Einstellungen":"gear","Websites":"web","Plattformen":"plat"};
+var GROUP_ICON={"Seiten":null,"Aktionen":"bolt","Mails":"post","To-Dos":"todo","Termine":"kal","Rechnungen":"euro","Aufträge":"kunden","Einstellungen":"gear","Websites":"web","Plattformen":"plat"};
 var host=null, sel=0, items=[], lastFocus=null;
 
 function ensure(){
@@ -137,7 +137,7 @@ function baseActions(){
     {label:"Neue Mail schreiben",sub:"Postfach",icon:"post",act:"_compose",kw:"mail schreiben e-mail verfassen"},
     {label:"Neue Rechnung",sub:"Entwurf anlegen",icon:"euro",act:"_invoice",kw:"rechnung faktura"},
     has("newoffer")?{label:"Neues Angebot",sub:"Entwurf anlegen",icon:"offer",act:"newoffer:",kw:"angebot kostenvoranschlag offerte"}:null,
-    has("newlead")?{label:"Neuer Kunde",sub:"Kunden & Aufträge",icon:"kunden",act:"newlead:",kw:"lead kunde anfrage interessent kundenakte"}:null,
+    has("newlead")?{label:"Neuer Kunde",sub:"Aufträge",icon:"kunden",act:"newlead:",kw:"lead kunde anfrage interessent kundenakte"}:null,
     has("paynew")?{label:"Überweisung anlegen",sub:"Zahlung an einen Lieferanten",icon:"pay",act:"paynew:",kw:"überweisung zahlung bezahlen iban zahlungsauftrag lieferant"}:null,
     {label:"Offene Rechnungen",sub:"Geld",icon:"euro",act:has("openinvoices")?"openinvoices:":"go:geld",kw:"unbezahlt überfällig zahlungseingang"},
     {label:"Neuer Termin",sub:"Kalender",icon:"kal",act:has("newevent")?"newevent:":"go:kal",kw:"termin kalender event"},

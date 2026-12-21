@@ -36,7 +36,7 @@ var T=[
  {id:"cn",t:"Gutschriften",s:"Korrektur bezahlter Rechnungen",b:[
   ["Wann?","Nur bei bezahlten oder teilbezahlten Rechnungen, z. B. Leistung kleiner als verrechnet oder Teilrückerstattung. Offene Rechnungen werden stattdessen storniert."],
   ["Steuer","Die Gutschrift mindert Umsatz und Umsatzsteuer im Monat, in dem sie ausgestellt wird."]]},
- {id:"orders",t:"Angebote",s:"Vom Angebot zur Rechnung (alle Kunden und Aufträge: Seitenleiste „Kunden & Aufträge“)",b:[
+ {id:"orders",t:"Angebote",s:"Vom Angebot zur Rechnung (alle Kunden und Aufträge: Seitenleiste „Aufträge“)",b:[
   ["In Rechnung","„In Rechnung“ macht aus dem Angebot einen Rechnungsentwurf."],
   ["Abschlagsrechnung (Anzahlung)","„Abschlag“: einen Prozentsatz oder Betrag vorab verrechnen. Die USt dafür ist im Monat der Zahlung fällig – das macht die UVA automatisch."],
   ["Schlussrechnung","Wenn alle Abschläge bezahlt sind: „Schlussrechnung“ – alle Positionen minus der Abschläge."]]},

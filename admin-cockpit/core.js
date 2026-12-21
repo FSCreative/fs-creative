@@ -178,12 +178,14 @@ function connTitle(n){
   return (n===1?"1 Verbindung gestört":n+" Verbindungen gestört")+(l.length?": "+l.join(", "):"")+" – ansehen";
 }
 function setHtml(el,html){ if(el&&el._h!==html){ el.innerHTML=html; el._h=html; return true; } return false; }   // nur bei Änderung neu aufbauen (Hover/Tropfen bleiben ruhig)
+var NAVFOLD={Plattformen:1,System:1};
+FSC.action("navfold",function(k){ var o=FSC.ls("fsc_nav_open")||{}; o[k]=!o[k]; FSC.ls("fsc_nav_open",o); FSC.renderNav(); });
 FSC.renderNav = function(){
-  var cur=FSC.current, bad=FSC.connErrors(), act=FSC.actions.conn?"conn":"settings";
+  var cv=FSC.views.find(function(v){ return v.id===FSC.current; }), cur=cv&&cv.parent||FSC.current, bad=FSC.connErrors(), act=FSC.actions.conn?"conn":"settings";
   /* Seitenleiste in Gruppen; Seiten ohne Gruppe landen unter „System“ */
-  var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Kunden & Aufträge",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
+  var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Aufträge",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
   /* Simon 14.12.2026: eigene Gruppe „Plattformen“ – Überblick, Druckshop und jede Plattform als eigener Menüpunkt (Druckshop aus „Kunden & Geld“, Plattformen aus „System“) */
-  var GRP=[["Arbeit",["heute","auftraege","post","kal","chat","viw","mkt"]],["Kunden & Geld",["kunden","geld","finanzamt"]],["Plattformen",["plat:ueb","print","kochdu|plat:kochdu","plat:kantineur","blitzdings|plat:blitz","plat:valuero","plat:ski"]],["System",["web","legal","ki"]]];
+  var GRP=[["Arbeit",["heute","kunden","post","kal","chat","viw","mkt"]],["Geld",["geld","finanzamt"]],["Plattformen",["plat:ueb","print","kochdu|plat:kochdu","plat:kantineur","blitzdings|plat:blitz","plat:valuero","plat:ski"]],["System",["web","legal","ki"]]];
   var PLN={ueb:["Überblick","chart"],kochdu:["kochdu","truck"],kantineur:["Kantineur","wallet"],blitz:["Blitzdings","zap"],valuero:["VALUERO","building"],ski:["Skikaiser","snow"]};
   var vis=FSC.views.filter(function(v){return !v.hidden;}), used={}, pv=vis.find(function(v){ return v.id==="plat"; }), pc=pv&&FSC.platNewCounts?(function(){ try{ return FSC.platNewCounts()||{}; }catch(e){ return {}; } })():{};
   var btn=function(v){ if(v.plTab){ var t=v.plTab, c=+pc[t]||(t==="ski"&&FSC.skikaiserOffen?FSC.skikaiserOffen():0), on=cur==="plat"&&(FSC.UI&&FSC.UI.plat)===t;
@@ -193,7 +195,10 @@ FSC.renderNav = function(){
     var m=/^plat:(\w+)$/.exec(id); if(m){ used.plat=1; return pv?{id:"plat",plTab:m[1]}:null; } return vis.find(function(v){ return v.id===id; }); }).filter(Boolean)]; });
   groups.forEach(function(g){ g[1].forEach(function(v){ used[v.id]=1; }); });
   vis.forEach(function(v){ if(!used[v.id]) groups[groups.length-1][1].push(v); });
-  setHtml(document.getElementById("nav"),groups.filter(function(g){ return g[1].length; }).map(function(g){ return '<div class="nav-g">'+FSC.esc(g[0])+'</div>'+g[1].map(btn).join(""); }).join(""));
+  setHtml(document.getElementById("nav"),groups.filter(function(g){ return g[1].length; }).map(function(g){ if(!NAVFOLD[g[0]]) return '<div class="nav-g">'+FSC.esc(g[0])+'</div>'+g[1].map(btn).join("");
+    /* Simon 21.12.2026: „Plattformen“ und „System“ klappen zu – offen bleiben sie, solange man darin arbeitet; Zähler der Einträge stehen dann an der Überschrift */
+    var body=g[1].map(btn).join(""), on=/aria-current/.test(body), open=on||!!(FSC.ls("fsc_nav_open")||{})[g[0]], n=(body.match(/class="count">(\d+)/g)||[]).reduce(function(a,x){ return a+(+x.replace(/\D/g,"")||0); },0);
+    return '<button type="button" class="nav-g nav-f" data-act="navfold:'+FSC.esc(g[0])+'" aria-expanded="'+open+'">'+FSC.esc(g[0])+(n&&!open?'<span class="count">'+n+'</span>':'')+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="nav-b'+(open?"":" zu")+'">'+body+'</div>'; }).join(""));
   var mob=FSC.views.filter(function(v){return v.mobile;}).slice(0,5);
   var inMob=mob.some(function(v){return v.id===cur;});
   setHtml(document.getElementById("tabItems")||document.getElementById("tabbar"),mob.map(function(v){ var c=navCount(v); return '<button type="button" data-go="'+v.id+'"'+(v.id===cur?' aria-current="page"':'')+'>'+FSC.navIcon(v)+'<span>'+FSC.esc(v.short||v.label)+'</span>'+(c?'<span class="count">'+c+'</span>':'')+'</button>'; }).join("")+
