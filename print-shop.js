@@ -10997,6 +10997,19 @@ module.exports = function (D) {
         const fidQ = String(u.searchParams.get("fid") || ""), allowed = [o.fileId].concat((o.motifs || []).map(m => m.fileId), (o.fileHistory || []).map(h => h.old), (o.fileHistory || []).map(h => h.new), (o.pool || []).map(x => x.fid), o.cover ? [o.cover.fileId] : [], ((o.redo && o.redo.tries) || []).map(x => x.fileId)).filter(Boolean);   // + abgelehnte Upload-Versuche des Kunden (Simon 20.11.2026)
         if (fidQ && allowed.indexOf(fidQ) < 0) return D.send(res, 404, "Datei nicht gefunden");
         const fm = await store.fileMeta(fidQ || o.fileId).catch(() => null), wantSrc = u.searchParams.get("src") === "1", sid = wantSrc && fm && fm.src;
+        /* 3D-Ansicht im Cockpit (Simon 21.12.2026): wie im Shop – Folien-/Lack-Sonderfarbe in Signalfarbe (g/m) bzw. ohne Veredelung (0); ohne Sonderfarbe → 404 */
+        const fvA = u.searchParams.get("foil");
+        if (fm && !wantSrc && (fvA === "g" || fvA === "m" || fvA === "0")) {
+          const srcsA = [u.searchParams.get("pv") === "1" && (pvOk(fm) || pvBig(fm)) ? () => previewPdf(fm) : null, fm.kind !== "logo" && !(+fm.bytes > 80e6) ? () => store.fileData(fm.id) : null].filter(Boolean);
+          let outA = null;
+          for (const get of srcsA) { if (outA) break; const src = await get().catch(() => null); if (!src) continue;
+            try { const sc = await withPdf(() => FILEINFO.spotScan(Buffer.from(src)));
+              if (sc.recolor(s => /foil|folie|relief|scodix|spot.?uv|varnish|\black/i.test(String(s)) && !/cold/i.test(String(s)), fvA === "g" ? [0, 1, 0] : fvA === "m" ? [1, 0, 1] : [1, 1, 1])) {
+                if (fvA === "0") sc.multiplyOP();
+                outA = Buffer.from(await withPdf(() => pdfSave(sc.doc))); } } catch (e) { outA = null; } }
+          if (!outA) return D.send(res, 404, "keine Folie");
+          return D.send(res, 200, outA, "application/pdf", { "Content-Disposition": 'inline; filename="folie.pdf"', "Cache-Control": "private, max-age=3600" });
+        }
         if (u.searchParams.get("pv") === "1" && !wantSrc && (pvOk(fm) || pvBig(fm))) { /* große PDFs (Haktan 159 MB): leichte Vorschau statt ganzer Datei */ const pv = await previewPdf(fm).catch(() => null); if (pv) return D.send(res, 200, pv, "application/pdf", { "Content-Disposition": "inline; filename=\"" + o.nr + "-vorschau.pdf\"", "Cache-Control": "private, max-age=3600", "X-Print-Preview": "1" }); }
         // Teilabruf der Druckdatei (Studio/pdf.js): nur den Ausschnitt lesen – große Dateien (bis 500 MB) nicht jedes Mal ganz laden
         const rg0 = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || "").trim());
