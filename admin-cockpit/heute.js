@@ -39,7 +39,11 @@ F.feed(function(){
   F.newLeads().forEach(function(l){ out.push({id:"lead:"+l.id,rank:1,sev:"glow",icon:"lead",tag:["glow","Neue Anfrage"],t:(l.company?l.company+" · ":"")+l.name,d:(l.topic||"Anfrage")+(l.entwurf?" · möchte einen Gratis-Entwurf":"")+(l.source?" · über "+l.source:"")+" · "+F.ago(l.created),acts:[["Kundenakte","lead:"+l.id],["Antworten","replylead:"+l.id,"primary"]]}); });
   var sev=D.sev;
   /* Überfällige Rechnung: „Details“ öffnet die Rechnungsseite (fin:invd), Zahlungseingang über den bestehenden Dialog (gebucht wird erst dort) */
-  if(sev) sev.invoices.filter(function(i){return i.overdue&&i.open>0.005&&!i.cancelled&&i.type!=="SR";}).forEach(function(i){ out.push({id:"inv:"+i.id,rank:2,sev:"bad",icon:"euro",tag:["bad","Überfällig"],t:(i.contact||"Kunde")+" · "+(i.nr||"Entwurf"),d:eur(i.open)+" offen · fällig seit "+de(i.due),acts:[["Details",(F.actions.fin?"fin:invd:":"sdinv:")+i.id],["Mahnen","sdremind:"+i.id],["Zahlungseingang erfassen","book:"+i.id,"primary"]]}); });
+  if(sev) sev.invoices.filter(function(i){return i.overdue&&i.open>0.005&&!i.cancelled&&i.type!=="SR";}).forEach(function(i){
+    /* Simon 21.12.2026: „Erinnern“ ist die Hauptaktion (öffnet den bestehenden Dialog, erstellt noch nichts), „Ist bezahlt“ steht daneben, ein Klick auf die Zeile zeigt die Rechnung */
+    var det=(F.actions.fin?"fin:invd:":"sdinv:")+i.id, rem=i.type==="RE"||i.type==="AR", stufe=+i.dunning||0;
+    out.push({id:"inv:"+i.id,grp:"inv",sum:+i.open||0,rank:2,sev:"bad",icon:"euro",tag:["bad","Überfällig"],t:(i.contact||"Kunde")+" · "+(i.nr||"Entwurf"),d:eur(i.open)+" offen · fällig seit "+de(i.due)+(stufe?" · "+stufe+"-mal erinnert":""),body:["Details",det],
+      acts:(rem?[["Erinnern","sdremind:"+i.id,"primary"]]:[]).concat([["Ist bezahlt","book:"+i.id,rem?"s2":"primary"],["Details",det]])}); });
   (D.sites||[]).forEach(function(s){
     if(/FAILED|CRASHED/.test(s.status||"")) out.push({id:"rw:"+s.key,rank:2,sev:"bad",icon:"alert",tag:["bad","Deploy"],t:"Deploy fehlgeschlagen: "+s.name,d:"Railway · letzter Versuch "+(s.lastDeploy?F.ago(s.lastDeploy):""),acts:[["Websites","go:web"]]});
     else if(s.up===false&&(s.active||!s.own)) out.push({id:"down:"+s.key,rank:2,sev:"bad",icon:"alert",tag:["bad","Offline"],t:s.name+" ist nicht erreichbar",d:s.domain||"",acts:s.url?[["Öffnen","url:"+s.url]]:[]});
@@ -49,7 +53,7 @@ F.feed(function(){
   F.unreadMails().filter(function(m){ return !m.answered && (Date.now()-Date.parse(m.date||0))<14*864e5; }).slice(0,8).forEach(function(m){
     var c=null; try{ c=F.M&&F.M.custOf?F.M.custOf(m):null; }catch(e){ c=null; }
     var acts=[["Lesen","mail:"+m.id,"primary"]]; if(c&&c.lead) acts.push(["Kundenakte","lead:"+c.lead.id]);
-    out.push({id:"mail:"+m.id,rank:4,sev:"info",icon:"post",tag:["info","Mail"],t:(m.fromName||m.from||"")+": „"+(m.subject||"(kein Betreff)")+"“",d:F.ago(m.date)+" · ungelesen"+(c&&c.lead?" · Kunde: "+(c.lead.company||c.lead.name||""):""),acts:acts}); });
+    out.push({id:"mail:"+m.id,grp:"mail",rank:4,sev:"info",icon:"post",tag:["info","Mail"],t:(m.fromName||m.from||"")+": „"+(m.subject||"(kein Betreff)")+"“",d:F.ago(m.date)+" · ungelesen"+(c&&c.lead?" · Kunde: "+(c.lead.company||c.lead.name||""):""),acts:acts}); });
   /* Bankumsätze & Entwürfe: Feed kommt aus sevdesk.js (Dateiname historisch) */
   return out;
 });
@@ -72,7 +76,7 @@ F.feed(function(){
 });
 F.action("hnoinv",function(id){ var ok=F.ls("fsc_noinv_ok")||{}; ok[id]=Date.now(); F.ls("fsc_noinv_ok",ok); F.toast("Ausgeblendet – für diesen Auftrag kommt kein Hinweis mehr"); F.render(); });
 
-/* „Meine Aufgaben“ (früher To-Dos): offene Aufgaben aus „Aufträge“, nächste Frist zuerst; Haken = erledigt (mit Rückgängig), + legt eine Aufgabe ohne Auftrag an */
+/* „Meine Aufgaben“ (früher To-Dos): offene Aufgaben aus „Aufgaben“, nächste Frist zuerst; Haken = erledigt (mit Rückgängig), + legt eine Aufgabe ohne Auftrag an */
 function openTasks(){ var T=(F.D.auftraege&&F.D.auftraege.tasks)||[]; return T.filter(function(x){ return x.status!=="erledigt"&&!(F.tkIsLeadInq&&F.tkIsLeadInq(x)); }).sort(function(a,b){ var pa=a.prio==="dringend"?0:a.prio==="hoch"?1:2, pb=b.prio==="dringend"?0:b.prio==="hoch"?1:2; return String(a.due||"9999").localeCompare(String(b.due||"9999"))||pa-pb; }); }
 F.taskList=function(n){ var t=F.D.today, arr=openTasks().slice(0,n||8), P=(F.D.auftraege&&F.D.auftraege.projects)||[];
   return arr.length?arr.map(function(x){ var p=P.find(function(y){ return y.id===x.projectId; });
@@ -106,6 +110,16 @@ function tone(s){ return TONE[s]||"glow"; }
 var SEVO={bad:0,warn:1,glow:2,info:3,ok:4};
 function sevo(x){ var v=SEVO[x.sev]; return v==null?5:v; }
 function feedSorted(){ return F.feedItems().map(function(x,i){ return [x,i]; }).sort(function(a,b){ return (a[0].rank-b[0].rank)||(sevo(a[0])-sevo(b[0]))||(a[1]-b[1]); }).map(function(p){ return p[0]; }); }
+/* Gleichartiges zusammenfassen (Simon 21.12.2026: „Braucht dich“ kürzer): überfällige Rechnungen und ungelesene Mails je eine Zeile zum Aufklappen, größte Beträge zuerst */
+var GRP={inv:{icon:"euro",sev:"bad",t:function(l){ return l.length+" Rechnungen überfällig"; },d:function(l){ return eur(l.reduce(function(a,x){ return a+x.sum; },0))+" offen · größte: "+l[0].t; },all:["Alle in Finanzen","sdtab:rechnungen|overdue"]},
+  mail:{icon:"post",sev:"info",t:function(l){ return l.length+" ungelesene Mails"; },d:function(l){ return l.map(function(x){ return x.t.split(": „")[0]; }).filter(function(n,i,a){ return a.indexOf(n)===i; }).slice(0,3).join(", "); },all:["Postfach öffnen","go:post"]}};
+function grouped(f){ var by={}, out=[];
+  f.forEach(function(x){ if(x.grp&&GRP[x.grp]) (by[x.grp]=by[x.grp]||[]).push(x); });
+  f.forEach(function(x){ var l=x.grp&&by[x.grp]; if(!l||l.length<2){ out.push(x); return; } if(l.done) return; l.done=1;
+    var g=GRP[x.grp], s=l.slice(); if(x.grp==="inv") s.sort(function(a,b){ return b.sum-a.sum; });
+    out.push({id:"grp:"+x.grp,key:x.grp,items:s,rank:x.rank,sev:g.sev,icon:g.icon,t:g.t(s),d:g.d(s),all:g.all}); });
+  return out; }
+F.action("hgrp",function(k){ var o=F.UI.feedGrp=F.UI.feedGrp||{}; o[k]=!o[k]; F._forceRender=true; F.render(); });
 /* Initialen + Farbe aus dem Namen (Posteingang) */
 function initials(name){ var s=String(name||"").replace(/["'„“”()<>]/g," ").trim(); if(s.indexOf("@")>0) s=s.split("@")[0].replace(/[._+-]+/g," ");
   var w=s.split(/\s+/).filter(function(x){ return /[0-9A-Za-zÀ-ž]/.test(x); });
@@ -153,7 +167,7 @@ function topHtml(){ var ch=safe(chips);
 function scanIn(cap){ return '<input type="file" class="fsd-scan" accept="image/*,application/pdf"'+(cap?' capture="environment"':'')+' multiple hidden>'; }
 var QA=[["compose","mail","Neue Mail","glow"],["newevent:","cal","Termin","ok"],["newinvoice","inv","Rechnung","warn"]];
 function quickHtml(mob){ return '<section class="hx-quick" aria-label="Schnellaktionen">'+QA.map(function(q){ return '<button type="button" class="hx-q" data-act="'+q[0]+'"><span class="hx-qi '+q[3]+'">'+F.mxIc(q[1])+'</span><span>'+q[2]+'</span></button>'; }).join("")+
-  '<label class="hx-q" role="button" tabindex="0"><span class="hx-qi glow">'+F.mxIc("cam")+'</span><span>'+(mob?"Beleg scannen":"Beleg hochladen")+'</span>'+scanIn(mob)+'</label></section>'; }
+  '<label class="hx-q" role="button" tabindex="0"><span class="hx-qi glow">'+F.mxIc("cam")+'</span><span>'+"Beleg"+'</span>'+scanIn(mob)+'</label></section>'; }
 F.listen("keydown","label.hx-q,label.ag-q,label.ag-qs",function(el,e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); var i=el.querySelector("input"); if(i) i.click(); } });
 /* Hinweis, wenn Verbindungen gestört sind (Daten aus /admin/api/cockpit → connections) – erster Eintrag in „Braucht dich“ */
 function connNote(){ var c=F.D.connections; if(!c||!(+c.error>0)) return "";
@@ -198,8 +212,12 @@ function overviewHtml(){ return '<section class="hx-ov" aria-label="Überblick">
 /* ---------- Braucht dich: alle offenen Einträge (F.feedItems) als Liste – Symbol-Kachel, Titel fett, Unterzeile grau.
    Desktop: Klick auf die Zeile = Hauptaktion, weitere Aktionen beim Überfahren, ✕ = bis morgen ausblenden.
    Handy: Antippen öffnet das Aktions-Blatt, Wischen = Hauptaktion / bis morgen (beides aus mobile.js über .view-heute .item). ---------- */
-var NEED_MAX=5;
-function needItem(x,mob){ var tg=x.tag||["grey",""], acts=x.acts||[], pri=acts.filter(function(a){ return a&&a[2]==="primary"; })[0]||acts[0];
+var NEED_MAX=6;
+function needGroup(g,mob){ var open=!!(F.UI.feedGrp||{})[g.key];
+  return '<li class="hx-grp'+(open?" on":"")+'"><button type="button" class="hx-need hx-gh" data-act="hgrp:'+esc(g.key)+'" aria-expanded="'+open+'"><span class="hx-ni '+tone(g.sev)+'">'+ic(g.icon)+'</span><span class="hx-nb"><span class="t">'+esc(g.t)+'</span><span class="d">'+esc(g.d)+'</span></span>'+F.svg("chevD")+'</button>'+
+    (open?'<ul class="feed hx-sub">'+g.items.map(function(x){ return needItem(x,mob); }).join("")+'</ul><button type="button" class="hx-tog" data-act="'+esc(g.all[1])+'">'+esc(g.all[0])+F.svg("chevR")+'</button>':'')+'</li>'; }
+function needItem(x,mob){ if(x.items) return needGroup(x,mob);
+  var tg=x.tag||["grey",""], acts=x.acts||[], pri=x.body||acts.filter(function(a){ return a&&a[2]==="primary"; })[0]||acts[0];
   var txt='<span class="t">'+(tg[1]?'<span class="tag '+esc(tg[0])+'">'+esc(tg[1])+'</span>':'')+esc(x.t)+'</span><span class="d">'+esc(x.d||"")+'</span>';
   var body=!mob&&pri?'<button type="button" class="hx-nb" data-act="'+esc(pri[1])+'" title="'+esc(pri[0]+": "+x.t)+'">'+txt+'</button>':'<div class="hx-nb">'+txt+'</div>';
   return '<li class="item hx-need"><span class="sev '+esc(x.sev||"")+'"></span><span class="ico hx-ni '+tone(x.sev)+'">'+ic(x.icon)+'</span>'+body+
@@ -217,6 +235,11 @@ function bzEvents(){ var D=F.D;
     return {id:"bz_"+b.id,bid:b.id,bz:true,cust:b.customerName||"",title:"Fotobox: "+(b.customerName||"Buchung")+(pk?" · "+pk:""),date:d,end:/^\d{4}-\d{2}-\d{2}$/.test(e)&&e>d?e:"",
       time:String(b.eventDate||"").slice(11,16).replace(/^00:00$/,""),endTime:String(b.eventEndDate||"").slice(11,16).replace(/^00:00$/,""),location:b.location||"",cal:"Blitzdings"}; })
     .filter(function(b){ return /^\d{4}-\d{2}-\d{2}$/.test(b.date); }); }
+/* Ganztägige Termine, die an mehreren Tagen hintereinander gleich im Kalender stehen (Urlaub, Ferien), nur einmal mit „bis …“ (until) – auch für die Leiste rechts (Simon 21.12.2026) */
+F.evRuns=function(list,evs,today){ var key=function(e,d){ return d+"|"+(e.title||"")+"|"+(e.cal||""); }, days={}, shift=function(d,n){ var x=new Date(d+"T12:00:00"); x.setDate(x.getDate()+n); return F.ymd(x); };
+  evs.forEach(function(e){ if(e.date&&!e.time) days[key(e,e.date)]=1; });
+  return list.filter(function(e){ return e.time||e.bz||e.date===today||!days[key(e,shift(e.date,-1))]; }).map(function(e){ if(e.time||e.bz) return e;
+    var u=e.date; while(days[key(e,shift(u,1))]) u=shift(u,1); return u>e.date?Object.assign({},e,{until:u}):e; }); };
 function agendaData(){
   var D=F.D, today=D.today, evs=(D.events||[]).filter(function(e){ return e&&e.date; });
   var lim=new Date(today+"T12:00:00"); lim.setDate(lim.getDate()+14); lim=F.ymd(lim);
@@ -224,12 +247,13 @@ function agendaData(){
   var bz=bzEvents().filter(function(b){ return !evs.some(function(e){ return e.date===b.date&&b.cust&&String(e.title||"").indexOf("Fotobox: "+b.cust)===0; }); })
     .map(function(b){ return b.date<today&&b.end>=today?Object.assign({},b,{date:today,time:"",endTime:""}):b; });
   var all=evs.concat(bz).filter(function(e){ return e.date>=today&&e.date<=lim; }).sort(function(a,b){ return (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")); });
+  all=F.evRuns(all,evs,today);
   var tdy=all.filter(function(e){ return e.date===today; }), later=all.filter(function(e){ return e.date>today; });
   return {today:tdy,later:later.slice(0,Math.max(2,6-tdy.length))}; }
 function tm(t){ var m=String(t||"").match(/^(\d{1,2}):(\d{2})/); return m?p2(m[1])+":"+m[2]:""; }
 function evTimes(e){ var s0=tm(e.time); if(!s0) return null; var s=new Date(e.date+"T"+s0+":00").getTime(); if(isNaN(s)) return null;
   var e0=tm(e.endTime), en=e0?new Date(e.date+"T"+e0+":00").getTime():NaN; if(isNaN(en)||en<=s) en=s+3600e3; return [s,en]; }
-function evRow(e,isToday){ var t=isToday?evTimes(e):null, meta=[e.location||"",e.cal||""].filter(Boolean).join(" · "), tt=tm(e.time);
+function evRow(e,isToday){ var t=isToday?evTimes(e):null, meta=[e.until?"bis "+dayShort(e.until):"",e.location||"",e.cal||""].filter(Boolean).join(" · "), tt=tm(e.time);
   var act=e.bz?' data-act="'+(e.bid!=null&&F.actions.bzopen?"bzopen:"+esc(e.bid):e.bid!=null?"pltab:blitz~"+esc(e.bid):"pltab:blitz")+'"':(e.id?' data-act="event:'+esc(e.id)+'"':' data-go="kal"');
   return '<button type="button" class="ag-ev"'+act+(t?' data-s="'+t[0]+'" data-e="'+t[1]+'"':'')+' title="'+esc(e.title+(tt?" · "+tt+(tm(e.endTime)?"–"+tm(e.endTime):""):" · ganztags")+(meta?" · "+meta:""))+'">'+
     '<span class="ag-ev-t'+(tt?"":" ad")+'">'+esc(tt||"ganztags")+'</span><span class="ag-ev-b"><b>'+esc(e.title||"Termin")+'</b><small><span class="ag-rel"></span><span class="ag-m">'+esc(meta)+'</span></small></span></button>'; }
@@ -333,6 +357,11 @@ function projectsPanel(){
     var due=o.filter(function(t){ return t.due; }).map(function(t){ return t.due; }).sort()[0]||p.due||"";
     return {p:p,n:T.length,open:o.length,pct:T.length?Math.round((T.length-o.length)/T.length*100):0,due:due,over:o.some(function(t){ return t.due&&t.due<t0; })}; })
     .sort(function(a,b){ return (b.over-a.over)||String(a.due||"9999").localeCompare(String(b.due||"9999")); }).slice(0,5);
+  /* Kunden in „In Arbeit“ und Angebote, die liegen geblieben sind (Simon 21.12.2026) */
+  var W=F.leadsWork?F.leadsWork():[], I=F.leadsIdle?F.leadsIdle():[];
+  if(W.length||I.length){ var lr=function(act,b,m,cl){ return '<button type="button" class="ab-r" data-act="'+act+'"><span class="ab-t"><b>'+esc(b)+'</b><span class="ab-m'+(cl||"")+'">'+esc(m)+'</span></span></button>'; };
+    return '<section class="hx-card hx-proj">'+hdr("Kunden & Aufträge",lnk("Alle",'data-go="kunden"'))+'<div class="ab">'+W.slice(0,4).map(function(l){ return lr("lead:"+esc(l.id),l.company||l.name,"in Arbeit"); }).join("")+(I.length?lr("leadgo:angebot",I.length+(I.length===1?" Angebot wartet":" Angebote warten")+" schon lange","nachfassen"," warn-t"):"")+
+      P.map(function(x){ return lr("tkprojopen:"+esc(x.p.id),x.p.name,x.open?x.open+" offen":"alles erledigt",x.over?" bad-t":""); }).join("")+'</div></section>'; }
   var body=P.length?P.map(function(x){ var c=PC[x.p.color||0]||PC[0];
     return '<button type="button" class="ab-r" data-act="tkprojopen:'+esc(x.p.id)+'" title="'+esc(x.p.name)+'"><span class="ab-t"><i style="background:'+c+'"></i><b>'+esc(x.p.name)+'</b><span class="ab-m'+(x.over?" bad-t":"")+'">'+(x.open?x.open+" offen":"alles erledigt")+(x.over?" · überfällig":x.due?" · Abgabe "+esc(deShort?deShort(x.due):de(x.due)):"")+'</span></span><span class="ab-b"><span style="width:'+x.pct+'%;background:'+c+'"></span></span></button>'; }).join("")
     :(function(){ var loose=(A.tasks||[]).filter(function(t){ return t.status!=="erledigt"&&!t.projectId&&!t.print&&!(F.tkIsLeadInq&&F.tkIsLeadInq(t)); }).length;
@@ -342,7 +371,10 @@ function projectsPanel(){
 /* ---------- Geschätztes Monatseinkommen (Desktop offen, Handy zum Aufklappen) ---------- */
 function incomeCard(mob){ var inc=F.D.income; if(!inc||!inc.lines||!inc.lines.length) return "";
   var open=!mob||!!F.UI.incOpen;
-  var lines=inc.lines.map(function(l){ return '<div class="line"><span>'+esc(l.label)+'</span><span class="num money">'+eur0(l.monthly)+'</span><span class="muted">'+esc(l.basis)+(l.live&&l.key==="kochdu"?' · live':'')+'</span></div>'+(mob?'':monthsBar(l)); }).join("");
+  /* Simon 21.12.2026: kompakt – größte zuerst, Verlauf klein daneben, Quellen ohne Einnahmen in einer Zeile */
+  var on=inc.lines.filter(function(l){ return Math.round(+l.monthly||0)!==0; }).sort(function(a,b){ return (+b.monthly||0)-(+a.monthly||0); }), off=inc.lines.filter(function(l){ return on.indexOf(l)<0; });
+  var lines=on.map(function(l){ return '<div class="hx-il" title="'+esc(l.basis||"")+'"><span class="hx-iln"><b>'+esc(l.label)+'</b><small>'+esc(l.basis)+(l.live&&l.key==="kochdu"?' · live':'')+'</small></span>'+monthsBar(l)+'<span class="num money">'+eur0(l.monthly)+'</span></div>'; }).join("")+
+    (off.length?'<p class="muted hx-il0">Noch ohne Einnahmen: '+esc(off.map(function(l){ return l.label; }).join(", "))+'</p>':'');
   var total='<b class="hx-big num money">'+eur0(inc.total)+'</b><span class="hx-sub">pro Monat, geschätzt</span>';
   return '<section class="hx-card hx-inc">'+hdr("Monatseinkommen",mob?'':lnk("Wie gerechnet?",'data-act="incomeinfo"'))+
     (mob?'<button type="button" class="ag-incb" data-act="hmincome" aria-expanded="'+open+'">'+total+F.svg("chevD")+'</button>':'<div class="ag-incb">'+total+'</div>')+
@@ -365,16 +397,15 @@ F.listen("keydown","#agDock input",function(el,e){ if(e.key==="Escape"){ el.valu
 /* ---------- Ansicht ---------- */
 function desktopHeute(f){
   return headHtml(f)+'<div class="hx hx-d">'+safe(topHtml)+
-    '<div class="hx-col hx-main">'+safe(function(){ return needsHtml(f,false); })+safe(kpisHtml)+safe(overviewHtml)+
-      '<div class="hx-pair">'+safe(inboxCard)+safe(platCard)+'</div>'+
-      '<div class="hx-pair">'+safe(projectsPanel)+safe(function(){ return incomeCard(false); })+'</div></div>'+
-    '<div class="hx-col hx-side">'+safe(function(){ return quickHtml(false); })+safe(agendaCard)+safe(druckCard)+safe(tasksCard)+'</div></div>'; }
+    safe(function(){ return quickHtml(false); })+'<div class="hx-col hx-main">'+safe(function(){ return needsHtml(f,false); })+safe(kpisHtml)+safe(overviewHtml)+
+      '<div class="hx-pair"><div class="hx-col">'+safe(inboxCard)+safe(projectsPanel)+'</div><div class="hx-col">'+safe(platCard)+safe(function(){ return incomeCard(false); })+'</div></div></div>'+
+    '<div class="hx-col hx-side">'+safe(agendaCard)+safe(druckCard)+safe(tasksCard)+'</div></div>'; }
 function mobileHeute(f){
   return headHtml(f)+'<div class="hx hx-m">'+safe(topHtml)+safe(function(){ return needsHtml(f,true); })+safe(kpisHtml)+safe(function(){ return quickHtml(true); })+
     safe(agendaCard)+safe(druckCard)+safe(overviewHtml)+safe(tasksCard)+safe(inboxCard)+safe(platCard)+safe(function(){ return incomeCard(true); })+'</div>'; }
 F.view({id:"heute",label:"Heute",short:"Heute",icon:"heute",order:10,mobile:true,
-  count:function(){ return F.feedItems().length; },
-  render:function(){ var f=feedSorted(); return isMob()?mobileHeute(f):desktopHeute(f); },
+  count:function(){ return grouped(F.feedItems()).length; },
+  render:function(){ var f=grouped(feedSorted()); return isMob()?mobileHeute(f):desktopHeute(f); },
   after:function(){ var d=document.getElementById("agDock"); if(d&&d.parentNode) d.parentNode.removeChild(d); tick(); }
 });
 
@@ -397,6 +428,7 @@ function loop(){ tick(); clearTimeout(loopT); loopT=setTimeout(loop,60400-Date.n
 loop();
 document.addEventListener("visibilitychange",function(){ if(!document.hidden) loop(); });
 
+F.action("leadgo",function(k){ F.go("kunden"); setTimeout(function(){ F.actions.leadf(k); },60); });
 F.action("hmincome",function(){ F.UI.incOpen=!F.UI.incOpen; F._forceRender=true; F.render(); });
 F.action("togglefeed",function(){ F.UI.feedAll=!F.UI.feedAll; F.render(); });
 /* Beim Drehen/Größenändern zwischen Handy- und Desktop-Darstellung wechseln */
@@ -448,10 +480,10 @@ F.css(
    rechts Schnellaktionen/Termine/Druck/Aufgaben */
 ".view-heute .hx{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}.view-heute .hx>*,.view-heute .hx-col>*{min-width:0}"+
 ".view-heute .hx-d{grid-template-columns:minmax(0,1fr) clamp(300px,32%,384px);align-items:start}"+
-".view-heute .hx-d>.hx-strip{grid-column:1/-1}"+
+".view-heute .hx-d>.hx-strip{grid-column:1/-1}.view-heute .hx-d{grid-template-rows:auto auto 1fr}.view-heute .hx-d>.hx-quick{grid-column:2;grid-row:2}.view-heute .hx-d>.hx-main{grid-column:1;grid-row:2/span 2}.view-heute .hx-d>.hx-side{grid-column:2;grid-row:3}"+
 ".view-heute .hx-col{display:grid;gap:20px;align-content:start;min-width:0}"+
 ".view-heute .hx-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px;align-items:start;min-width:0}.view-heute .hx-pair:empty{display:none}"+
-"@media (max-width:1100px){.view-heute .hx-d{grid-template-columns:minmax(0,1fr)}.view-heute .hx-side{grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start}.view-heute .hx-side>.hx-quick{grid-column:1/-1}}"+
+"@media (max-width:1100px){.view-heute .hx-d{grid-template-columns:minmax(0,1fr)}.view-heute .hx-d{grid-template-rows:none}.view-heute .hx-d>:is(.hx-quick,.hx-main,.hx-side){grid-column:1;grid-row:auto}.view-heute .hx-side{grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start}.view-heute .hx-d>.hx-quick .hx-q{flex-direction:row;min-height:60px;gap:10px;font-size:14px}}"+
 
 /* Überschriften, Zähler, Links, kleine Knöpfe, leere Zustände */
 ".view-heute .hx-h{display:flex;align-items:center;gap:8px;min-height:28px;margin:0 0 10px}"+
@@ -525,6 +557,11 @@ F.css(
 ".view-heute .hx-need .d{font-size:13px;line-height:1.35;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
 ".view-heute .hx-need>svg{width:18px;height:18px;flex:none;color:var(--ink-3)}"+
 ".view-heute .hx-conn .t{color:var(--bad)}"+
+/* Gruppe (überfällige Rechnungen, Mails): Kopfzeile klappt auf, Einträge leicht eingerückt auf ruhiger Fläche */
+".view-heute .hx-grp{list-style:none}.view-heute .feed>.hx-grp:first-child>.hx-gh{border-top:0}.view-heute .hx-nl>.hx-conn+.feed>.hx-grp:first-child>.hx-gh{border-top:1px solid var(--line)}"+
+".view-heute .hx-gh>svg{transition:transform .2s ease}.view-heute .hx-grp.on .hx-gh>svg{transform:rotate(180deg)}"+
+".view-heute .hx-sub{background:var(--sunk)}.view-heute .hx-sub .hx-need{background:none;padding-left:24px}.view-heute .hx-sub .hx-need:hover{background:var(--panel)}.view-heute .hx-sub .hx-ni{width:8px;height:8px;border-radius:50%;background:var(--bad)}.view-heute .hx-sub .hx-ni.glow{background:var(--glow)}.view-heute .hx-sub .hx-ni svg,.view-heute .hx-sub .t .tag{display:none}"+
+".view-heute .hx-need .acts .btn.s2:not(.primary){display:inline-flex}"+
 ".view-heute .hx-need .acts{flex:none;display:flex;align-items:center;gap:6px;flex-wrap:nowrap}"+
 ".view-heute .hx-need .acts .btn{min-height:32px;padding:5px 12px;font-size:13px}"+
 ".view-heute .hx-need .acts .btn:not(.primary):not([data-snooze]){display:none}"+
@@ -548,7 +585,7 @@ F.css(
 ".view-heute .hx-kpi.ok>b{color:var(--ok)}"+
 
 /* Überblick: Websites, Fotobox, kochdu, Druckshop */
-".view-heute .hx-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}"+
+".view-heute .hx-ov{container-type:inline-size}.view-heute .hx-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@container (min-width:1040px){.view-heute .hx-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}"+
 ".view-heute .hx-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:14px 16px;border:0;border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:transform .12s ease,box-shadow .15s ease}"+
 ".view-heute .hx-tile:hover{box-shadow:var(--card-sh-hi)}"+
 ".view-heute .hx-tt{display:flex;align-items:center;gap:10px;width:100%;min-width:0;margin-bottom:6px}"+
@@ -610,6 +647,7 @@ F.css(
 ".view-heute .ag-incb{display:flex;align-items:baseline;gap:8px;width:100%;border:0;background:none;padding:0;color:var(--ink);font:inherit;text-align:left}.view-heute button.ag-incb{cursor:pointer}"+
 ".view-heute .ag-incb svg{width:18px;height:18px;margin-left:auto;align-self:center;color:var(--ink-3)}.view-heute .ag-incb[aria-expanded=true] svg{transform:rotate(180deg)}"+
 ".view-heute .hx-big{font:800 28px/1.15 var(--f-body);letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}.view-heute .hx-sub{font-size:12.5px;color:var(--ink-3);text-wrap:pretty}"+
+".view-heute .hx-il{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}.view-heute .hx-iln{flex:1;min-width:0;display:grid;gap:1px}.view-heute .hx-iln b{font-size:14.5px;font-weight:700}.view-heute .hx-iln small{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.view-heute .hx-il>.num{flex:none;min-width:58px;text-align:right;font-weight:800;font-size:15px}.view-heute .hx-il .mbars{flex:none;margin:0;min-height:0;gap:3px}.view-heute .hx-il .mbars .mb i{width:7px;background:var(--glow);opacity:.55}.view-heute .hx-il .mbars .mb:last-child i{opacity:1}.view-heute .hx-il .mbars .mb em{display:none}.view-heute .hx-il0{margin:0;padding:9px 0;border-top:1px solid var(--line);font-size:12.5px}"+
 ".view-heute .hx-inc .income{margin-top:12px}.view-heute .hx-inc .income .muted{text-wrap:pretty}"+
 
 /* Druck-Rückmeldung */

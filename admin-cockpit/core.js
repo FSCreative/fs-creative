@@ -181,7 +181,7 @@ function setHtml(el,html){ if(el&&el._h!==html){ el.innerHTML=html; el._h=html; 
 FSC.renderNav = function(){
   var cur=FSC.current, bad=FSC.connErrors(), act=FSC.actions.conn?"conn":"settings";
   /* Seitenleiste in Gruppen; Seiten ohne Gruppe landen unter „System“ */
-  var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Kunden",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
+  var RL={viw:"VIW Cloud",mkt:"Marketing",post:"Postfach",web:"Websites",plat:"Plattformen",kunden:"Kunden & Aufträge",kal:"Kalender",geld:"Finanzen",print:"Druckshop",legal:"Rechtliches"};
   /* Simon 14.12.2026: eigene Gruppe „Plattformen“ – Überblick, Druckshop und jede Plattform als eigener Menüpunkt (Druckshop aus „Kunden & Geld“, Plattformen aus „System“) */
   var GRP=[["Arbeit",["heute","auftraege","post","kal","chat","viw","mkt"]],["Kunden & Geld",["kunden","geld","finanzamt"]],["Plattformen",["plat:ueb","print","kochdu|plat:kochdu","plat:kantineur","blitzdings|plat:blitz","plat:valuero","plat:ski"]],["System",["web","legal","ki"]]];
   var PLN={ueb:["Überblick","chart"],kochdu:["kochdu","truck"],kantineur:["Kantineur","wallet"],blitz:["Blitzdings","zap"],valuero:["VALUERO","building"],ski:["Skikaiser","snow"]};

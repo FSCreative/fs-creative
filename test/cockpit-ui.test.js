@@ -1,0 +1,90 @@
+/* Cockpit-Oberfläche im echten Browser (Simon 21.12.2026: „automatischer Test vor jedem Update“): öffnet jede Seite in Handy- und Mac-Größe mit
+   erfundenen Daten und prüft: kein Skriptfehler, Seite hat Inhalt, nichts ragt seitlich hinaus, und beim bloßen Ansehen wird NICHTS geschrieben (kein POST/PUT/DELETE).
+   Dazu gezielt: „Braucht dich“, Rechnungs-Knöpfe am Handy = Mac, Entwurf/Beleg löschen, Anfragen & Aufträge.
+   Braucht nur Node ≥ 22 und Google Chrome (keine weiteren Pakete, keine Verbindung nach außen).
+   Aufruf: node test/cockpit-ui.test.js            alles
+           SHOTS=<ordner> node test/cockpit-ui.test.js   zusätzlich Bilder speichern
+           ONLY=heute,kunden …                      nur diese Seiten */
+"use strict";
+const fs = require("fs"), os = require("os"), path = require("path"), http = require("http"), cp = require("child_process"), assert = require("assert");
+const ROOT = path.join(__dirname, ".."), FIX = require("./cockpit-ui-fixture.js");
+const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+if (typeof WebSocket === "undefined" || !fs.existsSync(CHROME)) { console.log("cockpit-ui: Chrome oder Node ≥ 22 fehlt – übersprungen"); process.exit(0); }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".html": "text/html" };
+
+/* Kleiner Server: Seite wie am echten Server zusammengesetzt (core.js, shared.js, dann alphabetisch), Daten aus der Fixture */
+const writes = [];
+function page() {
+  const all = fs.readdirSync(path.join(ROOT, "admin-cockpit")).filter((f) => f.endsWith(".js")).sort(), first = ["core.js", "shared.js"];
+  const mods = first.concat(all.filter((f) => !first.includes(f))).map((f) => '<script src="/admin/neu/' + f + '"></script>').join("\n");
+  return fs.readFileSync(path.join(ROOT, "admin-cockpit.html"), "utf8").replace("<!--MODULES-->", () => '<script>window.FSC_BUILD="test";</script>\n' + mods);
+}
+const srv = http.createServer((q, r) => {
+  const u = new URL(q.url, "http://x"), p = decodeURIComponent(u.pathname), json = (o, c) => { r.writeHead(c || 200, { "Content-Type": "application/json" }); r.end(JSON.stringify(o)); };
+  if (p === "/admin" || p === "/admin/") { r.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return r.end(page()); }
+  if (p.startsWith("/admin/api/")) {
+    let body = ""; q.on("data", (d) => (body += d)); q.on("end", () => { let b = {}; try { b = JSON.parse(body || "{}"); } catch (e) {} if (q.method !== "GET") writes.push({ m: q.method, p, b }); json(FIX.api(p, u.searchParams, q.method, b)); }); return;
+  }
+  const f = path.join(ROOT, p.startsWith("/admin/neu/") ? "admin-cockpit/" + path.basename(p) : p);
+  if (/^\/(admin\/neu|fonts|logos)\//.test(p) && !p.includes("..") && fs.existsSync(f) && fs.statSync(f).isFile()) { r.writeHead(200, { "Content-Type": MIME[path.extname(f)] || "application/octet-stream" }); return fs.createReadStream(f).pipe(r); }
+  r.writeHead(404); r.end();
+});
+
+(async () => {
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r)); const base = "http://127.0.0.1:" + srv.address().port;
+  const prof = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-ui-"));
+  const ch = cp.spawn(CHROME, ["--headless=new", "--remote-debugging-port=0", "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--hide-scrollbars", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1", "about:blank"], { stdio: ["ignore", "ignore", "pipe"] });
+  const wsUrl = await new Promise((ok, no) => { let b = ""; ch.stderr.on("data", (d) => { b += d; const m = b.match(/ws:\/\/\S+/); if (m) ok(m[0]); }); setTimeout(() => no(new Error("Chrome startet nicht")), 20000); });
+  const ws = new WebSocket(wsUrl); await new Promise((r) => (ws.onopen = r));
+  let id = 0, errors = []; const pend = {};
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id) { const p = pend[m.id]; delete pend[m.id]; if (p) m.error ? p[1](new Error(m.error.message)) : p[0](m.result); }
+    else if (m.method === "Runtime.exceptionThrown") { const x = m.params.exceptionDetails; errors.push(((x.exception && x.exception.description) || x.text).split("\n").slice(0, 3).join(" | ")); }
+    else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push("console: " + m.params.args.map((a) => a.description || a.value || "").join(" ").split("\n").slice(0, 3).join(" | ")); };
+  let sid; const send = (method, params) => new Promise((a, b) => { const i = ++id; pend[i] = [a, b]; ws.send(JSON.stringify(Object.assign({ id: i, method, params: params || {} }, sid ? { sessionId: sid } : {}))); });
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" }); sid = (await send("Target.attachToTarget", { targetId, flatten: true })).sessionId;
+  await send("Page.enable"); await send("Runtime.enable");
+  const ev = async (x) => { const r = await send("Runtime.evaluate", { expression: "(async()=>{" + x + "})()", awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error((r.exceptionDetails.exception || {}).description || "Fehler im Browser"); return r.result.value; };
+  const size = (w, h) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 768 });
+  const shot = async (n, full) => { if (!process.env.SHOTS) return; fs.mkdirSync(process.env.SHOTS, { recursive: true });
+    const H = full ? Math.min(5000, await ev("return document.documentElement.scrollHeight")) : 0, m = await ev("return [innerWidth,innerHeight]"); if (H) { await size(m[0], Math.max(H, m[1])); await wait(250); }
+    const r = await send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(process.env.SHOTS, n + ".png"), Buffer.from(r.data, "base64")); if (H) await size(m[0], m[1]); };
+  let pass = 0; const fails = []; const t = async (n, f) => { const e0 = errors.length; try { await f(); assert.deepStrictEqual(errors.slice(e0), [], "Skriptfehler"); pass++; } catch (e) { fails.push(n + "\n    " + String(e.message || e).slice(0, 900)); } };
+  const load = async (hash) => { await send("Page.navigate", { url: base + "/admin/?t=" + ++id + "#" + (hash || "heute") }); for (let i = 0; i < 100; i++) { await wait(100); if (await ev("return !!(window.FSC&&FSC.D&&document.querySelector('#main')&&!document.querySelector('#main .loading'))").catch(() => 0)) break; } await ev("var s=document.getElementById('fsSplash'); if(s) s.remove(); localStorage.setItem('fsc_hint','1')"); await wait(300); };
+  const only = (process.env.ONLY || "").split(",").filter(Boolean);
+  try {
+    for (const [w, h] of [[375, 812], [1024, 768], [1440, 900]]) {
+      await size(w, h); await load("heute");
+      const views = await ev("return FSC.views.map(v=>v.id)");
+      for (const v of views) { if (only.length && !only.includes(v)) continue;
+        await t(v + " @" + w, async () => {
+          const w0 = writes.length; await ev("FSC.go(" + JSON.stringify(v) + ")"); await wait(700);
+          const r = await ev("var m=document.getElementById('main'),vw=innerWidth,out=[];m.querySelectorAll('*').forEach(function(e){var b=e.getBoundingClientRect();if(b.width&&b.right>vw+2&&out.length<4){for(var p=e.parentElement;p&&p!==document.body;p=p.parentElement){var o=getComputedStyle(p);if(/auto|scroll|hidden|clip/.test(o.overflowX))return;}if(getComputedStyle(e).position!=='fixed')out.push((e.className&&e.className.baseVal===undefined?e.className:e.tagName)+' '+Math.round(b.right));}});return {len:m.innerText.trim().length,sw:document.documentElement.scrollWidth-vw,out:out}");
+          await shot(v + "-" + w, true);
+          assert.ok(r.len > 20, "Seite ist leer"); assert.ok(r.sw <= 2 && !r.out.length, "ragt hinaus: " + JSON.stringify(r));
+          const wr = writes.slice(w0).filter((x) => !FIX.harmless(x)); assert.deepStrictEqual(wr, [], "Beim Ansehen wurde etwas geschrieben");
+        }); }
+    }
+    for (const w of [375, 1440]) { if (only.length && !only.includes("extra")) break; await size(w, 900); await load("heute"); const mob = w < 900;
+      await t("Braucht dich @" + w, async () => {
+        const L = () => ev("return [...document.querySelectorAll('.hx-nl .feed>li')].map(l=>(l.querySelector('.t')||{}).textContent)");
+        const a = await L(); assert.ok(a.some((x) => /4 Rechnungen überfällig/.test(x)), a.join(" / ")); assert.ok(!a.some((x) => /RE-9001/.test(x)), "Rechnungen einzeln statt zusammengefasst");
+        assert.ok(/Antwort fertig/.test(a.slice(0, 3).join()), "fertige Antwort nicht oben: " + a.join(" / "));
+        await ev("FSC.actions.hgrp('inv')"); const b = await ev("return [...document.querySelectorAll('.hx-sub .hx-need')].map(l=>[l.querySelector('.d').textContent,[...l.querySelectorAll('.acts [data-act]')].map(x=>x.dataset.act.split(':')[0])])");
+        assert.strictEqual(b.length, 4); assert.ok(/480,00/.test(b[0][0]) && /9,60/.test(b[3][0]), "größte zuerst: " + JSON.stringify(b)); assert.deepStrictEqual(b[0][1].slice(0, 2), ["sdremind", "book"]); await shot("gruppe-" + w, true); });
+      await t("Fertige Antwort öffnet nur den Entwurf @" + w, async () => { const w0 = writes.length; await ev("FSC.actions.tkofferuse('t1')"); await wait(400); assert.ok(await ev("return /Danke für deine Anfrage/.test(document.body.innerText+[...document.querySelectorAll('textarea,input')].map(x=>x.value).join())"), "Mailtext fehlt"); assert.ok(!writes.slice(w0).some((x) => /send/.test(x.p)), "darf nichts senden"); });
+      await t("Kunden & Aufträge: jede Anfrage genau einmal, ein Hauptknopf je Karte @" + w, async () => { await ev("FSC.go('kunden')"); await wait(500);
+        const c = await ev("return [...document.querySelectorAll('.ka-col')].map(k=>[k.id,[...k.querySelectorAll('.ka-card')].map(x=>[x.querySelector('.ka-t b').textContent,[...x.querySelectorAll('.ka-b .btn.primary')].map(b=>b.dataset.act)])])"), all = c.flatMap((k) => k[1]);
+        assert.deepStrictEqual(c.map((k) => k[1].length), [3, 1, 1], JSON.stringify(c)); assert.ok(all.every((x) => x[1].length === 1), JSON.stringify(all)); assert.strictEqual(new Set(all.map((x) => x[0])).size, all.length, "doppelt");
+        assert.ok(/^tkofferuse:t1/.test(c[0][1][0][1][0]), JSON.stringify(c[0])); assert.ok(/^leadnudge:/.test(c[1][1][0][1][0]), "liegen gebliebenes Angebot: " + JSON.stringify(c[1])); });
+      await t("Zusage schiebt den Kunden weiter @" + w, async () => { const w0 = writes.length; await ev("FSC.actions.leadstep('l2|auftrag')"); await wait(200); const x = writes.slice(w0); assert.strictEqual(x.length, 1); assert.deepStrictEqual([x[0].p, x[0].b.op, x[0].b.patch], ["/admin/api/leads", "update", { stage: "auftrag" }]); });
+      await t("Aufgaben: nach Zeit, ohne Anfragen @" + w, async () => { await ev("FSC.go('auftraege')"); await wait(400); const h = await ev("return [...document.querySelectorAll('.tz>h2')].map(x=>x.firstChild.textContent)"), x = await ev("return document.getElementById('main').innerText"); assert.ok(h[0] === "Heute" && h[h.length - 1] === "Ohne Frist", h.join()); assert.ok(!/Anfrage:/.test(x), "Anfragen stehen noch bei den Aufgaben"); });
+      await load("geld");
+      const btns = async (inv) => { await ev("FSC.actions.fin('invd:" + inv + "')"); await wait(600); let a = await ev("return [...document.querySelectorAll('#main [data-act]')].map(x=>x.dataset.act).filter(x=>x.endsWith(':" + inv + "')).map(x=>x.split(':')[0])");
+        if (!mob) { await ev("var m=document.querySelector('[data-act^=\"finmore:\"]'); if(m) m.click()"); await wait(200); a = a.concat(await ev("return [...document.querySelectorAll('.mctx button,.mctx [role=menuitem],[role=menu] button,[role=menuitem]')].map(x=>x.textContent.trim())")); await ev("document.body.click()"); } return a; };
+      await t("Entwurf löschen erreichbar, offene Rechnung nicht löschbar @" + w, async () => { const d = await btns("i6"), o = await btns("i1"), k = mob ? "sdinvdel" : "Entwurf löschen"; await shot("rechnung-" + w); assert.ok(d.includes(k), "Entwurf: " + d.join()); assert.ok(!o.includes(k), "offen: " + o.join()); assert.ok(o.includes(mob ? "sdcancel" : "Stornieren"), "offen: " + o.join()); });
+      await t("Löschen fragt zuerst nach @" + w, async () => { const w0 = writes.length; await ev("FSC.actions.sdinvdel('i6')"); await wait(300); assert.strictEqual(writes.length, w0, "schon vor der Rückfrage gelöscht"); assert.ok(/löschen\?/.test(await ev("return document.getElementById('modalHost').innerText"))); });
+    }
+  } finally { try { ws.close(); } catch (e) {} ch.kill(); srv.close(); await wait(300); try { fs.rmSync(prof, { recursive: true, force: true }); } catch (e) {} }
+  console.log("cockpit-ui: " + pass + " ok, " + fails.length + " Fehler"); fails.forEach((f) => console.log("  ✗ " + f)); process.exit(fails.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

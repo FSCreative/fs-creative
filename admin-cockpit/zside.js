@@ -17,7 +17,8 @@ function events(){ var D=F.D, ev=(F.calEvents?F.calEvents():D.events)||[];
   return ev.concat(bz); }
 /* laufende Termine bleiben bis zu ihrem Ende in der Liste (Ende = endTime, sonst Beginn) */
 function nextEvents(n){ var t=today(), now=new Date(), hm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0");
-  return events().filter(function(e){ return e.date>t||(e.date===t&&(!e.time||(e.endTime||e.time)>=hm)); }).sort(function(a,b){ return (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")); }).slice(0,n); }
+  var all=events(), runs=F.evRuns||function(l){ return l; };
+  return runs(all.filter(function(e){ return e.date>t||(e.date===t&&(!e.time||(e.endTime||e.time)>=hm)); }),all,t).sort(function(a,b){ return (a.date+(a.time||"")).localeCompare(b.date+(b.time||"")); }).slice(0,n); }
 function newestMails(n){ var M=(F.D&&F.D.mail&&F.D.mail.messages)||[];
   return M.filter(function(m){ return !m.deleted&&F.isInbox&&F.isInbox(m); }).sort(function(a,b){ return String(b.date).localeCompare(String(a.date)); }).slice(0,n); }
 function deadlines(n){ var t=today(), l=(F.tkDeadlines?F.tkDeadlines(n):[]).map(function(d){ return Object.assign({kind:"tk"},d); });
@@ -35,13 +36,13 @@ function monthHtml(){ var t=today(), m=UI.sideM||t.slice(0,7), y=+m.slice(0,4), 
     '<div class="slg"><span><i class="e"></i>Termin</span><span><i class="d"></i>Frist</span></div></section>'; }
 function eventsHtml(){ var l=nextEvents(5);
   return '<section class="sb"><div class="sb-h"><b>Nächste Termine</b><span class="sp"></span><button type="button" class="link" data-go="kal">Kalender</button></div>'+
-    (l.length?l.map(function(e){ return '<button type="button" class="si"'+(e.id?' data-act="event:'+esc(e.id)+'"':' data-go="kal"')+' title="'+esc(e.title+(e.location?" · "+e.location:""))+'"><span class="sw">'+esc(dayShort(e.date))+'<small>'+esc(e.time||"ganztags")+'</small></span><span class="sm"><b>'+esc(e.title)+'</b>'+(e.location?'<small>'+esc(e.location)+'</small>':'')+'</span></button>'; }).join(""):'<p class="se">Keine anstehenden Termine.</p>')+'</section>'; }
+    (l.length?l.map(function(e){ return '<button type="button" class="si"'+(e.id?' data-act="event:'+esc(e.id)+'"':' data-go="kal"')+' title="'+esc(e.title+(e.location?" · "+e.location:""))+'"><span class="sw">'+esc(dayShort(e.date))+'<small>'+esc(e.time||(e.until?"bis "+dayShort(e.until):"ganztags"))+'</small></span><span class="sm"><b>'+esc(e.title)+'</b>'+(e.location?'<small>'+esc(e.location)+'</small>':'')+'</span></button>'; }).join(""):'<p class="se">Keine anstehenden Termine.</p>')+'</section>'; }
 function mailsHtml(){ var l=newestMails(5);
   return '<section class="sb"><div class="sb-h"><b>Neueste Mails</b><span class="sp"></span><button type="button" class="link" data-go="post">Postfach</button></div>'+
     (l.length?l.map(function(m){ var d=new Date(m.date), t=today(), when=F.ymd(d)===t?d.toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString("de-AT",{day:"numeric",month:"numeric"});
       return '<button type="button" class="si ml'+(m.read?"":" un")+'" data-act="sidemail:'+esc(m.id)+'" title="'+esc((m.fromName||m.from||"")+" – "+(m.subject||"(kein Betreff)"))+'"><span class="sm"><b>'+esc(m.fromName||m.from||"—")+'</b><small>'+esc(m.subject||"(kein Betreff)")+'</small></span><span class="tm">'+esc(when)+'</span></button>'; }).join(""):'<p class="se">Keine Mails.</p>')+'</section>'; }
 function deadlinesHtml(){ var l=deadlines(6);
-  return '<section class="sb"><div class="sb-h"><b>Fristen</b><span class="sp"></span><button type="button" class="link" data-go="auftraege">Aufträge</button></div>'+
+  return '<section class="sb"><div class="sb-h"><b>Fristen</b><span class="sp"></span><button type="button" class="link" data-go="auftraege">Aufgaben</button></div>'+
     (l.length?l.map(function(d){ return '<button type="button" class="si dl" data-act="'+(d.kind==="tk"?"tkopen:":"todoview:")+esc(d.id)+'" title="'+esc(d.title+(d.project?" · "+d.project:""))+'"><span class="bar" style="background:'+d.color+'"></span><span class="sm"><b>'+esc(d.title)+'</b><small>'+esc(d.project||"Ohne Auftrag")+'</small></span><span class="dd '+(d.cls||"")+'">'+esc(d.label||dayShort(d.due))+'</span></button>'; }).join(""):'<p class="se">Keine offenen Fristen. <button type="button" class="link" data-act="tknew:">Aufgabe anlegen</button></p>')+'</section>'; }
 
 var last="";

@@ -110,7 +110,7 @@ F.icons.bolt=F.icons.bolt||'<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>';
 F.icons.eye=F.icons.eye||'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>';
 F.icons.refresh=F.icons.refresh||'<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.6 4.5L20 16"/><path d="M20 20v-4h-4"/>';
 
-var GROUP_ICON={"Seiten":null,"Aktionen":"bolt","Mails":"post","To-Dos":"todo","Termine":"kal","Rechnungen":"euro","Kunden & Leads":"kunden","Einstellungen":"gear","Websites":"web","Plattformen":"plat"};
+var GROUP_ICON={"Seiten":null,"Aktionen":"bolt","Mails":"post","To-Dos":"todo","Termine":"kal","Rechnungen":"euro","Kunden & Aufträge":"kunden","Einstellungen":"gear","Websites":"web","Plattformen":"plat"};
 var host=null, sel=0, items=[], lastFocus=null;
 
 function ensure(){
@@ -137,7 +137,7 @@ function baseActions(){
     {label:"Neue Mail schreiben",sub:"Postfach",icon:"post",act:"_compose",kw:"mail schreiben e-mail verfassen"},
     {label:"Neue Rechnung",sub:"Entwurf anlegen",icon:"euro",act:"_invoice",kw:"rechnung faktura"},
     has("newoffer")?{label:"Neues Angebot",sub:"Entwurf anlegen",icon:"offer",act:"newoffer:",kw:"angebot kostenvoranschlag offerte"}:null,
-    has("newlead")?{label:"Neuer Lead",sub:"Kunden & Leads",icon:"kunden",act:"newlead:",kw:"lead kunde anfrage interessent kundenakte"}:null,
+    has("newlead")?{label:"Neuer Kunde",sub:"Kunden & Aufträge",icon:"kunden",act:"newlead:",kw:"lead kunde anfrage interessent kundenakte"}:null,
     has("paynew")?{label:"Überweisung anlegen",sub:"Zahlung an einen Lieferanten",icon:"pay",act:"paynew:",kw:"überweisung zahlung bezahlen iban zahlungsauftrag lieferant"}:null,
     {label:"Offene Rechnungen",sub:"Geld",icon:"euro",act:has("openinvoices")?"openinvoices:":"go:geld",kw:"unbezahlt überfällig zahlungseingang"},
     {label:"Neuer Termin",sub:"Kalender",icon:"kal",act:has("newevent")?"newevent:":"go:kal",kw:"termin kalender event"},

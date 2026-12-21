@@ -1,4 +1,4 @@
-/* Kalender (früher „Kalender & To-Dos“ – Aufgaben laufen seit 20.10.2026 über „Aufträge“): Monatsansicht (Desktop) / Monat + Tagesliste (Handy), Tagesansicht, Termin-Details und -Editor
+/* Kalender (früher „Kalender & To-Dos“ – Aufgaben laufen seit 20.10.2026 über „Aufgaben“): Monatsansicht (Desktop) / Monat + Tagesliste (Handy), Tagesansicht, Termin-Details und -Editor
    (Dashboard-Termine über /admin/api/events mit {events, base}; private Termine im iCloud-Kalender über /admin/api/private-cal),
    To-Do-Liste mit Filtern, Gruppen, Detailansicht, Editor und Rückgängig.
    Öffentlich für andere Module: F.openTodoEdit(vorlage), F.openTodoView(id), F.openEventEdit(vorlage, datum), F.openEventView(id), F.calEvents().
@@ -219,7 +219,7 @@ function calItems(){
     push(e.date,{kind:"evt",id:e.id,editable:!readOnly(e)&&!e.pending,label:e.title||"Termin",time:e.time||"",end:e.endTime||"",loc:e.location||"",c:sp,priv:e.source==="icloud",
       sub:(e.source==="icloud"?"Privat · iCloud":e.source==="outlook"?"Mail-Kalender":spName(sp)),act:"eventview:"+e.id}); });
   (D.todos||[]).forEach(function(x){ if(x.due&&!x.done) push(x.due,{kind:"todo",label:x.text||"Aufgabe",c:"todo",time:"",sub:"To-Do"+(x.due<t?" · überfällig":""),late:x.due<t,act:"todoview:"+x.id}); });
-  if(F.tkOpenDue) F.tkOpenDue().forEach(function(x){ push(x.due,{kind:"todo",label:x.title,ico:"flag",c:"todo",time:"",sub:"Frist"+(x.project?" · "+x.project:"")+(x.due<t?" · überfällig":""),late:x.due<t,act:"tkopen:"+x.id}); });   /* Fristen aus „Aufträge“ (Symbol: Fahne) */
+  if(F.tkOpenDue) F.tkOpenDue().forEach(function(x){ push(x.due,{kind:"todo",label:x.title,ico:"flag",c:"todo",time:"",sub:"Frist"+(x.project?" · "+x.project:"")+(x.due<t?" · überfällig":""),late:x.due<t,act:"tkopen:"+x.id}); });   /* Fristen aus „Aufgaben“ (Symbol: Fahne) */
   /* fällige Rechnungen (ohne Entwürfe und Stornos) → Rechnungsseite */
   ((D.sev&&D.sev.invoices)||[]).forEach(function(i){ if(i.due&&i.open>0.005&&i.status!==100&&!i.cancelled) push(i.due,{kind:"inv",label:(i.nr||"Entwurf")+" · "+(i.contact||""),c:i.overdue?"invbad":"inv",time:"",sub:(i.overdue?"Überfällig":"Rechnung fällig")+" · offen "+F.eur(i.open),money:true,act:F.actions.fin?"fin:invd:"+i.id:"fincal:"+(i.nr||i.id)}); });
   Object.keys(map).forEach(function(k){ map[k].sort(function(a,b){ return (a.time||"")<(b.time||"")?-1:(a.time||"")>(b.time||"")?1:0; }); });
@@ -280,7 +280,7 @@ function statusLine(){
 }
 
 /* ---------- Kennzahlen + „Braucht dich“ (neues Design 03.12.2026) ----------
-   Nur echte Daten: Einträge von heute (calItems), offene Aufgaben aus „Aufträge“ (F.D.auftraege, ohne Lead-Anfragen wie in heute.js),
+   Nur echte Daten: Einträge von heute (calItems), offene Aufgaben aus „Aufgaben“ (F.D.auftraege, ohne Lead-Anfragen wie in heute.js),
    Lade- und iCloud-Fehler. Jeder Eintrag führt mit einem Klick an die richtige Stelle (tkopen, settings:icloud, calreload, Aufträge). */
 function openTasks(){ var T=(F.D&&F.D.auftraege&&F.D.auftraege.tasks)||[]; return T.filter(function(x){ return x&&x.status!=="erledigt"&&!(F.tkIsLeadInq&&F.tkIsLeadInq(x)); }); }
 function taskProj(x){ var P=(F.D&&F.D.auftraege&&F.D.auftraege.projects)||[], p=P.find(function(y){ return y.id===x.projectId; }); return p&&p.name?p.name:""; }
@@ -299,10 +299,10 @@ function kpisHtml(todayAct){
   var run=timed.find(function(e){ return hm(e.time)<=nm&&endOf(e)>nm; }), next=timed.find(function(e){ return hm(e.time)>nm; });
   var sub=run?"Läuft gerade · "+run.label:next?"Als Nächstes "+next.time+" · "+next.label:list.length?(timed.length?"Alle Termine vorbei":"Nur ganztägige Einträge"):"Heute frei";
   var pct=timed.length?Math.round(past/timed.length*100):0;
-  var tile=function(cls,lbl,n,sub2){ return '<button type="button" class="kx-kpi'+(n&&cls?" "+cls:"")+'" data-go="auftraege" title="In „Aufträge“ öffnen"><span>'+lbl+'</span><b>'+n+'</b><i>'+sub2+'</i></button>'; };
+  var tile=function(cls,lbl,n,sub2){ return '<button type="button" class="kx-kpi'+(n&&cls?" "+cls:"")+'" data-go="auftraege" title="In „Aufgaben“ öffnen"><span>'+lbl+'</span><b>'+n+'</b><i>'+sub2+'</i></button>'; };
   return '<div class="kx-kpis" role="group" aria-label="Kennzahlen">'+
     '<button type="button" class="kx-kpi hero" data-act="'+esc(todayAct||"calnav:0")+'" title="Zu heute springen"><span>Heute im Kalender</span><b>'+list.length+'</b><i>'+esc(sub)+'</i>'+(timed.length?'<u role="progressbar" aria-label="Termine heute vorbei" aria-valuenow="'+pct+'" aria-valuemin="0" aria-valuemax="100"><s style="width:'+pct+'%"></s></u>':'')+'</button>'+
-    tile("","Aufgaben offen",d.open.length,"in „Aufträge“")+
+    tile("","Aufgaben offen",d.open.length,"in „Aufgaben“")+
     tile("bad","Überfällig",d.over.length,d.over.length?"Frist vorbei":"keine Frist vorbei")+
     tile("warn","Heute fällig",d.tod.length,d.tod.length?"Frist heute":"heute keine Frist")+
   '</div>';
@@ -315,7 +315,7 @@ function needsHtml(){
   if(p&&p.configured&&p.error) rows.push(row("warn","cloud",/login_failed/.test(p.error)?"iCloud-Anmeldung fehlgeschlagen":"iCloud-Kalender nicht erreichbar","Private Termine sind eventuell nicht aktuell",F.actions.settings?'data-act="settings:icloud"':'data-act="calreload"'));
   var tasks=d.over.map(function(x){ var n=-diffDays(x.due,t); return {x:x,tone:"bad",sub:n===1?"Frist gestern":"Frist seit "+n+" Tagen vorbei"}; }).concat(d.tod.map(function(x){ return {x:x,tone:"warn",sub:"Frist heute"}; }));
   tasks.slice(0,4).forEach(function(o){ var pr=taskProj(o.x); rows.push(row(o.tone,"flag",o.x.title||"Aufgabe",o.sub+(pr?" · "+pr:""),F.actions.tkopen?'data-act="tkopen:'+esc(o.x.id)+'"':'data-go="auftraege"')); });
-  if(tasks.length>4) rows.push(row("glow","todo","Noch "+(tasks.length-4)+(tasks.length-4===1?" weitere Frist":" weitere Fristen"),"Alle in „Aufträge“ ansehen",'data-go="auftraege"'));
+  if(tasks.length>4) rows.push(row("glow","todo","Noch "+(tasks.length-4)+(tasks.length-4===1?" weitere Frist":" weitere Fristen"),"Alle in „Aufgaben“ ansehen",'data-go="auftraege"'));
   if(!rows.length) return '<div class="kx-needs"><span class="kx-ok">'+F.svg("checkCircle")+'Nichts offen – alles erledigt</span></div>';
   return '<div class="kx-needs"><h2 class="kx-h2">Braucht dich</h2><div class="kx-needs-l">'+rows.join("")+'</div></div>';
 }
@@ -573,7 +573,7 @@ F.form("kaltodo",function(f){
 });
 
 /* ---------- Ansicht ---------- */
-/* To-Dos gibt es nicht mehr (20.10.2026) – Aufgaben laufen über „Aufträge“; alte Sprungziele führen dorthin */
+/* To-Dos gibt es nicht mehr (20.10.2026) – Aufgaben laufen über „Aufgaben“; alte Sprungziele führen dorthin */
 UI.kalTab="kal";
 F.action("kaltab",function(v){ if(v==="todo"){ F.go("auftraege"); return; } UI.kalTab="kal"; if(F.current!=="kal") F.go("kal"); else F.render(); });
 F.action("newtodo",function(){ F.actions.tknew&&F.actions.tknew("offen"); });

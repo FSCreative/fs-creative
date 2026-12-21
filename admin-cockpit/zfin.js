@@ -1165,16 +1165,13 @@ function mInvDetail(id){
   var kind=d.type==="MA"?"Mahnung":d.type==="SR"?"Stornorechnung":"Rechnung", canc=!!(i0.cancelled||d.cancelled), pr=isPrintDraft(ix);
   ix.cancelled=canc; ix.type=d.type;
   /* Hauptaktionen (groß, untereinander), weitere Aktionen, Gefährliches zuletzt – gleiche Regeln wie am Desktop (moreActs) */
-  var b=[], s=[], x=[];
-  if(draft){ if(pr&&i0.printId){ b.push(["prord","Druckauftrag öffnen",ic("printer"),i0.printId]); s.push(["sdsend","Per E-Mail senden"]); } else b.push(["sdsend","Per E-Mail senden",ic("mail")]); s.push(["sdedit","Bearbeiten"]); s.push(["sdsent","Als versendet markieren"]); }
-  if(open){ b.push(["book","Zahlungseingang erfassen",ic("cash")]); b.push(["sdsend","Per E-Mail senden",ic("mail")]); if(d.type==="RE"||d.type==="AR"||d.type==="MA") s.push(["invpaylink","Zahlungslink (online bezahlen)"]); if(d.type==="RE"||d.type==="AR"){ b.push(["sdremq","Mahnen",ic("mail")]); s.push(["sdremind","Mahnung mit Gebühr/Frist wählen"]); } if(st===200&&d.type==="RE"&&!(d.paid>0)&&!d.enshrined) s.push(["sddraft","Zurück auf Entwurf"]); }
+  /* Nur die großen Knöpfe stehen hier; alles Weitere kommt aus moreActs – so gilt am Handy und am Mac immer dieselbe Liste (Simon 21.12.2026) */
+  var b=[];
+  if(draft) b.push(pr&&i0.printId?["prord","Druckauftrag öffnen",ic("printer"),i0.printId]:["sdsend","Per E-Mail senden",ic("mail")]);
+  if(open){ b.push(["book","Zahlungseingang erfassen",ic("cash")]); b.push(["sdsend","Per E-Mail senden",ic("mail")]); if(d.type==="RE"||d.type==="AR") b.push(["sdremq","Mahnen",ic("mail")]); }
   if(st===1000) b.push(["sdsend","Per E-Mail senden",ic("mail")]);
-  if((st===750||st===1000)&&!canc&&d.type!=="SR"&&d.type!=="MA") s.push(["fincn","Gutschrift"]);
-  if(d.type==="RE"&&st>=200&&!canc) s.push(["finwkr","Wiederkehrend"]);
-  if(i0.writtenOff) s.push(["finwoundo","Ausbuchen rückgängig"]);
-  if(open&&!canc&&["RE","AR","ER","TR"].indexOf(d.type||"RE")>-1) x.push(["finwo","Ausbuchen (uneinbringlich)"]);
-  if(st===200&&d.type==="RE"&&!canc) x.push(["sdcancel","Stornieren"]);
-  if(draft&&!pr&&!(d.paid>0)) x.push(["sdinvdel","Entwurf löschen"]);   /* wie am Desktop (moreActs) */
+  var SHORT={sdremind:"Mahnung mit Gebühr/Frist wählen",fincn:"Gutschrift",finwkr:"Wiederkehrend",finwo:"Ausbuchen (uneinbringlich)"}, rest=moreActs(id,d,Object.assign({},i0,{type:d.type})).filter(function(a){ return !b.some(function(y){ return y[0]===a[1]; }); }).map(function(a){ return [a[1],SHORT[a[1]]||a[0],a[2]]; });
+  var s=rest.filter(function(a){ return !a[2]; }).map(function(a){ return a.slice(0,2); }), x=rest.filter(function(a){ return a[2]; }).map(function(a){ return a.slice(0,2); });
   var pdf='/admin/api/sevdesk/pdf?id='+encodeURIComponent(id);
   var ids=(F.D.sev.invoices||[]).map(function(y){return y.id;}), k=ids.indexOf(id), prev=k>0?ids[k-1]:"", next=k>-1&&k<ids.length-1?ids[k+1]:"";
   var row=function(a,v){ return '<div><dt>'+a+'</dt><dd>'+v+'</dd></div>'; };
@@ -1469,7 +1466,15 @@ F.css(
 '.fsd-tc{container:fsdt/inline-size}.fsd-t .fsd-who{hyphens:auto}.fsd-t td>.sub{width:0;min-width:100%}.fsd-t td.r>.sub,.fsd-t td>.sub.fsd-who{width:auto;min-width:0}.fsd-t td.r>.sub{max-width:none}body .fsd .fsd-t th.r{text-align:right}'+
 '@container fsdt (max-width:900px){.fsd-t .c-nr,.fsd-t .c-date,.fsd-t .c-cat{display:none}}@container fsdt (max-width:700px){.fsd-t .c-due,.fsd-t .c-open{display:none}.fsd-t td,body .fsd .fsd-t th{padding-left:10px;padding-right:10px}}'
 );
-/* Belege: Rechtsklick auf eine Zeile → Öffnen / Löschen (nur ohne Zahlung und nicht festgeschrieben) */
+/* Beleg löschen (nur ohne Zahlung und nicht festgeschrieben): Knopf im Beleg (Handy + Mac) und Rechtsklick auf eine Zeile */
+F.action("sdvoudel",function(id){
+  var vd=C.vou&&C.vou[String(F.D.year)], v=vd&&(vd.vouchers||[]).filter(function(x){ return x.id===id; })[0]; if(!v){ F.toast("Beleg nicht gefunden – bitte die Belegliste neu laden",true); return; }
+  var paid=(+v.paid||0)>0.004, lock=!!v.enshrined;
+  if(lock||paid){ F.toast(lock?"Festgeschriebene Belege werden per Gegenbuchung korrigiert, nicht gelöscht.":"Der Beleg hat schon eine Zahlung – bitte zuerst die Zuordnung lösen.",true); return; }
+  F.confirm("Beleg „"+(v.supplier||"ohne Lieferant")+"“ über "+eur(v.gross)+" vom "+de(v.date)+" löschen?","Löschen",function(){
+    F.api("/admin/api/sev/voucher-op",{body:{confirm:true,op:"delete",id:id}}).then(function(j){ if(!j||j.ok===false){ F.toast("Nicht gelöscht: "+((j&&j.error)||"Fehler"),true); return; }
+      F.toast("Beleg gelöscht"); if(F.closeDrawer) F.closeDrawer(); if(vd&&vd.vouchers) vd.vouchers=vd.vouchers.filter(function(x){ return x.id!==id; }); if(F.actions.sdvoureload) F.actions.sdvoureload(); else F.render(); }).catch(function(){ F.toast("Keine Verbindung zum Server.",true); });
+  },true); });
 F.listen("contextmenu",'tr.fsd-row[data-act^="sdvou:"]',function(el,e){
   var id=el.getAttribute("data-act").slice(6), vd=C.vou&&C.vou[String(F.D.year)], v=vd&&(vd.vouchers||[]).filter(function(x){ return x.id===id; })[0]; if(!v) return;
   if(!F.M||!F.M.ctx) return; e.preventDefault();
@@ -1477,12 +1482,7 @@ F.listen("contextmenu",'tr.fsd-row[data-act^="sdvou:"]',function(el,e){
   F.M.ctx(e.clientX,e.clientY,[
     {label:"Öffnen",act:function(){ F.actions.sdvou(id); }},
     {sep:true},
-    {label:lock?"Festgeschrieben – nicht löschbar":paid?"Bezahlt – erst Zahlung lösen":"Beleg löschen",danger:!lock&&!paid,act:function(){
-      if(lock||paid){ F.toast(lock?"Festgeschriebene Belege werden per Gegenbuchung korrigiert, nicht gelöscht.":"Der Beleg hat schon eine Zahlung – bitte zuerst die Zuordnung lösen.",true); return; }
-      F.confirm("Beleg „"+(v.supplier||"ohne Lieferant")+"“ über "+eur(v.gross)+" vom "+de(v.date)+" löschen?","Löschen",function(){
-        F.api("/admin/api/sev/voucher-op",{body:{confirm:true,op:"delete",id:id}}).then(function(j){ if(!j||j.ok===false){ F.toast("Nicht gelöscht: "+((j&&j.error)||"Fehler"),true); return; }
-          F.toast("Beleg gelöscht"); if(vd&&vd.vouchers) vd.vouchers=vd.vouchers.filter(function(x){ return x.id!==id; }); if(F.actions.sdvoureload) F.actions.sdvoureload(); else F.render(); }).catch(function(){ F.toast("Keine Verbindung zum Server.",true); });
-      },true); }}
+    {label:lock?"Festgeschrieben – nicht löschbar":paid?"Bezahlt – erst Zahlung lösen":"Beleg löschen",danger:!lock&&!paid,act:function(){ F.actions.sdvoudel(id); }}
   ],(v.supplier||"Beleg")+" · "+eur(v.gross));
 });
 

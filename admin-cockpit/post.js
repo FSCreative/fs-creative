@@ -1970,7 +1970,7 @@ F.css([
 "  .mgrp{position:static;background:none;border:0;padding:14px 16px 6px 20px;font-size:12px}",
 /* Wisch-Tipp (einmalig) */
 "  .mtip{display:flex;align-items:center;gap:10px;margin:2px 10px 8px;padding:10px 12px;border-radius:16px;background:var(--glow-soft);color:var(--ink-2);font-size:13px;line-height:1.4;text-wrap:pretty}",
-"  .mtip>svg{width:22px;height:22px;color:var(--glow);flex:none}.mtip b{color:var(--ink)}.mtip .link{flex:none;min-height:44px;padding:0 4px;font-weight:700}",
+"  .mtip>svg{width:22px;height:22px;color:var(--glow);flex:none}.mtip{flex-wrap:wrap;gap:4px 12px}.mtip>span{flex:1;min-width:calc(100% - 40px)}.mtip>svg+span+.link{margin-left:34px}.mtip b{color:var(--ink)}.mtip .link{flex:none;min-height:44px;padding:0 4px;font-weight:700}",
 /* Zeilen */
 "  .mrow2{grid-template-columns:44px minmax(0,1fr);gap:12px;margin:0;border-radius:0;padding:12px 14px 12px 20px;border-bottom:0;background:transparent;transition:transform .25s cubic-bezier(.2,.8,.2,1),background .2s}",
 "  .mrow2::after{left:76px;right:0}.mrow2:last-child::after,.msw:last-child>.mrow2::after{border-bottom-color:transparent}",

@@ -1,4 +1,4 @@
-/* Ansicht "Kunden & Leads": Pipeline + Kundenakte. */
+/* Ansicht "Kunden & Aufträge": Pipeline + Kundenakte. */
 (function(){
 "use strict";
 var F=window.FSC, esc=F.esc, eur=F.eur, eur0=F.eur0, de=F.de, deShort=F.deShort;
@@ -312,10 +312,10 @@ F.form("leadedit",function(f){ var sid=F.UI.leadSel; leadPost({op:"update",id:si
 F.action("leadinvoice",function(id){ var l=F.D.leads.find(function(y){return y.id===id;}); if(l) withMeta(l,function(){ F.openInvoice(Object.assign(leadPre(l),{title:"Rechnung · "+(l.company||l.name)})); }); });
 F.action("leadtodo",function(id){ var l=F.D.leads.find(function(y){return y.id===id;}); if(l) F.addTodo({text:"Lead: "+(l.company||l.name)+" – nächster Schritt",due:F.D.today,leadId:l.id}).then(function(j){ if(j&&j.ok) F.toast("Aufgabe angelegt",false,"Ansehen",function(){ F.go("auftraege"); }); }); });
 F.action("replylead",function(id){ var l=F.D.leads.find(function(y){return y.id===id;}); if(l) F.compose({title:"Antwort an "+l.name,to:l.email,subject:"Deine Anfrage bei FS Creative"+(l.topic?" – "+l.topic:""),text:"Hallo "+String(l.name||"").split(" ")[0]+",\n\nvielen Dank für deine Anfrage!\n\n\nLiebe Grüße\nSimon\n\nFS Creative · Dorfstraße 3/1 · 6793 Gaschurn · +43 664 1430620"+(l.message?"\n\n> "+l.message.split("\n").join("\n> "):"")}); });
-/* „Neuer Lead“ – auch vorbefüllt von außen: F.newLead({name, company, email, phone, message, source, topic}) → danach öffnet die Kundenakte */
+/* „Neuer Kunde“ – auch vorbefüllt von außen: F.newLead({name, company, email, phone, message, source, topic}) → danach öffnet die Kundenakte */
 var NLSTAY=false;
 function leadFormHtml(pre){ pre=pre||{}; var em=F.normMail(pre.email), dup=em&&(F.D.leads||[]).filter(function(l){ return F.normMail(l.email)===em; }).sort(recent)[0];
-  return '<form data-form="newlead" class="stackf"><div class="row-between"><h2 style="font-size:20px">Neuer Lead</h2>'+F.btnClose()+'</div>'+
+  return '<form data-form="newlead" class="stackf"><div class="row-between"><h2 style="font-size:20px">Neuer Kunde</h2>'+F.btnClose()+'</div>'+
     (dup?'<div class="notice"><span>Zu '+esc(em)+' gibt es schon einen Lead: <b>'+esc(dup.company||dup.name)+'</b>.</span><button type="button" class="btn" data-act="newleaddup:'+esc(dup.id)+'">Kundenakte öffnen</button></div>':'')+
     '<div class="grid2"><label class="fl">Name<input class="f" name="name" required'+(pre.name?'':' autofocus')+' value="'+esc(pre.name||"")+'"></label><label class="fl">Firma / Verein<input class="f" name="company" value="'+esc(pre.company||"")+'"></label><label class="fl">E-Mail<input class="f" name="email" type="email" value="'+esc(em||pre.email||"")+'"></label><label class="fl">Telefon<input class="f" name="phone" type="tel" value="'+esc(pre.phone||"")+'"></label></div>'+
     '<label class="fl">Thema<input class="f" name="topic" value="'+esc(pre.topic||"Website")+'"></label><label class="fl">Notiz<textarea class="f" name="message" rows="'+(pre.message?5:3)+'">'+esc(pre.message||"")+'</textarea></label><input type="hidden" name="source" value="'+esc(pre.source||"")+'">'+
@@ -328,7 +328,7 @@ F.form("newlead",function(f){ var before={}, btn=f.querySelector("[type=submit]"
     var nl=(j.leads||[]).find(function(l){ return !before[l.id]; }); F.closeModal(); F.toast("Lead angelegt");
     if(!stay&&F.current!=="kunden") F.go("kunden"); else F.render();
     if(nl) openLead(nl.id); }); });
-F.searcher(function(q){ return F.D.leads.filter(function(l){ return (l.name+" "+(l.company||"")+" "+(l.email||"")+" "+(l.topic||"")).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(l){ return {group:"Kunden & Leads",label:l.company||l.name,sub:(l.topic||"")+" · "+((STAGES.find(function(s){return s[0]===(l.stage||"anfrage");})||[0,"verloren"])[1]),act:"lead:"+l.id}; }); });
+F.searcher(function(q){ return F.D.leads.filter(function(l){ return (l.name+" "+(l.company||"")+" "+(l.email||"")+" "+(l.topic||"")).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(l){ return {group:"Kunden & Aufträge",label:l.company||l.name,sub:(l.topic||"")+" · "+((STAGES.find(function(s){return s[0]===(l.stage||"anfrage");})||[0,"verloren"])[1]),act:"lead:"+l.id}; }); });
 
 /* ---------- Übersicht im neuen Design (Simon 03.12.2026): Kennzahlen als Karten, „Braucht dich“, Phasen-Chips, Lead-Karten; am PC zusätzlich Pipeline mit Ziehen ---------- */
 function mob(){ return window.innerWidth<=900; }
@@ -350,64 +350,56 @@ function stPill(st){ st=st==="live"?"erledigt":(st||"anfrage"); return '<span cl
 function av(n,big){ var t=String(n||"").replace(/[^A-Za-zÄÖÜäöüß0-9 ]/g," ").trim(), w=t.split(/\s+/).filter(Boolean), h=0; for(var i=0;i<t.length;i++) h=(h*31+t.charCodeAt(i))%997;
   return '<span class="ku-av t'+(h%4)+(big?' lg':'')+'" aria-hidden="true">'+esc(((w[0]?w[0][0]:"?")+(w[1]?w[1][0]:"")).toUpperCase())+'</span>'; }
 function byRecent(a,b){ return String(b.updated||b.created||"").localeCompare(String(a.updated||a.created||"")); }
-/* Filter je Chip: „Alle aktiven“ = alles außer verloren (wie bisher am Handy) */
-function inF(k){ return function(l){ var st=stageOf(l); return k==="aktiv"?st!=="verloren":st===k; }; }
-function kpis(){
-  var L=F.D.leads||[], open=L.filter(function(l){ var s=stageOf(l); return s!=="erledigt"&&s!=="verloren"; }), sum=open.reduce(function(a,l){ return a+val(l); },0);
-  var aSum=open.filter(function(l){ return stageOf(l)==="auftrag"; }).reduce(function(a,l){ return a+val(l); },0), pct=sum?Math.round(aSum/sum*100):0;
-  var neu=L.filter(function(l){ return stageOf(l)==="anfrage"; }).length, oo=(OFF.list||[]).filter(offOpen), oSum=oo.reduce(function(a,o){ return a+(+o.gross||0); },0);
-  var won=L.filter(function(l){ var s=stageOf(l); return s==="auftrag"||s==="erledigt"; }).length, lost=L.filter(function(l){ return l.stage==="verloren"; }).length;
-  var k=function(act,lbl,v,sub,cls){ return '<button type="button" class="ku-kpi'+(cls?" "+cls:"")+'" data-act="'+act+'"><span>'+lbl+'</span><b class="num">'+v+'</b><i>'+sub+'</i></button>'; };
-  return '<div class="ku-kpis">'+
-    '<button type="button" class="ku-kpi hero" data-act="leadf:aktiv"><span>Offene Pipeline · Projektwert</span><b class="num money">'+eur0(sum)+'</b><i>'+open.length+(open.length===1?" offener Lead":" offene Leads")+(aSum?' · im Auftrag <strong class="money">'+eur0(aSum)+'</strong>':'')+'</i>'+
-      (sum?'<u aria-hidden="true"><s style="width:'+pct+'%"></s></u><i>'+pct+' % davon beauftragt</i>':'')+'</button>'+
-    k("leadf:anfrage","Neue Anfragen",String(neu),neu?"warten auf deine Antwort":"alles beantwortet",neu?"warn":"")+
-    (F.D.sevConfigured===false?'':k("offf:open","Offene Angebote",String(oo.length),OFF.list==null?(OFF.err?"nicht geladen":"lädt …"):oo.length?'<span class="money">'+eur0(oSum)+'</span> brutto':"keine offen"))+
-    k("leadf:auftrag","Abschlussquote",won+lost?Math.round(won/(won+lost)*100)+" %":"–",won+" gewonnen · "+lost+" verloren","ok")+'</div>';
-}
+/* ---------- „Kunden & Aufträge“ (Simon 21.12.2026: „logisch und intuitiv“): EIN Weg von links nach rechts – Neue Anfragen → Angebot → In Arbeit, darunter Erledigt/Verloren.
+   Druck-Anfragen (Aufgaben „Anfrage: …“ ohne Lead) stehen hier mit dabei. Jede Karte hat genau einen Hauptknopf: den nächsten Schritt. Nur Anzeige – Phasen und Daten bleiben wie bisher. ---------- */
+var STEPS=[["neu","Neue Anfragen","anfrage","Keine offene Anfrage"],["angebot","Angebot","angebot","Kein Angebot offen"],["arbeit","In Arbeit","auftrag","Gerade nichts in Arbeit"]];
+var STILL=14;   /* ab so vielen Tagen ohne Änderung: nachfassen */
+function stepOf(l){ var s=stageOf(l); return s==="anfrage"?"neu":s==="entwurf"||s==="angebot"?"angebot":s==="auftrag"?"arbeit":s; }
+function idle(l){ return Math.max(0,Math.floor((Date.now()-Date.parse(l.updated||l.created||0))/864e5)); }
+function hit(t){ var q=String(F.UI.leadQ||"").trim().toLowerCase(); return !q||String(t).toLowerCase().indexOf(q)>-1; }
+function leadHit(l){ return hit([l.name,l.company,l.email,l.topic].join(" ")); }
+function oldest(a,b){ return String(a.updated||a.created||"").localeCompare(String(b.updated||b.created||"")); }
+F.leadsIdle=function(){ return (F.D.leads||[]).filter(function(l){ return stepOf(l)==="angebot"&&idle(l)>=STILL; }); };
+F.leadsWork=function(){ return (F.D.leads||[]).filter(function(l){ return stepOf(l)==="arbeit"; }); };
+/* nächster Schritt als Knopf: [Text, Aktion] – Hauptknopf zuerst */
+function leadBtns(l){ var st=stageOf(l), id=l.id, o=leadOffers(l).filter(offOpen)[0];
+  if(st==="anfrage") return [l.email?["Antworten","replylead:"+id]:["Öffnen","lead:"+id],["Angebot schreiben","leadoffer:"+id]];
+  if(st==="entwurf") return [["Angebot schreiben","leadoffer:"+id],["Zusage","leadstep:"+id+"|auftrag"]];
+  if(st==="angebot") return [l.email&&(o||idle(l)>=STILL)?["Nachfassen","leadnudge:"+id]:["Angebot schreiben","leadoffer:"+id],["Zusage","leadstep:"+id+"|auftrag"],["Absage","leadstep:"+id+"|verloren"]];
+  if(st==="auftrag") return [["Rechnung schreiben","leadinvoice:"+id],["Fertig","leadstep:"+id+"|erledigt"]];
+  return []; }
+function kaBtns(b){ return b.length?'<div class="ka-b">'+b.map(function(x,i){ return '<button type="button" class="btn sm'+(i?"":" primary")+'" data-act="'+esc(x[1])+'">'+esc(x[0])+'</button>'; }).join("")+'</div>':''; }
+function kaCard(l){ var st=stageOf(l), person=l.company&&l.name&&l.name!==l.company?l.name:"", topic=l.topic&&!/^(angebot|kunde)$/i.test(l.topic)?l.topic:"", o=leadOffers(l).filter(offOpen)[0], d=idle(l), still=stepOf(l)==="angebot"&&d>=STILL;
+  var n=String(l.notes||"").split("\n").map(function(x){ return x.trim(); }).filter(Boolean).pop()||(st==="anfrage"?String(l.message||"").replace(/\s+/g," ").trim().slice(0,140):"");
+  return '<article class="ka-card" draggable="true" data-lid="'+esc(l.id)+'"><button type="button" class="ka-h" data-act="lead:'+esc(l.id)+'" title="Kundenakte öffnen">'+av(l.company||l.name)+'<span class="ka-t"><b>'+esc(l.company||l.name||"—")+'</b><span>'+esc([person,topic].filter(Boolean).join(" · ")||F.ago(l.updated||l.created))+'</span></span>'+(val(l)?'<b class="ka-v num money">'+eur0(l.value)+'</b>':'')+'</button>'+
+    '<div class="ka-p">'+(st==="entwurf"||l.entwurf&&st==="anfrage"?'<span class="ku-ph glow">Gratis-Entwurf</span>':'')+(o?'<span class="ku-ph '+(o.overdue?"bad":"grey")+'">'+esc(o.nr||"Angebot")+(o.overdue?" · abgelaufen":"")+'</span>':'')+
+      '<span class="ku-ph '+(still?"warn":"grey")+'">'+(still?"seit "+d+" Tagen still":F.ago(l.updated||l.created))+'</span></div>'+
+    (n?'<p class="ka-n">'+esc(n)+'</p>':'')+kaBtns(leadBtns(l))+'</article>'; }
+/* Druck-Anfrage aus den Aufgaben: Vorschlag mit Shop-Link liegt meist fertig bereit */
+function kaTask(t){ var nm=String(t.title||"").replace(/^Anfrage:\s*/,"").split(" – "), of=t.offer&&t.offer.ok&&t.offer.text?t.offer:null, it=of&&(of.items||[])[0], v=it&&(it.variants||[])[0], re=F.tkReplyAct?F.tkReplyAct(t):"", neu=t.status==="offen", late=neu&&t.due&&t.due<F.D.today;
+  return '<article class="ka-card"><button type="button" class="ka-h" data-act="tkopen:'+esc(t.id)+'" title="Anfrage öffnen">'+av(nm[0])+'<span class="ka-t"><b>'+esc(nm[0])+'</b><span>'+esc(it?it.title+(v?" · "+v.copies+" Stk.":""):nm.slice(1).join(" – ")||"Anfrage")+'</span></span>'+(v?'<b class="ka-v num money">'+eur0(of.company?v.net:v.gross)+'</b>':'')+'</button>'+
+    '<div class="ka-p"><span class="ku-ph grey">Druck</span>'+(neu&&re?'<span class="ku-ph glow">Antwort fertig</span>':'')+(t.due&&neu?'<span class="ku-ph '+(late?"bad":"grey")+'">'+(late?"wartet seit ":"bis ")+F.deShort(t.due)+'</span>':'')+'</div>'+
+    kaBtns(neu?[re?["Antwort ansehen",re]:["Öffnen","tkopen:"+t.id],["Beantwortet","tkmove1:"+t.id+"|arbeit"],["Erledigt","tkdone1:"+t.id]]:[["Öffnen","tkopen:"+t.id],["Erledigt","tkdone1:"+t.id]])+'</article>'; }
+function kaBoard(){ var L=(F.D.leads||[]).filter(leadHit), Q=(F.tkInquiries?F.tkInquiries():[]).filter(function(t){ return hit(t.title+" "+(t.notes||"")); });
+  return '<div class="ka-board">'+STEPS.map(function(s,i){ var ls=L.filter(function(l){ return stepOf(l)===s[0]; }).sort(s[0]==="arbeit"?byRecent:oldest), ts=s[0]==="neu"?Q.filter(function(t){ return t.status==="offen"; }):s[0]==="angebot"?Q.filter(function(t){ return t.status!=="offen"; }):[], n=ls.length+ts.length, sum=ls.reduce(function(a,l){ return a+val(l); },0);
+    return '<section class="ka-col '+s[0]+'" id="ka-'+s[0]+'" data-ldrop="'+s[2]+'" aria-label="'+s[1]+'"><header><i>'+(i+1)+'</i><h2>'+s[1]+'</h2><span class="num">'+n+(sum?' · <span class="money">'+eur0(sum)+'</span>':'')+'</span></header>'+(ts.map(kaTask).join("")+ls.map(kaCard).join("")||'<p class="ka-none">'+(F.UI.leadQ?"Kein Treffer":s[3])+'</p>')+'</section>'; }).join("")+'</div>'; }
+/* Erledigt / Verloren: zugeklappt, damit oben nur steht, was läuft */
+function kaDone(k,lbl){ var ls=(F.D.leads||[]).filter(function(l){ return stepOf(l)===k&&leadHit(l); }).sort(byRecent), open=F.UI.leadF===k||!!(F.UI.leadQ&&ls.length); if(!ls.length) return "";
+  return '<section class="ka-done" id="ka-'+k+'"><button type="button" class="ka-dh" data-act="leadf:'+(open?"aktiv":k)+'" aria-expanded="'+open+'"><b>'+lbl+'</b><span class="num">'+ls.length+'</span>'+F.svg("chevD")+'</button>'+
+    (open?'<div class="ka-dl">'+ls.map(function(l){ return '<button type="button" data-act="lead:'+esc(l.id)+'"><b>'+esc(l.company||l.name)+'</b><span>'+esc([l.company&&l.name!==l.company?l.name:"",l.topic].filter(Boolean).join(" · "))+'</span>'+(val(l)?'<em class="num money">'+eur0(l.value)+'</em>':'')+'<small>'+esc(F.ago(l.updated||l.created))+'</small></button>'; }).join("")+'</div>':'')+'</section>'; }
+F.action("leadstep",function(v){ var a=String(v).split("|"), l=(F.D.leads||[]).find(function(x){ return x.id===a[0]; }); if(!l) return; var prev=l.stage||"anfrage", set=function(st){ return leadPost({op:"update",id:a[0],patch:{stage:st}}).then(function(j){ F.render(); return j; }); };
+  set(a[1]).then(function(j){ if(j) F.toast((l.company||l.name)+" → "+stageName(a[1]),false,"Rückgängig",function(){ set(prev); }); }); });
+F.action("leadnudge",function(id){ var l=(F.D.leads||[]).find(function(x){ return x.id===id; }); if(!l) return; var o=leadOffers(l).filter(offOpen)[0], vn=String(l.name||"").split(" ")[0];
+  F.compose({title:"Nachfassen bei "+(l.company||l.name),to:l.email,subject:"Kurze Nachfrage zu "+(o&&o.nr?"Angebot "+o.nr:"deinem Angebot"),text:"Hallo"+(vn?" "+vn:"")+",\n\nich wollte kurz nachfragen, ob du schon Zeit hattest, dir "+(o&&o.nr?"das Angebot "+o.nr:"mein Angebot")+" anzuschauen. Gibt es noch Fragen, oder soll ich etwas anpassen?\n\nLiebe Grüße\nSimon"}); });
+F.listen("input","[data-leadq]",function(el){ F.UI.leadQ=el.value; clearTimeout(el._d); el._d=setTimeout(function(){ F._forceRender=true; F.render(); },200); });
 /* „Braucht dich“: neue Anfragen, abgelaufene Angebote, nicht versendete Entwürfe – nur echte offene Punkte, je ein Klick zur Stelle */
 function needs(){
-  var L=F.D.leads||[], it=[], add=function(tone,icn,t,sub,act){ it.push('<button type="button" class="ku-need" data-act="'+act+'"><span class="ku-ic '+tone+'">'+F.svg(icn)+'</span><span class="ku-nt"><b>'+t+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
-  var inq=L.filter(function(l){ return stageOf(l)==="anfrage"; }).sort(byRecent), show=inq.length>4?3:inq.length;
-  inq.slice(0,show).forEach(function(l){ add("glow","post",esc(l.company||l.name||"Anfrage"),esc(["Neue Anfrage",l.topic||"",l.entwurf?"möchte Gratis-Entwurf":"",F.ago(l.updated||l.created)].filter(Boolean).join(" · ")),"lead:"+esc(l.id)); });
-  if(inq.length>show) add("glow","kunden",(inq.length-show)+" weitere Anfragen","alle in „Anfrage“ ansehen","leadf:anfrage");
+  var it=[], add=function(tone,icn,t,sub,act){ it.push('<button type="button" class="ku-need" data-act="'+act+'"><span class="ku-ic '+tone+'">'+F.svg(icn)+'</span><span class="ku-nt"><b>'+t+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
   if(F.D.sevConfigured!==false){ var O=OFF.list||[];
-    O.filter(function(o){ return offOpen(o)&&o.overdue; }).slice(0,3).forEach(function(o){ var l=offerLead(o); add("bad","alertCircle","Angebot "+esc(o.nr||"")+" abgelaufen",esc(o.contact||"")+' · <span class="money">'+eur(o.gross)+'</span> · nachfassen',l?"lead:"+esc(l.id):"offf:open"); });
+    O.filter(function(o){ return offOpen(o)&&o.overdue&&!offerLead(o); }).slice(0,3).forEach(function(o){ var l=offerLead(o); add("bad","alertCircle","Angebot "+esc(o.nr||"")+" abgelaufen",esc(o.contact||"")+' · <span class="money">'+eur(o.gross)+'</span> · nachfassen',l?"lead:"+esc(l.id):"offf:open"); });
     if(F.offerDeliver) O.filter(function(o){ return o.status===100; }).slice(0,2).forEach(function(o){ add("warn","send","Angebot "+esc(o.nr||"Entwurf")+" noch nicht beim Kunden",esc(o.contact||"")+' · <span class="money">'+eur(o.gross)+'</span> · per Mail senden oder drucken',"offdeliver:"+esc(o.id)); }); }
-  if(!it.length) return '<div class="ku-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  if(!it.length) return "";
   return '<section class="ku-needs"><h2 class="ku-h2">Braucht dich</h2><div class="ku-nl">'+it.join("")+'</div></section>';
-}
-/* Lead-Karte: Avatar, Firma fett, Person · Thema, Phase als Pille, Hinweise als Chips, „Nächster Schritt“ deutlich, Betrag rechts */
-function leadCard(l){
-  var st=stageOf(l), person=l.company&&l.name&&l.name!==l.company?l.name:"", sub=[person,l.topic||""].filter(Boolean).join(" · "), ns=nextStep(l), lo=leadOffers(l).filter(offOpen)[0];
-  return '<button type="button" class="ku-lead st-'+esc(st)+'" data-act="lead:'+esc(l.id)+'" title="'+esc((l.company||l.name||"")+(l.topic?" · "+l.topic:""))+'">'+av(l.company||l.name)+
-    '<span class="ku-lt"><b>'+esc(l.company||l.name||"—")+'</b><span>'+esc(sub||"—")+'</span></span>'+
-    '<span class="ku-lr">'+(val(l)?'<b class="num money">'+eur0(l.value)+'</b>':'')+'<small>'+esc(F.ago(l.updated||l.created))+'</small></span>'+
-    '<span class="ku-lf">'+stPill(l.stage)+(l.entwurf&&st==="anfrage"?'<span class="ku-ph glow">Gratis-Entwurf</span>':'')+
-      (lo?'<span class="ku-ph '+(lo.overdue?"bad":"grey")+'">'+esc(lo.nr||"Angebot")+' · <span class="money">'+eur0(lo.gross)+'</span>'+(lo.overdue?' · abgelaufen':'')+'</span>':'')+'</span>'+
-    (ns&&ns!=="—"?'<span class="ku-ln"><i>Nächster Schritt</i><span>'+esc(ns)+'</span></span>':'')+'</button>';
-}
-function chips(f){
-  return '<div class="ku-chips" role="toolbar" aria-label="Phase">'+[["aktiv","Alle aktiven"]].concat(MSTAGES).map(function(s){ var n=(F.D.leads||[]).filter(inF(s[0])).length;
-    return '<button type="button" data-act="leadf:'+s[0]+'" aria-pressed="'+(f===s[0])+'">'+esc(s[1])+(n?'<em>'+n+'</em>':'')+'</button>'; }).join("")+'</div>'; }
-function leadList(f){
-  var list=F.D.leads.filter(inF(f)).slice().sort(byRecent), sum=list.reduce(function(a,l){ return a+val(l); },0), lbl=f==="aktiv"?"Aktive Leads":stageName(f);
-  return '<section class="ku-sec" id="kuList"><div class="ku-sh"><h2 class="ku-h2">'+esc(lbl)+'</h2><span class="ku-sum num">'+list.length+(sum?' · <span class="money">'+eur0(sum)+'</span>':'')+'</span></div>'+
-    (list.length?'<div class="ku-list">'+list.map(leadCard).join("")+'</div>':'<div class="ku-empty">'+F.svg("kunden")+'<b>Keine Leads in „'+esc(lbl)+'“</b><span>Andere Phase wählen oder einen neuen Lead anlegen.</span></div>')+'</section>';
-}
-/* Pipeline (nur PC): Spalten je Phase, Karten mit der Maus in eine andere Spalte ziehen */
-function pipe(){
-  var D=F.D;
-  return '<div class="pipe ku-pipe">'+STAGES.map(function(s){
-    var ls=D.leads.filter(function(l){ return stageOf(l)===s[0]; }), all=ls.length, done=s[0]==="erledigt";
-    /* Erledigt: nur die letzten 5 (zuletzt geändert zuerst), der Rest auf Klick */
-    if(done){ ls=ls.slice().sort(byRecent); if(!F.UI.doneAll) ls=ls.slice(0,5); }
-    var oo=s[0]==="angebot"&&OFF.list?OFF.list.filter(offOpen):[];
-    return '<div class="col" data-ldrop="'+s[0]+'"><div class="col-h"><span>'+s[1]+'</span><span class="num">'+all+(!done&&ls.some(val)?' · <span class="money">'+eur0(ls.reduce(function(a,l){return a+val(l);},0))+'</span>':'')+'</span></div>'+
-      (oo.length?'<button class="link small ku-poff" data-act="offf:open">'+oo.length+' offene Angebote · <span class="money">'+eur0(oo.reduce(function(a,o){return a+o.gross;},0))+'</span></button>':'')+
-      (ls.map(function(l){ return '<button class="card" draggable="true" data-lid="'+esc(l.id)+'" data-act="lead:'+esc(l.id)+'" title="'+esc((l.company||l.name||"")+(l.topic?" · "+l.topic:""))+'"><span class="n">'+esc(l.company||l.name)+'</span><span class="m"><span>'+esc(l.topic||"")+'</span>'+(val(l)?'<span class="num money">'+eur0(l.value)+'</span>':'')+'</span><span class="x">'+esc((l.company?l.name+" · ":"")+F.ago(l.updated||l.created))+(l.entwurf&&s[0]==="anfrage"?" · Gratis-Entwurf":"")+'</span>'+(function(){ var lo=leadOffers(l).filter(offOpen)[0]; return lo?'<span class="x">'+esc(lo.nr||"Angebot")+' · <span class="money">'+eur0(lo.gross)+'</span>'+(lo.overdue?' · abgelaufen':'')+'</span>':''; })()+'</button>'; }).join("")||'<span class="muted ku-pnone">Keine</span>')+
-      (done&&all>5?'<button type="button" class="link small ku-poff" data-act="leaddoneall">'+(F.UI.doneAll?'Nur die letzten 5':'Alle '+all+' erledigten anzeigen')+'</button>':'')+'</div>';
-  }).join("")+'</div>';
 }
 function srcCard(){
   var bySrc={}; F.D.leads.forEach(function(l){ var k=l.source||"unbekannt"; bySrc[k]=(bySrc[k]||0)+1; });
@@ -416,10 +408,20 @@ function srcCard(){
   return '<section class="ku-card ku-src"><div class="ku-sh"><h2 class="ku-h2">Woher kommen die Anfragen?</h2><span class="ku-sum">Seite, auf der das Formular abgeschickt wurde</span></div><div class="ku-bars">'+
     rows.map(function(k){ return '<div><div class="ku-bl"><span>'+esc(k)+'</span><span class="num">'+bySrc[k]+'</span></div><div class="ku-meter"><i style="width:'+(bySrc[k]/mx*100)+'%"></i></div></div>'; }).join("")+'</div></section>';
 }
-F.action("leadf",function(k,el){ F.UI.leadF=k; if(F.UI.leadView==="pipe") F.UI.leadView="liste"; F._forceRender=true; F.render();
-  var b=document.getElementById("kuBar"); if(!b) return; if(el&&el.closest&&!el.closest(".ku-chips")) b.scrollIntoView({behavior:"smooth",block:"start"}); else if(b.getBoundingClientRect().top<0) b.scrollIntoView({block:"start"}); });
-F.action("leadview",function(v){ F.UI.leadView=v==="pipe"?"pipe":"liste"; F.ls("fsc_lead_view",F.UI.leadView); F._forceRender=true; F.render(); });
+/* Sprung zu einem Schritt (aus Suche, Kundenakte …); „erledigt“/„verloren“ klappt auf */
+F.action("leadf",function(k){ F.UI.leadF=k; F._forceRender=true; F.render(); var b=document.getElementById("ka-"+({anfrage:"neu",entwurf:"angebot",auftrag:"arbeit"}[k]||k)); if(b) b.scrollIntoView({behavior:"smooth",block:"nearest"}); });
 F.css(
+  '.ka-top{display:flex;gap:10px;margin:0 0 16px}.ka-top .f{flex:1;max-width:420px}'+
+  '.ka-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin:0 0 18px}'+
+  '.ka-col{--c:var(--glow);display:grid;gap:10px;min-width:0;padding:12px;border-radius:22px;background:var(--sunk);border-top:3px solid var(--c)}.ka-col.angebot{--c:var(--warn)}.ka-col.arbeit{--c:var(--ok)}.ka-col.ldrop{outline:2px dashed var(--c);outline-offset:-2px}'+
+  '.ka-col>header{display:flex;align-items:center;gap:10px;min-height:30px;padding:0 4px}.ka-col>header i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--c) 20%,transparent);color:var(--c);font:800 13px/1 var(--f-body)}.ka-col>header h2{flex:1;min-width:0;margin:0;font:800 16px/1.2 var(--f-body);letter-spacing:-.01em;color:var(--ink)}.ka-col>header>span{font-size:13px;font-weight:700;color:var(--ink-3);white-space:nowrap}'+
+  '.ka-card{display:grid;gap:10px;min-width:0;padding:14px;border-radius:18px;background:var(--panel);box-shadow:var(--card-sh)}.ka-card.dragging{opacity:.45}'+
+  '.ka-h{display:flex;align-items:center;gap:10px;width:100%;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ka-t{flex:1;min-width:0;display:grid;gap:1px}.ka-t b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ka-h:hover .ka-t b{color:var(--glow)}.ka-t span{font-size:13px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ka-v{flex:none;font-size:15px;font-weight:800}'+
+  '.ka-p{display:flex;flex-wrap:wrap;gap:6px}.ka-n{margin:0;font-size:13px;line-height:1.45;color:var(--ink-2);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}'+
+  '.ka-b{display:flex;flex-wrap:wrap;gap:6px}.ka-b .btn{min-height:34px}.ka-none{margin:0;padding:18px 8px;text-align:center;font-size:13.5px;color:var(--ink-3)}'+
+  '.ka-done{margin:0 0 12px;border-radius:18px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}.ka-dh{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ka-dh b{font-weight:800}.ka-dh span{flex:1;color:var(--ink-3);font-size:13px;font-weight:700}.ka-dh svg{width:18px;height:18px;color:var(--ink-3)}.ka-dh[aria-expanded=true] svg{transform:rotate(180deg)}'+
+  '.ka-dl button{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 16px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.ka-dl button:hover{background:var(--sunk)}.ka-dl b{flex:none;max-width:45%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ka-dl span{flex:1;min-width:0;font-size:13px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ka-dl em{font-style:normal;font-weight:700;font-size:13.5px}.ka-dl small{flex:none;font-size:12px;color:var(--ink-3)}'+
+  '@media (max-width:900px){.ka-board{grid-template-columns:minmax(0,1fr)}.ka-top .f{max-width:none;min-height:46px;font-size:16px}.ka-b .btn.sm{flex:1 1 auto;min-height:44px;justify-content:center;font-size:14px}.ka-b .btn.primary{flex-basis:100%}}'+
   /* Übersicht */
   '.view-kunden .ku,.ku-offers{--ku-g:clamp(16px,2.6vw,36px)}.view-kunden .ku{display:grid;min-width:0}'+
   '.ku-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0;color:var(--ink)}'+
@@ -561,35 +563,28 @@ F.css(
 F.action("leaddoneall",function(){ F.UI.doneAll=!F.UI.doneAll; F.render(); });
 /* Lead löschen: mit Bestätigung; Rechnungen und Angebote in der Buchhaltung bleiben */
 F.action("leaddel",function(id){ var l=(F.D.leads||[]).find(function(x){ return x.id===id; }); if(!l) return;
-  F.confirm("„"+(l.company||l.name)+"“ aus Kunden & Leads löschen? Rechnungen und Angebote in der Buchhaltung bleiben erhalten. Das lässt sich nicht rückgängig machen.","Löschen",function(){
+  F.confirm("„"+(l.company||l.name)+"“ aus „Kunden & Aufträge“ löschen? Rechnungen und Angebote in der Buchhaltung bleiben erhalten. Das lässt sich nicht rückgängig machen.","Löschen",function(){
     leadPost({op:"delete",id:id,confirm:true}).then(function(j){ if(!j) return; if(F.UI.leadSel===id){ F.UI.leadSel=null; if(F.closeDrawer) F.closeDrawer(); } F.toast("Gelöscht"); F.render(); }); },true); });
 /* Drag & Drop: Karte in eine andere Spalte ziehen → Phase ändern */
 var LDRAG=null;
-F.listen("dragstart",".view-kunden .pipe .card[data-lid]",function(el,e){ LDRAG=el.getAttribute("data-lid"); el.classList.add("dragging"); try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",LDRAG); }catch(x){} });
-document.addEventListener("dragend",function(){ if(!LDRAG) return; LDRAG=null; document.querySelectorAll(".pipe .ldrop,.pipe .dragging").forEach(function(b){ b.classList.remove("ldrop","dragging"); }); });
-F.listen("dragover","[data-ldrop]",function(el,e){ if(!LDRAG) return; e.preventDefault(); try{ e.dataTransfer.dropEffect="move"; }catch(x){} document.querySelectorAll(".pipe .ldrop").forEach(function(b){ if(b!==el) b.classList.remove("ldrop"); }); el.classList.add("ldrop"); });
+F.listen("dragstart",".ka-card[data-lid]",function(el,e){ LDRAG=el.getAttribute("data-lid"); el.classList.add("dragging"); try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain",LDRAG); }catch(x){} });
+document.addEventListener("dragend",function(){ if(!LDRAG) return; LDRAG=null; document.querySelectorAll(".ka-board .ldrop,.ka-board .dragging").forEach(function(b){ b.classList.remove("ldrop","dragging"); }); });
+F.listen("dragover","[data-ldrop]",function(el,e){ if(!LDRAG) return; e.preventDefault(); try{ e.dataTransfer.dropEffect="move"; }catch(x){} document.querySelectorAll(".ka-board .ldrop").forEach(function(b){ if(b!==el) b.classList.remove("ldrop"); }); el.classList.add("ldrop"); });
 F.listen("drop","[data-ldrop]",function(el,e){ if(!LDRAG) return; e.preventDefault(); var id=LDRAG, st=el.getAttribute("data-ldrop"); LDRAG=null; el.classList.remove("ldrop");
-  var l=(F.D.leads||[]).find(function(x){ return x.id===id; }); if(!l||stageOf(l)===st) { F.render(); return; }
+  var l=(F.D.leads||[]).find(function(x){ return x.id===id; }); if(!l||stageOf(l)===st) { F.render(); return; } var prev=l.stage;
   l.stage=st; l.updated=new Date().toISOString(); F.render();   /* sofort umsetzen, Server bestätigt */
   leadPost({op:"update",id:id,patch:{stage:st}}).then(function(j){ F.render(); if(!j) return;
     var nm=(l.company||l.name)+" → "+((STAGES.find(function(s){ return s[0]===st; })||[0,st])[1]);
     if(st==="auftrag"&&F.actions.tkprojfromlead&&!(F.tkLeadProjects&&F.tkLeadProjects(id).length)) F.toast(nm,false,"Auftrag anlegen",function(){ F.actions.tkprojfromlead(id); }); else F.toast(nm); }); });
-F.view({id:"kunden",label:"Kunden & Leads",short:"Kunden",icon:"kunden",order:20,mobile:true,
-  count:function(){ return F.newLeads().length; },
+F.view({id:"kunden",label:"Kunden & Aufträge",short:"Kunden",icon:"kunden",order:20,mobile:true,
+  count:function(){ return F.newLeads().length+(F.tkInquiries?F.tkInquiries().filter(function(t){ return t.status==="offen"; }).length:0); },
   after:function(){ if(F.D.sevConfigured!==false&&!OFF.busy&&(!OFF.at||Date.now()-OFF.at>120000)) F.offersLoad(false);
     if(F.D.sevConfigured!==false) metaWarm(function(){ if(F.current==="kunden"&&!drawerOn()&&!(F.modalOpen&&F.modalOpen())) F.render(); }); },   /* Kontakte für die exakte Zuordnung per E-Mail */
   render:function(){
-    var D=F.D, m=mob(), f=F.UI.leadF||"aktiv";
-    if(!F.UI.leadView) F.UI.leadView=F.ls("fsc_lead_view")||"liste";
-    var view=m?"liste":F.UI.leadView;
-    var head=F.head("Kunden & Leads",m?D.leads.length+" Leads":"Anfragen landen in „Anfrage“, versendete Angebote in „Angebot“. Ein Klick öffnet die Kundenakte"+(view==="pipe"?", Karten lassen sich mit der Maus in eine andere Spalte ziehen.":"."),'<button class="btn" data-act="newoffer">Neues Angebot</button><button class="btn primary" data-act="newlead">Neuer Lead</button>');
-    if(!D.leads.length) return head+'<div class="ku"><div class="ku-empty" style="margin:6px 0 24px">'+F.svg("kunden")+'<b>Noch keine Anfragen</b><span>Sobald jemand das Formular auf fs-creative.at/kontakt ausfüllt, erscheint er hier.</span></div>'+(D.sevConfigured===false?'':offersPanel())+'</div>';
-    var lost=D.leads.filter(function(l){ return l.stage==="verloren"; });
-    var seg=m?'':'<div class="ku-vseg" role="tablist" aria-label="Ansicht"><button type="button" role="tab" data-act="leadview:liste" aria-selected="'+(view!=="pipe")+'">'+F.svg("tklist")+'Liste</button><button type="button" role="tab" data-act="leadview:pipe" aria-selected="'+(view==="pipe")+'">'+F.svg("board")+'Pipeline</button></div>';
-    return head+'<div class="ku">'+kpis()+needs()+
-      '<div class="ku-bar" id="kuBar">'+(view==="pipe"?'<h2 class="ku-h2" style="flex:1">Pipeline</h2>':chips(f))+seg+'</div>'+
-      (view==="pipe"?pipe()+(lost.length?'<p class="ku-lost">Verloren: '+lost.map(function(l){ return '<button class="link" data-act="lead:'+esc(l.id)+'">'+esc(l.company||l.name)+'</button>'; }).join(", ")+'</p>':''):leadList(f))+
-      (D.sevConfigured===false?'':offersPanel())+srcCard()+'</div>';
+    var D=F.D, st=F.leadsIdle().length;
+    var head=F.head("Kunden & Aufträge",st?st+(st===1?" Angebot wartet":" Angebote warten")+" seit über "+STILL+" Tagen – nachfassen":"Von der Anfrage bis zur Rechnung",'<button class="btn" data-act="newoffer">Neues Angebot</button><button class="btn primary" data-act="newlead">Neuer Kunde</button>');
+    return head+'<div class="ku"><div class="ka-top"><input class="f" type="search" data-leadq data-keepfocus="leadq" placeholder="Kunde oder Thema suchen …" aria-label="Kunden durchsuchen" value="'+esc(F.UI.leadQ||"")+'"></div>'+
+      kaBoard()+needs()+kaDone("erledigt","Erledigt")+kaDone("verloren","Verloren")+(D.sevConfigured===false?'':offersPanel())+srcCard()+'</div>';
   }
 });
 })();

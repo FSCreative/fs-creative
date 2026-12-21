@@ -544,6 +544,7 @@ function openVou(id){
     if(paid) acts.push('<button class="btn" data-act="sdvop:'+esc(id)+'|reopen">Zahlung lösen</button>');
     var vdoc=F.vouDocUrl(v), vtitle="Beleg "+(v.supplier||"")+(v.date?" · "+de(v.date):"");
     if(v.hasDoc) acts.push('<button type="button" class="btn"'+F.docAttrs(vdoc,vtitle)+'>'+F.svg("eye")+'Beleg ansehen</button>','<a class="btn" href="'+esc(vdoc)+'&dl=1">'+F.svg("download")+'Datei laden</a>');
+    if(!v.enshrined&&!(v.paid>0.004)&&F.actions.sdvoudel) acts.push('<button type="button" class="btn danger" data-act="sdvoudel:'+esc(id)+'" style="margin-left:auto">Beleg löschen</button>');   /* wie im Rechtsklick-Menü, damit es am Handy geht (Simon 21.12.2026) */
     var d=document.getElementById("drawer"); d.classList.add("xl");
     F.openDrawer(drawerHead(v.cd==="D"?"Einnahme-Beleg":"Beleg",(v.supplier||"Beleg")+" · "+eur(v.gross),'<div class="row" style="gap:8px;margin-top:6px">'+vTag(v)+(v.enshrined?'<span class="tag grey">festgeschrieben</span>':'')+'</div>')+
       (open&&v.open>0.005&&F.sugBox?F.sugBox("voucher",id):'')+   /* Vorschlag: passender Bankumsatz (zreview.js) */

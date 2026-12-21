@@ -15,13 +15,17 @@ var COLS=[["offen","Zu erledigen","var(--ink-3)"],["arbeit","In Arbeit","var(--g
 var PRIO={normal:["Normal",""],hoch:["Hoch","warn"],dringend:["Dringend","bad"]};
 var PCOL=["#7b8bff","#3ecf8e","#a78bfa","#e879f9","#f5a524","#2dd4bf","#f87171","#94a3b8","#d4a24c","#8b5cf6","#38bdf8","#84cc16"];   /* Montafon-Palette (hell wie dunkel lesbar) */
 F.tkPCOL=PCOL;
-UI.tkView=UI.tkView||F.ls("fsc_tk_view")||"board"; UI.tkProj=UI.tkProj||""; UI.tkPrio=UI.tkPrio||""; UI.tkQ=UI.tkQ||""; UI.tkDoneAll=!!UI.tkDoneAll;
+UI.tkView=UI.tkView||F.ls("fsc_tk_view2")||"list"; UI.tkProj=UI.tkProj||""; UI.tkPrio=UI.tkPrio||""; UI.tkQ=UI.tkQ||""; UI.tkDoneAll=!!UI.tkDoneAll;
 
 function A(){ var a=F.D&&F.D.auftraege; return a&&a.tasks?a:{projects:[],tasks:[],trash:[]}; }
 /* Automatische „Anfrage: …“-Aufgabe (vom Server zu jedem Website-/Chat-Lead angelegt): solange der Lead existiert, steht die Anfrage nur unter
    „Kunden & Leads“ – nicht zusätzlich im Board, in „Meine Aufgaben“, Fristen und Zählern (Cockpit-Durchsicht 19.11.2026: keine doppelten Infos).
    Ohne Lead (gelöscht) bleibt sie sichtbar; in der Kundenakte und in der Suche ist sie immer da. */
-function isLeadInq(x){ if(!x||!x.leadId||!/^Anfrage: /.test(x.title||"")) return false; return leads().some(function(y){ return y.id===x.leadId; }); }
+function hasLead(x){ return !!x.leadId&&leads().some(function(y){ return y.id===x.leadId; }); }
+/* seit 21.12.2026 stehen alle offenen Anfragen unter „Kunden & Aufträge“ – mit Lead als Kunden-Karte, ohne Lead (Druck) als eigene Karte (F.tkInquiries) */
+function isLeadInq(x){ if(!x||x.print||!/^Anfrage: /.test(x.title||"")) return false; return hasLead(x)||x.status!=="erledigt"; }
+F.tkInquiries=function(){ return A().tasks.filter(function(x){ return x.status!=="erledigt"&&isLeadInq(x)&&!hasLead(x); }).sort(function(a,b){ return String(a.due||"9999").localeCompare(String(b.due||"9999")); }); };
+F.tkReplyAct=function(t){ return t.offer&&t.offer.ok&&t.offer.text?"tkofferuse:"+t.id:draftText(t)?"tkdraftuse:"+t.id:""; };
 F.tkIsLeadInq=isLeadInq;
 function TV(){ return A().tasks.filter(function(x){ return !isLeadInq(x); }); }
 function proj(id){ return A().projects.find(function(p){ return p.id===id; })||null; }
@@ -91,46 +95,37 @@ function card(t){ var p=proj(t.projectId), ci=checkInfo(t), dc=dueCls(t), nc=(t.
     '<div class="tk-meta">'+(t.due?'<span class="tk-due '+dc+'">'+F.svg("kal")+esc(dueLabel(t.due))+'</span>':'<span class="tk-due none">ohne Frist</span>')+
       (nc?'<span class="tk-mi" title="'+nc+' Kommentar'+(nc===1?"":"e")+'">'+F.svg("message")+nc+'</span>':'')+(ci?'<span class="tk-mi num">'+ci.d+'/'+ci.n+'</span>':'')+'</div></div>'; }
 
-/* ---------- Ansicht (neues Design 03.12.2026): Kennzahlen als Karten, „Braucht dich“ oben, Filter, Board/Liste im Kartenstil ---------- */
-function kpis(s){
-  var base=s.done+s.week+s.over, pct=base?Math.round(s.done/base*100):0;
-  var k=function(lbl,v,sub,cls){ return '<div class="tk-kpi'+(cls?" "+cls:"")+'"><span>'+lbl+'</span><b class="num">'+v+'</b><i>'+sub+'</i></div>'; };
-  return '<div class="tk-kpis">'+
-    '<div class="tk-kpi hero"><span>Offene Aufgaben</span><b class="num">'+s.open+'</b><i>'+s.projects+(s.projects===1?" aktiver Auftrag":" aktive Aufträge")+'</i>'+
-      (base?'<u aria-hidden="true"><s style="width:'+pct+'%"></s></u><i>'+pct+' % der Wochenaufgaben erledigt</i>':'')+'</div>'+
-    k("Diese Woche fällig",s.week,s.week?"bis Sonntag":"nichts mehr fällig")+
-    k("Überfällig",s.over,s.over?"Frist überschritten":"alles im Plan",s.over?"bad":"")+
-    k("Diese Woche erledigt",s.done,"seit Montag","ok")+'</div>';
-}
-/* „Braucht dich“: Druckaufträge zur Freigabe, überfällige und heute fällige Aufgaben, dringende ohne Frist, Kundenanfragen – je ein Klick */
-function needs(){
-  var T=TV().filter(function(x){ return x.status!=="erledigt"; }), t=today(), it=[], seen={}, more=0;
-  var add=function(attr,tone,icn,ti,sub){ if(it.length>=7){ more++; return; } it.push('<button type="button" class="tk-need" '+attr+'><span class="tk-ni '+tone+'">'+F.svg(icn)+'</span><span class="tk-nt"><b>'+ti+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
-  var pn=function(x){ var p=proj(x.projectId); return p?" · "+esc(p.name):""; };
-  T.filter(function(x){ return x.print&&pCan(x).place; }).forEach(function(x){ seen[x.id]=1; var o=x.print; add('data-act="tkopen:'+esc(x.id)+'"',"warn","print","Druckauftrag "+esc(o.nr||"")+" prüfen &amp; bestellen",esc([o.product,o.customer].filter(Boolean).join(" · ")||o.statusText||"")); });
-  sortCol("offen",T.filter(function(x){ return !seen[x.id]&&x.due&&x.due<t; })).forEach(function(x){ seen[x.id]=1; add('data-act="tkopen:'+esc(x.id)+'"',"bad","alertCircle",esc(x.title),"überfällig · "+esc(dueLabel(x.due))+pn(x)); });
-  sortCol("offen",T.filter(function(x){ return !seen[x.id]&&x.due===t; })).forEach(function(x){ seen[x.id]=1; add('data-act="tkopen:'+esc(x.id)+'"',"warn","clock",esc(x.title),"heute fällig"+pn(x)); });
-  T.filter(function(x){ return !seen[x.id]&&x.prio==="dringend"&&!x.due; }).forEach(function(x){ add('data-act="tkopen:'+esc(x.id)+'"',"bad","flag",esc(x.title),"dringend · ohne Frist"+pn(x)); });
-  var nInq=A().tasks.filter(function(x){ return x.status!=="erledigt"&&isLeadInq(x); }).length;
-  if(nInq) add('data-go="kunden"',"glow","kunden",nInq+(nInq===1?" Kundenanfrage":" Kundenanfragen"),"stehen unter „Kunden &amp; Leads“ – dort beantworten oder als Auftrag übernehmen");
-  if(more) it.push('<button type="button" class="tk-need" data-act="tkview:list"><span class="tk-ni">'+F.svg("tklist")+'</span><span class="tk-nt"><b>'+more+' weitere</b><span>alle offenen Aufgaben nach Frist in der Liste</span></span>'+F.svg("chevR")+'</button>');
-  if(!it.length) return '<div class="tk-needs-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
-  return '<section class="tk-needs"><h2 class="tk-h2">Braucht dich</h2><div class="tk-nl">'+it.join("")+'</div></section>';
-}
+/* ---------- „Aufgaben“ (Simon 21.12.2026): nur noch deine To-dos, nach Zeit geordnet. Kennzahlen und „Braucht dich“ sind entfallen – die Gruppen zeigen dasselbe ohne Doppelung.
+   Anfragen und Aufträge von Kunden stehen unter „Kunden & Aufträge“. ---------- */
+function zeitListe(l){ var t=today(), we=weekEnd(), open=l.filter(function(x){ return x.status!=="erledigt"; }), done=sortCol("erledigt",l.filter(function(x){ return x.status==="erledigt"; }));
+  var G=[["over","Überfällig",function(x){ return x.due&&x.due<t; }],["today","Heute",function(x){ return x.due===t; }],["week","Diese Woche",function(x){ return x.due>t&&x.due<=we; }],["later","Später",function(x){ return x.due>we; }],["none","Ohne Frist",function(x){ return !x.due; }]];
+  var row=function(x){ var p=proj(x.projectId), ci=checkInfo(x), dn=x.status==="erledigt", c=COLS.find(function(k){ return k[0]===x.status; })||COLS[0], ld=!p&&x.leadId?leads().find(function(y){ return y.id===x.leadId; }):null;
+    return '<li class="tz-r'+(dn?" done":"")+'"><input type="checkbox" data-tkdone="'+esc(x.id)+'"'+(dn?" checked disabled":"")+' aria-label="'+esc(x.title)+' erledigt"><button type="button" data-act="tkopen:'+esc(x.id)+'"><b>'+esc(x.title)+'</b>'+
+      '<span>'+(p?projTag(p):ld?'<i>'+esc(ld.company||ld.name)+'</i>':'')+prioTag(x)+(x.status==="arbeit"||x.status==="pruefung"?'<i style="color:'+c[2]+'">'+c[1]+'</i>':'')+(ci?'<i>'+ci.d+' von '+ci.n+' Punkten</i>':'')+'</span></button>'+(x.due&&!dn?'<em class="tk-due '+dueCls(x)+'">'+esc(dueLabel(x.due))+'</em>':'')+'</li>'; };
+  var h=G.map(function(g){ var r=sortCol("offen",open.filter(g[2])); return r.length?'<section class="tz '+g[0]+'"><h2>'+g[1]+'<span class="num">'+r.length+'</span></h2><ul>'+r.map(row).join("")+'</ul></section>':''; }).join("");
+  if(!open.length) h='<div class="tk-needs-ok">'+F.svg("checkCircle")+'<span>'+(UI.tkQ||UI.tkProj||UI.tkPrio?"Kein Treffer mit diesem Filter":"Nichts offen – alles erledigt")+'</span></div>';
+  if(done.length) h+='<section class="tz fin"><button type="button" class="tz-dh" data-act="tkdonetog" aria-expanded="'+!!UI.tkDone+'"><h2>Erledigt<span class="num">'+done.length+'</span></h2>'+F.svg("chevD")+'</button>'+(UI.tkDone?'<ul>'+done.slice(0,UI.tkDoneAll?999:15).map(row).join("")+'</ul>'+(done.length>15&&!UI.tkDoneAll?'<button type="button" class="tk-lmore" data-act="tkdoneall">Alle '+done.length+' anzeigen</button>':''):'')+'</section>';
+  return '<div class="tz-w">'+h+'</div>'; }
+F.action("tkdonetog",function(){ UI.tkDone=!UI.tkDone; F._forceRender=true; F.render(); });
+F.css('.tz-w{display:grid;gap:18px;max-width:980px}.tz>h2,.tz-dh h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:800 16px/1.2 var(--f-body);letter-spacing:-.01em;color:var(--ink)}.tz h2 span{font-size:12.5px;font-weight:700;color:var(--ink-3)}.tz.over>h2{color:var(--bad)}.tz.today>h2{color:var(--warn)}'+
+  '.tz ul{list-style:none;margin:0;padding:0;border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden}.tz-r{display:flex;align-items:center;gap:14px;padding:0 16px;border-top:1px solid var(--line);transition:background .15s}.tz-r:first-child{border-top:0}.tz-r:hover{background:var(--sunk)}'+
+  '.tz-r>input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--ok);cursor:pointer}.tz-r>button{flex:1;min-width:0;display:grid;gap:4px;padding:13px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.tz-r>button b{font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}.tz-r>button>span{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.tz-r>button>span:empty{display:none}.tz-r i{font-style:normal;font-size:12.5px;color:var(--ink-3)}.tz-r>em{flex:none;font-style:normal;font-size:13px;font-weight:700}.tz-r.done b{color:var(--ink-3);text-decoration:line-through;font-weight:500}'+
+  '.tz-dh{display:flex;align-items:center;gap:8px;padding:4px 0;border:0;background:none;color:var(--ink-3);cursor:pointer}.tz-dh h2{margin:0}.tz-dh svg{width:18px;height:18px}.tz-dh[aria-expanded=true] svg{transform:rotate(180deg)}.tz.fin ul{margin-top:8px}.tk-new{max-width:980px;margin:0 0 18px}.tk-new .todo-add{display:flex;gap:8px;padding:0;border:0}.tk-new .todo-add input[name=text]{flex:1;min-width:0}'+
+  '.tk-wrap .tk-bar2{max-width:980px}@media (max-width:900px){.tz-r>input{width:26px;height:26px}.tk-new{display:none}}');
 function vAuftraege(){
-  var s=stats(), l=filtered(), act=A().projects.filter(function(p){ return p.status!=="abgeschlossen"; });
-  var head=F.head("Aufträge",s.open+" offen · "+s.projects+" aktive"+(s.projects===1?"r Auftrag":" Aufträge"),
-    '<div class="seg"><button type="button" data-act="tkview:board" aria-pressed="'+(UI.tkView==="board")+'">'+F.svg("board")+' Board</button><button type="button" data-act="tkview:list" aria-pressed="'+(UI.tkView==="list")+'">'+F.svg("tklist")+' Liste</button></div>'+
-    '<button type="button" class="btn" data-act="tktrash" title="Gelöschte Aufgaben der letzten 30 Tage">'+F.svg("trash")+'Papierkorb'+((A().trash||[]).length?' ('+A().trash.length+')':'')+'</button>'+'<button type="button" class="btn" data-act="tkprojects">Aufträge verwalten</button><button type="button" class="btn primary" data-act="tknew:">+ Neue Aufgabe</button>');
-  var top=kpis(s)+needs();
-  var bar='<div class="tk-bar2"><select class="f" data-tkf="proj" aria-label="Auftrag"><option value="">Alle Aufträge</option>'+act.concat(A().projects.filter(function(p){ return p.status==="abgeschlossen"; })).map(function(p){ return '<option value="'+esc(p.id)+'"'+(UI.tkProj===p.id?" selected":"")+'>'+esc(p.name)+(p.status==="abgeschlossen"?" (abgeschlossen)":"")+'</option>'; }).join("")+'</select>'+
+  var s=stats(), l=filtered(), act=A().projects.filter(function(p){ return p.status!=="abgeschlossen"; }), any=A().projects.length;
+  var head=F.head("Aufgaben",s.open+" offen"+(s.over?" · "+s.over+" überfällig":""),
+    '<div class="seg"><button type="button" data-act="tkview:list" aria-pressed="'+(UI.tkView!=="board")+'">'+F.svg("tklist")+' Liste</button><button type="button" data-act="tkview:board" aria-pressed="'+(UI.tkView==="board")+'">'+F.svg("board")+' Board</button></div>'+
+    '<button type="button" class="btn" data-act="tktrash" title="Gelöschte Aufgaben der letzten 30 Tage">'+F.svg("trash")+'Papierkorb'+((A().trash||[]).length?' ('+A().trash.length+')':'')+'</button>'+'<button type="button" class="btn" data-act="tkprojects">Projekte</button><button type="button" class="btn primary" data-act="tknew:">+ Neue Aufgabe</button>');
+  var bar='<div class="tk-bar2">'+(!any?'':'<select class="f" data-tkf="proj" aria-label="Projekt"><option value="">Alle Projekte</option>'+act.concat(A().projects.filter(function(p){ return p.status==="abgeschlossen"; })).map(function(p){ return '<option value="'+esc(p.id)+'"'+(UI.tkProj===p.id?" selected":"")+'>'+esc(p.name)+(p.status==="abgeschlossen"?" (abgeschlossen)":"")+'</option>'; }).join("")+'</select>')+
     '<select class="f" data-tkf="prio" aria-label="Priorität"><option value="">Jede Priorität</option><option value="hoch"'+(UI.tkPrio==="hoch"?" selected":"")+'>Hoch und dringend</option><option value="dringend"'+(UI.tkPrio==="dringend"?" selected":"")+'>Nur dringend</option></select>'+
-    '<input class="f tk-q" type="search" data-tkf="q" data-keepfocus="tkq" placeholder="Nach Titel, Auftrag oder Kunde filtern …" value="'+esc(UI.tkQ)+'" aria-label="Aufgaben filtern"></div>';
-  if(!A().tasks.length&&!A().projects.length) return head+'<div class="tk-wrap">'+top+'<section class="tk-empty">'+F.svg("board")+'<b>Noch keine Aufträge</b><p>Lege einen Auftrag an (z. B. „Website Relaunch Muster GmbH“) und plane die Aufgaben dazu – mit Frist, Priorität und Checkliste. Fristen erscheinen rechts in der Statusleiste.</p><div class="btns"><button type="button" class="btn primary" data-act="tkprojnew">+ Ersten Auftrag anlegen</button><button type="button" class="btn" data-act="tknew:">+ Aufgabe ohne Auftrag</button></div></section></div>';
+    '<input class="f tk-q" type="search" data-tkf="q" data-keepfocus="tkq" placeholder="Aufgabe suchen …" value="'+esc(UI.tkQ)+'" aria-label="Aufgaben filtern"></div>';
   var fp=UI.tkProj&&proj(UI.tkProj);
   if(fp) bar+=projBar(fp);
-  if(window.innerWidth<=900) return head+'<div class="tk-wrap">'+top+mobileBoard(l,s,bar)+'</div>';
-  return head+'<div class="tk-wrap">'+top+'<h2 class="tk-h2">'+(UI.tkView==="list"?"Alle Aufgaben":"Board")+'</h2>'+bar+(UI.tkView==="list"?listView(l):board(l))+'</div>';
+  var add='<div class="tk-new">'+F.taskAdd()+'</div>';
+  if(UI.tkView!=="board") return head+'<div class="tk-wrap">'+add+bar+zeitListe(l)+'</div>';
+  if(window.innerWidth<=900) return head+'<div class="tk-wrap">'+add+mobileBoard(l,s,bar)+'</div>';
+  return head+'<div class="tk-wrap">'+add+bar+board(l)+'</div>';
 }
 /* Ausgewählter Auftrag: Kunde, Belege und direkt Angebot/Rechnung schreiben (egal in welcher Spalte die Aufgaben stehen) */
 function projBar(p){ var ld=leadOf(p), nd=docsOf(p).length;
@@ -150,19 +145,6 @@ function board(l){
     return '<section class="tk-col" data-tkcol="'+c[0]+'"><div class="tk-ch"><span class="dot" style="background:'+c[2]+'"></span><b>'+c[1]+'</b><span class="cnt num">'+all.length+'</span><button type="button" class="tk-add" data-act="tknew:'+c[0]+'" aria-label="Aufgabe in „'+c[1]+'“ anlegen" title="Neue Aufgabe">+</button></div>'+
       '<div class="tk-cards">'+(shown.map(card).join("")||'<div class="tk-none">Keine Aufgaben</div>')+(all.length>shown.length?'<button type="button" class="link" data-act="tkdoneall">Alle '+all.length+' anzeigen</button>':'')+'</div></section>'; }).join("")+'</div>';
 }
-/* Liste: eine Karte mit feinen Trennlinien – Titel fett, Auftrag/Priorität/Checkliste als Chips, rechts Frist und Status zum Umstellen */
-function listView(l){
-  var rows=sortCol("offen",l.filter(function(t){ return t.status!=="erledigt"; })).concat(sortCol("erledigt",l.filter(function(t){ return t.status==="erledigt"; })).slice(0,UI.tkDoneAll?999:15));
-  if(!rows.length) return '<section class="tk-empty">'+F.svg("tklist")+'<b>Keine Aufgaben</b><p>Mit diesen Filtern ist die Liste leer.</p></section>';
-  return '<div class="tk-list">'+rows.map(function(t){ var p=proj(t.projectId), ci=checkInfo(t), c=COLS.find(function(x){ return x[0]===t.status; })||COLS[0];
-    return '<div class="tk-lrow'+(t.status==="erledigt"?" done":"")+'" data-tk="'+esc(t.id)+'" tabindex="0" role="button" aria-label="'+esc(t.title)+'">'+
-      '<span class="tk-ldot" style="background:'+c[2]+'" aria-hidden="true"></span>'+
-      '<span class="tk-lt"><b>'+esc(t.title)+'</b><span class="tk-lm">'+projTag(p)+prioTag(t)+(t.print?'<span class="tag '+(PTAG[t.print.status]||"grey")+'">'+esc(t.print.statusText||t.print.status)+'</span>':'')+(ci?'<span class="tk-mi num">'+F.svg("check")+ci.d+'/'+ci.n+'</span>':'')+((t.comments||[]).length?'<span class="tk-mi">'+F.svg("message")+t.comments.length+'</span>':'')+'</span></span>'+
-      '<span class="tk-due '+dueCls(t)+'">'+(t.due?F.svg("kal")+esc(dueLabel(t.due)):'<span class="mu">ohne Frist</span>')+'</span>'+
-      '<select class="f sm" data-tkst="'+esc(t.id)+'" aria-label="Status">'+COLS.map(function(x){ return '<option value="'+x[0]+'"'+(t.status===x[0]?" selected":"")+'>'+x[1]+'</option>'; }).join("")+'</select></div>'; }).join("")+
-    (l.filter(function(t){ return t.status==="erledigt"; }).length>15&&!UI.tkDoneAll?'<button type="button" class="tk-lmore" data-act="tkdoneall">Alle erledigten anzeigen</button>':'')+'</div>';
-}
-
 /* ---------- Aufgaben-Dialog ---------- */
 var DR=null, OFB=false;
 /* Druckanfrage (Kontaktformular/Druckshop) → Antwortvorschlag mit Shop-Link, vom Server beim Eingang erstellt (t.offer) – Klick öffnet die Antwort-Mail, nichts wird gesendet (Simon 26.11.2026) */
@@ -178,6 +160,15 @@ function offerBlock(t){
 }
 F.action("tkoffer",function(id){ OFB=true; var el=document.getElementById("tkOffer"), t0=A().tasks.find(function(x){ return x.id===id; }); if(el&&t0) el.innerHTML=offerBlock(t0);
   F.api("/admin/api/auftraege/offer",{body:{id:id}}).then(function(j){ OFB=false; var t=A().tasks.find(function(x){ return x.id===id; }); if(j&&j.ok&&t){ t.offer=j.offer; if(DR&&DR.id===id) DR.offer=j.offer; } else F.toast((j&&j.error)||"Vorschlag fehlgeschlagen",true); var e2=document.getElementById("tkOffer"); if(e2&&t) e2.innerHTML=offerBlock(t); }).catch(function(e){ OFB=false; F.toast(e.message,true); }); });
+/* Vorbereitete Antwort zu einer Anfrage: fertiger Shop-Vorschlag des Servers oder der letzte Kommentar „Antwortvorschlag: …“ (schreibt die geplante Claude-Aufgabe) */
+var DRAFT_RX=/^Antwortvorschlag:\s*/;
+function draftText(t){ if(t.offer&&t.offer.ok&&t.offer.text) return ""; var c=(t.comments||[]).filter(function(x){ return DRAFT_RX.test(x.text||""); }).pop(); return c?c.text.replace(DRAFT_RX,""):""; }
+function taskMail(t){ return (t.offerSrc&&t.offerSrc.email)||((String(t.notes||"").match(/[^\s·<>@]+@[^\s·<>@]+\.[a-z]{2,}/i)||[""])[0]); }
+F.action("tkdraftuse",function(id){ var t=A().tasks.find(function(x){ return x.id===id; }), x=t&&draftText(t); if(!x) return;
+  F.closeModal(); F.compose({title:"Antworten",to:taskMail(t),subject:"AW: Ihre Anfrage"+(t.offerSrc&&t.offerSrc.topic?" – "+t.offerSrc.topic:""),text:x}); F.toast("Antwort vorbereitet – prüfen und senden"); });
+F.action("tkdone1",function(id){ F.actions.tkmove1(id+"|erledigt"); });
+F.action("tkmove1",function(v){ var a=String(v).split("|"), id=a[0], x=A().tasks.find(function(y){ return y.id===id; }); if(!x||x.print) return; var prev=x.status;
+  api("task.move",{id:id,status:a[1]}).then(function(j){ if(j&&j.ok) F.toast(a[1]==="erledigt"?"Erledigt ✓":"Als beantwortet markiert",false,"Rückgängig",function(){ api("task.move",{id:id,status:prev}); }); }); });
 F.action("tkofferuse",function(id){ var t=A().tasks.find(function(x){ return x.id===id; }), o=t&&t.offer, s=(t&&t.offerSrc)||{}; if(!o||!o.text) return;
   var to=s.email||((String(t.notes||"").match(/[^\s·<>@]+@[^\s·<>@]+\.[a-z]{2,}/i)||[""])[0]);
   F.closeModal(); F.compose({title:"Antworten",to:to,subject:"AW: Ihre Anfrage"+(s.topic?" – "+s.topic:""),text:o.text}); F.toast("Antwort mit Shop-Link vorbereitet – prüfen und senden"); });
@@ -228,7 +219,7 @@ F.action("tktrash",function(){ var tr=(F.D.auftraege&&F.D.auftraege.trash)||[];
 F.action("tkrestore",function(id){ api("task.restore",{id:id}).then(function(r){ if(r&&r.ok){ F.closeModal(); F.toast("Wiederhergestellt"); } }); });
 F.action("tknew",function(st){ if(F.current!=="auftraege") F.go("auftraege"); openTask("",st||"offen"); });
 F.action("tkopen",function(id){ if(F.current!=="auftraege") F.go("auftraege"); openTask(id); });
-F.action("tkview",function(v){ UI.tkView=v==="list"?"list":"board"; F.ls("fsc_tk_view",UI.tkView); F.render(); });
+F.action("tkview",function(v){ UI.tkView=v==="board"?"board":"list"; F.ls("fsc_tk_view2",UI.tkView); F.render(); });
 F.action("tkdoneall",function(){ UI.tkDoneAll=true; F.render(); });
 F.listen("click",".tk-card",function(el,e){ if(e.target.closest("[data-act]")) return; openTask(el.getAttribute("data-tk")); });
 F.listen("keydown",".tk-card",function(el,e){ if(e.target===el&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); openTask(el.getAttribute("data-tk")); } });
@@ -352,11 +343,15 @@ F.tkDueDays=function(){ var o={}; TV().forEach(function(t){ if(t.status!=="erled
 /* Suche: Aufgaben auch über Auftragsname und Kunde, dazu die Aufträge selbst */
 F.searcher(function(q){ q=q.toLowerCase(); return A().tasks.filter(function(t){ var p=proj(t.projectId); return (t.title+" "+(p?p.name+" "+(p.customer||""):"")).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(t){ var p=proj(t.projectId); return {group:"Aufgaben",label:t.title,sub:(p?p.name+" · ":"")+(t.due?"fällig "+dueLabel(t.due):"ohne Frist"),act:"tkopen:"+t.id}; }); });
 F.searcher(function(q){ q=q.toLowerCase(); return A().projects.filter(function(p){ return (p.name+" "+(p.customer||"")).toLowerCase().indexOf(q)>-1; }).sort(function(a,b){ return (a.status==="abgeschlossen")-(b.status==="abgeschlossen"); }).slice(0,4).map(function(p){
-  var o=A().tasks.filter(function(t){ return t.projectId===p.id&&t.status!=="erledigt"; }).length; return {group:"Aufträge",label:p.name,sub:[p.customer,o?o+" offen":"",p.status!=="aktiv"?p.status:""].filter(Boolean).join(" · "),act:"tkprojopen:"+p.id}; }); });
+  var o=A().tasks.filter(function(t){ return t.projectId===p.id&&t.status!=="erledigt"; }).length; return {group:"Projekte",label:p.name,sub:[p.customer,o?o+" offen":"",p.status!=="aktiv"?p.status:""].filter(Boolean).join(" · "),act:"tkprojopen:"+p.id}; }); });
 /* Heute: fällige Aufgaben – auch Kunden-Aufgaben; nur die automatische „Anfrage: …“-Aufgabe bleibt weg, solange der Lead noch in „Anfrage“ ist (steht dort schon als „Neue Anfrage“) */
 function anfrageHidden(x,L){ if(!x.leadId||!/^Anfrage: /.test(x.title||"")) return false; var l=L.find(function(y){ return y.id===x.leadId; }); return !l||(l.stage||"anfrage")==="anfrage"; }
 F.feed(function(){ var t=today(), L=leads(); return A().tasks.filter(function(x){ return x.status!=="erledigt"&&x.due&&x.due<=t&&!x.print&&!anfrageHidden(x,L); }).map(function(x){ var p=proj(x.projectId), over=x.due<t, ld=x.leadId?L.find(function(y){ return y.id===x.leadId; }):null;
-  return {id:"tk:"+x.id,rank:over?2:3,sev:over?"bad":"ok",icon:"check",tag:[over?"bad":"ok",over?"Frist überschritten":"Heute fällig"],t:x.title,d:(p?p.name+" · ":ld?(ld.company||ld.name)+" · ":"")+(over?"fällig "+F.de(x.due):"heute fällig"),acts:[["Öffnen","tkopen:"+x.id]].concat(ld?[["Kundenakte","lead:"+ld.id]]:[])}; }); });
+  /* Anfrage mit fertiger Antwort: ganz oben, ein Klick öffnet die Mail zum Prüfen (gesendet wird nur von Hand) */
+  var of=x.status==="offen"&&x.offer&&x.offer.ok&&x.offer.text?x.offer:null, dr=of||x.status!=="offen"?"":draftText(x); if(of||dr){ var it=of&&(of.items||[])[0], v=it&&(it.variants||[])[0];
+    return {id:"tk:"+x.id,rank:1.5,sev:over?"warn":"glow",icon:"message",tag:["glow","Antwort fertig"],t:x.title,d:(it?it.title+(v?" · "+(of.company?F.eur(v.net)+" netto":F.eur(v.gross)):"")+" · ":"")+(over?"wartet seit "+F.de(x.due):"heute fällig"),
+      acts:[["Antwort ansehen",(of?"tkofferuse:":"tkdraftuse:")+x.id,"primary"],["Aufgabe","tkopen:"+x.id],["Erledigt","tkdone1:"+x.id]]}; }
+  return {id:"tk:"+x.id,rank:over?2:3,sev:over?"bad":"ok",icon:"check",tag:[over?"bad":"ok",over?"Frist überschritten":"Heute fällig"],t:x.title,d:(p?p.name+" · ":ld?(ld.company||ld.name)+" · ":"")+(over?"fällig "+F.de(x.due):"heute fällig"),acts:[["Öffnen","tkopen:"+x.id,"primary"],["Erledigt","tkdone1:"+x.id]].concat(ld?[["Kundenakte","lead:"+ld.id]]:[])}; }); });
 
 /* Neues Design (Simon 03.12.2026): Karten ohne Rahmen mit weichem Schatten, Kennzahlen mit Haupt-Kachel, „Braucht dich“, Chips, Board-Spalten als ruhige Flächen */
 F.css(
@@ -446,7 +441,7 @@ F.css(
 /* Angebote & Rechnungen im Auftrag-Dialog, Aufgaben in der Kundenakte */
 F.css('.tk-docs{display:grid;gap:0}.tk-dr{display:flex;gap:6px;align-items:center;min-width:0}.tk-dr .tk-lr{flex:1;min-width:0}.tk-dr>.btn{flex:none;margin-top:6px}'+
   '.tk-lr b{overflow-wrap:anywhere}.tk-lr b>.tag{display:inline-flex;margin-left:6px;font-size:11px;vertical-align:1px}.tk-lr small>.tk-due{display:inline-flex;font-size:inherit}.tk-lr small>.num{display:inline}.tk-dsum{font-size:12.5px;color:var(--ink-2);margin-top:8px;text-wrap:pretty}');
-F.view({id:"auftraege",label:"Aufträge",short:"Aufträge",icon:"board",order:22,mobile:false,
+F.view({id:"auftraege",label:"Aufgaben",short:"Aufgaben",icon:"board",order:22,mobile:false,
   count:function(){ var t=today(); return TV().filter(function(x){ return x.status!=="erledigt"&&x.due&&x.due<=t; }).length; },
   render:vAuftraege});
 })();
