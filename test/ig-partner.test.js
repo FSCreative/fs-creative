@@ -24,7 +24,7 @@ const listen = s => new Promise(r => s.listen(0, "127.0.0.1", () => r("http://12
   });
   await t("Start: nur lesende Rechte, kein Geheimnis in der Adresse, falsche Angaben abgelehnt", async () => {
     const r = await start(), l = r.headers.get("location"), a = new URL(l); assert.strictEqual(r.status, 302);
-    assert.strictEqual(a.searchParams.get("scope"), "instagram_business_basic,instagram_business_manage_comments"); assert.strictEqual(a.searchParams.get("redirect_uri"), app.redirect); assert.ok(l.indexOf("ig-geheim") < 0);
+    assert.strictEqual(a.searchParams.get("scope"), "instagram_business_basic,instagram_business_manage_comments"); assert.strictEqual(a.searchParams.get("redirect_uri"), app.redirect); assert.ok(l.indexOf("ig-geheim") < 0); assert.strictEqual(a.hash, "#weblink", "öffnet am iPhone nicht die App");
     for (const o of [{ ziel: "fremd" }, { state: "x" }, { challenge: "kurz" }]) assert.strictEqual((await start(o)).status, 400);
   });
   await t("Ganzer Weg: zurück nur zu flaesch.at, Zugang nur mit verifier und nur einmal", async () => {
