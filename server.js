@@ -4472,6 +4472,8 @@ async function handleAdmin(req, res, u, p) {
   if (p === "/admin/logout") {
     return send(res, 302, "", "text/plain", { "Set-Cookie": "fsadmin=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax; Secure", Location: "/admin/login" });
   }
+  // Rückkehr einer Instagram-Anmeldung für eine Kundenseite (ig-partner.js) – ohne Cockpit-Sitzung, geschützt durch signierten state
+  if (p === "/admin/api/mkt/oauth/callback" && req.method === "GET" && IGP.isCallback(u)) return guard(res, IGP.callback(res, u));
   const sAge = sessionAge(parseCookies(req)["fsadmin"] || "");
   if (sAge < 0) return send(res, 302, "", "text/plain", { Location: "/admin/login" });
   if (sAge > 86400000) res.setHeader("Set-Cookie", sessionCookie());   // Sitzung bei Nutzung erneuern (30 Tage ab letzter Nutzung)
@@ -5878,6 +5880,8 @@ const server = http.createServer((req, res) => {
     }
     // Marketing: Bilder/Videos freigegebener Posts für Instagram, Facebook, Threads, Pinterest (die holen die Datei selbst ab) – marketing.js
     if ((req.method === "GET" || req.method === "HEAD") && p.indexOf("/m/") === 0) return void MKT.handlePublic(req, res, p);
+    // Instagram-Anmeldung für Kundenseiten über unsere Meta-App (ig-partner.js)
+    if (p.indexOf("/partner/instagram/") === 0) return void guard(res, IGP.handlePublic(req, res, u, p));
     // WhatsApp-Webhook von Meta (whatsapp.js): GET = Prüfung (hub.verify_token), POST = Nachrichten – Signatur über die Rohdaten, liest den Body selbst
     if (p === "/api/whatsapp/webhook") return void guard(res, WA.handleWebhook(req, res, u));
     // Website-Chat (chat.js): Overlay-Skript /chat/w.js und öffentliche API /chat/api/…
@@ -6297,6 +6301,7 @@ const MKT = require("./marketing.js")({ send, DATA_DIR, ROOT, secret: ADMIN_SECR
     const r = await fetch(KOCHDU.url + (KOCHDU.url.indexOf("?") > -1 ? "&" : "?") + query, { headers: { "x-api-token": KOCHDU.token }, signal: AbortSignal.timeout(20000) });
     const j = await r.json().catch(() => null); if (!r.ok || !j || !j.ok) throw new Error(r.status === 404 ? "Bei kochdu nicht gefunden" : "kochdu antwortet nicht (HTTP " + r.status + ")"); return j; } });
 // ── SEO (seo.js): alle eigenen Websites prüfen, PageSpeed, KI-Vorschläge, Google Search Console + Unternehmensprofil – Cockpit-Seite admin-cockpit/zseo.js ──
+const IGP = require("./ig-partner.js")({ send, secret: ADMIN_SECRET, publisher: MKT.publisher, appCfg: k => MKT.posts.appCfg(k) });   // Instagram-Anmeldung für Kundenseiten
 const SEO = require("./seo.js")({ send, DATA_DIR, secret: ADMIN_SECRET, publicBase: ORIGIN, KI: () => KI, googleApp: () => MKT.googleApp(),
   sites: async () => cockpitSites(await sitesSnapshot(), readBilling()) });
 if (require.main === module) setInterval(() => SEO.tick().catch(() => {}), 30 * 60 * 1000).unref();
