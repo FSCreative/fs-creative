@@ -240,6 +240,7 @@
     if (q.get("bestellung") && q.get("t")) return showStatus(q.get("bestellung"), q.get("t"));
     if (q.get("entwurf") && q.get("t")) return loadDraft(q.get("entwurf"), q.get("t"));
     if (q.get("wk") && q.get("t")) return cartRestore(q.get("wk"), q.get("t"), q.get("wkop"));
+    if (q.get("probe") && q.get("t")) return probeLoad(q.get("probe"), q.get("t"));
     if (q.get("team")) teamInvStart(q.get("team"));   // Einladung ins Firmen-Team (Link aus der Mail)
     if (q.has("konto")) S.view = "konto"; else if (q.has("warenkorb")) S.step = 4; else if (q.has("produkte") || q.has("themen") || q.get("thema") || q.get("marke") || q.get("q") || q.get("kategorie")) { S.page = "produkte"; S.q = q.get("q") || ""; S.theme = q.has("themen") ? "*" : q.get("marke") ? "marke-" + q.get("marke") : q.get("thema") || ""; S.bkat = q.get("kat") || ""; if (S.theme) S.page = "produkte"; S.group = q.get("kategorie") || ""; S.sub = q.get("unter") || ""; if (S.group) LAND_T = { k: S.group + "|" + S.sub, t: document.title }; S.cg = (function (v) { var m = String(v || "").match(/^(type|brand)-(.+)$/); return m ? m[1] + ":" + m[2] : ""; })(q.get("auswahl")); }
     var pm = psPath().match(/^\/print\/([a-z0-9-]+)\/?$/), pk = q.get("produkt") || (pm && (c.products.filter(function (p) { return p.slug === pm[1]; })[0] || c.products.filter(function (p) { return p.slugDe === pm[1]; })[0] || {}).key);   // sprechende Adresse /print/<slug> (Ausland: Slug der Landessprache, slugDe = deutscher)
@@ -357,7 +358,8 @@
     return '<ul class="ps-sumlist">' + S.cart.map(function (x) { var pr = x.price, dd = pr && pr.deliveryDate;
       return '<li><div class="r"><span>' + esc(x.title) + (+x.copies > 1 ? ' <small>· ' + (+x.copies).toLocaleString(NLOC) + "\u00a0" + esc(x.unit || "Stk.") + "</small>" : "") + '</span><b>' + (pr ? eur(itemTotal(x, co)) : "…") + "</b></div>" +
         '<div class="ps-sl-d">' + (dd ? '<span class="l1">Lieferung ' + esc(dDue(dd)) + (x.wish ? " (Wunschtermin)" : "") + '</span><span class="l2">Bei Bestellung bis ' + esc(dueCut()) + "</span>" : S.quoting ? '<span class="l1">Liefertermin wird berechnet …</span>' : "") + '<button type="button" class="ps-dayadj" data-act="cartday:' + esc(x.id) + '"><span aria-hidden="true">📅</span> Lieferzeit anpassen</button></div></li>'; }).join("") +
-      svcList().map(function (s0) { return '<li><div class="r"><span>' + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + '</span><b>' + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></div></li>"; }).join("") + "</ul>"; }
+      svcList().map(function (s0) { return '<li><div class="r"><span>' + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + '</span><b>' + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></div></li>"; }).join("") + crLi(co, true) + "</ul>"; }
+  function crLi(co, r) { var c = S.quoting ? null : cartTotals().cr; if (!c) return ""; var s = "<span>Probedruck-Gutschrift</span><b>− " + eur(co ? c.net : c.gross) + "</b>"; return r ? '<li><div class="r">' + s + "</div></li>" : "<li>" + s + "</li>"; }
   function cartDay(id) {
     var x = S.cart.filter(function (c) { return c.id === id; })[0]; if (!x) return; var co = S.ctype === "company";
     var back = document.activeElement, ov = document.createElement("div"); ov.className = "ps-pop ps-daypop"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Lieferzeit anpassen");
@@ -435,6 +437,7 @@
     var cf = checkFee(); if (!noFee && cf && S.cart.length) { var fn = cf / (1 + (t.rate || 0) / 100); t.gross += cf; t.net += fn; t.vat += cf - fn; t.fee = cf;
       t.nPro = S.cart.filter(function (x) { return itemCheck(x) === "pro"; }).length; t.nGra = S.cart.filter(function (x) { return itemCheck(x) === "graphic"; }).length; t.graSum = S.cart.reduce(function (a, x) { return a + (itemCheck(x) === "graphic" ? gFee(x) : 0); }, 0); }
     if (!noFee && protOn() && !t.missing) { var pn = protNet(S.cart.reduce(function (a, x) { return a + (x.price ? +x.price.net || 0 : 0) + (x.designFee ? +x.designFee.net || 0 : 0); }, 0)), pv = pn * (t.rate || 0) / 100; t.net += pn; t.vat += pv; t.gross += pn + pv; t.prot = pn + pv; t.protNet = pn; }
+    var cr = noFee || t.missing ? null : creditOff(); if (cr) { t.net -= cr.net; t.gross -= cr.gross; t.vat = t.gross - t.net; t.cr = cr; }   // Probedruck-Gutschrift (Server rechnet genauso)
     ["net", "vat", "gross"].forEach(function (k) { t[k] = Math.round(t[k] * 100) / 100; }); return t; }
   var rqSeq = 0;
   /* Warenkorb-Erinnerung (Wunsch Simon 06.11.2026, nur mit Häkchen): Warenkorb ohne Vorschaubilder auf dem Server merken – kommt keine Bestellung,
@@ -462,13 +465,15 @@
     }).catch(function () { go(4, true); });
   }
   function requoteCart() {
-    var seq = ++rqSeq; S.quoting = S.cart.length; S.cartErr = {};
+    var seq = ++rqSeq; S.quoting = S.cart.length; S.cartErr = {}; S.credit = null;
+    if (!S.voucher) { var pc = S.cart.filter(function (x) { return x.probe && !isSmp(x.sel); })[0]; if (pc) S.voucher = pc.probe; }   // Auflage aus dem Probedruck-Link: Code hängt an der Position
     S.cart.forEach(function (x) {
       api("/print/api/price", { product: x.product, sel: x.sel, copies: x.copies, urgency: x.urgency, wish: x.wish, pm: x.pm, custom: x.custom, textile: x.textile, country: S.customer.country || "AT", zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "", voucher: S.voucher || "" }).then(function (j) {
         if (seq !== rqSeq) return; S.quoting--;
-        if (S.voucher) { if (j.voucherErr) { S.voucherErr = j.voucherErr; S.voucherOk = ""; } else if (j.voucher) { S.voucherOk = j.voucher.code + " · " + String(j.voucher.pct).replace(".", ",") + " % Rabatt"; S.voucherErr = ""; } }
+        if (S.voucher) { if (j.voucherErr) { S.voucherErr = j.voucherErr; S.voucherOk = ""; } else if (j.voucher && j.voucher.credit) { S.credit = j.voucher.credit; S.voucherOk = "Probedruck-Gutschrift"; S.voucherErr = ""; } else if (j.voucher) { S.voucherOk = j.voucher.code + " · " + String(j.voucher.pct).replace(".", ",") + " % Rabatt"; S.voucherErr = ""; } }
         if (j.ok && j.labels && j.labels.length) x.labels = j.labels.slice(0, 12); if (j.ok) x.price = { net: j.price.net, gross: j.price.gross, vat: j.price.vat, rate: j.price.rate, deliveryDate: j.price.deliveryDate, taxNote: j.price.taxNote, bonus: j.price.bonus || null }; else { x.price = null; S.cartErr[x.id] = j.error || "Preis nicht verfügbar"; }
         if (j.qtyNext && j.qtyNext.copies) x.qtyNext = j.qtyNext; else delete x.qtyNext;
+        if (!S.quoting && S.credit && !creditItem()) { S.voucherErr = "Diese Probedruck-Gutschrift gilt nur für die Auflage von „" + S.credit.title + "“."; S.voucherOk = ""; S.credit = null; }
         if (!S.quoting) { cartSave(true); if (S.step === 6 || S.step === 4) render(); }
       }).catch(function () { if (seq !== rqSeq) return; S.quoting--; S.cartErr[x.id] = "Keine Verbindung"; if (!S.quoting && S.step === 6) render(); });
     });
@@ -506,9 +511,9 @@
     S.cart.forEach(function (x) {
       /* Stückzahl direkt im Warenkorb (Simon 16.12.2026): freies Mengenfeld mit Vorschlägen (Staffel) – auch für Positionen aus Warenkorb-Links ohne Staffel;
          geht die Menge so nicht, meldet die Preisabfrage das und bietet die nächste mögliche Menge an */
-      var tl = (x.tiers && x.tiers.length ? x.tiers : (prodByKey(x.product) || {}).tiers) || [], canQ = !x.motifs && !(x.textile && x.textile.sizes && Object.keys(x.textile.sizes).length),
+      var tl = (x.tiers && x.tiers.length ? x.tiers : (prodByKey(x.product) || {}).tiers) || [], canQ = !isSmp(x.sel) && !x.motifs && !(x.textile && x.textile.sizes && Object.keys(x.textile.sizes).length),
         qs = canQ ? '<label class="ps-ciq"><span>Stück</span><input type="number" inputmode="numeric" min="1" step="1" data-cartq="' + esc(x.id) + '" value="' + (+x.copies || 1) + '" list="psq_' + esc(x.id) + '" aria-label="Stückzahl ' + esc(x.title) + '"><datalist id="psq_' + esc(x.id) + '">' + tl.map(function (n) { return '<option value="' + n + '">'; }).join("") + "</datalist></label>" : "";
-      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b><span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId && is3dItem(x) ? ' <button type="button" class="ps-btn small ps-ci3d" data-act="c3d:' + esc(x.id) + '">3D-Ansicht</button>' : x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : isCalItem(x) ? "Ansicht mit Bindung" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
+      h += "<li>" + itemThumb(x) + '<div class="ps-ci-bd"><b>' + esc(x.title) + "</b>" + (isSmp(x.sel) ? '<span class="ps-ci-smp">Probedruck</span>' : "") + "<span>" + esc(itemLine(x, canQ)) + "</span>" + sizeLine(x) + qs + feeLine(x) + (x.needFile ? '<span class="ps-ci-need">Druckdatei fehlt noch – bitte hochladen oder online gestalten</span>' : "") + '<span class="ps-ci-f">' + esc(x.needFile ? "" : x.fileName || "") + (x.fileId && is3dItem(x) ? ' <button type="button" class="ps-btn small ps-ci3d" data-act="c3d:' + esc(x.id) + '">3D-Ansicht</button>' : x.fileId ? ' · <button type="button" class="ps-link" data-act="cpages:' + esc(x.id) + '">' + (x.textile ? "Vorschau ansehen" : isCalItem(x) ? "Ansicht mit Bindung" : "Alle Seiten ansehen") + "</button>" : "") + (x.warn ? ' · <button type="button" class="ps-link ps-warnl" data-act="cwarn:' + esc(x.id) + '">⚠ Hinweise zur Datei ansehen</button>' : "") +
         (x.fileId && !is3dItem(x) ? ' · <a class="ps-link" target="_blank" rel="noopener" href="/print/api/file/' + esc(x.fileId) + "?t=" + esc(x.fileToken) + '&pdf=1">PDF</a>' : "") + '</span></div><div class="ps-ci-pr">' + (x.price ? '<span class="ps-ci-sum"><b>' + eur(itemTotal(x, co)) + "</b><small>" + (co ? "netto" : "inkl. USt") + (x.designFee && !x.designFee.merge ? " · Druck " + eur(co ? x.price.net : x.price.gross) + " + " + (x.designFee.label || "Grafik") + " " + eur(co ? x.designFee.net : x.designFee.gross) : "") + "</small></span>" : '<small>' + esc((S.cartErr || {})[x.id] || (S.quoting ? "wird berechnet …" : "Preis folgt")) + "</small>" + (x.qtyNext && x.qtyNext.copies ? '<button type="button" class="ps-btn small primary" data-act="cqty:' + esc(x.id) + '">Auf ' + x.qtyNext.copies.toLocaleString(NLOC) + " Stk. ändern · " + eur(co ? x.qtyNext.net : x.qtyNext.gross) + "</button>" : "")) +
         (x.textile && x.fileId && !x.draft ? '<button type="button" class="ps-link" data-act="carttex:' + esc(x.id) + '">Im Shirt-Designer öffnen</button> ' : "") + (x.draft ? '<button type="button" class="ps-link" data-act="cartedit:' + esc(x.id) + '">Gestaltung ändern</button> ' : x.fileId && !x.textile ? '<button type="button" class="ps-link" data-act="cartstudio:' + esc(x.id) + '">Im Studio bearbeiten</button> ' : "") +
         (x.needFile ? '<button type="button" class="ps-btn primary ps-ci-up" data-act="cartup:' + esc(x.id) + '">Druckdatei hochladen</button> ' : "") +
@@ -745,7 +750,26 @@
   S.mot = { n: 1, split: [], files: [], i: 0 };
   // Höchstzahl Motive je Auflage laut Print.com (maxDesigns, z. B. Kartensets 1, Aufkleber 5); unbekannt = 50
   function motMax() { var m = S.prod && +S.prod.maxDesigns; return m > 0 ? Math.min(50, m) : 50; }
-  var motOk = function () { return !!S.prod && kind() === "flat" && !isLogo() && !(S.prod.custom && kind() === "banner") && motMax() > 1; };
+  /* Probedruck (Simon 22.12.2026): 1 Stück mit Wasserzeichen, der bezahlte Betrag wird bei der Auflage desselben Produkts abgezogen (S.credit, Code je Position in x.probe) */
+  var isSmp = function (sel) { return /^sample_/.test(String((sel || {}).sample || "")); };
+  function probeTile(p) {
+    var pr = (p.props || []).filter(function (x) { return x.slug === "sample"; })[0]; if (!pr || !propVisible(pr) || pr.options.length !== 2) return "";
+    var on = isSmp(S.sel);
+    return '<div class="ps-tile wide ps-probe' + (on ? " on" : "") + '"><span class="ps-tl">' + esc(pr.title) + '</span><div class="ps-segs n2" role="radiogroup" aria-label="' + esc(pr.title) + '">' + propItems(pr).map(function (x) { var c = String(x.val) === String(S.sel.sample || "none");
+      return '<div class="ps-sgo' + (c ? " on" : "") + (x.off ? " off" : "") + '"><button type="button" role="radio" aria-checked="' + c + '" data-ddpick="prop:sample|' + esc(x.val) + '"' + (x.off ? " disabled" : "") + "><b>" + esc(x.name) + "</b><small>" + (x.off ? "mit dieser Auswahl nicht lieferbar" : isSmp({ sample: x.val }) ? "Genau 1 Stück zur Ansicht" : "Direkt die ganze Auflage") + "</small></button></div>"; }).join("") + "</div>" +
+      '<span class="ps-td">' + (on ? "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab." : "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.") + "</span></div>";
+  }
+  function creditItem() { var c = S.credit; return c ? S.cart.filter(function (x) { return x.product === c.product && x.price && !isSmp(x.sel); })[0] || null : null; }
+  function creditOff() { var c = S.credit, x = creditItem(); if (!x) return null; var n = Math.round(Math.min(c.net, x.price.net - 1) * 100) / 100; if (!(n > 0)) return null; var r = +x.price.rate || 0; return { net: n, gross: n === c.net && r === +c.rate ? c.gross : Math.round(n * (1 + r / 100) * 100) / 100 }; }
+  function probeLoad(id, t) {
+    api("/print/api/probe?id=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(t), null, "GET").then(function (j) {
+      try { history.replaceState(null, "", "/print?warenkorb"); } catch (e) {}
+      if (!j.ok || !j.item) { toast(j.error || "Dieser Probedruck ist nicht mehr verfügbar", true); go(4, true); return; }
+      S.cart = S.cart.filter(function (x) { return x.probeOf !== id; }).concat(viaUs([Object.assign(j.item, { probeOf: id })])); cartSave();
+      toast(j.note || "Deine Auflage liegt im Warenkorb – Menge noch wählen, der Probedruck wird abgezogen ✓", !!j.note); go(4, true); requoteCart();
+    }).catch(function () { go(4, true); });
+  }
+  var motOk = function () { return !isSmp(S.sel) && !!S.prod && kind() === "flat" && !isLogo() && !(S.prod.custom && kind() === "banner") && motMax() > 1; };
   function motBalance() { var n = S.mot.n, c = +S.copies || 0, b = Math.floor(c / n), r = c - b * n; S.mot.split = []; for (var i = 0; i < n; i++) S.mot.split.push(b + (i < r ? 1 : 0)); }
   function motReset(keepN) { var n = keepN ? S.mot.n : 1; S.mot = { n: n, split: [], files: [], i: 0 }; motBalance(); }
   function motSum() { return S.mot.split.reduce(function (a, b) { return a + (+b || 0); }, 0); }
@@ -2217,7 +2241,7 @@
     return '<div class="ps-tile' + (open ? " open" : "") + '"><span class="ps-tl">' + (kind() === "banner" ? "Format" : "Eigenes Format") + '</span><button type="button" class="ps-dd" data-dd="fmtc" aria-expanded="' + open + '"><span class="v">' + esc(val) + " <small>frei wählbar · " + rangeTxt(C) + '</small></span><i aria-hidden="true">▾</i><span class="ps-chg" aria-hidden="true">' + (open ? "Fertig" : "Ändern") + "</span></button>" + (open ? '<div class="ps-cfgc">' + inner + "</div>" : "") + "</div>";
   }   // Ausführung als eine ruhige Liste (Zeile je Option)
   function sectionsHtml(p) {
-    var props = p.props.filter(function (pr) { return propVisible(pr); }), inS = function (l) { return props.filter(function (pr) { return l.indexOf(pr.slug) > -1; }); };
+    var prb = !!probeTile(p), props = p.props.filter(function (pr) { return propVisible(pr) && !(prb && pr.slug === "sample"); }), inS   /* Probedruck steht direkt bei der Anzahl (probeTile) */ = function (l) { return props.filter(function (pr) { return l.indexOf(pr.slug) > -1; }); };
     var ausf = p.bicFam ? inS(["ausfuehrung"]) : [];   // BIC-Familie (17.12.2026): „Ausführung“ ganz oben
     var shq = shapeProp(), shape = shq ? props.filter(function (pr) { return pr === shq; }) : [];   // Form vor der Größe (Beachflags u. ä.)
     var fmt = shape.concat(inS(SECT_FORMAT).filter(function (pr) { return pr !== shq; })), mat = inS(SECT_MAT).filter(function (pr) { return pr !== shq; }), rest = props.filter(function (pr) { return fmt.indexOf(pr) < 0 && mat.indexOf(pr) < 0 && ausf.indexOf(pr) < 0; });
@@ -2256,6 +2280,10 @@
   function bigTiers(p) { if (!p || !p.qty || !p.qty.length || !p.tiers.length) return []; var top = Math.max.apply(null, p.tiers), r = [].concat.apply([], p.qty.map(function (x) { return x.ranges; }));
     return [1000, 2500, 5000, 10000].filter(function (n) { return n > top && r.some(function (g) { return n >= g.min && n <= g.max && (n - g.min) % (g.step || 1) === 0; }); }); }
   function amountHtml(p) {
+    var pb = probeTile(p); if (pb && isSmp(S.sel)) return pb + urTile(p);   // Probedruck: immer genau 1 Stück, keine Mengenauswahl
+    return pb + amountHtml0(p);
+  }
+  function amountHtml0(p) {
     var bt = bestTiers(p), tl = p.tiers.concat(bigTiers(p)), inT = tl.indexOf(S.copies) > -1;
     var qi = (inT ? [] : [{ val: S.copies, name: (+S.copies).toLocaleString(NLOC) + "\u00a0" + U() + " (eigene Menge)" }]).concat(tl.map(function (n) { return { val: n, name: n.toLocaleString(NLOC) + "\u00a0" + U() + "", best: bt.indexOf(n) > -1 }; }));
     var sel = ddHtml("copies", "Anzahl", qi, S.copies);
@@ -4174,7 +4202,7 @@
   function cartAside() {
     var co = S.ctype === "company", t = cartTotals();
     return '<aside class="ps-price" id="psPrice" aria-live="polite"><h3>Warenkorb</h3><ul class="ps-mini">' + S.cart.map(function (x) { return "<li><span>" + esc(x.title) + " · " + (+x.n || +x.copies || 0).toLocaleString(NLOC) + "\u00a0" + (x.unit || "Stk.") + "</span><b>" + (x.price ? eur(itemTotal(x, co)) : "…") + "</b></li>"; }).join("") +
-      svcList().map(function (s0) { return "<li><span>" + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + "</span><b>" + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></li>"; }).join("") + "</ul>" +
+      svcList().map(function (s0) { return "<li><span>" + (s0.v === "graphic" ? "Grafikaufbereitung" : "Profi-Datencheck") + "</span><b>" + eur(co ? s0.g / (1 + s0.r / 100) : s0.g) + "</b></li>"; }).join("") + crLi(co) + "</ul>" +
       '<div class="sum' + (S.quoting ? " loading" : "") + '">' + eur(co ? t.net : t.gross) + "<small>" + (isAbroad() ? "netto, ohne USt" : co ? "exkl. USt" : "inkl. USt") + "</small></div>" + '<p class="note">' + shipNote() + '</p>' +
       (S.step === 5 ? '<button type="button" class="ps-btn primary ps-pcta" data-act="next4">Weiter zur Kasse →</button>' : S.step === 6 ? '<button type="button" class="ps-btn primary ps-pcta" data-act="order"' + (S.busy || S.quoting ? " disabled" : "") + ">" + "Zahlungspflichtig bestellen</button>" : "") + "</aside>";   // Button-Lösung (§ 8 FAGG): Beschriftung muss die Zahlungspflicht nennen
   }
@@ -4210,7 +4238,8 @@
       (S.voucherErr ? '<span class="hint bad">' + esc(S.voucherErr) + "</span>" : S.voucherOk ? '<span class="hint ok">✓ ' + esc(S.voucherOk) + "</span>" : "") + "</details>";
     if (t.fee && !S.quoting) { var fx = function (g) { return eur(co ? g / (1 + (t.rate || 0) / 100) : g); };
       money = (t.nPro ? '<div><span>Profi-Datencheck' + (t.nPro > 1 ? " × " + t.nPro : "") + '</span><b>' + fx(t.nPro * PRO_CHECK) + "</b></div>" : "") + (t.nGra ? '<div><span>Grafikaufbereitung' + (t.nGra > 1 ? " × " + t.nGra : "") + '</span><b>' + fx(t.graSum) + "</b></div>" : "") + money; }
-    if (t.prot && !S.quoting) money = '<div><span>Sorglos-Schutz</span><b>' + eur(co ? t.protNet : t.prot) + "</b></div>" + money;
+    if (t.cr && !S.quoting) money = '<div class="ps-save"><span>Probedruck-Gutschrift</span><b>− ' + eur(co ? t.cr.net : t.cr.gross) + "</b></div>" + money;
+    if (t.prot && !S.quoting) money ='<div><span>Sorglos-Schutz</span><b>' + eur(co ? t.protNet : t.prot) + "</b></div>" + money;
     var capN = S.cart.filter(function (x) { return x.price && x.price.bonus && x.price.bonus.capped; }).length,
       capMin = S.cart.filter(function (x) { return x.price && x.price.bonus && x.price.bonus.capped && x.price.bonus.best === false; }).map(function (x) { return x.title || "Position"; });
     if (saved > 0 && !S.quoting) money = '<div class="ps-save"><span>' + esc(dlab ? dlab.tier : "Rabatt") + '</span><b>− ' + eur(co ? saved : saved * (1 + (t.rate || 0) / 100)) + "</b></div>" + money;
@@ -4424,7 +4453,7 @@
         if (!j.ok) { toast(j.error || "Das hat nicht geklappt", true); return; }
         S.cart.push(j.item); cartSave(); S.view = ""; toast("„" + j.item.title + "“ liegt wieder im Warenkorb – Preis wird aktualisiert"); go(4); requoteCart(); try { history.pushState(null, "", "/print?warenkorb"); } catch (e) {} })
       .catch(function () { t.disabled = false; toast("Keine Verbindung", true); }); return; }
-    if (k === "voucher") { var vi = document.getElementById("psVoucher"); S.voucher = v === "clear" ? "" : (vi ? vi.value.trim().toUpperCase() : ""); S.voucherErr = ""; S.voucherOk = ""; requoteCart(); render(); return; }
+    if (k === "voucher") { var vi = document.getElementById("psVoucher"); S.cart.forEach(function (x) { delete x.probe; }); S.voucher = v === "clear" ? "" : (vi ? vi.value.trim().toUpperCase() : ""); S.voucherErr = ""; S.voucherOk = ""; requoteCart(); render(); return; }
     if (k === "shipdiff") { if (typeof saveAddr === "function") saveAddr(); S.ship = S.ship || { country: "AT" }; S.ship.on = !S.ship.on; render(); if (S.ship.on) setTimeout(function () { var e = document.getElementById("s_company"); if (e) e.focus(); }, 30); return; }
     if (k === "neutral") { if (typeof saveAddr === "function") saveAddr(); S.neutral = !S.neutral; render(); return; }
     if (k === "newacct") { if (S.step === 5 && typeof saveAddr === "function") saveAddr(); var pw0 = document.getElementById("psNewPw"); if (pw0) S.newPw = pw0.value; S.newAcct = !S.newAcct; render(); if (S.newAcct) setTimeout(function () { var q = document.getElementById("psNewPw"); if (q) q.focus(); pwMeter(); }, 0); return; }
@@ -5012,6 +5041,7 @@
       : k === "rejected" ? "" : k === "shipped" ? tc + tr + fb : k === "delivered" ? fb + tr + tc : pf + tr + tc + fb;
     var ofl = (o.files || []).length && k !== "pay" ? '<p class="ps-ofiles">' + o.files.map(function (f) { return '<a class="ps-btn small ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.label) + " ansehen</a>"; }).join(" ") + "</p>" : "";
     body += ofl;
+    if (o.probe && k !== "pay" && k !== "rejected") body = '<div class="ps-pfx"><h3>Probedruck gefällt? Jetzt die Auflage bestellen</h3><p><span>Gutschrift für die Auflage</span> <b>' + eur(o.business ? o.probe.net : o.probe.gross) + "</b> · <b data-noi18n>" + esc(o.probe.code) + '</b></p><a class="ps-btn primary" href="' + esc(o.probe.url) + '">Auflage bestellen</a></div>' + body;
     var h = '<div class="big" aria-hidden="true">' + hd.icon + "</div><h2>" + hd.title + "</h2>" + (k === "pay" ? "" : hd.sub) + hd.html + body +
       (o.groupSize > 1 && k !== "pay" && k !== "rejected" ? '<p class="pd-muted ps-grp">Teil eines Warenkorbs mit ' + o.groupSize + " Positionen – alle Bestellungen findest du in der Bestätigungsmail" + (S.me ? " und in deinem Kundenkonto" : "") + ".</p>" : "") +
       (k === "pay" ? "" : '<div class="btn-row ps-sbtns"><a class="ps-btn" href="/print">' + (k === "rejected" || k === "problem" ? "Zum Shop" : "Weitere Drucksachen bestellen") + "</a>" + (S.me ? '<a class="ps-btn" href="/print?konto">Mein Konto</a>' : "") + "</div>");

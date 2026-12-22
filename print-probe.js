@@ -1,0 +1,34 @@
+"use strict";
+/* Probedruck mit Gutschrift (Simon 22.12.2026): Der Kunde bestellt genau 1 Stück mit Wasserzeichen; der bezahlte Betrag wird bei der Auflage
+   desselben Produkts wieder abgezogen – einmal, als eigene Rechnungszeile. Die Gutschrift liegt als Code in print_vouchers (credit statt pct). */
+const r2 = n => Math.round((+n || 0) * 100) / 100;
+const isSample = sel => /^sample_/.test(String((sel || {}).sample || ""));
+const svcOf = (p, k) => ["checkFee", "protectFee", "designFee"].reduce((a, f) => a + (p[f] ? +p[f][k] || 0 : 0), 0);   // Zusatzleistungen: weder gutgeschrieben noch angerechnet
+const plusYear = d => (+d.slice(0, 4) + 1) + d.slice(4);
+const refunded = o => { const P = o.payment || {}, l = (P.refunds || []).concat(P.refund ? [P.refund] : []).filter(x => x && ["failed", "canceled"].indexOf(x.status) < 0); return l.reduce((a, x) => a + (+x.amount || 0), 0) > 0.004 || (P.refund && ["failed", "canceled"].indexOf(P.refund.status) < 0); };
+// Gutschrift zu einem bezahlten bzw. auf Rechnung bestellten Probedruck; null = keine
+function creditOf(o, today, code) {
+  if (!o || !isSample(o.sel) || o.probe || !o.price || (o.payment && o.payment.method === "intern")) return null;
+  const net = r2(o.price.net - svcOf(o.price, "net")), gross = r2(o.price.gross - svcOf(o.price, "gross")); if (!(net > 0)) return null;
+  return { code, credit: { net, gross, rate: +o.price.rate || 0, product: o.product.key, title: String(o.product.title || "").replace(/ \(Probedruck\)$/, ""), nr: o.nr, order: o.id }, until: plusYear(today), active: true, maxUses: 1, used: 0, usedBy: [], perCustomer: false, banner: false, note: "Probedruck " + o.nr };
+}
+// Gilt die Gutschrift noch? src = Probedruck-Bestellung, used = Bestellung, in der sie schon steckt. "" = ja, sonst Grund
+function creditErr(v, src, used, now) {
+  if (!src || ["rejected", "payment_failed", "pending_payment"].indexOf(src.status) > -1 || refunded(src)) return "Diese Probedruck-Gutschrift ist nicht mehr gültig.";
+  if (used && !(["rejected", "payment_failed"].indexOf(used.status) > -1 || (used.status === "pending_payment" && (now || Date.now()) - Date.parse(used.createdAt || 0) > 30 * 60e3))) return "Diese Probedruck-Gutschrift wurde schon eingelöst.";
+  return "";
+}
+const matches = (c, key, sel) => key === c.product && !isSample(sel);
+const wrong = c => Object.assign(new Error("Diese Probedruck-Gutschrift gilt nur für die Auflage von „" + c.title + "“."), { status: 400 });
+// Betrag für eine Position (Produktpreis netto prodNet, Steuersatz rate): nie mehr als der Preis der Auflage, 1 € netto bleibt übrig
+function amount(c, prodNet, rate) { const net = r2(Math.min(c.net, prodNet - 1)); if (!(net > 0)) return null; const gross = net === c.net && +rate === +c.rate ? c.gross : r2(net * (1 + (+rate || 0) / 100)); return { net, gross, vat: r2(gross - net) }; }
+// zieht die Gutschrift von der ersten passenden Bestellung des Warenkorbs ab
+function apply(orders, v) {
+  const c = v.credit, o = orders.find(x => matches(c, x.product.key, x.sel)); if (!o) throw wrong(c);
+  const p = o.price, a = amount(c, r2(p.net - svcOf(p, "net")), p.rate); if (!a) throw wrong(c);
+  p.credit = Object.assign({ code: v.code, nr: c.nr }, a); p.net = r2(p.net - a.net); p.gross = r2(p.gross - a.gross); p.vat = r2(p.gross - p.net); p.margin = r2((p.margin || 0) - a.net);
+  return o;
+}
+const invLine = (p, pre) => (p.credit ? [{ name: (pre || "") + "Gutschrift Probedruck " + p.credit.nr, text: "Bereits bezahlter Probedruck, auf diese Bestellung angerechnet", qty: 1, priceGross: r2(-p.credit.gross), taxRate: p.rate }] : []);
+const publicOf = v => (v && v.credit ? { code: v.code, credit: { net: v.credit.net, gross: v.credit.gross, rate: v.credit.rate, product: v.credit.product, title: v.credit.title } } : null);
+module.exports = { isSample, creditOf, creditErr, apply, amount, invLine, publicOf, matches };

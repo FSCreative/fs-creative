@@ -2746,3 +2746,6 @@ html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt,html[lang="cs"] .ps-nlf,html[l
 .ps-pv3d-m .ps-btn:not(.primary){background:rgba(255,255,255,.92);color:#0f172a;border:1px solid rgba(15,23,42,.18)}
 /* Startseite „Neu im Sortiment“: Produktbilder ganz zeigen (BIC-Stifte waren abgeschnitten – Komplett-Check 18.12.2026) */
 .ps-new .ps-feat .ph img{object-fit:contain;padding:6px;box-sizing:border-box}
+
+/* Probedruck (22.12.2026) */
+.ps-probe .ps-segs{margin-top:8px}.ps-probe .ps-td{display:block;margin-top:8px}.ps-ci-smp{display:inline-block;align-self:flex-start;width:max-content;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)}

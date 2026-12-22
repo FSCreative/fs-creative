@@ -1,0 +1,16 @@
+"use strict";
+const assert = require("assert"), P = require("../print-probe.js"); let ok = 0;
+const t = (n, f) => { try { f(); ok++; } catch (e) { console.log("✗ " + n + "\n " + e.stack); process.exitCode = 1; } };
+const O = (sel, net, x) => Object.assign({ id: "p1", nr: "D-PROBE", status: "paid", sel, product: { key: "card-sets", title: "Kartensets (Probedruck)" }, price: { net, gross: Math.round(net * 120) / 100, vat: 0, rate: 20, margin: 5 }, payment: { method: "mollie" }, createdAt: new Date().toISOString() }, x);
+const W = { sample: "sample_with_watermark" }, N = { sample: "none" };
+t("Gutschrift = bezahlter Betrag ohne Datencheck, 1 Jahr gültig, nur einmal je Probedruck", () => { const o = O(W, 9.3); o.price.checkFee = { net: 5, gross: 6 }; o.price.net += 5; o.price.gross += 6; const v = P.creditOf(o, "2026-12-22", "PROBE-X");
+  assert.strictEqual(v.credit.net, 9.3); assert.strictEqual(v.credit.gross, 11.16); assert.strictEqual(v.until, "2027-12-22"); assert.strictEqual(v.credit.title, "Kartensets"); assert.strictEqual(P.creditOf(Object.assign(o, { probe: {} }), "2026-12-22", "Y"), null); });
+t("kein Code für normale oder interne Bestellungen", () => { assert.strictEqual(P.creditOf(O(N, 50), "2026-12-22", "X"), null); assert.strictEqual(P.creditOf(O(W, 9.3, { payment: { method: "intern" } }), "2026-12-22", "X"), null); });
+const V = P.creditOf(O(W, 9.3), "2026-12-22", "PROBE-X");
+t("wird genau einmal abgezogen; Rechnung = Zahlung auf den Cent", () => { const a = O(N, 31.7, { id: "a" }), b = O(N, 40, { id: "b" }), f = O({}, 20, { product: { key: "flyer", title: "Flyer" } }), before = a.price.gross; const x = P.apply([f, a, b], V);
+  assert.strictEqual(x.id, "a"); assert.strictEqual(a.price.gross, 26.88); assert.strictEqual(a.price.net, 22.4); assert.strictEqual(b.price.net, 40); assert.strictEqual(f.price.net, 20); const l = P.invLine(a.price)[0]; assert.strictEqual(Math.round((before + l.priceGross) * 100), Math.round(a.price.gross * 100)); });
+t("nicht für andere Produkte und nicht für einen zweiten Probedruck", () => { assert.throws(() => P.apply([O({}, 20, { product: { key: "flyer", title: "Flyer" } })], V), /Auflage/); assert.throws(() => P.apply([O(W, 9.3)], V), /Auflage/); });
+t("nie mehr als die Auflage kostet", () => { const a = O(N, 5); P.apply([a], V); assert.strictEqual(a.price.net, 1); assert.ok(a.price.gross > 0); });
+t("gültig nur bei bezahltem Probedruck; eingelöst, abgebrochen, erstattet", () => { const s = O(W, 9.3); assert.strictEqual(P.creditErr(V, s, null), ""); assert.ok(P.creditErr(V, O(W, 9.3, { status: "rejected" }), null)); assert.ok(P.creditErr(V, null, null)); assert.ok(P.creditErr(V, O(W, 9.3, { payment: { method: "mollie", refunds: [{ status: "pending", amount: 11.16 }] } }), null));
+  assert.ok(/eingelöst/.test(P.creditErr(V, s, O(N, 30)))); assert.strictEqual(P.creditErr(V, s, O(N, 30, { status: "payment_failed" })), ""); assert.ok(P.creditErr(V, s, O(N, 30, { status: "pending_payment" }))); assert.strictEqual(P.creditErr(V, s, O(N, 30, { status: "pending_payment", createdAt: "2026-01-01T00:00:00Z" })), ""); });
+console.log("print-probe: " + ok + " ok");

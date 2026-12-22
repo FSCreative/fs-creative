@@ -14,6 +14,7 @@ const path = require("path");
 const crypto = require("crypto");
 const XMAS = require("./print-xmas.js");   // Weihnachtsabteilung /print/weihnachten (Themen, Texte, Bilder, Saison)
 const PRINT_BILD = require("./print-bild.js");   // Bild-Proxy /print/bild/… (Produktbilder im Google-Shopping-Feed)
+const PROBE = require("./print-probe.js");   // Probedruck mit Gutschrift bei der Auflage (Simon 22.12.2026)
 const OWN = require("./print-own.js");   // eigene Produkte ohne Print.com (Werbefeuerzeuge, Simon 04.12.2026): Daten, Einkauf, Bilder, Bestelltext
 
 const MM_PT = 72 / 25.4;
@@ -879,6 +880,9 @@ module.exports = function (D) {
         if (!fixed.all_sides_equal_finish && by.all_sides_equal_finish && (by.all_sides_equal_finish.options || []).some(o => o && o.slug === "yes")) { fixed.all_sides_equal_finish = "yes"; delete auto.all_sides_equal_finish; }
       }
     }
+    // Probedruck (Simon 22.12.2026): nur mit Wasserzeichen – die Variante „inkl. Gutschein“ meint einen Gutschein des Herstellers; angerechnet wird bei uns (print-probe.js)
+    { const sm = exposed.find(x => x.slug === "sample"), has = sm && sm.options.find(o => o.slug === "sample_with_watermark"), no = sm && sm.options.find(o => o.slug === "none");
+      if (has && no) { sm.title = "Probedruck"; no.name = "Kein Probedruck"; has.name = "Probedruck mit Wasserzeichen"; has.desc = "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab."; delete has.more; sm.options = [no, has]; } }
     let sizes = null, positions = null, methods = null, maxCopies = null;
     if (kind === "textile") {
       sizes = ((by.textile_sizes && by.textile_sizes.options) || []).filter(o => o && o.slug != null).map(o => ({ slug: String(o.slug), name: (L.textile_sizes && L.textile_sizes[o.slug]) || (o.name != null && String(o.name) !== String(o.slug) ? String(o.name) : String(o.slug).replace(/^unisex_/, "").toUpperCase()).replace(/^Unisexe\b/i, "Unisex") }));
@@ -3720,7 +3724,7 @@ module.exports = function (D) {
   const ACCT_HINT = "Mit einem Kundenkonto hast du alle Bestellungen, Rechnungen und Druckdaten an einem Ort und bestellst mit einem Klick nach – einfach Passwort festlegen.";
   const orderRows = o => [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(o.labels.filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).map(l => [l[0], l[1]]), [["Lieferzeit", (URGENCY_DE[o.urgency] || o.urgency) + (o.price.deliveryDate ? " · voraussichtlich " + deDate(o.price.deliveryDate) + " (ggf. auch am darauffolgenden Werktag)" : "")],
     ["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(o.customer)]] : []), ...(o.team && o.team.bulk ? [["Sammelbestellung", "durch " + o.team.name + " – Personen: " + bulkLine(o.team)]] : []),
-    [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : totLabel0(o), eur(o.price.gross) + (o.price.rate ? " (netto " + eur(o.price.net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
+    [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : totLabel0(o), eur(o.price.gross) + (o.price.rate ? " (netto " + eur(o.price.net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]], o.price.credit ? [["Probedruck angerechnet", "− " + eur(o.price.rate ? o.price.credit.gross : o.price.credit.net) + " (im Gesamtpreis schon abgezogen)"]] : [], probeRows(o));
   // Summe ohne USt: Dreiecksgeschäft (CZ/FR, Steuerschuld beim Empfänger) bzw. steuerfrei
   const totLabel0 = o => o.price && o.price.taxCase === "eu3" ? "Gesamt netto (Dreiecksgeschäft – Steuerschuld beim Empfänger)" : "Gesamt (steuerfrei)";
   const deDate = iso => { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + "." + m[2] + "." + m[1] : ""; };
@@ -3796,12 +3800,23 @@ module.exports = function (D) {
     const v = (await vouchers())[code], bad = m => ({ v: null, err: m });
     if (!v || v.active === false) return bad("Der Gutscheincode „" + code + "“ ist ungültig.");
     if (v.until && today() > v.until) return bad("Der Gutschein „" + code + "“ ist abgelaufen.");
+    if (v.credit) { const e = PROBE.creditErr(v, await store.getOrder(v.credit.order).catch(() => null), v.order ? await store.getOrder(v.order).catch(() => null) : null); return e ? bad(e) : { v }; }   // Probedruck-Gutschrift
     if (v.maxUses && (v.used || 0) >= v.maxUses) return bad("Der Gutschein „" + code + "“ wurde schon vollständig eingelöst.");
     if (v.perCustomer && email && (v.usedBy || []).indexOf(String(email).toLowerCase()) > -1) return bad("Du hast den Gutschein „" + code + "“ schon eingelöst.");
     return { v };
   }
-  async function useVoucher(code, email) {
+  // Probedruck: Code über den bezahlten Betrag anlegen (einmal je Bestellung), sobald sie verbindlich ist
+  async function probeCredit(o) {
+    const v = PROBE.creditOf(o, today(), "PROBE-" + rnd(6)); if (!v) return;
+    const all = await vouchers(); all[v.code] = Object.assign({ createdAt: nowIso() }, v); await store.setMeta("print_vouchers", all);
+    o.probe = { code: v.code, net: v.credit.net, gross: v.credit.gross, until: v.until }; hist(o, "Probedruck: Gutschrift " + eur(v.credit.gross) + " für die Auflage angelegt (Code " + v.code + ")"); await store.putOrder(o);
+  }
+  const probeUrl = o => shopBase(o) + "?probe=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id));
+  const probeRows = o => (o.probe ? [["Gutschrift für die Auflage", eur(o.price.rate ? o.probe.gross : o.probe.net) + " · Code " + o.probe.code], ["Auflage bestellen", probeUrl(o), "button"]] : []);
+  const PROBE_BUSY = new Set();   // gleicher Code in zwei Bestellungen gleichzeitig → nur eine
+  async function useVoucher(code, email, orders) {
     const all = await vouchers(), v = all[vCode(code)]; if (!v) return;
+    if (v.credit) { const t = (orders || []).find(x => x.price && x.price.credit); if (t) { v.order = t.id; v.used = 1; v.lastUsed = nowIso(); await store.setMeta("print_vouchers", all); } return; }
     v.used = (v.used || 0) + 1; if (email) v.usedBy = (v.usedBy || []).concat([String(email).toLowerCase()]).slice(-2000); v.lastUsed = nowIso();
     await store.setMeta("print_vouchers", all);
   }
@@ -3814,7 +3829,7 @@ module.exports = function (D) {
     }
     if (base) disc.push(base);
     const vc = await voucherCheck(code, email || (me && me.email));
-    if (vc.v) disc.push(Object.assign({ label: "Gutschein " + vc.v.code, pct: vc.v.pct }, vc.v.minMargin != null ? { floor: +vc.v.minMargin } : {}));   // eigene Mindestmarge je Gutschein (Großkunden)
+    if (vc.v && !vc.v.credit) disc.push(Object.assign({ label: "Gutschein " + vc.v.code, pct: vc.v.pct }, vc.v.minMargin != null ? { floor: +vc.v.minMargin } : {}));   // eigene Mindestmarge je Gutschein (Großkunden)
     return { disc, voucher: vc.v || null, voucherErr: vc.err || "" };
   }
   async function bonusOf(c, all) {
@@ -3831,6 +3846,15 @@ module.exports = function (D) {
   // „Nochmal bestellen“ (Kundenkonto): Kopie der bestellten Druckdatei ohne Bestellbezug + gleiche Ausführung → Warenkorb; der Preis wird dort neu berechnet
   async function reorderOf(c, id) {
     const o = await store.getOrder(id); if (!o || !(o.customerId === c.id || (c.verified && o.customer && o.customer.email === c.email))) return null;
+    return reorderItem(o);
+  }
+  // Auflage zum Probedruck: gleiche Datei und Ausführung ohne Probedruck, Menge = Startmenge des Produkts (im Warenkorb änderbar), Code hängt an der Position
+  async function probeItem(o) {
+    const x = o && o.probe ? await reorderItem(o) : null; if (!x) return null; const prod = await findProduct(o.product.key, await settings()), st = prod.start || startOf(prod) || {};
+    const n = +st.copies > 1 ? +st.copies : (prod.tiers || []).find(q => q > 1) || 1, chk = await voucherCheck(o.probe.code, "");
+    return { item: Object.assign(x, { sel: Object.assign({}, x.sel, { sample: "none" }), copies: n, n, labels: x.labels.filter(l => l[0] !== "Probedruck"), probe: chk.v ? o.probe.code : undefined }), note: chk.err || "" };
+  }
+  async function reorderItem(o) {
     if (o.motifs && o.motifs.length > 1) return null;   // mehrere Motive: bitte neu zusammenstellen
     const f = await store.fileMeta(String(o.fileId || "")); if (!f) return null; const data = await store.fileData(f.id); if (!data) return null;
     const prod = await findProduct(o.product.key, await settings()).catch(() => null); if (!prod) return null;
@@ -4034,6 +4058,8 @@ module.exports = function (D) {
       if (x.o && input.neutral === true && cust.type === "company" && cust.company) x.o.neutral = true;   // Neutralversand: Firma des Kunden als Absender (Simon 03.12.2026)
       prepared.push(x);
     }
+    { const sm = prepared.filter(x => PROBE.isSample(x.o.sel)).map(x => x.o.product.key); if (new Set(sm).size < sm.length) throw Object.assign(new Error("Je Produkt ist höchstens 1 Probedruck pro Bestellung möglich."), { status: 400 }); }
+    if (input.__credit && !prepared.some(x => PROBE.matches(input.__credit.credit, x.o.product.key, x.o.sel))) PROBE.apply([], input.__credit);   // Meldung, bevor etwas angelegt wird
     // Konto: angemeldet → verknüpfen; sonst auf Wunsch gleich anlegen (Code per Mail)
     let account = null;
     if (input.__customerId) account = { id: input.__customerId };
@@ -4054,6 +4080,7 @@ module.exports = function (D) {
       o0.price.protectFee = { net, vat, gross, pct: PROTECT.pct }; o0.price.gross = r2(o0.price.gross + gross); o0.price.net = r2(o0.price.net + net); o0.price.vat = r2(o0.price.vat + vat); o0.price.margin = r2(o0.price.margin + net);
       prepared.forEach(x => { x.o.protect = { at: nowIso(), feeOn: o0.nr }; hist(x.o, "Sorglos-Schutz gebucht (" + eur(gross) + (prepared.length > 1 ? " für den ganzen Warenkorb, verrechnet bei " + o0.nr : "") + ")"); });
     }
+    if (input.__credit) { const t = PROBE.apply(prepared.map(x => x.o), input.__credit); hist(t, "Probedruck " + t.price.credit.nr + " angerechnet: − " + eur(t.price.credit.gross)); }   // Probedruck anrechnen – nach allen Aufpreisen, damit deren Berechnung gleich bleibt
     for (const x of prepared) {
       const o = x.o, check = o.check; if (account) o.customerId = account.id; if (groupId) { o.groupId = groupId; o.groupSize = prepared.length; }
       if (input.__origin) o.origin = Object.assign({}, input.__origin);
@@ -4140,7 +4167,7 @@ module.exports = function (D) {
     if (!isFinite(exp) || Math.abs(exp - q.gross) > 0.009) return { priceChanged: true, price: publicPrice(q) };
     const id = "P" + Date.now().toString(36).toUpperCase() + rnd(6);
     const o = { id, nr: "D-" + today().slice(2).replace(/-/g, "") + "-" + rnd(4), createdAt: nowIso(), status: method === "invoice" ? "invoice_requested" : method === "intern" ? "paid" : "pending_payment",
-      product: { key: prod.key, title: prod.title, sku: prod.sku, kind: prod.kind || "flat", group: prod.group || "" }, sel: n.sel,
+      product: { key: prod.key, title: prod.title + (PROBE.isSample(n.sel) && !cust.lang ? " (Probedruck)" : ""), sku: prod.sku, kind: prod.kind || "flat", group: prod.group || "" }, sel: n.sel,
       custom: n.kind === "banner" ? n.size : undefined, textile: n.textile || undefined, variants: n.variants || (motifs ? motifs.map(m => ({ copies: m.copies })) : undefined), motifs: motifs || undefined, pageMap: (fm || {}).pageMap || undefined, logoFiles: (fm || {}).logos || undefined, labels: n.labels, copies: n.copies, urgency: n.urgency, pcOptions: n.pcOpts, sides: n.sides, size: n.size, bleed: n.bleed,
       fileId: fm ? fm.id : null, fileName: fm ? fm.name : "", fileKind: fm ? fm.kind : "none", fileChecks: fm ? fm.checks || [] : [], noFile: noFile || undefined, cover: cover || undefined, customer: cust, uidCheck: uidRes ? { valid: uidRes.valid, name: uidRes.name || "", at: nowIso() } : null,
       price: { net: q.net, vat: q.vat, gross: q.gross, rate: q.rate, taxCase: q.taxCase, taxNote: q.taxNote, deliveryDate: q.deliveryDate, wish: q.wish || undefined, purchase: q.purchase, margin: q.margin, markupPct: q.markupPct, minMarginEur: q.minMarginEur, bonus: q.bonus || undefined },
@@ -4203,7 +4230,7 @@ module.exports = function (D) {
     const c = o.customer, mot = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs : null;
     const posName = (withNr ? o.nr + " · " : "") + o.product.title + " – " + o.copies + " Stück" + (mot ? " (" + mot.length + " Motive)" : "");
     const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).concat(o.team && o.team.bulk ? ["Sammelbestellung durch " + o.team.name + " · Lieferung an Standort " + o.team.site, "Personen: " + bulkLine(o.team)] : o.team ? ["Bestellt von: " + o.team.name + " · Standort: " + o.team.site] : []).join("\n");
-    return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []);
+    return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross + (o.price.credit ? o.price.credit.gross : 0) - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []).concat(PROBE.invLine(o.price, withNr ? o.nr + " · " : ""));
   }
   const paidOnline = o => o.payment.method === "mollie" && o.payment.status === "paid" && !!o.payment.mollieId;   // „Zahlung nachgewiesen“ (transfer_ok) = Überweisung, noch nicht bezahlt
   // Rechnungsmail in der Sprache des Auftrags (Text zeilenweise über das Wörterbuch)
@@ -4306,6 +4333,7 @@ module.exports = function (D) {
     if (false && D.propose) await D.propose({ kind: "print-order", key: "print:" + o.id, title: (o.check === "pro" ? "Profi-Datencheck: " : o.check === "graphic" ? "Grafikaufbereitung: " : "") + "Druckauftrag " + o.nr + " prüfen und bei Print.com bestellen · " + (o.customer.company || o.customer.firstName + " " + o.customer.lastName),
       detail: o.product.title + " · " + o.copies + " Stk. · " + (o.payment.method === "invoice" ? "Rechnung (Freigabe nötig)" : "bezahlt") + " · Marge " + eur(o.price.margin), amount: o.price.gross, date: today(), source: "Druckshop", payload: { orderId: o.id } }).catch(e => log("Vorschlag:", e.message));
     if (D.push) D.push("lead", { title: "Druckauftrag: " + ((o.customer && (o.customer.company || [o.customer.firstName, o.customer.lastName].filter(Boolean).join(" "))) || o.nr), body: o.nr + " · " + o.product.title + " · " + o.copies + " Stk. · " + eur(o.price.gross) + (o.check === "pro" ? " · Profi-Datencheck – bitte persönlich prüfen" : o.check === "graphic" ? " · Grafikaufbereitung – Grafik druckfertig machen und zur Freigabe senden" : "") + "\n" + (o.payment.method === "invoice" ? "Auf Rechnung – Freigabe nötig" : "Bezahlt"), url: "/admin#print", tag: "print-" + o.id }).catch(() => {});
+    await probeCredit(o).catch(e => log("Probedruck-Gutschrift", o.nr, e.message));
     if (isIntern(o)) { o.mails.confirm = o.mails.confirm || "intern"; await store.putOrder(o); }   // intern: keine Rechnung, keine Bestätigung an den Kunden
     if (isGroup(o) && !(o.invoice && o.invoice.id) && !isIntern(o)) {
       const sib0 = await siblingsOf(o);
@@ -4319,7 +4347,7 @@ module.exports = function (D) {
       else if (sib.length >= (o.groupSize || 1) && sib.every(x => x.id === o.id || ["pending_payment", "payment_failed"].indexOf(x.status) < 0)) {
         const c = o.customer, sum = r2(sib.reduce((a, x) => a + (+x.price.gross || 0), 0)), net = r2(sib.reduce((a, x) => a + (+x.price.net || 0), 0));
         const rows = [].concat.apply([], sib.map((x, k) => [["Position " + (k + 1) + " · " + x.nr, x.product.title + " · " + x.copies.toLocaleString(NUM_LOC) + " Stk. · " + eur(x.price.gross)],
-          ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]].concat(x.team && x.team.bulk ? [["Personen", bulkLine(x.team)]] : [])))
+          ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]].concat(x.team && x.team.bulk ? [["Personen", bulkLine(x.team)]] : [], x.price.credit ? [["Probedruck angerechnet", "− " + eur(x.price.rate ? x.price.credit.gross : x.price.credit.net)]] : [], probeRows(x))))
           .concat([["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(c)]] : []),
             [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : totLabel0(o), eur(sum) + (o.price.rate ? " (netto " + eur(net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
         const ok = await mailL(langOf(o), c.email, "Bestellbestätigung " + sib[0].nr + " (+" + (sib.length - 1) + ") · FS Creative Druck", "Danke für deine Bestellung!",
@@ -5092,7 +5120,7 @@ module.exports = function (D) {
     else if ((o.status === "shipped" || o.status === "delivered") && !o.mails.shipped) {
       o.mails.shipped = await mailL(langOf(o), o.customer.email, "Deine Drucksachen sind unterwegs · " + o.nr, "Deine Bestellung ist versendet",
         ["Hallo " + o.customer.firstName + ",", "deine Bestellung " + o.nr + " (" + o.product.title + ", " + o.copies + " Stk.) ist gedruckt und auf dem Weg zu dir."],
-        [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(tracks.map((t, i) => ["Sendungsverfolgung" + (tracks.length > 1 ? " " + (i + 1) : ""), t]), await acctRows(o)), tracks.length ? ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."] : ["Die Sendungsverfolgung schicken wir dir nach, sobald sie verfügbar ist."], D.notifyTo, 2) ? nowIso() : null;
+        [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(tracks.map((t, i) => ["Sendungsverfolgung" + (tracks.length > 1 ? " " + (i + 1) : ""), t]), probeRows(o), await acctRows(o)), tracks.length ? ["Die Zustellung kann in Einzelfällen auch erst am darauffolgenden Werktag erfolgen."] : ["Die Sendungsverfolgung schicken wir dir nach, sobald sie verfügbar ist."], D.notifyTo, 2) ? nowIso() : null;
       if (o.mails.shipped) { hist(o, "Versandmail gesendet"); if (tracks.length) o.mails.tracking = o.mails.shipped; }
     } else if (o.mails.shipped && !o.mails.tracking && tracks.length) {   // Versandmail ging ohne Tracking raus → Tracking nachschicken
       o.mails.tracking = await mailL(langOf(o), o.customer.email, "Sendungsverfolgung zu deiner Bestellung · " + o.nr, "Hier kannst du dein Paket verfolgen",
@@ -8377,6 +8405,7 @@ module.exports = function (D) {
   const orderPublic = o => ({ id: o.id, nr: o.nr, pkey: o.product && o.product.key ? feedId(o.product.key) : "", check: o.check || "review", groupSize: o.groupSize || 1, status: o.status, statusText: STATUS_PUB[o.status] || o.status, product: o.product.title, copies: o.copies, labels: o.labels, gross: o.price.gross, net: o.price.net, rate: o.price.rate,
     payment: { method: o.payment.method, status: o.payment.status, refunded: !!(o.payment.refund && ["failed", "canceled"].indexOf(o.payment.refund.status) < 0) }, deliveryDate: o.price.deliveryDate, tracks: (o.printcom && o.printcom.tracks) || [],
     createdAt: o.createdAt || "", business: !!(o.customer && o.customer.type === "company"), steps: stepDates(o), reviewUrl: reviewUrl(), proof: proofPublic(o), redo: redoPublic(o), files: orderFiles(o), redate: custRedate(o), extras: (o.extras || []).map(x => ({ label: x.label, gross: x.gross, net: x.net, paid: x.status === "paid" })), extraOpen: (o.extrasPending || []).some(x => x.status === "open"),
+    probe: o.probe ? { code: o.probe.code, net: o.probe.net, gross: o.probe.gross, until: o.probe.until, url: probeUrl(o) } : undefined, credit: o.price.credit ? { net: o.price.credit.net, gross: o.price.credit.gross } : undefined,
     canAccount: !o.customerId && Date.now() - Date.parse(o.createdAt || 0) < 60 * 864e5,   // Gastbestellung: auf der Bestellseite „Als Kundenkonto speichern“
     trackInfo: (o.printcom && o.printcom.trackInfo) || ((o.printcom && o.printcom.tracks) || []).map(u => ({ url: u, code: "", carrier: carrierOf(u) })), checkedAt: (o.printcom && o.printcom.checkedAt) || "", feedback: { order: !!(o.feedback && o.feedback.order), product: !!(o.feedback && o.feedback.product), source: !!foundOf(o) }, shippedAt: (o.history || []).filter(h => /Versandmail/.test(h.what)).map(h => h.at)[0] || "", email: o.customer.email.replace(/^(.).*(@.*)$/, "$1…$2") });
 
@@ -9822,6 +9851,11 @@ module.exports = function (D) {
         const all = await rememberGet(); all.push(r); await store.setMeta("print_remember", all.slice(-3000));
         return J(res, 200, { ok: true });
       }
+      if (p === "/print/api/probe" && req.method === "GET") {   // „Auflage bestellen“ aus der Probedruck-Mail: fertige Warenkorb-Position + Gutschrift-Code
+        const id = String(u.searchParams.get("id") || ""); if (!sigOk("order", id, u.searchParams.get("t"))) return J(res, 404, { ok: false, error: "not_found" });
+        if (limited("probe", ipOf(req), 20, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
+        const r = await probeItem(await store.getOrder(id).catch(() => null)); return J(res, 200, r ? Object.assign({ ok: true }, r) : { ok: false, error: "Dieser Probedruck ist nicht mehr verfügbar – bitte das Produkt neu zusammenstellen." });
+      }
       if (p === "/print/api/cartkeep" && req.method === "POST") {   // Browser-Warenkorb meldet seine Dateien → bleiben 30 Tage (wie der Warenkorb); fehlende werden zurückgemeldet
         if (!sameOrigin(req) || limited("cartkeep", ip, 120, 3600e3)) { req.resume(); return J(res, 429, { ok: false }); }
         const b = await readJson(req, 20000).catch(() => ({})), missing = [], until = new Date(Date.now() + 30 * 864e5).toISOString();
@@ -10263,7 +10297,7 @@ module.exports = function (D) {
         const nT = await normOffi(prod, b, 3500).catch(() => n); n.size = nT.size; n.bleed = nT.bleed; n.tpl = nT.tpl; n.labels = nT.labels;   // Maße der offiziellen Vorlage (beim ersten Mal kurz warten, danach gemerkt)
         let cmp = null; try { const c = country === "AT" && !prod.own ? cmpFor(prod.key, n.sel, n.copies, n.urgency || b.urgency) : null;
           if (c && q.gross > 0 && Object.keys(c.p).every(k => q.gross < c.p[k] - 0.005)) cmp = { at: c.at, p: Object.keys(c.p).map(k => ({ n: CMP_NAME[k], g: c.p[k] })).sort((x, y) => x.g - y.g) }; } catch (e) { cmp = null; }
-        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel) || (!isLogo(prod) && !!(q.purchase && q.purchase.blank)), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: n.bleed, tpl: n.tpl || undefined, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
+        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel) || (!isLogo(prod) && !!(q.purchase && q.purchase.blank)), price: publicPrice(q), voucher: PROBE.publicOf(dd.voucher) || (dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null), voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: n.bleed, tpl: n.tpl || undefined, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
       }
       if (p === "/print/api/deltas") {   // Aufpreise je Option („+ 4,20 €“) gegenüber der aktuellen Auswahl – gleiches Druckverfahren, niedrige Priorität, max. 12 je Anfrage
         if (limited("delta", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
@@ -10464,19 +10498,20 @@ module.exports = function (D) {
         }
         const dd = await discFor(discMe, b.customer && b.customer.type === "company", b.voucher, b.customer && b.customer.email);
         if (dd.voucherErr) return J(res, 400, { ok: false, error: dd.voucherErr }); b.__disc = dd.disc;
-        const r = await createCheckout(b);
+        const cr = dd.voucher && dd.voucher.credit ? dd.voucher : null; b.__credit = cr;
+        if (cr) { if (PROBE_BUSY.has(cr.code)) return J(res, 409, { ok: false, error: "Diese Probedruck-Gutschrift wird gerade eingelöst – bitte kurz warten" }); PROBE_BUSY.add(cr.code); }
+        let r; try { r = await createCheckout(b); if (!r.priceChanged && dd.voucher) await useVoucher(dd.voucher.code, b.customer && b.customer.email, r.orders); } finally { if (cr) PROBE_BUSY.delete(cr.code); }
         if (!r.priceChanged && b.customer && b.customer.email) crDone(b.customer.email).catch(() => {});
-        if (!r.priceChanged && dd.voucher) await useVoucher(dd.voucher.code, b.customer && b.customer.email);
         if (r.priceChanged) return J(res, 409, { ok: false, error: "Der Preis hat sich geändert – bitte den Warenkorb prüfen", price: r.price, index: r.index });
         const o = r.orders[0];
         return J(res, 200, { ok: true, orderId: o.id, nr: o.nr, token: sig("order", o.id), orders: r.orders.map(x => ({ id: x.id, nr: x.nr, token: sig("order", x.id) })), checkoutUrl: r.checkoutUrl || null, accountCreated: !!(r.account && r.account.created) });
       }
       if (p === "/print/api/order") {
         if (limited("order", ip, 40, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Bestellversuche – bitte später erneut" });
-        const b = await readJson(req, 40000); b.__origin = b.origin && typeof b.origin === "object" ? originOf(b.origin, req.headers["user-agent"]) : null; { const me = await accountMod().current(req); b.__customerId = me ? me.id : null; const dd = await discFor(me, b.customer && b.customer.type === "company", b.voucher, b.customer && b.customer.email); if (dd.voucherErr) return J(res, 400, { ok: false, error: dd.voucherErr }); b.__disc = dd.disc; b.__voucher = dd.voucher; }
+        const b = await readJson(req, 40000); b.__origin = b.origin && typeof b.origin === "object" ? originOf(b.origin, req.headers["user-agent"]) : null; { const me = await accountMod().current(req); b.__customerId = me ? me.id : null; const dd = await discFor(me, b.customer && b.customer.type === "company", b.voucher, b.customer && b.customer.email); if (dd.voucherErr) return J(res, 400, { ok: false, error: dd.voucherErr }); b.__disc = dd.disc; b.__voucher = dd.voucher; b.__credit = dd.voucher && dd.voucher.credit ? dd.voucher : null; }
         const r = await createOrder(b);
         if (r.priceChanged) return J(res, 409, { ok: false, error: "Der Preis hat sich geändert – bitte prüfen und erneut bestellen", price: r.price });
-        if (b.__voucher) await useVoucher(b.__voucher.code, b.customer && b.customer.email);
+        if (b.__voucher) await useVoucher(b.__voucher.code, b.customer && b.customer.email, [r.order]);
         const o = r.order;
         return J(res, 200, { ok: true, orderId: o.id, nr: o.nr, token: sig("order", o.id), checkoutUrl: r.checkoutUrl || null });
       }
@@ -11763,7 +11798,7 @@ module.exports = function (D) {
           // prices: { "<Bestellnr>": { gross, urgency? } } – tatsächlich bestellter Preis (z. B. Standard statt Express); Marge um den Netto-Unterschied angepasst
           const pr = b.prices && typeof b.prices === "object" ? b.prices : {};
           for (const x of grp) { const q = pr[x.nr]; if (!q || !(+q.gross > 0)) continue;
-            const fee = (x.price.checkFee ? x.price.checkFee.gross : 0) + (x.price.designFee ? x.price.designFee.gross : 0) + (x.price.protectFee ? x.price.protectFee.gross : 0), rate = x.price.rate || 0, oldNet = x.price.net;
+            const fee = (x.price.checkFee ? x.price.checkFee.gross : 0) + (x.price.designFee ? x.price.designFee.gross : 0) + (x.price.protectFee ? x.price.protectFee.gross : 0) - (x.price.credit ? x.price.credit.gross : 0), rate = x.price.rate || 0, oldNet = x.price.net;
             const gross = r2(+q.gross + fee), net = r2(gross / (1 + rate / 100)); x.price.gross = gross; x.price.net = net; x.price.vat = r2(gross - net); x.price.margin = r2((x.price.margin || 0) + net - oldNet);
             if (q.urgency) x.urgency = String(q.urgency); hist(x, "Preis im Cockpit auf den tatsächlich bestellten Stand gesetzt: " + eur(+q.gross) + (q.urgency ? " (" + (URGENCY_DE[q.urgency] || q.urgency) + ")" : "")); }
           // purchaseTotal: tatsächlicher Einkauf laut Print.com für den ganzen Auftrag (netto) – anteilig nach bisherigem Einkauf verteilt, Marge angepasst
@@ -11953,7 +11988,7 @@ module.exports = function (D) {
           if (n.excluded || (slug && String(n.sel.size) !== slug)) throw new Error("Diese Kombination bietet Print.com nicht an");
           const q = await quote(prod, n, sh.country, sh.zip, cust);
           const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0;
-          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0), paidProd = r2((o.price.gross || 0) - fees);   // bezahlter Produktpreis ohne Datencheck/Grafik
+          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0) - (o.price.credit ? o.price.credit.gross : 0), paidProd = r2((o.price.gross || 0) - fees);   // bezahlter Produktpreis ohne Datencheck/Grafik
           const curName = ((pr && pr.options.find(x => x.slug === cur)) || {}).name || cur, newName = ((pr && pr.options.find(x => x.slug === slug)) || {}).name || slug;
           const summary = { pages, per, motifs: N, copies, size: slug, sizeName: newName, curSize: cur, curSizeName: curName, suggested: sugg ? sugg.slug : null, sizes: sizeOpts.map(x => ({ slug: x.slug, name: x.name })),
             media: info.media || null, buy: total, oldBuy: oldTotal, shopNet: q.net, shopGross: q.gross, paidGross: o.price.gross, paidProduct: paidProd, fees: r2(fees), diff: r2(q.gross - paidProd), src: srcId !== o.fileId };
@@ -12025,7 +12060,7 @@ module.exports = function (D) {
           const changeTxt = KEYS.map(k => nameOf(k) + " " + optName(k, curOf(k)) + " → " + optName(k, CH[k])).join(", ");
           const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0;
           // Preisvergleich zum bezahlten Produktpreis (ohne Datencheck/Grafik und ohne schon verrechnete Aufpreise für die Ausführung): teurer → Aufpreis per Zahlungslink, günstiger → Kundenpreis bleibt (Simon 16.12.2026)
-          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0);
+          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0) - (o.price.credit ? o.price.credit.gross : 0);
           /* verbuchte Aufpreise stecken schon in o.price.gross – hier nur offene Zahlungslinks */
           const before = (o.extrasPending || []).filter(x => x && x.kind === "format").reduce((a, x) => a + (+x.gross || 0), 0);
           const paidProd = r2((o.price.gross || 0) - fees + before), extra = r2(Math.max(0, q.gross - paidProd));
