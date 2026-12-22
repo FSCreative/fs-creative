@@ -26,7 +26,7 @@ var ICF={
   alertCircle:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
   cloud:'<path d="M7 19h10a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 7 19z"/>',
   cloudSun:'<path d="M9 2.5v1.5M3.5 8H5M4.9 3.9l1 1M14.1 3.9l-1 1"/><path d="M6.3 11a3.5 3.5 0 0 1 6.1-3.6"/><path d="M8 20h9a4 4 0 0 0 .4-8 5 5 0 0 0-9.5 1.4A3.3 3.3 0 0 0 8 20z"/>',
-  snow:'<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2"/>',
+  snow:'<path d="M12 12V2.8M9.6 4.4 12 6.7l2.4-2.3"/><path d="M12 12V2.8M9.6 4.4 12 6.7l2.4-2.3" transform="rotate(60 12 12)"/><path d="M12 12V2.8M9.6 4.4 12 6.7l2.4-2.3" transform="rotate(120 12 12)"/><path d="M12 12V2.8M9.6 4.4 12 6.7l2.4-2.3" transform="rotate(180 12 12)"/><path d="M12 12V2.8M9.6 4.4 12 6.7l2.4-2.3" transform="rotate(240 12 12)"/><path d="M12 12V2.8M9.6 4.4 12 6.7l2.4-2.3" transform="rotate(300 12 12)"/>',
   rain:'<path d="M7 15h10a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 7 15z"/><path d="m8.5 18-1 3M12.5 18l-1 3M16.5 18l-1 3"/>',
   fog:'<path d="M4 8h16M3 12h18M5 16h14M8 20h8"/>',
   storm:'<path d="M7 15h10a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 7 15z"/><path d="m12.5 15-2 3.5h3l-2 3.5"/>'
@@ -133,11 +133,15 @@ function wxLine(){ var w=F.D.weather; if(!w||w.temp==null||!isFinite(+w.temp)) r
   if(w.min!=null&&w.max!=null&&isFinite(+w.min)&&isFinite(+w.max)) parts.push(Math.round(+w.min)+"° bis "+Math.round(+w.max)+"°");
   if(w.snowLine!=null&&isFinite(+w.snowLine)&&+w.snowLine>0) parts.push("Schneefallgrenze "+Math.round(+w.snowLine).toLocaleString("de-AT")+" m");
   var txt=parts.filter(Boolean).join(" · ");
-  return '<span class="hx-wx" title="'+esc(txt)+'">'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,w.icon)?w.icon:"cloud")+'<span>'+esc(txt)+'</span></span>'; }
+  return '<span class="hx-wx" title="'+esc(txt)+'">'+wxIc(w.icon)+'<span>'+esc(txt)+'</span></span>'; }
 /* Vorschau heute + 3 Tage (Wunsch Simon 31.10.2026): Symbol, Höchst/Tiefst, Regenrisiko ab 30 %.
    Simon 04.12.2026: ausgebaut – Niederschlagsmenge, bei Schnee Neuschnee + erwartete Schneehöhe, Schneefallgrenze an Niederschlagstagen */
 var WX_DROP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5c3.2 4 5.5 7.1 5.5 10a5.5 5.5 0 0 1-11 0c0-2.9 2.3-6 5.5-10z"/></svg>';
-var WX_FLAKE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2.5L15 4M9 20l3-2.5 3 2.5"/></svg>';
+var WX_FLAKE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/></svg>';
+/* Wetter „Schnee“: Wolke mit Flocken, passend zur Regenwolke (Simon 22.12.2026) */
+var WX_SNOW=(function(){ var f=function(x,y,k){ var a=(k*.866).toFixed(2), b=(k/2).toFixed(2); return "M"+x+" "+(y-k)+"v"+2*k+"M"+(x-a).toFixed(2)+" "+(y-b).toFixed(2)+"l"+(2*a).toFixed(2)+" "+k+"M"+(x-a).toFixed(2)+" "+(+y+ +b).toFixed(2)+"l"+(2*a).toFixed(2)+" -"+k; };
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 14h10a4.5 4.5 0 0 0 .5-9 6 6 0 0 0-11.5 1.6A3.8 3.8 0 0 0 7 14z"/><path stroke-width="1.35" d="'+f(7,18.6,1.9)+f(12,20.6,1.9)+f(17,18.6,1.9)+'"/></svg>'; })();
+function wxIc(k){ return k==="snow"?WX_SNOW:F.svg(Object.prototype.hasOwnProperty.call(F.icons,k)?k:"cloud"); }
 function wxNum(v,d){ var n=Number(v); return d?n.toLocaleString("de-AT",{maximumFractionDigits:d}):String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"."); }
 function wxPrec(d){ var mm=+d.mm, cm=+d.snow, sl=d.snowLine!=null&&isFinite(+d.snowLine)?+d.snowLine:null, sd=d.snowDepth!=null&&isFinite(+d.snowDepth)?+d.snowDepth:null, main="", ex=[];
   if(cm>0){ main='<em class="hx-pr sn">'+WX_FLAKE+wxNum(cm)+' cm neu</em>'; }
@@ -151,7 +155,7 @@ function wxDays(){ var ds=(F.D.weather&&F.D.weather.days)||[]; if(ds.length<2) r
     var dt=new Date(d.date+"T12:00:00"), lbl=i===0||d.date===F.D.today?"Heute":dt.toLocaleDateString("de-AT",{weekday:"short"}).replace(/\.$/,""), ok=d.max!=null&&d.min!=null, rain=d.pop!=null&&d.pop>=30;
     var t=dt.toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"numeric"})+": "+(d.text||"")+(ok?", "+d.min+"° bis "+d.max+"°":"")+(d.pop!=null?", Niederschlag "+d.pop+" %":"")+
       (+d.mm>0?", "+wxNum(d.mm,1)+" mm":"")+(+d.snow>0?", Neuschnee "+wxNum(d.snow)+" cm":"")+(d.snowDepth>0&&+d.snow>0?", Schneehöhe "+wxNum(d.snowDepth)+" cm":"")+(d.snowLine!=null&&(+d.mm>0||+d.snow>0)?", Schneefallgrenze "+wxNum(d.snowLine)+" m":"");
-    return '<span class="hx-fd" role="listitem" title="'+esc(t)+'"><span class="hx-fh"><b>'+esc(lbl)+'</b>'+F.svg(Object.prototype.hasOwnProperty.call(F.icons,d.icon)?d.icon:"cloud")+'</span>'+
+    return '<span class="hx-fd" role="listitem" title="'+esc(t)+'"><span class="hx-fh"><b>'+esc(lbl)+'</b>'+wxIc(d.icon)+'</span>'+
       (ok?'<span class="hx-ft">'+d.max+'°<i>/'+d.min+'°</i></span>':'')+'<span class="hx-fp">'+wxPrec(d)+(rain?'<i class="hx-pop">'+d.pop+' %</i>':'')+'</span></span>'; }).join("")+'</div>'; }
 function chips(){ var out="", nl=F.newLeads().length, cust=(F.D.sites||[]).filter(function(s){ return !s.own&&s.active; }), bad=cust.filter(F.siteBad).length;
   if(nl) out+='<button type="button" class="hx-chip glow" data-go="kunden">'+nl+(nl===1?" neue Anfrage":" neue Anfragen")+'</button>';
