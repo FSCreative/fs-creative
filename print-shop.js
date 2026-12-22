@@ -1051,7 +1051,7 @@ module.exports = function (D) {
   async function importAll(force) {
     if (JOB.running || !cfg().pcKey) return JOB;
     const all = await catalogAll(); const S0 = await skus(); if (!all) return JOB;
-    const todo = all.items.filter(it => force || !S0.items[it.sku] || !S0.items[it.sku].at || Date.now() - Date.parse(S0.items[it.sku].at) > 7 * 864e5);
+    const todo = all.items.filter(it => force || !S0.items[it.sku] || !S0.items[it.sku].at || !S0.items[it.sku].k || Date.now() - Date.parse(S0.items[it.sku].at) > 7 * 864e5);
     Object.assign(JOB, { running: true, done: 0, total: todo.length, errors: 0, started: nowIso() });
     const dv = parseInt(process.env.PRINT_IMPORT_DELAY_MS, 10), delay = isFinite(dv) && dv >= 0 ? dv : 800;   // 4 parallel × 800 ms ≈ 5 Anfragen/s
     let i = 0, saved = Date.now();
@@ -8121,7 +8121,8 @@ module.exports = function (D) {
     [/bytespider|tiktok/i, "TikTok"], [/amazonbot/i, "Amazon"], [/petalbot/i, "Huawei"], [/ahrefs|semrush|mj12bot|dotbot|dataforseo|serpstat|seokicks/i, "SEO-Dienste"]];
   const EUROPE = new Set("AT DE CH LI IT FR ES PT BE NL LU IE GB DK SE NO FI IS EE LV LT PL CZ SK HU SI HR RO BG GR CY MT".split(" "));
   const RQ_UNK = "Unbekannt (außerhalb Europas)";
-  function autoKind(ua, cc, al) { const s = String(ua || ""); for (const b of BOT_NAMES) if (b[0].test(s)) return b[1];
+  /* Name darf nie wieder „autoKind“ sein (22.12.2026): überschrieb seit 19.12. die Produktart-Erkennung oben – Textilien/Werbeartikel außerhalb des festen Katalogs galten als Papier */
+  function botKind(ua, cc, al) { const s = String(ua || ""); for (const b of BOT_NAMES) if (b[0].test(s)) return b[1];
     if (!s || BOT_UA.test(s) || oldChrome(s)) return "Andere Crawler";
     if (/X11; Linux x86_64/.test(s) && !/android/i.test(s) && /^(en-us|$)/i.test(String(al || "").trim())) return "Unbekannt (Rechenzentrum)";
     if (/^[A-Z0-9]{2}$/.test(cc || "") && cc !== "XX" && !EUROPE.has(cc)) return RQ_UNK;
@@ -8134,7 +8135,7 @@ module.exports = function (D) {
     v.rq = v.rq || {}; if (v.rq[kind] || Object.keys(v.rq).length < 40) v.rq[kind] = (v.rq[kind] || 0) + 1;
     v.rs = v.rs || {}; if (v.rs[sh] || Object.keys(v.rs).length < 60) v.rs[sh] = (v.rs[sh] || 0) + 1; v.dirty = true; }).catch(() => {}); }
   const nonEu = co => Object.keys(co || {}).reduce((a, k) => a + (k !== "??" && !EUROPE.has(k) ? +co[k] || 0 : 0), 0);   // früher als Besucher gezählte Zugriffe von außerhalb Europas
-  function visitCount(ip, ua, o, cc, al, path) { const ak = autoKind(ua, cc, al); if (ak) { VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), bot: true, kind: ak }); if (VSAMPLE.length > 300) VSAMPLE.shift(); reqCount(ak, ip, path); return; } VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
+  function visitCount(ip, ua, o, cc, al, path) { const ak = botKind(ua, cc, al); if (ak) { VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), bot: true, kind: ak }); if (VSAMPLE.length > 300) VSAMPLE.shift(); reqCount(ak, ip, path); return; } VISIT_AT = Date.now(); visitsLoad().then(v => { const id = crypto.createHash("sha256").update(v.salt + "|" + v.date + "|" + ip + "|" + String(ua || "").slice(0, 200)).digest("hex").slice(0, 16);
     if (!v.ids.has(id) && v.ids.size < 100000) { v.ids.add(id); v.dirty = true; let c = "ohne Angabe"; try { if (o) c = originOf(o, ua).channel || c; } catch (e) {} VSAMPLE.push({ at: nowIso(), co: cc || "", ua: String(ua || "").slice(0, 140), al: String(al || "").slice(0, 30), path: String(path || "").slice(0, 80), ch: c }); if (VSAMPLE.length > 300) VSAMPLE.shift(); v.ch = v.ch || {}; if (v.ch[c] || Object.keys(v.ch).length < 60) v.ch[c] = (v.ch[c] || 0) + 1;
       /* Simon 03.12.2026: Land der Besucher aus der Cloudflare-Kopfzeile CF-IPCountry – nur der Ländercode, keine IP gespeichert */
       const k = /^[A-Z]{2}$/.test(cc || "") && cc !== "XX" ? (cc === "T1" ? "TOR" : cc) : "??"; v.co = v.co || {}; if (v.co[k] || Object.keys(v.co).length < 120) v.co[k] = (v.co[k] || 0) + 1; livePush(); } }).catch(() => {}); }
@@ -9874,7 +9875,7 @@ module.exports = function (D) {
         const items = (Array.isArray(b.items) ? b.items : []).slice(0, 8).map(x => ({ t: clip(String((x && x.t) || ""), 60), n: Math.max(0, Math.min(1e6, +(x && x.n) || 0)), u: (x && x.u) === "m" ? "m" : "", g: Math.max(0, Math.min(1e6, Math.round((+(x && x.g) || 0) * 100) / 100)) })).filter(x => x.t);
         /* Simon 16.12.2026 („jemand auf /print/cz, aber keine Besucher aus CZ“): Googlebot & Co. führen das Shop-Skript aus und meldeten sich als Live-Besucher –
            Bots zählen weder live noch im Bestellweg (in der Besucher-Stichprobe bleiben sie als „bot“ sichtbar) */
-        const isBot = !!autoKind(req.headers["user-agent"], String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"]);
+        const isBot = !!botKind(req.headers["user-agent"], String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"]);
         if (isBot && sid.length >= 8) { visitCount(ip, req.headers["user-agent"], null, String(req.headers["cf-ipcountry"] || "").toUpperCase(), req.headers["accept-language"], b.path); return J(res, 200, { ok: true, same: 0, week: 0 }); }
         if (sid.length >= 8) { const prev = LIVE.get(sid);
           const cur = funSeen(prev || FUN_SEEN.get(sid), { at: Date.now(), path: clip(String(b.path || "/print").replace(/[?#].*$/, ""), 120), step: Math.max(0, Math.min(6, +b.step || 0)), prod: clip(String(b.prod || ""), 60), view: clip(String(b.view || ""), 20), cart: Math.max(0, Math.min(99, +b.cart || 0)), items, bg: b.bg === true, ord: b.ord === true, pay: clip(String(b.pay || ""), 20) });
