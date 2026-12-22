@@ -2775,6 +2775,8 @@
 "Probedruck angerechnet": "Provtryck avdraget",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Nöjd med provtrycket? Beställ upplagan nu",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Före beställningen ser du en förhandsvisning och kan öppna tryck-PDF:en. För många produkter (t.ex. kortset, broschyrer, mappar) kan du även beställa ett provtryck med vattenstämpel – beloppet dras av från upplagan.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "Avdraget gäller för upplagor från 100 € netto.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "Avdraget för provtryck gäller upplagor av samma produkt från 100 € netto.",
 "Gutscheincode einlösen": "Lös in rabattkod",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Presentkort, visitkort och stämplar – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Tusenskönegul",

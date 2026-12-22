@@ -2749,3 +2749,4 @@ html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt,html[lang="cs"] .ps-nlf,html[l
 
 /* Probedruck (22.12.2026) */
 .ps-probe .ps-segs{margin-top:8px}.ps-cfg .ps-tile.ps-probe:not(.open)>.ps-td{display:block;grid-column:2;margin-top:8px}@media (max-width:600px){.ps-cfg .ps-tile.ps-probe>.ps-segs,.ps-cfg .ps-tile.ps-probe:not(.open)>.ps-td{grid-column:1/-1!important}}.ps-ci-smp{display:inline-block;align-self:flex-start;width:max-content;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)}
+.ps-prmin{font-weight:600}.ps-crno{font-size:13px;line-height:1.4;color:#b45309}

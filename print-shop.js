@@ -3813,10 +3813,10 @@ module.exports = function (D) {
   async function probeCredit(o) {
     const v = PROBE.creditOf(o, today(), "PROBE-" + rnd(6)); if (!v) return;
     const all = await vouchers(); all[v.code] = Object.assign({ createdAt: nowIso() }, v); await store.setMeta("print_vouchers", all);
-    o.probe = { code: v.code, net: v.credit.net, gross: v.credit.gross, until: v.until }; hist(o, "Probedruck: Gutschrift " + eur(v.credit.gross) + " für die Auflage angelegt (Code " + v.code + ")"); await store.putOrder(o);
+    o.probe = { code: v.code, net: v.credit.net, gross: v.credit.gross, until: v.until, min: v.credit.min }; hist(o, "Probedruck: Gutschrift " + eur(v.credit.gross) + " für die Auflage angelegt (Code " + v.code + ")"); await store.putOrder(o);
   }
   const probeUrl = o => shopBase(o) + "?probe=" + encodeURIComponent(o.id) + "&t=" + encodeURIComponent(sig("order", o.id));
-  const probeRows = o => (o.probe ? [["Gutschrift für die Auflage", eur(o.price.rate ? o.probe.gross : o.probe.net) + " · Code " + o.probe.code], ["Auflage bestellen", probeUrl(o), "button"]] : []);
+  const probeRows = o => (o.probe ? [["Gutschrift für die Auflage", eur(o.price.rate ? o.probe.gross : o.probe.net) + " · Code " + o.probe.code + (o.probe.min ? " · ab " + o.probe.min + " € netto" : "")], ["Auflage bestellen", probeUrl(o), "button"]] : []);
   const PROBE_BUSY = new Set();   // gleicher Code in zwei Bestellungen gleichzeitig → nur eine
   async function useVoucher(code, email, orders) {
     const all = await vouchers(), v = all[vCode(code)]; if (!v) return;
@@ -8411,7 +8411,7 @@ module.exports = function (D) {
   const orderPublic = o => ({ id: o.id, nr: o.nr, pkey: o.product && o.product.key ? feedId(o.product.key) : "", check: o.check || "review", groupSize: o.groupSize || 1, status: o.status, statusText: STATUS_PUB[o.status] || o.status, product: o.product.title, copies: o.copies, labels: o.labels, gross: o.price.gross, net: o.price.net, rate: o.price.rate,
     payment: { method: o.payment.method, status: o.payment.status, refunded: !!(o.payment.refund && ["failed", "canceled"].indexOf(o.payment.refund.status) < 0) }, deliveryDate: o.price.deliveryDate, tracks: (o.printcom && o.printcom.tracks) || [],
     createdAt: o.createdAt || "", business: !!(o.customer && o.customer.type === "company"), steps: stepDates(o), reviewUrl: reviewUrl(), proof: proofPublic(o), redo: redoPublic(o), files: orderFiles(o), redate: custRedate(o), extras: (o.extras || []).map(x => ({ label: x.label, gross: x.gross, net: x.net, paid: x.status === "paid" })), extraOpen: (o.extrasPending || []).some(x => x.status === "open"),
-    probe: o.probe ? { used: !!((VOUCHERS || {})[o.probe.code] || {}).order, code: o.probe.code, net: o.probe.net, gross: o.probe.gross, until: o.probe.until, url: probeUrl(o) } : undefined, credit: o.price.credit ? { net: o.price.credit.net, gross: o.price.credit.gross } : undefined,
+    probe: o.probe ? { used: !!((VOUCHERS || {})[o.probe.code] || {}).order, code: o.probe.code, net: o.probe.net, gross: o.probe.gross, until: o.probe.until, min: o.probe.min || 0, url: probeUrl(o) } : undefined, credit: o.price.credit ? { net: o.price.credit.net, gross: o.price.credit.gross } : undefined,
     canAccount: !o.customerId && Date.now() - Date.parse(o.createdAt || 0) < 60 * 864e5,   // Gastbestellung: auf der Bestellseite „Als Kundenkonto speichern“
     trackInfo: (o.printcom && o.printcom.trackInfo) || ((o.printcom && o.printcom.tracks) || []).map(u => ({ url: u, code: "", carrier: carrierOf(u) })), checkedAt: (o.printcom && o.printcom.checkedAt) || "", feedback: { order: !!(o.feedback && o.feedback.order), product: !!(o.feedback && o.feedback.product), source: !!foundOf(o) }, shippedAt: (o.history || []).filter(h => /Versandmail/.test(h.what)).map(h => h.at)[0] || "", email: o.customer.email.replace(/^(.).*(@.*)$/, "$1…$2") });
 

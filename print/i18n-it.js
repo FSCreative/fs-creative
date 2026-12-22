@@ -2776,6 +2776,8 @@
 "Probedruck angerechnet": "Prova di stampa detratta",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "La prova Le piace? Ordini ora la tiratura",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Prima dell'ordine vede un'anteprima e può aprire il PDF di stampa. Per molti prodotti (ad es. set di carte, brochure, cartelle) può ordinare anche una prova di stampa con filigrana: l'importo viene detratto dalla tiratura.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "L'accredito vale per tirature a partire da 100 € netti.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "L'accredito della prova vale per la tiratura dello stesso prodotto a partire da 100 € netti.",
 "Gutscheincode einlösen": "Riscatta codice buono",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Buoni, biglietti da visita & timbri – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Giallo margherita",

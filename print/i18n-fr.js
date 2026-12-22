@@ -2795,6 +2795,8 @@
 "Probedruck angerechnet": "Épreuve déduite",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "L'épreuve vous plaît ? Commandez le tirage",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Avant la commande, vous voyez un aperçu et pouvez ouvrir le PDF d'impression. Pour de nombreux produits (p. ex. jeux de cartes, brochures, chemises), vous pouvez aussi commander une épreuve avec filigrane – le montant est déduit du tirage.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "L'avoir est valable pour un tirage à partir de 100 € HT.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "L'avoir épreuve est valable pour le tirage du même produit à partir de 100 € HT.",
 "Gutscheincode einlösen": "Utiliser un code de bon d'achat",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Bons d'achat, cartes de visite & tampons – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Jaune pâquerette",

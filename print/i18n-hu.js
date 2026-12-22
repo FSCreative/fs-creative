@@ -2775,6 +2775,8 @@
 "Probedruck angerechnet": "Próbanyomat levonva",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Tetszik a próbanyomat? Rendelje meg a példányszámot",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "A megrendelés előtt előnézetet lát, és megnyithatja a nyomdai PDF-et. Sok terméknél (pl. kártyakészletek, brosúrák, mappák) vízjeles próbanyomatot is rendelhet – az összeget a teljes példányszám árából levonjuk.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "A jóváírás nettó 100 € feletti megrendelésre érvényes.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "A próbanyomat jóváírása ugyanazon termék nettó 100 € feletti megrendelésére érvényes.",
 "Gutscheincode einlösen": "Utalványkód beváltása",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Utalványok, névjegykártyák és bélyegzők – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Százszorszépsárga",

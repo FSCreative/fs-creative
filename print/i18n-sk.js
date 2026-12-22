@@ -2775,6 +2775,8 @@
 "Probedruck angerechnet": "Skúšobná tlač odpočítaná",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Páči sa Vám skúšobná tlač? Objednajte náklad",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Pred objednaním uvidíte náhľad a môžete otvoriť tlačové PDF. Pri mnohých produktoch (napr. sady kariet, brožúry, dosky) si môžete objednať aj skúšobnú tlač s vodoznakom – suma sa odpočíta z ceny nákladu.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "Odpočet platí pre náklad od 100 € bez DPH.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "Odpočet za skúšobnú tlač platí pre náklad rovnakého produktu od 100 € bez DPH.",
 "Gutscheincode einlösen": "Uplatniť kód poukazu",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Poukazy, vizitky a pečiatky – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Sedmokráskovo žltá",

@@ -2775,6 +2775,8 @@
 "Probedruck angerechnet": "Parauga druka atskaitīta",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Patīk parauga druka? Pasūtiet tirāžu",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Pirms pasūtīšanas redzat priekšskatījumu un varat atvērt drukas PDF. Daudziem produktiem (piem., karšu komplekti, brošūras, mapes) varat pasūtīt arī parauga druku ar ūdenszīmi – summa tiek atskaitīta no tirāžas.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "Atlaide ir spēkā tirāžai no 100 € neto.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "Parauga drukas atlaide ir spēkā tā paša produkta tirāžai no 100 € neto.",
 "Gutscheincode einlösen": "Izmantot dāvanu kartes kodu",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Dāvanu kartes, vizītkartes un zīmogi – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Margrietiņas dzeltens",

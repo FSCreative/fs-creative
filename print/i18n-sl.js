@@ -2775,6 +2775,8 @@
 "Probedruck angerechnet": "Poskusni tisk odštet",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Vam je poskusni tisk všeč? Naročite naklado",
 "Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Pred naročilom vidite predogled in lahko odprete tiskovni PDF. Pri številnih izdelkih (npr. kompleti kartic, brošure, mape) lahko naročite tudi poskusni tisk z vodnim žigom – znesek se odšteje od naklade.",
+"Die Gutschrift gilt ab einer Auflage um 100 € netto.": "Dobropis velja za naklado od 100 € neto.",
+"Die Probedruck-Gutschrift gilt für die Auflage desselben Produkts ab 100 € netto.": "Dobropis za poskusni tisk velja za naklado istega izdelka od 100 € neto.",
 "Gutscheincode einlösen": "Unovči kodo kupona",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Boni, vizitke in žigi – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Marjetično rumena",
