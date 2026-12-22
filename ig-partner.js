@@ -53,7 +53,9 @@ module.exports = function (D) {   // D: { send, secret, publisher (mkt-publish.j
       if (!ziel(k) || !/^[\w-]{20,100}$/.test(state) || !/^[\w-]{43}$/.test(challenge)) return json(res, 400, { error: "Ungültige Anfrage" });
       if (!bereit()) return json(res, 503, { error: "Instagram ist nicht eingerichtet" });
       const c = D.appCfg("instagram");
-      return go(res, D.publisher.authUrl("instagram", { clientId: c.clientId, redirect: c.redirect, scope: SCOPE, state: pack({ ziel: k, state, challenge, bis: Date.now() + LOGIN_MS }) }));
+      // Am iPhone fängt die Instagram-App /oauth/authorize ab („Das gesuchte Profil existiert nicht“). #weblink ist die von Instagram vorgesehene
+      // Ausnahme (apple-app-site-association, dort ist auch nur die Adresse mit Schrägstrich am Ende ausgenommen) und bleibt bei allen Weiterleitungen erhalten; die Anmeldung läuft damit im Browser.
+      return go(res, D.publisher.authUrl("instagram", { clientId: c.clientId, redirect: c.redirect, scope: SCOPE, state: pack({ ziel: k, state, challenge, bis: Date.now() + LOGIN_MS }) }).replace("/oauth/authorize?", "/oauth/authorize/?") + "#weblink");
     }
     if (p === "/partner/instagram/token" && req.method === "POST") {
       let b; try { b = await body(req); } catch (e) { return json(res, 400, { error: "Ungültige Anfrage" }); }
