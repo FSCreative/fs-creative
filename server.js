@@ -3311,7 +3311,10 @@ function abgleichBuild(ctx) {
       (preDue > 0.005 ? " · abzüglich bereits mit " + (sw.invoiceNr || "RE-1272") + " verrechnet (Buchungseingang bis " + deDate(sw.cutoff) + (swCurMiss.length ? "" : ", nach heutiger Regel") + ") " + eu(preDue) : "") +
       (molDue > 0.005 ? " · abzüglich bei Online-Zahlung bereits einbehalten " + eu(molDue) : "") + (adjInDue > 0.005 ? " · abzüglich bereits nachverrechnet " + eu(adjInDue) : "") + (o.ratesLabel ? " · " + o.ratesLabel : "") + (legacy > 0.005 ? " · abzüglich bereits verrechnet " + eu(legacy) : "") + " · lt. Buchungsaufstellung";
     const cuFrom = catchParts.length ? catchParts[0].from : "", cuTo = catchParts.length ? catchParts[catchParts.length - 1].to : "";
-    items.push({ src: "valuero", key, name: o.name, sub: (o.ratesLabel || "") + " · " + (billedUntil ? "verrechnet bis " + deDate(billedUntil) : vaCycle) + " · nächste Abrechnung " + deDate(nextQ),
+    // Vorschau: Gebühren aus schon gebuchten Aufenthalten ab dem laufenden Monat (auch nächstes Jahr), gleiche Abzüge wie bei der Abrechnung (P3) – reine Anzeige
+    const nx = ((ctx.valueroNext && ctx.valueroNext.objects) || []).find(x => x.key === o.key), ahead = String(year) === today.slice(0, 4) ? [].concat(o.months || [], (nx && nx.months) || [])
+      .filter(m => /^\d{4}-\d{2}$/.test(m.month || "") && m.month >= today.slice(0, 7) && !(billedUntil && m.month + "-01" <= billedUntil)).map(m => ({ month: m.month, bookings: +m.bookings || 0, amount: round2(P3(m).lo / 100), free: round2((P3(m).net - P3(m).lo) / 100) })) : undefined;
+    items.push({ src: "valuero", key, name: o.name, ahead, sub: (o.ratesLabel || "") + " · " + (billedUntil ? "verrechnet bis " + deDate(billedUntil) : vaCycle) + " · nächste Abrechnung " + deDate(nextQ),
       unbilled: off ? 0 : open, invoiced: billedSum, invoicedYear: R.invoicedYear, paid: round2(R.st.paid), open: round2(R.st.open), refund: off ? 0 : refund, accrued: sumP(winStart, "9999-12-31", "g0"), pending, nextBilling: nextQ, billedUntil: billedUntil || null,
       blocked: blocked || undefined, proposal: proposal || undefined, notes: notes.length ? notes : undefined, catchup: off ? 0 : catchup, start: start || undefined, deducted: { mollie: molDue, prebilled: preDue, imported: impDue, adjusted: round2(adjInDue) },
       last: R.links[R.links.length - 1] || null, invoices: R.links.slice(-4).reverse(),
@@ -3601,6 +3604,7 @@ async function cockpitBuild(year, forceForecast) {
   const today = viennaToday();
   const weatherP = withTimeout(weatherNow(), 3000, null);
   const incP = BLITZ_COCKPIT.token ? withTimeout(blitzIncomeVouchers(), 8000, null).catch(() => null) : Promise.resolve(null);   // Einnahme-Belege der Fotobox-Altbuchungen (B12)
+  const vaNextP = withTimeout(valueroStats(String(+year + 1)), 8000, null).catch(() => null);   // nur Vorschau „Kommende Monate“ (22.12.2026), nie für die Abrechnung
   const [sev, sitesSnap, rwc, k, b, ko, va, vaPrev, mail, cal, pc, ski, hg, bya] = await Promise.all([
     withTimeout(sevSnapshot(), 12000, null), withTimeout(sitesSnapshot(), 9000, null), withTimeout(railwayCosts(), 6000, null),
     withTimeout(kantineurStats(year), 8000, null), withTimeout(blitzdingsStats(year), 8000, null), withTimeout(kochduStats(year), 8000, null), withTimeout(valueroStats(year), 8000, null),
@@ -3608,7 +3612,7 @@ async function cockpitBuild(year, forceForecast) {
     withTimeout(huettengaudiStats(year), 8000, { configured: !!HUETTENGAUDI.url, error: "timeout" }), withTimeout(blitzAbgleichBookings(year, today), 9500, { bookings: null, status: "fehlt", error: "keine Antwort (Zeitüberschreitung)" }),
   ]);
   const bill = readBilling(), incomeVouchers = await incP;
-  const abgleich = abgleichBuild({ year, today, sev, bill, sitesSnap, kochdu: ko, valuero: va, valueroPrev: vaPrev, blitz: b, blitzAll: bya.bookings, kantineur: k, blitzRevoked: BLITZ_COCKPIT.token ? withSafe(blitzRevokedSet) : null, incomeVouchers });
+  const abgleich = abgleichBuild({ year, today, sev, bill, sitesSnap, kochdu: ko, valuero: va, valueroPrev: vaPrev, valueroNext: await vaNextP, blitz: b, blitzAll: bya.bookings, kantineur: k, blitzRevoked: BLITZ_COCKPIT.token ? withSafe(blitzRevokedSet) : null, incomeVouchers });
   // BD-10: Blitzdings-Buchungsliste nicht (aktuell) ladbar → nie still auf „Nächste Termine“ zurückfallen, sondern Banner „Liste unvollständig“
   abgleich.blitzStatus = { status: bya.status, at: bya.at ? new Date(bya.at).toISOString() : null, error: bya.error || "", partial: !!bya.partial };
   const blitzReport = withSafe(() => blitzReportReconcile(bya.bookings, bill, sev));

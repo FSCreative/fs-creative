@@ -338,7 +338,7 @@ F.css('.pf-top i{font-style:normal;font-size:13px;color:var(--ink-3);line-height
   '.pf-s{font-size:13.5px;font-weight:600;color:var(--ink-3)}.pf-s.ok{color:var(--ok)}.pf-s.warn{color:var(--warn)}.pf-s.bad{color:var(--bad)}.pf-s.glow{color:var(--glow-ink)}'+
   '.pf-d{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 22px;margin:0 18px;padding:4px 0 16px}.pf-d dt{font-size:12.5px;color:var(--ink-3)}.pf-d dd{margin:2px 0 0;font-size:14.5px;font-weight:600;overflow-wrap:anywhere}'+
   '.pf-mo{margin:0 18px 14px;padding:4px 14px;border-radius:12px;background:var(--sunk)}.pf-mo>div{display:grid;grid-template-columns:minmax(0,1fr) auto 90px;gap:14px;padding:8px 0;font-size:14px;border-top:1px solid var(--line)}.pf-mo>div:first-child{border-top:0}.pf-mo b{text-align:right}'+
-  '.pf-n{margin:0 18px 12px;font-size:13px;color:var(--ink-3)}.pf-nul{margin:-6px 4px 22px;font-size:13.5px;color:var(--ink-3)}.pf-more{padding:12px 18px;border-top:1px solid var(--line)}'+
+  '.pf-m.va0{grid-template-columns:minmax(0,1.5fr) minmax(0,2fr);padding-top:9px;padding-bottom:9px}.va0 .pw-t b{font-weight:500;color:var(--ink-3)}.va0 .pf-s{font-weight:500}.pf-n{margin:0 18px 12px;font-size:13px;color:var(--ink-3)}.pf-nul{margin:-6px 4px 22px;font-size:13.5px;color:var(--ink-3)}.pf-more{padding:12px 18px;border-top:1px solid var(--line)}'+
   '.pf-ba{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 18px 14px}.pf-b .pf-ba{padding-left:92px}.pf-b .pf-ba:empty{display:none}.pf-inv{font-size:13px;color:var(--ink-3)}'+
   '.pf-bm{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;padding:14px 18px 10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left}.pf-bm .pl-date{display:block}.pf-bm .pw-t>span{white-space:normal}.pf-bv{display:grid;gap:3px;justify-items:end}.pf-bv b{font-size:16.5px;font-weight:800}.view-plat .need .pl-date{background:var(--lamp,var(--warn));color:var(--on-lamp,#fff)}'+
   '.pf-fold>button{display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.pf-fold>button b{font-size:16px}.pf-fold>button>span:not(.pl-chev){flex:1;font-size:13.5px;color:var(--ink-3)}'+
@@ -683,13 +683,27 @@ function vValuero(){
         (canUndo?'<div class="pf-ba"><button class="btn sm" data-act="plvundo:'+esc(o.key)+'"'+(busy?" disabled":"")+'>Letzte Abrechnung zurücknehmen</button></div>':''):'')+
     '</li>';
   }).join("");
+  var AH=vaMonths();
   var miss=items("valuero").filter(function(x){ return x.missing; }), nl=va.notLive||[];
   return (sevOk?'':'<div class="notice"><span>Die Buchhaltung antwortet gerade nicht. „Verrechnen“ vermerkt dann nur den Betrag, ohne Rechnung.</span><button class="btn" data-act="reload">Neu laden</button></div>')+
     (miss.length?'<div class="notice"><span><b>Gebührendaten fehlen:</b> '+miss.map(function(x){ return esc(x.name)+(x.last&&x.last.nr?" (zuletzt "+esc(x.last.nr)+")":""); }).join(" · ")+' – kein Verrechnen und keine Erstattung, bis die Daten wieder da sind.</span><button class="btn" data-act="reload">Neu laden</button></div>':'')+
     (nl.length?'<div class="notice"><span><b>Auf der Partner-Plattform, aber nicht für die Abrechnung freigegeben:</b> '+nl.map(function(h){ return esc(h.name||h.key)+(h.billingStartSuggestion?" (Start-Vorschlag "+esc(h.billingStartSuggestion.slice(5,7)+"/"+h.billingStartSuggestion.slice(0,4))+")":""); }).join(" · ")+' – wird nicht verrechnet.</span></div>':'')+
-    plTop([{k:"Jetzt zu verrechnen",v:eur0(tOpen),s:tOpen>0.005?"abgelaufene Zeiträume":"nichts fällig",cls:tOpen>0.005?"w":""},{k:"Kommt noch",v:eur0(tPend),s:next?"nächste Abrechnung "+esc(de(next)):""},{k:"Verrechnet "+F.D.year,v:eur0(tPaid),s:"ohne Stornos"},tRef>0.005?{k:"Zu viel verrechnet",v:eur0(tRef),s:"Gutschrift prüfen",cls:"b"}:null])+
+    plTop([{k:"Jetzt zu verrechnen",v:eur0(tOpen),s:tOpen>0.005?"abgelaufene Zeiträume":"nichts fällig",cls:tOpen>0.005?"w":""},{k:"Nächste Abrechnung",v:eur0(tPend),s:next?"am "+esc(de(next)):""},AH.length?{k:"Schon gebucht",v:eur0(AH.reduce(function(a,x){ return a+x.sum; },0)),s:"kommt bis "+esc(vaMon(AH[AH.length-1].month))}:null,{k:"Verrechnet "+F.D.year,v:eur0(tPaid),s:"ohne Stornos"},tRef>0.005?{k:"Zu viel verrechnet",v:eur0(tRef),s:"Gutschrift prüfen",cls:"b"}:null])+
+    vaAhead(AH)+
     sec("Häuser",'<span class="muted">Gebühr je Buchung, abgerechnet nach dem Aufenthalt</span>',objs.length?'<ul class="pw pf">'+cards+'</ul>':'<div class="empty">Keine Gebühren im Zeitraum.</div>');
 }
+/* Kommende Monate (22.12.2026): Gebühren aus schon gebuchten Aufenthalten je Anreisemonat über alle Häuser, auch nächstes Jahr (abgleich.items[].ahead vom Server).
+   Lückenlos vom laufenden bis zum letzten gebuchten Monat, abgerechnet wird jeweils am 1. des Folgemonats. */
+function vaMon(m){ var d=new Date(m+"-15T12:00:00"); return isNaN(d)?m:d.toLocaleDateString("de-AT",{month:"long",year:"numeric"}); }
+function vaMonths(){ var by={}, l=[]; items("valuero").forEach(function(it){ (it.ahead||[]).forEach(function(m){ var x=by[m.month]=by[m.month]||{month:m.month,sum:0,n:0,h:[]}; x.sum+=+m.amount||0; x.n+=+m.bookings||0; if(m.bookings||m.amount) x.h.push({name:it.name,n:+m.bookings||0,sum:+m.amount||0,free:+m.free||0}); }); });
+  var ks=Object.keys(by).sort(); if(!ks.length) return l; var d=new Date(ks[0]+"-15T12:00:00"), k;
+  for(var i=0;i<24;i++){ k=F.ymd(d).slice(0,7); if(k>ks[ks.length-1]) break; l.push(by[k]||{month:k,sum:0,n:0,h:[]}); d.setMonth(d.getMonth()+1); } return l; }
+function vaAhead(l){ if(!l.length) return ""; var mx=Math.max.apply(null,l.map(function(x){ return x.sum; }).concat([0.01])), cur=String(F.D.today||"").slice(0,7);
+  return sec("Kommende Monate",'<span class="muted">aus schon gebuchten Aufenthalten, Stornos und neue Buchungen ändern es noch</span>','<ul class="pw pf">'+l.map(function(x){ var id="va-"+x.month, on=!!F.UI.platOpen[id], d=new Date(x.month+"-15T12:00:00"); d.setMonth(d.getMonth()+1); d=F.ymd(d).slice(0,7)+"-01";
+    if(!x.n&&!(x.sum>0.005)) return '<li><div class="pf-m va0"><span class="pw-t"><b>'+esc(vaMon(x.month))+'</b></span><span class="pf-s">noch keine Buchung</span></div></li>';
+    return '<li class="'+(on?"on":"")+'"><button type="button" class="pf-m" data-act="plvtog:'+id+'" aria-expanded="'+on+'"><span class="pw-t"><b>'+esc(vaMon(x.month))+(x.month===cur?' <span class="tag grey">läuft</span>':'')+'</b><span>'+num(x.n)+(x.n===1?" Buchung":" Buchungen")+'</span></span>'+
+      '<span class="pw-v"><b class="num money">'+eur(x.sum)+'</b><u aria-hidden="true"><s style="width:'+Math.max(1.5,x.sum/mx*100).toFixed(1)+'%"></s></u></span><span class="pf-s">'+(x.sum>0.005?'Rechnung am '+esc(de(d)):'nichts zu verrechnen')+'</span>'+chev(on)+'</button>'+
+      (on?'<div class="pf-mo">'+x.h.map(function(h){ return '<div><span>'+esc(h.name)+(h.free>0.005?' <span class="muted">· '+eur(h.free)+' vor Abrechnungsbeginn, wird nicht verrechnet</span>':'')+'</span><span class="muted">'+num(h.n)+(h.n===1?" Buchung":" Buchungen")+'</span><b class="num money">'+eur(h.sum)+'</b></div>'; }).join("")+'</div>':'')+'</li>'; }).join("")+'</ul>'); }
 function vaObj(key){ return ((P().valuero||{}).objects||[]).find(function(o){ return o.key===key; }); }
 /* Gesperrtes Objekt (Daten fehlen, Datumsbasis, Umstellung/Freigabe/Abrechnungsbeginn offen): Hinweis + Ein-Klick-Vorschlag, dazu Hinweise ohne Aktion */
 function vaBlock(key,it){
