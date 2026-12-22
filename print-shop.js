@@ -2434,6 +2434,16 @@ module.exports = function (D) {
     if (boxes.some(b => { const dw = w - b.trim.w, dh = h - b.trim.h; return Math.abs(dw - dh) <= tplTol(Math.max(w, h)) && dw >= -tplTol(w) && dw <= 120; })) return "beschnitt";
     return boxes.some(b => near2(b.w, h) && near2(b.h, w)) ? "gedreht" : "";
   }
+  /* Formatprüfung für Produkte ohne festes Format: ein Prüfpunkt. Fehler nur, wenn auch die Preisabfrage dasselbe Datenformat nennt; ohne Vorlage der bisherige Hinweis */
+  async function tplCheck(prod, n, info) {
+    const is = info.media ? fmtMm(r2(info.media.w)) + " × " + fmtMm(r2(info.media.h)) + " mm" : "", tb = info.media ? await tplBoxesOf(prod, n).catch(() => []) : [];
+    if (!tb.length) return { level: "warn", text: "Das Format kann hier nicht automatisch geprüft werden – bitte kontrolliere es selbst laut Produktbeschreibung oder wähle an der Kasse den Profi-Datencheck." + (info.media ? " Seitengröße der Datei: " + info.media.w + " × " + info.media.h + " mm." : "") };
+    const mt = tplMatch(tb, info.media.w, info.media.h), soll = Array.from(new Set(tb.map(b => fmtMm(b.w) + " × " + fmtMm(b.h)))).slice(0, 3).join(" / ") + " mm";
+    if (mt === "exakt") return { level: "ok", text: "Maß stimmt genau mit der offiziellen Druckvorlage überein. (" + is + ")" };   // gleiche Sätze wie print/template-overlay.js info() (Wörterbücher)
+    if (mt === "beschnitt") return { level: "warn", text: "Endformat stimmt, aber der Beschnitt ist anders als in der offiziellen Druckvorlage. (" + is + " ≠ " + soll + ")" };
+    const pl = await quote(prod, n, "AT", "", {}).then(q => q.purchase && q.purchase.plano).catch(() => null), sure = !!pl && !!tplMatch(tb, pl[0], pl[1]);
+    return { level: sure ? "error" : "warn", text: (mt === "gedreht" ? "Datei ist gegenüber der offiziellen Druckvorlage gedreht angelegt." : "Maß stimmt nicht mit der offiziellen Druckvorlage überein.") + " (" + is + " ≠ " + soll + ")" };
+  }
   async function tplBoxesOf(prod, n) { const out = []; for (const f of await workfileList(prod, n)) if (f.boxes) out.push(...f.boxes); return out; }
   async function workfileZip(rel) {
     if (!/^[a-z0-9_-]{1,80}\/[0-9a-f-]{36}\.zip$/.test(rel)) throw new Error("Pfad");
@@ -3372,14 +3382,7 @@ module.exports = function (D) {
       const info = await pdfInfoX(buf); if (info.encrypted) throw bad("Die PDF ist verschlüsselt/geschützt – bitte ohne Kennwortschutz exportieren");
       target.pages = info.pages;
       /* 22.12.2026: „muss vom Maß her perfekt passen“ – mit der offiziellen Druckvorlage zur Ausführung vergleichen; Fehler nur, wenn auch die Preisabfrage dasselbe Datenformat nennt */
-      const tb = info.media ? await tplBoxesOf(prod, t0.n).catch(() => []) : [];
-      if (tb.length) { const mt = tplMatch(tb, info.media.w, info.media.h), is = fmtMm(r2(info.media.w)) + " × " + fmtMm(r2(info.media.h)) + " mm", soll = Array.from(new Set(tb.map(b => fmtMm(b.w) + " × " + fmtMm(b.h)))).slice(0, 3).join(" / ") + " mm";
-        const pl = await quote(prod, t0.n, "AT", "", {}).then(q => q.purchase && q.purchase.plano).catch(() => null), sure = !!pl && !!tplMatch(tb, pl[0], pl[1]);
-        const ck = mt === "exakt" ? { level: "ok", text: "Maß stimmt genau mit der offiziellen Druckvorlage überein. (" + is + ")" }   // gleiche Sätze wie print/template-overlay.js info() (Wörterbücher)
-          : mt === "beschnitt" ? { level: "warn", text: "Endformat stimmt, aber der Beschnitt ist anders als in der offiziellen Druckvorlage. (" + is + " ≠ " + soll + ")" }
-          : { level: sure ? "error" : "warn", text: (mt === "gedreht" ? "Datei ist gegenüber der offiziellen Druckvorlage gedreht angelegt." : "Maß stimmt nicht mit der offiziellen Druckvorlage überein.") + " (" + is + " ≠ " + soll + ")" };
-        return newFile("upload", name, buf, target, [ck], { original: "pdf" }); }
-      return newFile("upload", name, buf, target, [{ level: "warn", text: "Das Format kann hier nicht automatisch geprüft werden – bitte kontrolliere es selbst laut Produktbeschreibung oder wähle an der Kasse den Profi-Datencheck." + (info.media ? " Seitengröße der Datei: " + info.media.w + " × " + info.media.h + " mm." : "") }], { original: "pdf" });
+      return newFile("upload", name, buf, target, [await tplCheck(prod, t0.n, info)], { original: "pdf" });
     }
     if (type === "pdf") {
       let info = await pdfInfoX(buf); if (info.encrypted) throw Object.assign(new Error("Die PDF ist verschlüsselt/geschützt – bitte ohne Kennwortschutz exportieren"), { status: 400 });
@@ -11981,7 +11984,8 @@ module.exports = function (D) {
             if (data && data[0] === 0x25 && data[1] === 0x50) { const info = await pdfInfoX(data);
               if (info && !info.encrypted) {
                 const keep = (fm.checks || []).filter(c => c && !/^(Erweiterte Prüfung)|Seitengröße|Endformat|Beschnitt|Seitenverhältnis|Seite\(n\) –|Seiten –|Die Datei hat \d+ Seiten/i.test(c.text || ""));
-                const checks = checkPdf(info, n.size, prod.bleed, n.sides, false).concat(keep);
+                // ohne festes Format (Sitzwürfel, Boxen …): Vergleich mit der offiziellen Druckvorlage – checkPdf(null) brach hier ab, „Ausführung ändern“ ging nicht (22.12.2026)
+                const checks = (n.size ? checkPdf(info, n.size, prod.bleed, n.sides, false) : [await tplCheck(prod, n, info)]).concat(keep.filter(c => !/Das Format kann hier nicht|offiziellen Druckvorlage/.test(c.text || "")));
                 const nf = await newFile("replace", fm.name || "druck.pdf", data, { product: o.product.key, sel: n.fileSel || n.sel, size: n.size, bleed: prod.bleed, sides: n.sides, pages: info.pages }, checks, { orderId: o.id, src: fm.src, original: fm.original });
                 o.fileHistory = (o.fileHistory || []).concat([{ at: nowIso(), old: o.fileId, new: nf.id, motif: null, name: nf.name, by: "Cockpit (" + PNAME + " geändert)" }]).slice(-30);
                 o.fileId = nf.id; o.fileName = nf.name; o.fileChecks = checks; fileNote = checks.some(c => c.level === "error") ? " · Datei passt noch nicht" : " · Datei neu geprüft"; } } }
