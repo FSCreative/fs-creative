@@ -273,7 +273,7 @@ const PUB_MORE = [
 // Inhalt der offiziellen Datenblätter/Vorlagen je SKU (OCR, ohne Partnernamen) – Wissen für Pixi; Simon 14.12.2026
 const DATASHEETS = (() => { try { return JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "print-datasheets.json"), "utf8")); } catch (e) { return {}; } })();
 const TEX_AREAS = (() => { try { return JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "print-tex-areas.json"), "utf8")); } catch (e) { return {}; } })();
-const CUR_V = require("crypto").createHash("sha1").update("29" + JSON.stringify(TEX_AREAS) + JSON.stringify(CURATED, (k, v) => v instanceof RegExp ? String(v) : v)).digest("hex").slice(0, 10);
+const CUR_V = require("crypto").createHash("sha1").update("30" + JSON.stringify(TEX_AREAS) + JSON.stringify(CURATED, (k, v) => v instanceof RegExp ? String(v) : v)).digest("hex").slice(0, 10);
 // Ab OFF_MIN Stück nur Offsetdruck, wenn das Produkt Offset kann; OFF_QTY = übliche Print.com-Offset-Auflagen (Flyer geprüft 10.12.2026: 500–4 000 in 500ern/1 000ern, 5 000, 7 500, 10 000, 15 000 …)
 const OFF_MIN = 500, OFF_QTY = [500, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000, 15000, 20000, 25000, 30000, 40000, 50000, 75000, 100000, 150000, 200000, 250000, 500000];
 // Textil: Druckpositionen (Reihenfolge = Seitenreihenfolge der Logo-PDF) mit maximaler Druckfläche in mm; Druckarten vereinfacht
