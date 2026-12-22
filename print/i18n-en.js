@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Credit for the print run",
 "Probedruck angerechnet": "Proof print credited",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Happy with the proof? Order the print run now",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "You see a preview before ordering and can open the print PDF. For many products (e.g. card sets, brochures, folders) you can also order a proof print with a watermark – the amount is credited against the print run.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "You see a preview before ordering and can open the print PDF. For many products (e.g. card sets, brochures, folders) you can also order a proof print with a watermark – the amount is credited against the print run.",
 "Gutscheincode einlösen": "Redeem voucher code",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Vouchers, business cards & stamps – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Daisy yellow",

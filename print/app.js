@@ -758,7 +758,7 @@
     var cu = S.sel.size === "custom" || kind() === "banner" ? JSON.stringify(S.custom || "") : "", k = [p.key, S.sel.size, cu, S.customer.country || S.country].join("|"); if (PBK[k] != null) return PBK[k] === 1;
     PBK[k] = 0; var cfg = cfgOf(), sel = Object.assign({}, cfg.sel, { sample: opt });
     // erst nach dem eigentlichen Preis fragen (der hat Vorrang)
-    new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return api("/print/api/price", Object.assign({}, cfg, { sel: sel, copies: 1, urgency: "standard", wish: undefined, pm: "auto", motifs: undefined, country: S.customer.country || S.country || "AT", zip: "", customerType: "private", uid: "", voucher: "" })); }).then(function (j) {
+    new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return api("/print/api/price", Object.assign({}, cfg, { sel: sel, copies: 1, urgency: "standard", wish: undefined, pm: "auto", motifs: undefined, country: S.customer.country || S.country || "AT", zip: "", customerType: "company", uid: "", voucher: "" })); }).then(function (j) {
       if (j.status === 429 || j.status >= 500 || j.noJson) { delete PBK[k]; return; }
       PBK[k] = j.ok ? 1 : 2; var el = root.querySelector(".ps-probe0"); if (j.ok && el && S.prod === p) el.outerHTML = probeTile(p);
     }).catch(function () { delete PBK[k]; });
@@ -766,6 +766,7 @@
   }
   function probeTile(p) {
     var pr = (p.props || []).filter(function (x) { return x.slug === "sample"; })[0]; if (!pr || !propVisible(pr) || pr.options.length !== 2) return "";
+    if (S.ctype !== "company") return '<div class="ps-probe0" hidden></div>';   // nur für Firmen (Simon 22.12.2026)
     var on = isSmp(S.sel), one = pr.options[1].slug === "sample_single"; if (!on && ((one && +S.copies < 2) || !probeOk(p, pr.options[1].slug))) return '<div class="ps-probe0" hidden></div>';
     return '<div class="ps-tile wide ps-probe' + (on ? " on" : "") + '"><span class="ps-tl">' + esc(pr.title) + '</span><div class="ps-segs n2" role="radiogroup" aria-label="' + esc(pr.title) + '">' + propItems(pr).map(function (x) { var c = String(x.val) === String(S.sel.sample || "none");
       return '<div class="ps-sgo' + (c ? " on" : "") + (x.off ? " off" : "") + '"><button type="button" role="radio" aria-checked="' + c + '" data-ddpick="prop:sample|' + esc(x.val) + '"' + (x.off ? " disabled" : "") + "><b>" + esc(x.name) + "</b><small>" + (x.off ? "mit dieser Auswahl nicht lieferbar" : isSmp({ sample: x.val }) ? "Genau 1 Stück zur Ansicht" : "Direkt die ganze Auflage") + "</small></button></div>"; }).join("") + "</div>" +
@@ -4365,7 +4366,7 @@
     if (t.hasAttribute("data-group")) { navCat(t.getAttribute("data-group"), ""); return; }
     if (t.hasAttribute("data-sub")) { navCat(S.group, t.getAttribute("data-sub")); return; }
     if (t.hasAttribute("data-gal")) { S.gal = +t.getAttribute("data-gal"); var gm = root.querySelector(".ps-gal .main img"), th = t.querySelector("img"), gn = root.querySelector(".ps-gal-n"); if (gm && th) gm.src = th.src.replace(/w=\d+/, "w=1000"); if (gn) gn.textContent = (S.gal + 1) + " / " + root.querySelectorAll("[data-gal]").length; root.querySelectorAll("[data-gal]").forEach(function (b) { b.setAttribute("aria-pressed", String(b === t)); }); return; }
-    if (t.hasAttribute("data-ctype")) { saveAddr(); S.ctype = t.getAttribute("data-ctype"); if (S.ctype === "private") { S.uidRes = null; if (isAbroad()) { S.customer.country = "AT"; if (S.ship) S.ship.country = "AT"; toast("Privat liefern wir nur innerhalb Österreichs – Tschechien und Frankreich nur für Firmen mit UID."); } } reprice(); render(); return; }
+    if (t.hasAttribute("data-ctype")) { saveAddr(); S.ctype = t.getAttribute("data-ctype"); if (S.ctype === "private" && S.prod && isSmp(S.sel)) { S.sel.sample = "none"; if (S.copiesNoSample) { S.copies = S.copiesNoSample; S.copiesNoSample = null; } toast("Probedruck gibt es nur für Firmen – wir haben auf die Auflage umgestellt."); } if (S.ctype === "private") { S.uidRes = null; if (isAbroad()) { S.customer.country = "AT"; if (S.ship) S.ship.country = "AT"; toast("Privat liefern wir nur innerhalb Österreichs – Tschechien und Frankreich nur für Firmen mit UID."); } } reprice(); render(); return; }
     var a = t.getAttribute("data-act"), i = a.indexOf(":"), k = i > -1 ? a.slice(0, i) : a, v = i > -1 ? a.slice(i + 1) : "";
     if (k === "psheet") { openSheet(); return; }
     if (k === "remember") { rememberPop(); return; }

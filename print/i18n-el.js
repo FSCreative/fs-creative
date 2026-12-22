@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Πίστωση για το τιράζ",
 "Probedruck angerechnet": "Η δοκιμαστική εκτύπωση αφαιρέθηκε",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Σας αρέσει η δοκιμαστική εκτύπωση; Παραγγείλετε το τιράζ",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Πριν από την παραγγελία βλέπετε προεπισκόπηση και μπορείτε να ανοίξετε το PDF εκτύπωσης. Σε πολλά προϊόντα (π.χ. σετ καρτών, φυλλάδια, φάκελοι) μπορείτε να παραγγείλετε και δοκιμαστική εκτύπωση με υδατογράφημα – το ποσό αφαιρείται από το τιράζ.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Πριν από την παραγγελία βλέπετε προεπισκόπηση και μπορείτε να ανοίξετε το PDF εκτύπωσης. Σε πολλά προϊόντα (π.χ. σετ καρτών, φυλλάδια, φάκελοι) μπορείτε να παραγγείλετε και δοκιμαστική εκτύπωση με υδατογράφημα – το ποσό αφαιρείται από το τιράζ.",
 "Gutscheincode einlösen": "Εξαργύρωση κωδικού κουπονιού",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Κουπόνια, επαγγελματικές κάρτες & σφραγίδες – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Κίτρινο μαργαρίτας",

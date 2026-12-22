@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Krediit tiraaži jaoks",
 "Probedruck angerechnet": "Proovitrükk maha arvatud",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Proovitrükk meeldib? Tellige nüüd tiraaž",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Enne tellimist näete eelvaadet ja saate avada trüki-PDFi. Paljude toodete puhul (nt kaardikomplektid, brošüürid, mapid) saate tellida ka vesimärgiga proovitrüki – summa arvatakse tiraaži hinnast maha.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Enne tellimist näete eelvaadet ja saate avada trüki-PDFi. Paljude toodete puhul (nt kaardikomplektid, brošüürid, mapid) saate tellida ka vesimärgiga proovitrüki – summa arvatakse tiraaži hinnast maha.",
 "Gutscheincode einlösen": "Lunasta kinkekaardi kood",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Kinkekaardid, visiitkaardid ja templid – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Karikakrakollane",

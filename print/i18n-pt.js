@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Crédito para a tiragem",
 "Probedruck angerechnet": "Prova deduzida",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Gostou da prova? Encomende agora a tiragem",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Antes de encomendar vê uma pré-visualização e pode abrir o PDF de impressão. Em muitos produtos (p. ex. conjuntos de cartões, brochuras, pastas) pode também encomendar uma prova com marca de água – o montante é deduzido da tiragem.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Antes de encomendar vê uma pré-visualização e pode abrir o PDF de impressão. Em muitos produtos (p. ex. conjuntos de cartões, brochuras, pastas) pode também encomendar uma prova com marca de água – o montante é deduzido da tiragem.",
 "Gutscheincode einlösen": "Resgatar código de vale",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Vales, cartões de visita & carimbos – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Amarelo margarida",

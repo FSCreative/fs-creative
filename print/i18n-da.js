@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Fradrag til oplaget",
 "Probedruck angerechnet": "Prøvetryk fratrukket",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Tilfreds med prøvetrykket? Bestil oplaget nu",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Før bestillingen ser du en forhåndsvisning og kan åbne tryk-PDF'en. Til mange produkter (f.eks. kortsæt, brochurer, mapper) kan du også bestille et prøvetryk med vandmærke – beløbet trækkes fra oplaget.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Før bestillingen ser du en forhåndsvisning og kan åbne tryk-PDF'en. Til mange produkter (f.eks. kortsæt, brochurer, mapper) kan du også bestille et prøvetryk med vandmærke – beløbet trækkes fra oplaget.",
 "Gutscheincode einlösen": "Indløs rabatkode",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Gavekort, visitkort og stempler – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Tusindfrydgul",

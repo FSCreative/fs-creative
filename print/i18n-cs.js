@@ -2789,7 +2789,7 @@
 "Gutschrift für die Auflage": "Sleva na náklad",
 "Probedruck angerechnet": "Zkušební tisk odečten",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Líbí se Vám zkušební tisk? Objednejte náklad",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Před objednáním uvidíte náhled a můžete otevřít tiskové PDF. U mnoha produktů (např. sady karet, brožury, desky) si můžete navíc objednat zkušební tisk s vodoznakem – částka se odečte z ceny nákladu.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Před objednáním uvidíte náhled a můžete otevřít tiskové PDF. U mnoha produktů (např. sady karet, brožury, desky) si můžete navíc objednat zkušební tisk s vodoznakem – částka se odečte z ceny nákladu.",
 "Gutscheincode einlösen": "Uplatnit slevový kód",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Poukazy, vizitky a razítka – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Sedmikrásková žlutá",

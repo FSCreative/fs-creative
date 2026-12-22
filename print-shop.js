@@ -4134,6 +4134,7 @@ module.exports = function (D) {
     const fail = (m, st) => Object.assign(new Error(where + m), { status: st || 400 });
     const prod = await findProduct(input.product, s); if (!prod) throw fail("Produkt nicht verfügbar");
     const n = await normOffi(prod, input, 6000);
+    if (PROBE.isSample(n.sel) && cust.type !== "company") throw fail(PROBE.FIRMS);   // Simon 22.12.2026: „kein Probedruck für Private“
     const chk = async (fid, tok, label) => {
       const f = await store.fileMeta(String(fid || "")), w = label ? label + ": " : "";
       if (!f || !sigOk("file", f.id, tok)) throw fail(w + "Druckdatei nicht gefunden – bitte erneut hochladen");
@@ -10282,6 +10283,7 @@ module.exports = function (D) {
         const n = normalizeSel(prod, b);
         const country = String(b.country || "AT").toUpperCase(), zip = String(b.zip || "").trim();
         const cust = { company: b.customerType === "company", uid: String(b.uid || "") };
+        if (PROBE.isSample(n.sel) && !cust.company) return J(res, 400, { ok: false, error: PROBE.FIRMS });
         let pme = await accountMod().current(req);
         if (pme && b.team === true) pme = (await accountMod().orgOwner(pme)) || pme;   // Firmen-Portal: Bonus der Firma wie an der Kasse (Team-Bestellung rechnet mit dem Firmenkonto)
         const dd = await discFor(pme, cust.company, b.voucher, ""); cust.disc = dd.disc;

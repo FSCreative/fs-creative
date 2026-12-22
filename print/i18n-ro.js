@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Credit pentru tiraj",
 "Probedruck angerechnet": "Proba de tipar scăzută",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Vă place proba? Comandați acum tirajul",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Înainte de comandă vedeți o previzualizare și puteți deschide PDF-ul de tipar. La multe produse (de ex. seturi de carduri, broșuri, mape) puteți comanda și un tipar de probă cu filigran – suma se scade din prețul tirajului.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Înainte de comandă vedeți o previzualizare și puteți deschide PDF-ul de tipar. La multe produse (de ex. seturi de carduri, broșuri, mape) puteți comanda și un tipar de probă cu filigran – suma se scade din prețul tirajului.",
 "Gutscheincode einlösen": "Valorificați codul de voucher",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Vouchere, cărți de vizită și ștampile – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Galben de mărgărită",

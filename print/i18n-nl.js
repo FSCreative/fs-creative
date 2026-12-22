@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Tegoed voor de oplage",
 "Probedruck angerechnet": "Proefdruk verrekend",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Tevreden met de proefdruk? Bestel nu de oplage",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Vóór de bestelling ziet u een voorbeeld en kunt u de druk-pdf openen. Bij veel producten (bijv. kaartensets, brochures, mappen) kunt u ook een proefdruk met watermerk bestellen – het bedrag wordt verrekend met de oplage.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Vóór de bestelling ziet u een voorbeeld en kunt u de druk-pdf openen. Bij veel producten (bijv. kaartensets, brochures, mappen) kunt u ook een proefdruk met watermerk bestellen – het bedrag wordt verrekend met de oplage.",
 "Gutscheincode einlösen": "Waardebonnencode inwisselen",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Waardebonnen, visitekaartjes & stempels – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Madeliefjesgeel",

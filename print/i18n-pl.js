@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Kwota do odliczenia od nakładu",
 "Probedruck angerechnet": "Wydruk próbny odliczony",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Podoba się wydruk próbny? Zamów nakład",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Przed zamówieniem widać podgląd i można otworzyć PDF do druku. Przy wielu produktach (np. zestawy kart, broszury, teczki) można dodatkowo zamówić wydruk próbny ze znakiem wodnym – kwota zostanie odliczona od nakładu.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Przed zamówieniem widać podgląd i można otworzyć PDF do druku. Przy wielu produktach (np. zestawy kart, broszury, teczki) można dodatkowo zamówić wydruk próbny ze znakiem wodnym – kwota zostanie odliczona od nakładu.",
 "Gutscheincode einlösen": "Zrealizuj kod rabatowy",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Kupony, wizytówki i pieczątki – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Stokrotkowy żółty",

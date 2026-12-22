@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Abono para la tirada",
 "Probedruck angerechnet": "Prueba descontada",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "¿Le gusta la prueba? Pida ahora la tirada",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Antes de pedir verá una vista previa y podrá abrir el PDF de impresión. En muchos productos (p. ej. juegos de tarjetas, folletos, carpetas) también puede pedir una prueba de impresión con marca de agua: el importe se descuenta de la tirada.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Antes de pedir verá una vista previa y podrá abrir el PDF de impresión. En muchos productos (p. ej. juegos de tarjetas, folletos, carpetas) también puede pedir una prueba de impresión con marca de agua: el importe se descuenta de la tirada.",
 "Gutscheincode einlösen": "Canjear código de cupón",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Vales, tarjetas de visita y sellos – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Amarillo margarita",

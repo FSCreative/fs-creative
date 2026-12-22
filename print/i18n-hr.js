@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Odobrenje za nakladu",
 "Probedruck angerechnet": "Probni otisak odbijen",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Sviđa vam se probni otisak? Naručite nakladu",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Prije narudžbe vidite pregled i možete otvoriti PDF za tisak. Kod mnogih proizvoda (npr. setovi kartica, brošure, mape) možete naručiti i probni otisak s vodenim žigom – iznos se odbija od naklade.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Prije narudžbe vidite pregled i možete otvoriti PDF za tisak. Kod mnogih proizvoda (npr. setovi kartica, brošure, mape) možete naručiti i probni otisak s vodenim žigom – iznos se odbija od naklade.",
 "Gutscheincode einlösen": "Iskoristi kôd za poklon bon",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Poklon bonovi, posjetnice i pečati – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Tratinčica žuta",

@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Suma, atimama iš tiražo",
 "Probedruck angerechnet": "Bandomasis spaudinys atimtas",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Patinka bandomasis spaudinys? Užsakykite tiražą",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Prieš užsakydami matote peržiūrą ir galite atidaryti spaudos PDF. Daugeliui produktų (pvz., kortelių rinkiniai, brošiūros, aplankai) galite užsakyti ir bandomąjį spaudinį su vandens ženklu – suma atimama iš tiražo kainos.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Prieš užsakydami matote peržiūrą ir galite atidaryti spaudos PDF. Daugeliui produktų (pvz., kortelių rinkiniai, brošiūros, aplankai) galite užsakyti ir bandomąjį spaudinį su vandens ženklu – suma atimama iš tiražo kainos.",
 "Gutscheincode einlösen": "Panaudoti nuolaidos kodą",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Kuponai, vizitinės kortelės ir antspaudai – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Ramunės geltona",

@@ -13,6 +13,7 @@ function singleProp(main, txt, printed, qty) {
   if (PRINT_MAINS.indexOf(main) < 0 || !printed || noProbe(txt) || /lookbook|muster/i.test(txt) || !(qty || []).some(q => (q.ranges || []).some(g => +g.min === 1))) return null;
   return { slug: "sample", title: "Probedruck", sets: [], options: [{ slug: "none", name: "Kein Probedruck", w: null, h: null }, { slug: "sample_single", name: "Probedruck", w: null, h: null, desc: "Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab." }] };
 }
+const FIRMS = "Einen Probedruck gibt es nur für Firmen – bitte „Firma“ oder „Kein Probedruck“ wählen.";   // Simon 22.12.2026
 const svcOf = (p, k) => ["checkFee", "protectFee", "designFee"].reduce((a, f) => a + (p[f] ? +p[f][k] || 0 : 0), 0);   // Zusatzleistungen: weder gutgeschrieben noch angerechnet
 const plusYear = d => (+d.slice(0, 4) + 1) + d.slice(4);
 const refunded = o => { const P = o.payment || {}, l = (P.refunds || []).concat(P.refund ? [P.refund] : []).filter(x => x && ["failed", "canceled"].indexOf(x.status) < 0); return l.reduce((a, x) => a + (+x.amount || 0), 0) > 0.004 || (P.refund && ["failed", "canceled"].indexOf(P.refund.status) < 0); };
@@ -41,4 +42,4 @@ function apply(orders, v) {
 }
 const invLine = (p, pre) => (p.credit ? [{ name: (pre || "") + "Gutschrift Probedruck " + p.credit.nr, text: "Bereits bezahlter Probedruck, auf diese Bestellung angerechnet", qty: 1, priceGross: r2(-p.credit.gross), taxRate: p.rate }] : []);
 const publicOf = v => (v && v.credit ? { code: v.code, credit: { net: v.credit.net, gross: v.credit.gross, rate: v.credit.rate, product: v.credit.product, title: v.credit.title } } : null);
-module.exports = { singleProp, isSample, noProbe, tooDear, creditOf, creditErr, apply, amount, invLine, publicOf, matches };
+module.exports = { FIRMS, singleProp, isSample, noProbe, tooDear, creditOf, creditErr, apply, amount, invLine, publicOf, matches };

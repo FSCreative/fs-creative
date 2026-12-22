@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Кредит за тиража",
 "Probedruck angerechnet": "Пробният отпечатък е приспаднат",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Харесва ли ви пробният отпечатък? Поръчайте тиража",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Преди поръчката виждате преглед и можете да отворите PDF файла за печат. При много продукти (напр. комплекти карти, брошури, папки) можете да поръчате и пробен отпечатък с воден знак – сумата се приспада от тиража.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Преди поръчката виждате преглед и можете да отворите PDF файла за печат. При много продукти (напр. комплекти карти, брошури, папки) можете да поръчате и пробен отпечатък с воден знак – сумата се приспада от тиража.",
 "Gutscheincode einlösen": "Използване на ваучер код",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Ваучери, визитки и печати – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Маргаритково жълто",

@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Hyvitys painoksesta",
 "Probedruck angerechnet": "Koevedos hyvitetty",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Tyytyväinen koevedokseen? Tilaa painos nyt",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Näet ennen tilausta esikatselun ja voit avata painon PDF-tiedoston. Moniin tuotteisiin (esim. korttisarjat, esitteet, kansiot) voit tilata myös vesileimallisen koevedoksen – summa hyvitetään painoksesta.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "Näet ennen tilausta esikatselun ja voit avata painon PDF-tiedoston. Moniin tuotteisiin (esim. korttisarjat, esitteet, kansiot) voit tilata myös vesileimallisen koevedoksen – summa hyvitetään painoksesta.",
 "Gutscheincode einlösen": "Lunasta kuponkikoodi",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Lahjakortit, käyntikortit ja leimasimet – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Kaunokkaankeltainen",

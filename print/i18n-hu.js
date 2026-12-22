@@ -2774,7 +2774,7 @@
 "Gutschrift für die Auflage": "Jóváírás a példányszámra",
 "Probedruck angerechnet": "Próbanyomat levonva",
 "Probedruck gefällt? Jetzt die Auflage bestellen": "Tetszik a próbanyomat? Rendelje meg a példányszámot",
-"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Bei vielen Produkten (z. B. Kartensets, Broschüren, Mappen) kannst du zusätzlich einen Probedruck mit Wasserzeichen bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "A megrendelés előtt előnézetet lát, és megnyithatja a nyomdai PDF-et. Sok terméknél (pl. kártyakészletek, brosúrák, mappák) vízjeles próbanyomatot is rendelhet – az összeget a teljes példányszám árából levonjuk.",
+"Du siehst vor der Bestellung eine Vorschau und kannst das Druck-PDF öffnen. Firmen können bei vielen Produkten (z. B. Kartensets, Flyer, Broschüren) zusätzlich einen Probedruck bestellen – der Betrag wird bei der Auflage gutgeschrieben.": "A megrendelés előtt előnézetet lát, és megnyithatja a nyomdai PDF-et. Sok terméknél (pl. kártyakészletek, brosúrák, mappák) vízjeles próbanyomatot is rendelhet – az összeget a teljes példányszám árából levonjuk.",
 "Gutscheincode einlösen": "Utalványkód beváltása",
 "Gutscheine, Visitenkarten & Stempel – Casa Mia, Tschagguns": "Utalványok, névjegykártyák és bélyegzők – Casa Mia, Tschagguns",
 "Gänseblümchengelb": "Százszorszépsárga",
