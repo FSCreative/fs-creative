@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Täpselt 1 tk vaatamiseks",
 "Direkt die ganze Auflage": "Kohe kogu tiraaž",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Täpselt 1 tk teie valitud teostuses, vesimärgiga. Tasutud summa arvame tiraaži tellimisel maha.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Täpselt 1 tk teie valitud teostuses. Tasutud summa arvame tiraaži tellimisel maha.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Vaadake enne, trükkige siis: laske üks eksemplar ette saata. Summa arvatakse tiraaži hinnast maha.",
 "Probedruck-Gutschrift": "Proovitrüki krediit",
 "Auflage bestellen": "Telli tiraaž",

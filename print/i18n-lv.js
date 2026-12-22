@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Tieši 1 gab. apskatei",
 "Direkt die ganze Auflage": "Uzreiz visa tirāža",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Tieši 1 gab. jūsu izpildījumā, ar ūdenszīmi. Samaksāto summu atskaitām, pasūtot tirāžu.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Tieši 1 gab. jūsu izpildījumā. Samaksāto summu atskaitām, pasūtot tirāžu.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Vispirms apskatiet, tad drukājiet: saņemiet vienu eksemplāru iepriekš. Summa tiek atskaitīta no tirāžas.",
 "Probedruck-Gutschrift": "Parauga drukas atlaide",
 "Auflage bestellen": "Pasūtīt tirāžu",

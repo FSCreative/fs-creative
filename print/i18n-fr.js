@@ -2787,6 +2787,7 @@
 "Genau 1 Stück zur Ansicht": "Exactement 1 exemplaire pour contrôle",
 "Direkt die ganze Auflage": "Directement le tirage complet",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exactement 1 exemplaire dans votre configuration, avec filigrane. Le montant payé est déduit lors de la commande du tirage.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exactement 1 exemplaire dans votre configuration. Le montant payé est déduit lors de la commande du tirage.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Voir d'abord, imprimer ensuite : recevez un exemplaire à l'avance. Le montant est déduit du tirage.",
 "Probedruck-Gutschrift": "Avoir épreuve",
 "Auflage bestellen": "Commander le tirage",

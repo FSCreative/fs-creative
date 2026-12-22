@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Exactamente 1 unidad para revisar",
 "Direkt die ganze Auflage": "Directamente toda la tirada",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exactamente 1 unidad con su configuración, con marca de agua. El importe pagado se descuenta al pedir la tirada.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exactamente 1 unidad con su configuración. El importe pagado se descuenta al pedir la tirada.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Primero ver, después imprimir: reciba una unidad por adelantado. El importe se descuenta de la tirada.",
 "Probedruck-Gutschrift": "Abono de la prueba",
 "Auflage bestellen": "Pedir la tirada",

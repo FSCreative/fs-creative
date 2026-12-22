@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Exatamente 1 unidade para ver",
 "Direkt die ganze Auflage": "Diretamente a tiragem completa",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exatamente 1 unidade na sua configuração, com marca de água. O montante pago é deduzido ao encomendar a tiragem.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exatamente 1 unidade na sua configuração. O montante pago é deduzido ao encomendar a tiragem.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Primeiro ver, depois imprimir: receba uma unidade antecipadamente. O montante é deduzido da tiragem.",
 "Probedruck-Gutschrift": "Crédito da prova",
 "Auflage bestellen": "Encomendar a tiragem",

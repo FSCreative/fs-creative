@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Precies 1 stuk ter beoordeling",
 "Direkt die ganze Auflage": "Direct de hele oplage",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Precies 1 stuk in uw uitvoering, met watermerk. Het betaalde bedrag trekken wij af bij de bestelling van de oplage.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Precies 1 stuk in uw uitvoering. Het betaalde bedrag trekken wij af bij de bestelling van de oplage.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Eerst bekijken, dan drukken: laat vooraf één stuk toesturen. Het bedrag wordt verrekend met de oplage.",
 "Probedruck-Gutschrift": "Tegoed proefdruk",
 "Auflage bestellen": "Oplage bestellen",

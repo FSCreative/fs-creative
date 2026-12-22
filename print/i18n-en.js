@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Exactly 1 piece to look at",
 "Direkt die ganze Auflage": "The full print run right away",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exactly 1 piece in your configuration, with a watermark. We deduct the amount paid when you order the print run.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exactly 1 piece in your configuration. We deduct the amount paid when you order the print run.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "See it first, then print: have one piece sent to you in advance. The amount is credited against the print run.",
 "Probedruck-Gutschrift": "Proof print credit",
 "Auflage bestellen": "Order the print run",

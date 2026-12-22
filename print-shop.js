@@ -883,7 +883,9 @@ module.exports = function (D) {
     // Probedruck (Simon 22.12.2026): nur mit Wasserzeichen – die Variante „inkl. Gutschein“ meint einen Gutschein des Herstellers; angerechnet wird bei uns (print-probe.js)
     { const sm = exposed.find(x => x.slug === "sample"), has = sm && sm.options.find(o => o.slug === "sample_with_watermark"), no = sm && sm.options.find(o => o.slug === "none");
       if (has && no) { sm.title = "Probedruck"; no.name = "Kein Probedruck"; has.name = "Probedruck mit Wasserzeichen"; has.desc = "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab."; delete has.more; sm.options = [no, has]; }
-      if (sm && PROBE.noProbe(sku + " " + c.key + " " + (c.title || "") + " " + ((pd && (pd.titleSingle || pd.titlePlural)) || ""))) { exposed.splice(exposed.indexOf(sm), 1); fixed.sample = "none"; delete auto.sample; } }   // Leinwand: kein Probedruck
+      if (sm && PROBE.noProbe(sku + " " + c.key + " " + (c.title || "") + " " + ((pd && (pd.titleSingle || pd.titlePlural)) || ""))) { exposed.splice(exposed.indexOf(sm), 1); fixed.sample = "none"; delete auto.sample; }   // Leinwand: kein Probedruck
+      if (!sm && !by.sample && kind === "flat" && !c.own && !c.imprint) { const mc = c.cat ? c.cat.split("/")[0] : Array.isArray(pd && pd.category) && pd.category[0] ? slugN(pd.category[0]) : "";
+        const one = PROBE.singleProp(mc, sku + " " + c.key + " " + (c.title || "") + " " + ((pd && (pd.titleSingle || pd.titlePlural)) || ""), props.some(p => p && /^printtype/.test(p.slug) && (p.options || []).some(o => o && !/^0+$/.test(String(o.slug)))), qty); if (one) exposed.push(one); } }   // Druckprodukte ab 1 Stück
     let sizes = null, positions = null, methods = null, maxCopies = null;
     if (kind === "textile") {
       sizes = ((by.textile_sizes && by.textile_sizes.options) || []).filter(o => o && o.slug != null).map(o => ({ slug: String(o.slug), name: (L.textile_sizes && L.textile_sizes[o.slug]) || (o.name != null && String(o.name) !== String(o.slug) ? String(o.name) : String(o.slug).replace(/^unisex_/, "").toUpperCase()).replace(/^Unisexe\b/i, "Unisex") }));
@@ -1579,7 +1581,7 @@ module.exports = function (D) {
      Produktdaten – die nannten z. B. beim Bauzaunbanner 40 statt 10 mm, beim Spielteppich 3 statt 50 mm. offiLoad() holt die Maße (nur Produkte mit PDF-Vorlage laut Vorlagen-Prüfung),
      normalizeSel() liest sie. Übernommen wird nur, was zum Produkt gehört: Vorlage und Shop- bzw. Preisabfrage-Format müssen zusammenpassen; Falz/mehrseitig/freie Größe bleiben wie gehabt. */
   const OFFI = new Map(); let OFFI_KEYS = null, OFFI_LOADING = null, OFFI_T = null;
-  const offiKey = (prod, sel) => prod.key + "|" + JSON.stringify(Object.keys(sel || {}).sort().map(k => [k, sel[k]]));
+  const offiKey = (prod, sel) => prod.key + "|" + JSON.stringify(Object.keys(sel || {}).filter(k => k !== "sample").sort()   /* Probedruck ändert das Format nicht */.map(k => [k, sel[k]]));
   function offiInit() { return OFFI_LOADING || (OFFI_LOADING = (async () => { const a = await store.getMeta("print_tplaudit").catch(() => null), m = await store.getMeta("print_tplsize").catch(() => null);
     Object.keys((m && m.e) || {}).forEach(k => OFFI.set(k, m.e[k]));
     OFFI_KEYS = new Set(((a && a.rows) || []).filter(r => (r.wf || []).some(x => /\.pdf$/i.test(x) && !/info.?sheet|lookbook/i.test(x))).map(r => r.key)); })().catch(e => { OFFI_LOADING = null; log("Vorlagenmaße:", e.message); })); }
@@ -1698,7 +1700,7 @@ module.exports = function (D) {
     if (size && all.fold) { folds = foldSpec(all.fold, size.w, size.h); if (folds) { closed = size; size = folds.open; more.push(["Format offen", size.w + " × " + size.h + " mm"]); } }
     const sizeShop = size, off = offiFor(prod, { kind, folds, pages: !positions && pagesOf(prod, all), sel }) ? OFFI.get(offiKey(prod, sel)) : null; if (off && off.w) size = { w: off.w, h: off.h };   // offizielle Vorlage (offiLoad)
     if (!fmt && size && !prod.props.some(pr => pr.slug === "size") && kind === "flat") fmt = ["Endformat", fmtDims([size.w, size.h])];
-    const labels = (fmt ? [fmt] : []).concat(prod.props.map(pr => [pr.title, (pr.options.find(o => o.slug === sel[pr.slug]) || {}).name || sel[pr.slug]]), more);
+    const labels = (fmt ? [fmt] : []).concat(prod.props.filter(pr => pr.slug !== "sample" || PROBE.isSample(sel)).map(pr => [pr.title, (pr.options.find(o => o.slug === sel[pr.slug]) || {}).name || sel[pr.slug]]), more);
     const pmWanted = String(input.pm || "auto").replace(/[^a-z0-9_]/gi, "").slice(0, 40) || "auto";   // Druckverfahren: „auto“ = Offset wo möglich, sonst günstigstes
     // Alternativen je Druckverfahren (Digital/Offset/…): jeweils mit den Ausschlussregeln und Mengenbereichen gelöst – nur gültige Kombinationen
     let pmAlts = null;
@@ -1944,7 +1946,7 @@ module.exports = function (D) {
     const P = pr && pr.prices || {};
     if (!(+P.salesPrice > 0 || +P.productPrice > 0 || +P.normalPrice > 0)) priceFail(prod, n, 200, "Preis 0 / leer");
     // Probedruck mit Wasserzeichen ist bei Print.com gratis (salesPrice 0, nur Versand) – dann wirklich 0 statt Listenpreis (Simon 06.11.2026)
-    const freeSample = /^sample_/.test(String((n.sel || {}).sample || "")) && P.salesPrice != null && +P.salesPrice === 0;
+    const freeSample = /^sample_(?!single)/.test(String((n.sel || {}).sample || "")) && P.salesPrice != null && +P.salesPrice === 0;
     const productPrice = freeSample ? 0 : +P.salesPrice > 0 ? +P.salesPrice : +P.productPrice > 0 ? +P.productPrice : +P.normalPrice;
     // Kundenpreise bleiben stabil, auch wenn der Print.com-Rabatt steigt (Simon 30.11.2026: bald 12 statt 10 %): Preisbasis = Listenpreis − PRINT_PRICE_DISC (Standard 10 %),
     // nie unter dem echten Einkauf; Einkauf/Marge rechnen weiter mit dem echten Preis (mehr Rabatt = mehr Marge)
@@ -3853,7 +3855,7 @@ module.exports = function (D) {
   // Auflage zum Probedruck: gleiche Datei und Ausführung ohne Probedruck, Menge = Startmenge des Produkts (im Warenkorb änderbar), Code hängt an der Position
   async function probeItem(o) {
     const x = o && o.probe ? await reorderItem(o) : null; if (!x) return null; const prod = await findProduct(o.product.key, await settings()), st = prod.start || startOf(prod) || {};
-    const n = +st.copies > 1 ? +st.copies : (prod.tiers || []).find(q => q > 1) || 1, chk = await voucherCheck(o.probe.code, "");
+    const n = +st.copies > 1 ? +st.copies : (prod.tiers || []).find(q => q > 1) || 2, chk = await voucherCheck(o.probe.code, "");
     return { item: Object.assign(x, { sel: Object.assign({}, x.sel, { sample: "none" }), copies: n, n, labels: x.labels.filter(l => l[0] !== "Probedruck"), probe: chk.v ? o.probe.code : undefined }), note: chk.err || "" };
   }
   async function reorderItem(o) {
@@ -4061,7 +4063,7 @@ module.exports = function (D) {
       prepared.push(x);
     }
     { const sm = prepared.filter(x => PROBE.isSample(x.o.sel)).map(x => x.o.product.key); if (new Set(sm).size < sm.length) throw Object.assign(new Error("Je Produkt ist höchstens 1 Probedruck pro Bestellung möglich."), { status: 400 }); }
-    if (input.__credit && !prepared.some(x => PROBE.matches(input.__credit.credit, x.o.product.key, x.o.sel))) PROBE.apply([], input.__credit);   // Meldung, bevor etwas angelegt wird
+    if (input.__credit && !prepared.some(x => PROBE.matches(input.__credit.credit, x.o.product.key, x.o.sel, x.o.copies))) PROBE.apply([], input.__credit);   // Meldung, bevor etwas angelegt wird
     // Konto: angemeldet → verknüpfen; sonst auf Wunsch gleich anlegen (Code per Mail)
     let account = null;
     if (input.__customerId) account = { id: input.__customerId };
@@ -8407,7 +8409,7 @@ module.exports = function (D) {
   const orderPublic = o => ({ id: o.id, nr: o.nr, pkey: o.product && o.product.key ? feedId(o.product.key) : "", check: o.check || "review", groupSize: o.groupSize || 1, status: o.status, statusText: STATUS_PUB[o.status] || o.status, product: o.product.title, copies: o.copies, labels: o.labels, gross: o.price.gross, net: o.price.net, rate: o.price.rate,
     payment: { method: o.payment.method, status: o.payment.status, refunded: !!(o.payment.refund && ["failed", "canceled"].indexOf(o.payment.refund.status) < 0) }, deliveryDate: o.price.deliveryDate, tracks: (o.printcom && o.printcom.tracks) || [],
     createdAt: o.createdAt || "", business: !!(o.customer && o.customer.type === "company"), steps: stepDates(o), reviewUrl: reviewUrl(), proof: proofPublic(o), redo: redoPublic(o), files: orderFiles(o), redate: custRedate(o), extras: (o.extras || []).map(x => ({ label: x.label, gross: x.gross, net: x.net, paid: x.status === "paid" })), extraOpen: (o.extrasPending || []).some(x => x.status === "open"),
-    probe: o.probe ? { code: o.probe.code, net: o.probe.net, gross: o.probe.gross, until: o.probe.until, url: probeUrl(o) } : undefined, credit: o.price.credit ? { net: o.price.credit.net, gross: o.price.credit.gross } : undefined,
+    probe: o.probe ? { used: !!((VOUCHERS || {})[o.probe.code] || {}).order, code: o.probe.code, net: o.probe.net, gross: o.probe.gross, until: o.probe.until, url: probeUrl(o) } : undefined, credit: o.price.credit ? { net: o.price.credit.net, gross: o.price.credit.gross } : undefined,
     canAccount: !o.customerId && Date.now() - Date.parse(o.createdAt || 0) < 60 * 864e5,   // Gastbestellung: auf der Bestellseite „Als Kundenkonto speichern“
     trackInfo: (o.printcom && o.printcom.trackInfo) || ((o.printcom && o.printcom.tracks) || []).map(u => ({ url: u, code: "", carrier: carrierOf(u) })), checkedAt: (o.printcom && o.printcom.checkedAt) || "", feedback: { order: !!(o.feedback && o.feedback.order), product: !!(o.feedback && o.feedback.product), source: !!foundOf(o) }, shippedAt: (o.history || []).filter(h => /Versandmail/.test(h.what)).map(h => h.at)[0] || "", email: o.customer.email.replace(/^(.).*(@.*)$/, "$1…$2") });
 
@@ -12047,7 +12049,7 @@ module.exports = function (D) {
           // nur Optionen, die mit allen übrigen (auch schon geänderten) Einstellungen funktionieren (Simon 16.12.2026: „nur das Papier, welches auch mit den Einstellungen funktioniert“)
           const fitsIn = (s, v) => { if (v === String(draft[s] != null ? draft[s] : curOf(s))) return true;
             try { const nx = normWith(Object.assign({}, draft, { [s]: v })); return !nx.excluded && String(nx.sel[s]) === v && (s !== "umschlag" || v === ENV_NONE || !!envOf(nx)); } catch (e) { return false; } };
-          if (b.list) { const list = PROPS.filter(x => (x.options || []).length > 1).map(x => { const opts = x.options.filter(y => fitsIn(x.slug, y.slug));
+          if (b.list) { const list = PROPS.filter(x => (x.options || []).length > 1 && x.slug !== "sample").map(x => { const opts = x.options.filter(y => fitsIn(x.slug, y.slug));
               return { slug: x.slug, title: nameOf(x.slug), current: curOf(x.slug), value: String(draft[x.slug] != null ? draft[x.slug] : curOf(x.slug)), options: opts.map(y => ({ slug: y.slug, name: y.name })), hidden: x.options.length - opts.length }; });
             return J(res, 200, { ok: true, can: canRedate(o), gross: o.price.gross, props: list, hasEnv: !!pOf("umschlag"), method: o.payment && o.payment.method }); }
           const PNAME = KEYS.map(nameOf).join(" + ") || "Ausführung", ENVP = KEYS.length > 0 && KEYS.every(k => k === "umschlag");

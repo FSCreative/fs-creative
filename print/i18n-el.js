@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Ακριβώς 1 τεμάχιο για έλεγχο",
 "Direkt die ganze Auflage": "Απευθείας ολόκληρο το τιράζ",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Ακριβώς 1 τεμάχιο στη διαμόρφωσή σας, με υδατογράφημα. Το ποσό που πληρώσατε αφαιρείται κατά την παραγγελία του τιράζ.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Ακριβώς 1 τεμάχιο στη διαμόρφωσή σας. Το ποσό που πληρώσατε αφαιρείται κατά την παραγγελία του τιράζ.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Πρώτα δείτε, μετά τυπώστε: λάβετε ένα τεμάχιο εκ των προτέρων. Το ποσό αφαιρείται από το τιράζ.",
 "Probedruck-Gutschrift": "Πίστωση δοκιμαστικής εκτύπωσης",
 "Auflage bestellen": "Παραγγελία τιράζ",

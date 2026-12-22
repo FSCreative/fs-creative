@@ -2768,6 +2768,7 @@
 "Genau 1 Stück zur Ansicht": "Esattamente 1 pezzo da visionare",
 "Direkt die ganze Auflage": "Subito l'intera tiratura",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Esattamente 1 pezzo nella Sua configurazione, con filigrana. L'importo pagato viene detratto quando ordina la tiratura.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Esattamente 1 pezzo nella Sua configurazione. L'importo pagato viene detratto quando ordina la tiratura.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Prima vedere, poi stampare: si faccia inviare un pezzo in anticipo. L'importo viene detratto dalla tiratura.",
 "Probedruck-Gutschrift": "Accredito prova di stampa",
 "Auflage bestellen": "Ordinare la tiratura",

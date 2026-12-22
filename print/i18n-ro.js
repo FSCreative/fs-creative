@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Exact 1 bucată pentru vizualizare",
 "Direkt die ganze Auflage": "Direct tirajul complet",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exact 1 bucată în configurația dumneavoastră, cu filigran. Suma plătită se scade la comanda tirajului.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exact 1 bucată în configurația dumneavoastră. Suma plătită se scade la comanda tirajului.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Întâi vedeți, apoi tipăriți: primiți o bucată în avans. Suma se scade din prețul tirajului.",
 "Probedruck-Gutschrift": "Credit pentru proba de tipar",
 "Auflage bestellen": "Comandați tirajul",

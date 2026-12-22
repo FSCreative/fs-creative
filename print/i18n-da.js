@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Præcis 1 stk. til gennemsyn",
 "Direkt die ganze Auflage": "Hele oplaget med det samme",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Præcis 1 stk. i din udførelse, med vandmærke. Det betalte beløb trækkes fra, når du bestiller oplaget.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Præcis 1 stk. i din udførelse. Det betalte beløb trækkes fra, når du bestiller oplaget.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Se det først, tryk bagefter: Få ét eksemplar tilsendt på forhånd. Beløbet trækkes fra oplaget.",
 "Probedruck-Gutschrift": "Fradrag for prøvetryk",
 "Auflage bestellen": "Bestil oplaget",

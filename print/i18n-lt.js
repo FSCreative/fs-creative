@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Tiksliai 1 vnt. peržiūrai",
 "Direkt die ganze Auflage": "Iškart visas tiražas",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Tiksliai 1 vnt. pagal jūsų pasirinkimą, su vandens ženklu. Sumokėtą sumą atimsime užsakant tiražą.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Tiksliai 1 vnt. pagal jūsų pasirinkimą. Sumokėtą sumą atimsime užsakant tiražą.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Pirma pamatykite, tada spausdinkite: gaukite vieną egzempliorių iš anksto. Suma atimama iš tiražo kainos.",
 "Probedruck-Gutschrift": "Bandomojo spaudinio nuolaida",
 "Auflage bestellen": "Užsakyti tiražą",

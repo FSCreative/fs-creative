@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Pontosan 1 db megtekintésre",
 "Direkt die ganze Auflage": "Rögtön a teljes példányszám",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Pontosan 1 db az Ön által választott kivitelben, vízjellel. A kifizetett összeget a teljes példányszám megrendelésekor levonjuk.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Pontosan 1 db az Ön által választott kivitelben. A kifizetett összeget a teljes példányszám megrendelésekor levonjuk.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Előbb megnézni, aztán nyomtatni: kérjen előre egy darabot. Az összeget a teljes példányszám árából levonjuk.",
 "Probedruck-Gutschrift": "Próbanyomat jóváírása",
 "Auflage bestellen": "Példányszám megrendelése",

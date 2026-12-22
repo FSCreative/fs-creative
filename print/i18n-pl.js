@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Dokładnie 1 sztuka do wglądu",
 "Direkt die ganze Auflage": "Od razu cały nakład",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Dokładnie 1 sztuka w wybranym wykonaniu, ze znakiem wodnym. Zapłaconą kwotę odliczymy przy zamówieniu nakładu.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Dokładnie 1 sztuka w wybranym wykonaniu. Zapłaconą kwotę odliczymy przy zamówieniu nakładu.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Najpierw zobacz, potem drukuj: zamów jedną sztukę z wyprzedzeniem. Kwota zostanie odliczona od nakładu.",
 "Probedruck-Gutschrift": "Zwrot za wydruk próbny",
 "Auflage bestellen": "Zamów nakład",

@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Täsmälleen 1 kpl nähtäväksi",
 "Direkt die ganze Auflage": "Suoraan koko painos",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Täsmälleen 1 kpl valitsemassasi toteutuksessa, vesileimalla. Maksettu summa vähennetään painoksen tilauksesta.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Täsmälleen 1 kpl valitsemassasi toteutuksessa. Maksettu summa vähennetään painoksen tilauksesta.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Katso ensin, paina sitten: tilaa yksi kappale etukäteen. Summa hyvitetään painoksesta.",
 "Probedruck-Gutschrift": "Koevedoksen hyvitys",
 "Auflage bestellen": "Tilaa painos",

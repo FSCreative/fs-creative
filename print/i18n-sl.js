@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Natanko 1 kos za ogled",
 "Direkt die ganze Auflage": "Takoj celotna naklada",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Natanko 1 kos v vaši izvedbi, z vodnim žigom. Plačani znesek odštejemo pri naročilu naklade.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Natanko 1 kos v vaši izvedbi. Plačani znesek odštejemo pri naročilu naklade.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Najprej poglejte, nato tiskajte: naročite en kos vnaprej. Znesek se odšteje od naklade.",
 "Probedruck-Gutschrift": "Dobropis za poskusni tisk",
 "Auflage bestellen": "Naročite naklado",

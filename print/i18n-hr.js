@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Točno 1 komad na uvid",
 "Direkt die ganze Auflage": "Odmah cijela naklada",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Točno 1 komad u vašoj izvedbi, s vodenim žigom. Plaćeni iznos odbijamo pri narudžbi naklade.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Točno 1 komad u vašoj izvedbi. Plaćeni iznos odbijamo pri narudžbi naklade.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Prvo pogledajte, zatim tiskajte: naručite jedan komad unaprijed. Iznos se odbija od naklade.",
 "Probedruck-Gutschrift": "Odobrenje za probni otisak",
 "Auflage bestellen": "Naruči nakladu",

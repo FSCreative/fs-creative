@@ -5,6 +5,7 @@ const { PDFDocument } = require("pdf-lib"), createMocks = require("./print-mocks
 (async () => {
   const mocks = createMocks(), fl = mocks.state.products.flyers; mocks.state.products.flyers = JSON.parse(JSON.stringify(fl)); const o = (slug, name) => ({ slug, name });
   mocks.state.products.flyers.properties.push({ slug: "sample", title: "Gedrucktes Muster", locked: false, required: false, options: [o("none", "Ohne"), o("sample_with_voucher", "Gedrucktes Muster inkl. Gutschein"), o("sample_with_watermark", "Probedruck inkl. Wasserzeichen")] });
+  { const ps = mocks.state.products.posters = JSON.parse(JSON.stringify(mocks.state.products.posters)), c = ps.properties.find(x => x.slug === "copies"); c.options = []; c.rangeSets = [{ summary: [1, 5, 50, 100], options: [{ steps: 1, min: 1, max: 500 }], printingmethod: "digital" }]; }
   mocks.state.priceOf = (sku, x) => (/watermark/.test(x.sample || "") ? (x.size === "a4" ? 60 : 0) : 20);
   await new Promise(r => mocks.server.listen(0, "127.0.0.1", r)); const mb = "http://127.0.0.1:" + mocks.server.address().port;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-probe-"));
@@ -47,6 +48,10 @@ const { PDFDocument } = require("pdf-lib"), createMocks = require("./print-mocks
     await t("Auflage: Zahlung genau um den Betrag niedriger", async () => { const q = await price(N, 100, code); assert.strictEqual(q.voucher.credit.gross, A.p.gross); M = await buy(N, 100, code); assert.ok(M.ok, JSON.stringify(M)); assert.strictEqual((+last().amount.value).toFixed(2), (M.p.gross - A.p.gross).toFixed(2)); });
     await t("schon eingelöst: kein zweites Mal", async () => { await pay(); const q = await price(N, 100, code); assert.ok(/eingelöst/.test(q.voucherErr), JSON.stringify(q.voucherErr)); const r = await buy(N, 100, code); assert.strictEqual(r.status, 400); });
     await t("Einkauf: mit Wasserzeichen und 1 Stück angefragt", async () => { const l = mocks.state.log.filter(x => /\/price$/.test(x.path) && x.body && x.body.options.sample === "sample_with_watermark"); assert.ok(l.length); l.forEach(x => assert.strictEqual(+x.body.options.copies, 1)); });
+    await t("Druckprodukt ab 1 Stück ohne Muster-Option: Probedruck wählbar, Hersteller sieht nur 1 Stück", async () => { const q = (await get("/print/api/product?key=plakate")).product, p = (q.props || []).find(x => x.slug === "sample"); assert.ok(p, JSON.stringify(q.qty)); assert.strictEqual(p.options[1].slug, "sample_single");
+      mocks.state.priceOf = () => 6; const n0 = mocks.state.log.length, r = await post("/print/api/price", { product: "plakate", sel: Object.assign({}, q.start ? q.start.sel : q.defaults, { sample: "sample_single" }), copies: 50 }); assert.ok(r.ok, JSON.stringify(r)); assert.strictEqual(r.copies, 1); assert.ok(r.labels.some(l => l[0] === "Probedruck"));
+      const l = mocks.state.log.slice(n0).filter(x => x.body && x.body.options); assert.ok(l.length && l.every(x => x.body.options.sample === undefined && +x.body.options.copies === 1), JSON.stringify(l.map(x => x.body.options)));
+      const m = await post("/print/api/price", { product: "plakate", sel: q.start ? q.start.sel : q.defaults, copies: 50 }); assert.ok(m.ok && !m.labels.some(l => l[0] === "Probedruck"), "steht nicht auf normalen Bestellungen"); });
     console.log("print-probe-e2e: " + ok + " ok");
   } catch (e) { console.log("✗ nach " + ok + ": " + e.stack); console.log(out.slice(-1500)); process.exitCode = 1; }
   srv.kill(); mocks.server.close(); await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) {} process.exit();

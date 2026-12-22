@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Exakt 1 st att titta på",
 "Direkt die ganze Auflage": "Hela upplagan direkt",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exakt 1 st i ditt utförande, med vattenstämpel. Det betalda beloppet dras av när du beställer upplagan.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Exakt 1 st i ditt utförande. Det betalda beloppet dras av när du beställer upplagan.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Titta först, tryck sedan: få ett exemplar skickat i förväg. Beloppet dras av från upplagan.",
 "Probedruck-Gutschrift": "Avdrag för provtryck",
 "Auflage bestellen": "Beställ upplagan",

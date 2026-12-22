@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Presne 1 kus na nahliadnutie",
 "Direkt die ganze Auflage": "Rovno celý náklad",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Presne 1 kus vo Vašom vyhotovení, s vodoznakom. Zaplatenú sumu odpočítame pri objednávke nákladu.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Presne 1 kus vo Vašom vyhotovení. Zaplatenú sumu odpočítame pri objednávke nákladu.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Najprv pozrieť, potom tlačiť: nechajte si vopred poslať jeden kus. Suma sa odpočíta z ceny nákladu.",
 "Probedruck-Gutschrift": "Odpočet za skúšobnú tlač",
 "Auflage bestellen": "Objednať náklad",

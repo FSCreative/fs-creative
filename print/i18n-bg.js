@@ -2767,6 +2767,7 @@
 "Genau 1 Stück zur Ansicht": "Точно 1 бр. за преглед",
 "Direkt die ganze Auflage": "Направо целият тираж",
 "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Точно 1 бр. във вашето изпълнение, с воден знак. Платената сума се приспада при поръчка на тиража.",
+"Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab.": "Точно 1 бр. във вашето изпълнение. Платената сума се приспада при поръчка на тиража.",
 "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.": "Първо вижте, после печатайте: поръчайте един брой предварително. Сумата се приспада от тиража.",
 "Probedruck-Gutschrift": "Кредит за пробен отпечатък",
 "Auflage bestellen": "Поръчайте тиража",

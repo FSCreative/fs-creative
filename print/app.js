@@ -473,7 +473,7 @@
         if (S.voucher) { if (j.voucherErr) { S.voucherErr = j.voucherErr; S.voucherOk = ""; } else if (j.voucher && j.voucher.credit) { S.credit = j.voucher.credit; S.voucherOk = "Probedruck-Gutschrift"; S.voucherErr = ""; } else if (j.voucher) { S.voucherOk = j.voucher.code + " · " + String(j.voucher.pct).replace(".", ",") + " % Rabatt"; S.voucherErr = ""; } }
         if (j.ok && j.labels && j.labels.length) x.labels = j.labels.slice(0, 12); if (j.ok) x.price = { net: j.price.net, gross: j.price.gross, vat: j.price.vat, rate: j.price.rate, deliveryDate: j.price.deliveryDate, taxNote: j.price.taxNote, bonus: j.price.bonus || null }; else { x.price = null; S.cartErr[x.id] = j.error || "Preis nicht verfügbar"; }
         if (j.qtyNext && j.qtyNext.copies) x.qtyNext = j.qtyNext; else delete x.qtyNext;
-        if (!S.quoting && S.credit && !creditItem()) { S.voucherErr = "Diese Probedruck-Gutschrift gilt nur für die Auflage von „" + S.credit.title + "“."; S.voucherOk = ""; S.credit = null; }
+        if (!S.quoting && S.credit && !creditItem()) { S.voucherErr = "Diese Probedruck-Gutschrift gilt nur für die Auflage von „" + S.credit.title + "“ (ab 2 Stück)."; S.voucherOk = ""; S.credit = null; }
         if (!S.quoting) { cartSave(true); if (S.step === 6 || S.step === 4) render(); }
       }).catch(function () { if (seq !== rqSeq) return; S.quoting--; S.cartErr[x.id] = "Keine Verbindung"; if (!S.quoting && S.step === 6) render(); });
     });
@@ -754,10 +754,11 @@
   var isSmp = function (sel) { return /^sample_/.test(String((sel || {}).sample || "")); };
   /* Auswahl erst zeigen, wenn der Server den Probedruck wirklich anbietet (höchstens 30 € inkl. USt, Simon 22.12.2026) – je Produkt, Format und Land einmal gefragt */
   var PBK = {};
-  function probeOk(p) {
+  function probeOk(p, opt) {
     var cu = S.sel.size === "custom" || kind() === "banner" ? JSON.stringify(S.custom || "") : "", k = [p.key, S.sel.size, cu, S.customer.country || S.country].join("|"); if (PBK[k] != null) return PBK[k] === 1;
-    PBK[k] = 0; var cfg = cfgOf(), sel = Object.assign({}, cfg.sel, { sample: "sample_with_watermark" });
-    api("/print/api/price", Object.assign({}, cfg, { sel: sel, copies: 1, urgency: "standard", wish: undefined, pm: "auto", motifs: undefined, country: S.customer.country || S.country || "AT", zip: "", customerType: "private", uid: "", voucher: "" })).then(function (j) {
+    PBK[k] = 0; var cfg = cfgOf(), sel = Object.assign({}, cfg.sel, { sample: opt });
+    // erst nach dem eigentlichen Preis fragen (der hat Vorrang)
+    new Promise(function (ok) { setTimeout(ok, 1500); }).then(function () { return api("/print/api/price", Object.assign({}, cfg, { sel: sel, copies: 1, urgency: "standard", wish: undefined, pm: "auto", motifs: undefined, country: S.customer.country || S.country || "AT", zip: "", customerType: "private", uid: "", voucher: "" })); }).then(function (j) {
       if (j.status === 429 || j.status >= 500 || j.noJson) { delete PBK[k]; return; }
       PBK[k] = j.ok ? 1 : 2; var el = root.querySelector(".ps-probe0"); if (j.ok && el && S.prod === p) el.outerHTML = probeTile(p);
     }).catch(function () { delete PBK[k]; });
@@ -765,12 +766,12 @@
   }
   function probeTile(p) {
     var pr = (p.props || []).filter(function (x) { return x.slug === "sample"; })[0]; if (!pr || !propVisible(pr) || pr.options.length !== 2) return "";
-    var on = isSmp(S.sel); if (!on && !probeOk(p)) return '<div class="ps-probe0" hidden></div>';
+    var on = isSmp(S.sel), one = pr.options[1].slug === "sample_single"; if (!on && ((one && +S.copies < 2) || !probeOk(p, pr.options[1].slug))) return '<div class="ps-probe0" hidden></div>';
     return '<div class="ps-tile wide ps-probe' + (on ? " on" : "") + '"><span class="ps-tl">' + esc(pr.title) + '</span><div class="ps-segs n2" role="radiogroup" aria-label="' + esc(pr.title) + '">' + propItems(pr).map(function (x) { var c = String(x.val) === String(S.sel.sample || "none");
       return '<div class="ps-sgo' + (c ? " on" : "") + (x.off ? " off" : "") + '"><button type="button" role="radio" aria-checked="' + c + '" data-ddpick="prop:sample|' + esc(x.val) + '"' + (x.off ? " disabled" : "") + "><b>" + esc(x.name) + "</b><small>" + (x.off ? "mit dieser Auswahl nicht lieferbar" : isSmp({ sample: x.val }) ? "Genau 1 Stück zur Ansicht" : "Direkt die ganze Auflage") + "</small></button></div>"; }).join("") + "</div>" +
-      '<span class="ps-td">' + (on ? "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab." : "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.") + "</span></div>";
+      '<span class="ps-td">' + (on ? one ? "Genau 1 Stück in deiner Ausführung. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab." : "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab." : "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.") + "</span></div>";
   }
-  function creditItem() { var c = S.credit; return c ? S.cart.filter(function (x) { return x.product === c.product && x.price && !isSmp(x.sel); })[0] || null : null; }
+  function creditItem() { var c = S.credit; return c ? S.cart.filter(function (x) { return x.product === c.product && x.price && !isSmp(x.sel) && +x.copies > 1; })[0] || null : null; }
   function creditOff() { var c = S.credit, x = creditItem(); if (!x) return null; var n = Math.round(Math.min(c.net, x.price.net - 1) * 100) / 100; if (!(n > 0)) return null; var r = +x.price.rate || 0; return { net: n, gross: n === c.net && r === +c.rate ? c.gross : Math.round(n * (1 + r / 100) * 100) / 100 }; }
   function probeLoad(id, t) {
     api("/print/api/probe?id=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(t), null, "GET").then(function (j) {
@@ -1354,7 +1355,7 @@
     var cands = [], seen = {}, add = function (sel, copies, label, w) { var k = JSON.stringify([sel, copies]); if (seen[k]) return; seen[k] = 1; cands.push({ sel: sel, copies: copies, label: label, w: w }); };
     var tiers = (p.tiers || []).slice().sort(function (a, b) { return Math.abs(a - S.copies) - Math.abs(b - S.copies); }).filter(function (t) { return t !== S.copies; }).slice(0, auto ? 6 : 2);
     tiers.forEach(function (t) { add(Object.assign({}, S.sel), t, "Anzahl " + t.toLocaleString(NLOC) + "\u00a0" + U() + "", 1); });
-    p.props.forEach(function (pr) { var cur = S.sel[pr.slug], opts = pr.options.map(function (o) { return o.slug; }), i = opts.indexOf(cur);
+    p.props.forEach(function (pr) { if (pr.slug === "sample") return; var cur = S.sel[pr.slug], opts = pr.options.map(function (o) { return o.slug; }), i = opts.indexOf(cur);
       bestOf(pr).concat([opts[i - 1], opts[i + 1]]).filter(function (v, k, a) { return v && v !== cur && a.indexOf(v) === k; }).slice(0, 3).forEach(function (v) {
         var r = resolveWith(pr.slug, v); if (r === null) return; var sel = Object.assign({}, S.sel, r); sel[pr.slug] = v;
         add(sel, S.copies, pr.title + ": " + (/color/.test(pr.slug) ? colName(optName(pr.slug, v)) : optName(pr.slug, v)) + (Object.keys(r).length ? " · " + changesText(r) : ""), 1 + Object.keys(r).length); }); });
@@ -5052,7 +5053,7 @@
       : k === "rejected" ? "" : k === "shipped" ? tc + tr + fb : k === "delivered" ? fb + tr + tc : pf + tr + tc + fb;
     var ofl = (o.files || []).length && k !== "pay" ? '<p class="ps-ofiles">' + o.files.map(function (f) { return '<a class="ps-btn small ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.label) + " ansehen</a>"; }).join(" ") + "</p>" : "";
     body += ofl;
-    if (o.probe && k !== "pay" && k !== "rejected") body = '<div class="ps-pfx"><h3>Probedruck gefällt? Jetzt die Auflage bestellen</h3><p><span>Gutschrift für die Auflage</span> <b>' + eur(o.business ? o.probe.net : o.probe.gross) + "</b> · <b data-noi18n>" + esc(o.probe.code) + '</b></p><a class="ps-btn primary" href="' + esc(o.probe.url) + '">Auflage bestellen</a></div>' + body;
+    if (o.probe && !o.probe.used && k !== "pay" && k !== "rejected") body = '<div class="ps-pfx"><h3>Probedruck gefällt? Jetzt die Auflage bestellen</h3><p><span>Gutschrift für die Auflage</span> <b>' + eur(o.business ? o.probe.net : o.probe.gross) + "</b> · <b data-noi18n>" + esc(o.probe.code) + '</b></p><a class="ps-btn primary" href="' + esc(o.probe.url) + '">Auflage bestellen</a></div>' + body;
     var h = '<div class="big" aria-hidden="true">' + hd.icon + "</div><h2>" + hd.title + "</h2>" + (k === "pay" ? "" : hd.sub) + hd.html + body +
       (o.groupSize > 1 && k !== "pay" && k !== "rejected" ? '<p class="pd-muted ps-grp">Teil eines Warenkorbs mit ' + o.groupSize + " Positionen – alle Bestellungen findest du in der Bestätigungsmail" + (S.me ? " und in deinem Kundenkonto" : "") + ".</p>" : "") +
       (k === "pay" ? "" : '<div class="btn-row ps-sbtns"><a class="ps-btn" href="/print">' + (k === "rejected" || k === "problem" ? "Zum Shop" : "Weitere Drucksachen bestellen") + "</a>" + (S.me ? '<a class="ps-btn" href="/print?konto">Mein Konto</a>' : "") + "</div>");
@@ -5257,7 +5258,8 @@
   function ordActs(o, big) {
     var tr = o.tracks && o.tracks.length, ship = tr && o.status === "shipped";
     return '<div class="ps-oacts">' + (tr ? '<a class="ps-btn small' + (ship ? " primary" : "") + '" href="' + esc(o.tracks[0]) + '" target="_blank" rel="noopener">Sendung verfolgen ↗</a>' : "") +
-      (o.canReorder ? '<button type="button" class="ps-btn small' + (big && !ship ? " primary" : "") + '" data-act="reorder:' + esc(o.id) + '">Nochmal bestellen</button>' : "") +
+      (o.probe && !o.probe.used && o.status !== "rejected" ? '<a class="ps-btn small primary" href="' + esc(o.probe.url) + '" title="Gutschrift für die Auflage: ' + eur(o.business ? o.probe.net : o.probe.gross) + '">Auflage bestellen</a>' : "") +
+      (o.canReorder && !o.probe ? '<button type="button" class="ps-btn small' + (big && !ship ? " primary" : "") + '" data-act="reorder:' + esc(o.id) + '">Nochmal bestellen</button>' : "") +
       (o.files || []).map(function (f) { return '<a class="ps-btn small ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener">📄 ' + esc(f.label) + "</a>"; }).join("") +   // Druck-PDF ansehen (Wunsch Simon 05.11.2026)
       '<a class="ps-btn small ghost" href="' + ordUrl(o) + '">Details</a></div>';
   }
