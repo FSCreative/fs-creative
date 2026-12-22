@@ -3,6 +3,9 @@
    desselben Produkts wieder abgezogen – einmal, als eigene Rechnungszeile. Die Gutschrift liegt als Code in print_vouchers (credit statt pct). */
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 const isSample = sel => /^sample_/.test(String((sel || {}).sample || ""));
+// Kein Probedruck bei Leinwand und nie über 30 € inkl. USt = 25 € netto (Simon 22.12.2026: „nicht bei den großen Werbeartikeln“)
+const MAX_NET = 25, noProbe = txt => /canvas|leinwand/i.test(String(txt || ""));
+const tooDear = (sel, net) => isSample(sel) && net > MAX_NET + 0.004;
 const svcOf = (p, k) => ["checkFee", "protectFee", "designFee"].reduce((a, f) => a + (p[f] ? +p[f][k] || 0 : 0), 0);   // Zusatzleistungen: weder gutgeschrieben noch angerechnet
 const plusYear = d => (+d.slice(0, 4) + 1) + d.slice(4);
 const refunded = o => { const P = o.payment || {}, l = (P.refunds || []).concat(P.refund ? [P.refund] : []).filter(x => x && ["failed", "canceled"].indexOf(x.status) < 0); return l.reduce((a, x) => a + (+x.amount || 0), 0) > 0.004 || (P.refund && ["failed", "canceled"].indexOf(P.refund.status) < 0); };
@@ -31,4 +34,4 @@ function apply(orders, v) {
 }
 const invLine = (p, pre) => (p.credit ? [{ name: (pre || "") + "Gutschrift Probedruck " + p.credit.nr, text: "Bereits bezahlter Probedruck, auf diese Bestellung angerechnet", qty: 1, priceGross: r2(-p.credit.gross), taxRate: p.rate }] : []);
 const publicOf = v => (v && v.credit ? { code: v.code, credit: { net: v.credit.net, gross: v.credit.gross, rate: v.credit.rate, product: v.credit.product, title: v.credit.title } } : null);
-module.exports = { isSample, creditOf, creditErr, apply, amount, invLine, publicOf, matches };
+module.exports = { isSample, noProbe, tooDear, creditOf, creditErr, apply, amount, invLine, publicOf, matches };

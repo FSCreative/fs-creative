@@ -752,9 +752,20 @@
   function motMax() { var m = S.prod && +S.prod.maxDesigns; return m > 0 ? Math.min(50, m) : 50; }
   /* Probedruck (Simon 22.12.2026): 1 Stück mit Wasserzeichen, der bezahlte Betrag wird bei der Auflage desselben Produkts abgezogen (S.credit, Code je Position in x.probe) */
   var isSmp = function (sel) { return /^sample_/.test(String((sel || {}).sample || "")); };
+  /* Auswahl erst zeigen, wenn der Server den Probedruck wirklich anbietet (höchstens 30 € inkl. USt, Simon 22.12.2026) – je Produkt, Format und Land einmal gefragt */
+  var PBK = {};
+  function probeOk(p) {
+    var cu = S.sel.size === "custom" || kind() === "banner" ? JSON.stringify(S.custom || "") : "", k = [p.key, S.sel.size, cu, S.customer.country || S.country].join("|"); if (PBK[k] != null) return PBK[k] === 1;
+    PBK[k] = 0; var cfg = cfgOf(), sel = Object.assign({}, cfg.sel, { sample: "sample_with_watermark" });
+    api("/print/api/price", Object.assign({}, cfg, { sel: sel, copies: 1, urgency: "standard", wish: undefined, pm: "auto", motifs: undefined, country: S.customer.country || S.country || "AT", zip: "", customerType: "private", uid: "", voucher: "" })).then(function (j) {
+      if (j.status === 429 || j.status >= 500 || j.noJson) { delete PBK[k]; return; }
+      PBK[k] = j.ok ? 1 : 2; var el = root.querySelector(".ps-probe0"); if (j.ok && el && S.prod === p) el.outerHTML = probeTile(p);
+    }).catch(function () { delete PBK[k]; });
+    return false;
+  }
   function probeTile(p) {
     var pr = (p.props || []).filter(function (x) { return x.slug === "sample"; })[0]; if (!pr || !propVisible(pr) || pr.options.length !== 2) return "";
-    var on = isSmp(S.sel);
+    var on = isSmp(S.sel); if (!on && !probeOk(p)) return '<div class="ps-probe0" hidden></div>';
     return '<div class="ps-tile wide ps-probe' + (on ? " on" : "") + '"><span class="ps-tl">' + esc(pr.title) + '</span><div class="ps-segs n2" role="radiogroup" aria-label="' + esc(pr.title) + '">' + propItems(pr).map(function (x) { var c = String(x.val) === String(S.sel.sample || "none");
       return '<div class="ps-sgo' + (c ? " on" : "") + (x.off ? " off" : "") + '"><button type="button" role="radio" aria-checked="' + c + '" data-ddpick="prop:sample|' + esc(x.val) + '"' + (x.off ? " disabled" : "") + "><b>" + esc(x.name) + "</b><small>" + (x.off ? "mit dieser Auswahl nicht lieferbar" : isSmp({ sample: x.val }) ? "Genau 1 Stück zur Ansicht" : "Direkt die ganze Auflage") + "</small></button></div>"; }).join("") + "</div>" +
       '<span class="ps-td">' + (on ? "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab." : "Erst ansehen, dann drucken: Lass dir vorab ein Stück schicken. Der Betrag wird bei der Auflage gutgeschrieben.") + "</span></div>";
@@ -4608,7 +4619,7 @@
     S.undo = S.good && S.good.key === S.prod.key ? { sel: JSON.parse(JSON.stringify(S.good.sel)), slug: slug, val: val } : null;   // zurück zur letzten Auswahl mit gültigem Preis
     S.sel[slug] = val; fixSel(slug);
     // Probedruck/Muster (z. B. Kartenset): gibt es nur als 1 Stück – Auflage auf 1, beim Zurückwechseln die vorige Auflage wieder (Simon 10.11.2026)
-    if (slug === "sample") { if (/^sample_/.test(String(val))) { if (+S.copies !== 1) S.copiesNoSample = S.copies; S.copies = 1; } else if (S.copiesNoSample) { S.copies = S.copiesNoSample; S.copiesNoSample = null; } }
+    if (slug === "sample") { if (/^sample_/.test(String(val))) { S.urgency = "standard"; S.dday = ""; if (+S.copies !== 1) S.copiesNoSample = S.copies; S.copies = 1; } else if (S.copiesNoSample) { S.copies = S.copiesNoSample; S.copiesNoSample = null; } }
     // nur Papier/Folie/Ecken/Rillung/Verpackung geändert → Datei bleibt gültig, kein neuer Abgleich (Simon 16.11.2026; gleiche Regel wie am Server: fileSelKey)
     var b0 = JSON.parse(before), freeOnly = Object.keys(Object.assign({}, b0, S.sel)).every(function (k) { return String(b0[k]) === String(S.sel[k]) || (/^(material|finish|bundle|sealed|individually_sealed|pallet_delivery|plano_delivery|rounded_corners|creasing|loop_stitches|type_glue|slitting|sample)$/.test(k) && !(k === "material" && /transpa|clear|glas|acryl|plexi|mesh|blockout/i.test(String(b0[k]) + " " + String(S.sel[k])))); });
     if ((S.file || S.mot.files.length) && !isLogo() && before !== JSON.stringify(S.sel) && !freeOnly) {

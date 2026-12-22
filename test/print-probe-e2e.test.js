@@ -5,7 +5,7 @@ const { PDFDocument } = require("pdf-lib"), createMocks = require("./print-mocks
 (async () => {
   const mocks = createMocks(), fl = mocks.state.products.flyers; mocks.state.products.flyers = JSON.parse(JSON.stringify(fl)); const o = (slug, name) => ({ slug, name });
   mocks.state.products.flyers.properties.push({ slug: "sample", title: "Gedrucktes Muster", locked: false, required: false, options: [o("none", "Ohne"), o("sample_with_voucher", "Gedrucktes Muster inkl. Gutschein"), o("sample_with_watermark", "Probedruck inkl. Wasserzeichen")] });
-  mocks.state.priceOf = (sku, x) => (/watermark/.test(x.sample || "") ? 0 : 20);
+  mocks.state.priceOf = (sku, x) => (/watermark/.test(x.sample || "") ? (x.size === "a4" ? 60 : 0) : 20);
   await new Promise(r => mocks.server.listen(0, "127.0.0.1", r)); const mb = "http://127.0.0.1:" + mocks.server.address().port;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fsc-probe-"));
   fs.readdirSync(ROOT).filter(f => /\.(js|html|css|xml|txt|webmanifest|json)$/.test(f) && fs.statSync(path.join(ROOT, f)).isFile()).forEach(f => fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)));
@@ -38,6 +38,7 @@ const { PDFDocument } = require("pdf-lib"), createMocks = require("./print-mocks
     const status = async a => { const x = await get("/print/api/order/" + a.orderId + "?t=" + a.token); return x.order || x; };
     const W = Object.assign({}, S, { sample: "sample_with_watermark" }), N = Object.assign({}, S, { sample: "none" }); let A, M, code, st;
     await t("Probedruck: Menge immer 1, auch wenn 500 verlangt werden", async () => { const p = await price(W, 500); assert.ok(p.ok, JSON.stringify(p) + JSON.stringify(W)); assert.strictEqual(p.copies, 1); assert.ok(p.price.gross > 0 && p.price.gross < 15, String(p.price.gross)); });
+    await t("über 30 €: kein Probedruck", async () => { const X = Object.assign({}, W, { size: "a4" }), p = await price(X, 1); assert.ok(!p.ok && /Probedruck/.test(p.error), JSON.stringify(p)); });
     await t("vor der Zahlung gibt es noch keinen Code", async () => { A = await buy(W, 1); assert.ok(A.ok, JSON.stringify(A)); assert.ok(!(await status(A)).probe); });
     await t("nach der Zahlung: Code über den bezahlten Betrag, auch in der Bestellmail mit Link", async () => { await pay(); st = await status(A); assert.ok(st.probe, JSON.stringify(st).slice(0, 400)); code = st.probe.code; assert.strictEqual(st.probe.gross, A.p.gross);
       const m = mocks.state.mails.map(x => JSON.stringify(x)).find(x => x.indexOf(code) > -1 && x.indexOf(cust.email) > -1); assert.ok(m && /probe=/.test(m), "Mail mit Code und Link"); });

@@ -882,7 +882,8 @@ module.exports = function (D) {
     }
     // Probedruck (Simon 22.12.2026): nur mit Wasserzeichen – die Variante „inkl. Gutschein“ meint einen Gutschein des Herstellers; angerechnet wird bei uns (print-probe.js)
     { const sm = exposed.find(x => x.slug === "sample"), has = sm && sm.options.find(o => o.slug === "sample_with_watermark"), no = sm && sm.options.find(o => o.slug === "none");
-      if (has && no) { sm.title = "Probedruck"; no.name = "Kein Probedruck"; has.name = "Probedruck mit Wasserzeichen"; has.desc = "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab."; delete has.more; sm.options = [no, has]; } }
+      if (has && no) { sm.title = "Probedruck"; no.name = "Kein Probedruck"; has.name = "Probedruck mit Wasserzeichen"; has.desc = "Genau 1 Stück in deiner Ausführung, mit Wasserzeichen. Den bezahlten Betrag ziehen wir bei der Bestellung der Auflage wieder ab."; delete has.more; sm.options = [no, has]; }
+      if (sm && PROBE.noProbe(sku + " " + c.key + " " + (c.title || "") + " " + ((pd && (pd.titleSingle || pd.titlePlural)) || ""))) { exposed.splice(exposed.indexOf(sm), 1); fixed.sample = "none"; delete auto.sample; } }   // Leinwand: kein Probedruck
     let sizes = null, positions = null, methods = null, maxCopies = null;
     if (kind === "textile") {
       sizes = ((by.textile_sizes && by.textile_sizes.options) || []).filter(o => o && o.slug != null).map(o => ({ slug: String(o.slug), name: (L.textile_sizes && L.textile_sizes[o.slug]) || (o.name != null && String(o.name) !== String(o.slug) ? String(o.name) : String(o.slug).replace(/^unisex_/, "").toUpperCase()).replace(/^Unisexe\b/i, "Unisex") }));
@@ -2229,6 +2230,7 @@ module.exports = function (D) {
        solche Tage nicht anbieten (Datumsleiste zeigt nur, was hier steht); der gerade gewählte Tag bleibt immer drin */
     let dayLo = Infinity; const days = days0.slice().sort((a, b) => String(a.d).localeCompare(String(b.d))).filter(d => { const keep = d.d === buy.deliveryDate || d.d === buy.def || d.net <= dayLo + 0.004; if (keep) dayLo = Math.min(dayLo, d.net); return keep; });
     const net = Math.max(net0, Math.ceil((promoCap != null ? Math.min(floorA(buy), list) : floorA(buy)) * 10 - 1e-6) / 10), vat = r2(net * tax.rate / 100), payCost = r2((net + vat) * fee.pct / 100 + fee.fix);
+    if (PROBE.tooDear(n.sel, net)) throw Object.assign(new Error("Für diese Ausführung bieten wir keinen Probedruck an – bitte „Kein Probedruck“ wählen."), { status: 400 });
     // Welche Regel hat den Preis bestimmt? (für die Marge-Übersicht im Cockpit)
     const rule = (b => { if (promoCap != null && capOf(b) < netOf0(b) - 0.05) return "promoCap"; const f = floorA(b); if (ancNet) return ancCap(b) >= f ? "anchor" : "floor"; if (gmUp != null && ov.markupPct == null) return "category";
       const up = b.product * (1 + markup * bulkF(b) / 100), mk = Math.max(up, b.product + minM) + b.shipping; if (f >= mk) return "floor"; if (b.product + minM > up) return "minEur";
