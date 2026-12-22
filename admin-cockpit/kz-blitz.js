@@ -77,7 +77,7 @@ function vStart(){
   var U=ui(), w=wait(BZ.get("view=overview",60000),"view=overview"); if(!w[1]) return w[0]; var d=w[1], s=d.stats;
   var k=function(l,v,cls,act){ return '<button type="button" class="bzx-kpi'+(cls?' '+cls:'')+'"'+(act?' data-act="'+act+'"':'')+'><small>'+esc(l)+'</small><b>'+v+'</b></button>'; };
   var kp='<div class="bzx-kpis">'+k("Umsatz bezahlt",esc(eurc(s.paidCents)),"main","bzbf:paid")+k("Offen",esc(eurc(s.openCents)),s.openCents>0?"warn":"","bzbf:unpaid")+
-    k("Zahlung offen",s.unpaid,"","bzbf:unpaid")+k("Bestätigt",s.confirmed,"","bzbf:confirmed")+k("Offene Angebote",s.offers,s.offers?"warn":"","bzbf:offers")+'</div>';
+    k("Buchungen unbezahlt",s.unpaid,"","bzbf:unpaid")+k("Bestätigt",s.confirmed,"","bzbf:confirmed")+k("Offene Angebote",s.offers,s.offers?"warn":"","bzbf:offers")+'</div>';
   var up=d.upcoming.length?d.upcoming.map(bookRow).join(""):F.nk.empty("calendar","Keine anstehenden Termine","");
   var g=d.google;
   var gc=U.card("Google Kalender",'<span class="bzx-p '+(g.connected?"ok":"warn")+'">'+(g.connected?"Verbunden":"Nicht verbunden")+'</span>',
@@ -456,7 +456,7 @@ F.css(
   '.bzx-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}'+
   '.bzx-kpi{display:flex;flex-direction:column;gap:2px;text-align:left;border:0;font:inherit;color:var(--ink);background:var(--panel);box-shadow:var(--card-sh);border-radius:18px;padding:12px 14px;cursor:default}'+
   'button.bzx-kpi{cursor:pointer;transition:transform .12s}button.bzx-kpi:hover{transform:translateY(-2px)}'+
-  '.bzx-kpi small{font-size:12px;color:var(--ink-3)}.bzx-kpi b{font-size:20px;font-weight:800;letter-spacing:-.01em}.bzx-kpi.main{background:var(--glow);color:var(--on-glow,#fff)}.bzx-kpi.main small{color:inherit;opacity:.8}.bzx-kpi.warn b{color:var(--warn)}'+
+  '.bzx-kpi small{font-size:12px;color:var(--ink-3)}.bzx-kpi b{font-size:20px;font-weight:800;letter-spacing:-.01em}.bzx-kpi.warn b{color:var(--warn)}'+
   '.bzx-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}'+
   '.bzx-list{display:grid;gap:8px}'+
   '.bzx-p{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap}.bzx-p.ok{background:var(--ok-soft);color:var(--ok)}.bzx-p.warn{background:var(--warn-soft);color:var(--warn)}.bzx-p.bad{background:var(--bad-soft);color:var(--bad)}.bzx-p.grey{background:var(--sunk);color:var(--ink-3)}.bzx-p.info{background:var(--glow-soft);color:var(--glow)}'+

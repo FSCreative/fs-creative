@@ -60,14 +60,16 @@ function vStart(){
   var cur=MONTHS[0].key, abc=KD.get("kda:abr:"+cur,"admin/abrechnung?month="+cur,5*60e3), abcd=abc&&!abc.__err?abc:null;
   var sum=function(d,f){ return ((d&&d.restaurants)||[]).reduce(function(a,r){ return a+(+f(r)||0); },0); };
   var kp=F.nk.kpis([
-    {lbl:"Gerade bestellbar",val:on.length+" / "+food.length,sub:soon.length?soon.length+" Coming Soon":"Restaurants online",act:"kdtab:k-rest",prog:food.length?on.length/food.length*100:0},
+    {lbl:"Gerade bestellbar",val:on.length+" / "+food.length,sub:off.some(function(r){ return /um \d/.test(String(r.closedLabel||"")+String(r.nextOpening||"")); })?"die anderen öffnen später":soon.length?soon.length+" Coming Soon":"Restaurants online",act:"kdtab:k-rest",prog:food.length?on.length/food.length*100:0},
     {lbl:"Bestellungen "+MONTHS[0].label.replace(" (laufend)",""),val:abcd?num(sum(abcd,function(r){ return r.ordersOnline+r.ordersCash; })):"…",sub:abcd?"Umsatz "+F.eur(sum(abcd,function(r){ return r.revenue; })):"",act:"kdtab:k-abr"},
     {lbl:"Provision "+MONTHS[0].label.replace(" (laufend)",""),val:abcd?F.eur(sum(abcd,function(r){ return r.provTotal; })):"…",sub:"brutto, laufender Monat",act:"kdtab:k-abr"},
     {lbl:"Offen "+(abd?abd.label||MONTHS[1].label:MONTHS[1].label),val:abd?F.eur(sum(abd,function(r){ return r.openBalance; })):"…",sub:"Bar-Provision Vormonat",act:"kdtab:k-abr",tone:abd&&sum(abd,function(r){ return r.openBalance; })>0.005?"warn":""}
   ]);
   /* Braucht dich */
   var needs=[];
-  off.filter(function(r){ return !KD.isShop(r); }).forEach(function(r){ needs.push({t:esc(r.name)+" ist offline",sub:esc(r.closedLabel||r.nextOpening||"geschlossen – Öffnungszeiten oder Küche prüfen"),icon:"plug",tone:"info",act:"kdgo:"+KD.firstBetrieb()+"~"+r.slug}); });
+  /* Simon 22.12.2026: normal geschlossen („Heute um 11:00 Uhr“) braucht niemanden – nur Lokale ohne nächste Öffnung melden */
+  var naechste=function(r){ return /um \d{1,2}[:.]\d\d/.test(String(r.closedLabel||"")+" "+String(r.nextOpening||"")); };
+  off.filter(function(r){ return !KD.isShop(r)&&!naechste(r); }).forEach(function(r){ needs.push({t:esc(r.name)+" ist offline",sub:esc(r.closedLabel||r.nextOpening||"geschlossen – Öffnungszeiten oder Küche prüfen"),icon:"plug",tone:"info",act:"kdgo:"+KD.firstBetrieb()+"~"+r.slug}); });
   [abcd,abd].forEach(function(d){ ((d&&d.restaurants)||[]).forEach(function(r){
     if(r.onlineWithoutConnect) needs.push({t:esc(r.name)+": Online-Zahlung ohne Mollie Connect",sub:"Geld läuft über FS Creative – Auszahlung ans Lokal nötig ("+esc(d.label||"")+")",icon:"alertCircle",tone:"bad",act:"kdtab:k-abr"});
     if(r.mollie==="connect_update") needs.push({t:esc(r.name)+" muss Mollie neu verbinden",sub:"sonst klappen Rückerstattungen nicht",icon:"link",tone:"warn",act:"kdtab:k-abr"});
@@ -315,7 +317,7 @@ F.css(
   '.kda-dr{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-3)}.kda-dr input{width:auto}'+
   '.kda-pv{margin-top:12px}.kda-bars{display:grid;gap:6px}.kda-bar{display:grid;grid-template-columns:minmax(90px,150px) 1fr 64px;align-items:center;gap:10px;font-size:13px}'+
   '.kda-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2,inherit)}.kda-bar b{text-align:right}.kda-bar u{display:block;height:14px;border-radius:99px;background:var(--sunk);overflow:hidden;text-decoration:none}'+
-  '.kda-bar s{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7c4ddb,#a98bff);text-decoration:none}.kda-bar s.lite{background:#b9a6f5}'+
+  '.kda-bar s{display:block;height:100%;border-radius:99px;background:var(--glow);text-decoration:none}.kda-bar s.lite{background:#b9a6f5}'+
   '.kda-mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.kda-mini span{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);font-size:12.5px;color:var(--ink-3)}.kda-mini b{font-size:20px;color:var(--ink)}'+
   '.kda-tile{grid-template-columns:auto 1fr auto;align-items:center;gap:10px}.kda-tile span{display:grid;gap:2px;min-width:0}.kda-tile em{font-style:normal;font-size:12.5px;color:var(--ink-3)}.kda-sc{font-style:normal;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3)}'+
   '.kda-rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:14px}'+

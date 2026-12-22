@@ -191,23 +191,17 @@ function aufgaben(s){
 function kennzahlen(s,offen){
   var u=s.users||{}, a=u.aktiv||{}, t=s.totals||{}, ios=0, and=0;
   (u.byPlatform||[]).forEach(function(p){ if(p.platform==="ios") ios=+p.installs||0; else if(p.platform==="android") and=+p.installs||0; });
-  /* neues Design: Erlös als Indigo-Haupt-Kachel, „Zu erledigen“ führt zum Reiter */
-  return '<div class="kpis">'+
-    kpi("Erlös "+esc(F.D.year),'<span class="money">'+eur(c2e(t.proceedsCents))+'</span>',num(t.count)+" Käufe, nach Store-Gebühr",{vcls:"ok-t",cls:"hero"})+
-    kpi("Downloads",num(+u.total||0),"iPhone "+num(ios)+" · Android "+num(and))+
-    kpi("Aktive Spieler",num(a.woche),"letzte 7 Tage · heute "+num(a.heute))+
-    kpi("Zu erledigen",num(offen),offen?"Feedback, Namen, Abstürze":"alles erledigt",{vcls:offen?"warn-t":"",act:"sktab:todo"})+
-  '</div>';
+  return F.platTop([{k:"Verdient "+F.D.year,v:eur0(c2e(t.proceedsCents)),s:num(t.count)+" Käufe, nach Store-Gebühr"},{k:"Downloads",v:num(+u.total||0),s:"iPhone "+num(ios)+" · Android "+num(and)},{k:"Spieler diese Woche",v:num(a.woche),s:"heute "+num(a.heute)}]);
 }
 function reiter(akt,offen){
   var T=[["todo","Zu erledigen",offen],["zahlen","Zahlen"],["rang","Rangliste"],["einst","Einstellungen"]];
-  return '<div class="nk-chips sk-seg" role="group" aria-label="Skikaiser">'+T.map(function(t){ return '<button type="button" data-act="sktab:'+t[0]+'" aria-pressed="'+(t[0]===akt)+'">'+t[1]+(t[2]?'<em class="bad">'+t[2]+'</em>':'')+'</button>'; }).join("")+'</div>';
+  return '<div class="oa-seg sk-reiter" role="tablist">'+T.map(function(t){ return '<button type="button" role="tab" data-act="sktab:'+t[0]+'" aria-selected="'+(t[0]===akt)+'">'+t[1]+(t[2]?'<em>'+t[2]+'</em>':'')+'</button>'; }).join("")+'</div>';
 }
 /* Zeile mit Symbol-Kachel links (neues Design 03.12.2026; Ton info → glow) */
 function zeile(titel,wann,inhalt,knoepfe,ic,ton){ return '<li>'+F.nk.ic(ic||"message",{bad:"bad",warn:"warn",ok:"ok"}[ton]||"glow")+'<div class="sk-t"><b'+(ton?' class="'+ton+'"':'')+'>'+titel+'</b><span class="muted">'+wann+'</span></div><div class="sk-c">'+inhalt+'</div><div class="sk-b">'+knoepfe+'</div></li>'; }
 function tabTodo(s,liste){
   var hint='<p class="sk-hint">Feedback aus dem Spiel, neue Spielernamen für die Rangliste und Abstürze. Einmal erledigt, verschwindet der Eintrag.</p>';
-  if(!liste.length) return hint+F.nk.empty("checkCircle","Nichts zu tun – alles erledigt","Neues Feedback, neue Spielernamen und Abstürze erscheinen hier.");
+  if(!liste.length) return F.nk.empty("checkCircle","Nichts zu tun – alles erledigt","Neues Feedback, neue Spielernamen und Abstürze erscheinen hier.");
   var z=liste.slice(0,F.UI.skAlle?300:30).map(function(a){
     var x=a.x;
     if(a.art==="fb") return zeile("Feedback",esc(ART[x.art]||"Nachricht")+" · "+ago(a.datum),'<p>'+esc(x.text)+'</p><span class="muted">'+esc(geraet(x))+'</span>','<button type="button" class="btn primary" data-act="skfb:'+esc(x.id)+'">'+F.svg("checkCircle")+' Erledigt</button>',"message");
@@ -229,7 +223,8 @@ function tabZahlen(s){
   var ls=(s.laeufe&&s.laeufe.byStrecke)||[];
   var st=ls.length?sec("Beliebteste Strecken",'<span class="muted">gespielte Läufe '+esc(F.D.year)+'</span>','<table class="sk-tbl"><thead><tr><th>Strecke</th><th class="r">Läufe</th><th class="r">im Ziel</th></tr></thead><tbody>'+
       ls.slice(0,12).map(function(r){ return '<tr><td>'+esc(r.name||r.strecke)+'</td><td class="r">'+num(r.anzahl)+'</td><td class="r">'+(r.anzahl?Math.round(r.ziel/r.anzahl*100)+" %":"–")+'</td></tr>'; }).join("")+'</tbody></table>'):'';
-  return '<div class="two">'+dl+(st||sec("Beliebteste Strecken","",'<div class="empty">Noch keine Läufe.</div>'))+'</div>'+leistung(s)+overview(s);
+  var viel=rows.length&&st, kauf=+(s.totals||{}).count||+(s.totals||{}).refunds;   /* ohne Käufe keine Wand aus Nullen */
+  return (viel?'<div class="two">'+dl+st+'</div>':dl+st)+leistung(s)+(kauf?overview(s):sec("Käufe",'<span class="muted">'+esc(F.D.year)+'</span>','<div class="empty">Noch keine Käufe. Umsatz, Produkte und iPhone/Android erscheinen hier ab dem ersten Kauf.</div>'));
 }
 /* Wie flüssig läuft das Spiel? Bildrate je Gerätemodell der letzten 30 Tage (App meldet sie mit jedem Lauf, ab Build 39) */
 function leistung(s){
@@ -304,7 +299,7 @@ F.skikaiserView=function(){
 };
 /* ── Neues Design Skikaiser/Hüttengaudi (Simon 03.12.2026): Zu-erledigen-Liste mit Symbol-Kachel, Karten/Felder/Code ohne Rahmen, runde Pillen ── */
 F.css(
-'.view-plat .sk-seg.nk-chips{max-width:none;margin:0 0 14px}'+
+'.sk-reiter{overflow-x:auto;scrollbar-width:none}.sk-reiter button{white-space:nowrap}.sk-reiter em{padding:2px 8px;border-radius:99px;background:var(--lamp,var(--warn));color:var(--on-lamp,#fff);font-style:normal;font-size:12px;font-weight:800}'+
 '.view-plat .sk-hint{font-size:14px;color:var(--ink-3)}'+
 '.view-plat .sk-todo>li{grid-template-columns:42px minmax(150px,170px) minmax(0,1fr) auto;gap:6px 14px;padding:14px 18px;border-bottom-color:var(--line)}'+
 '.view-plat .sk-todo .sk-t b{font-size:15px;font-weight:700}.view-plat .sk-todo .sk-t .muted{padding-left:0;font-size:12.5px}'+

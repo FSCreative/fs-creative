@@ -66,21 +66,6 @@ function initialen(n){ var w=String(n||"?").replace(/[^\p{L}\p{N} ]/gu," ").trim
 function farbe(n){ var h=0; String(n).split("").forEach(function(c){ h=(h*31+c.charCodeAt(0))%360; }); return "hsl("+h+" 42% 42%)"; }
 function avatar(k,big){ return '<span class="kaa-av'+(big?" big":"")+'" style="background:'+farbe(k.name)+'">'+esc(initialen(k.name))+'</span>'; }
 
-function kpis(){
-  var ks=(S.data&&S.data.kantinen)||[], z=ks.filter(zahlend), mrr=z.reduce(function(a,k){ return a+(+k.preisCents||0); },0);
-  var test=ks.filter(FIL[2][2]).length, zu=ks.filter(function(k){ return k.gesperrt||k.stillgelegtAm; }).length, pr=ks.filter(problem).length;
-  var b30=ks.reduce(function(a,k){ return a+(+k.buchungen30||0); },0), u30=ks.reduce(function(a,k){ return a+(+k.umsatz30Cents||0); },0);
-  var t=function(v,l,s,c,f){ return '<button type="button" class="kaa-kpi'+(c?" "+c:"")+'"'+(f?' data-act="kaa:filter:'+f+'"':'')+'><b>'+v+'</b><span>'+esc(l)+'</span>'+(s?'<i>'+s+'</i>':'')+'</button>'; };
-  return '<div class="kaa-kpis">'+
-    t(ks.length,"Kantinen","","","alle")+
-    t(z.length,"zahlend",F.eur(c2e(mrr))+" / Monat","ok","zahlend")+
-    t(test,"in Testzeit","","","test")+
-    t(zu,"gesperrt / stillgelegt","",zu?"warn":"","gesperrt")+
-    t(pr,"Probleme","",pr?"bad":"","problem")+
-    t(b30,"Buchungen 30 T.",F.eur(c2e(u30))+" Umsatz","")+
-  '</div>';
-}
-
 function karte(k){
   var st=status(k);
   return '<article class="kaa-card c-'+st.c+'" data-act="kaa:verw:'+esc(k.id)+'" tabindex="0">'+
@@ -96,8 +81,7 @@ function karte(k){
 function kantinenView(){
   var ks=liste(), all=(S.data&&S.data.kantinen)||[];
   var chips=FIL.map(function(f){ var n=all.filter(f[2]).length; if(!n&&f[0]!=="alle"&&S.filter!==f[0]) return ""; return '<button type="button" class="kaa-chip'+(S.filter===f[0]?' on':'')+'" data-act="kaa:filter:'+f[0]+'">'+esc(f[1])+' <span>'+n+'</span></button>'; }).join("");
-  return kpis()+
-    '<div class="kaa-tools"><label class="kaa-search">'+F.svg("search")+'<input id="kaaQ" data-keepfocus="kaaQ" type="search" placeholder="Kantine, E-Mail, Ort, Notiz suchen …" value="'+esc(S.q)+'"></label>'+
+  return '<div class="kaa-tools"><label class="kaa-search">'+F.svg("search")+'<input id="kaaQ" data-keepfocus="kaaQ" type="search" placeholder="Kantine, E-Mail, Ort, Notiz suchen …" value="'+esc(S.q)+'"></label>'+
       '<label class="kaa-sort">Sortieren<select class="f" id="kaaSort">'+SORT.map(function(o){ return '<option value="'+o[0]+'"'+(S.sort===o[0]?" selected":"")+'>'+esc(o[1])+'</option>'; }).join("")+'</select></label></div>'+
     '<div class="kaa-chips">'+chips+'</div>'+
     (ks.length?'<div class="kaa-grid">'+ks.map(karte).join("")+'</div>':'<div class="empty">Keine Kantine passt'+(S.q||S.filter!=="alle"?' – <a href="#" data-act="kaa:filter:alle">alle zeigen</a>':'')+'.</div>')+
@@ -205,13 +189,15 @@ function logView(){
 }
 
 F.kaAdmin={
+  /* Buchungen und Umsatz aller Kantinen in 30 Tagen (Kopfzeile in plat.js) */
+  stat:function(){ var ks=S.data&&S.data.kantinen; return ks?{b30:ks.reduce(function(a,k){ return a+(+k.buchungen30||0); },0),u30:c2e(ks.reduce(function(a,k){ return a+(+k.umsatz30Cents||0); },0))}:null; },
   render:function(){
     if(!S.data&&!S.err) load();
     var ks=(S.data&&S.data.kantinen)||[], gs=(S.data&&S.data.gutscheine)||[];
     var TABS=[["kantinen","Kantinen",ks.length],["gutscheine","Gutscheine",gs.filter(function(g){ return g.aktiv; }).length],["system","System",""],["protokoll","Protokoll",""]];
     var body=S.err?'<div class="empty">'+esc(S.err)+(/KANTINEUR_ADMIN_TOKEN/.test(S.err)?'':' – <a href="#" data-act="kaa:neu">erneut versuchen</a>')+'</div>':!S.data?'<div class="empty">Lädt …</div>':
       S.tab==="gutscheine"?gutscheineView():S.tab==="system"?systemView():S.tab==="protokoll"?logView():kantinenView();
-    return '<section class="panel kaa"><div class="panel-h kaa-h"><div><h2>Betreiber</h2><span class="muted">Alle Kantinen verwalten</span></div><div class="kaa-tabs" role="tablist">'+
+    return '<section class="panel kaa"><div class="panel-h kaa-h"><div><h2>Verwalten</h2></div><div class="kaa-tabs" role="tablist">'+
       TABS.map(function(t){ return '<button type="button" role="tab" aria-selected="'+(S.tab===t[0])+'" class="'+(S.tab===t[0]?'on':'')+'" data-act="kaa:tab:'+t[0]+'">'+esc(t[1])+(t[2]!==""&&S.data?' <span>'+t[2]+'</span>':'')+'</button>'; }).join("")+
       '<button type="button" class="kaa-re" data-act="kaa:neu" title="Neu laden" aria-label="Neu laden">'+F.svg("refresh")+'</button></div></div><div class="kaa-body">'+body+'</div></section>';
   },
@@ -226,10 +212,6 @@ F.css(
   '.kaa-tabs button span{font-weight:500;opacity:.6;font-size:12px}.kaa-tabs button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.18)}'+
   '.kaa-tabs .kaa-re{padding:7px 9px}.kaa-tabs .kaa-re svg{width:16px;height:16px}'+
   '.kaa-body{padding:16px 18px 18px}'+
-  '.kaa-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}'+
-  '.kaa-kpi{display:grid;gap:2px;text-align:left;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--sunk);color:inherit;font:inherit;cursor:pointer;transition:border-color .15s}'+
-  '.kaa-kpi:hover{border-color:var(--glow)}.kaa-kpi b{font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}.kaa-kpi span{font-size:13px;color:var(--ink-3)}.kaa-kpi i{font-style:normal;font-size:12.5px;color:var(--ink-3)}'+
-  '.kaa-kpi.ok b{color:var(--ok)}.kaa-kpi.warn b{color:var(--warn)}.kaa-kpi.bad b{color:var(--bad)}'+
   '.kaa-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}'+
   '.kaa-search{flex:1;min-width:220px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}'+
   '.kaa-search svg{width:17px;height:17px;opacity:.6;flex:none}.kaa-search input{flex:1;border:0;background:none;color:inherit;font:inherit;padding:10px 0;outline:none;min-width:0}'+
@@ -264,7 +246,7 @@ F.css(
   '.kaa-dz>div{display:grid;gap:2px;font-size:13px}.kaa-dz span{color:var(--ink-3)}.kaa-dz .btn{flex:none}'+
   '.kaa-logf{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:10px}.kaa-logf .fl{min-width:150px}'+
   '.kaa-sysz{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}'+
-  '@media (max-width:900px){.kaa-body{padding:12px}.kaa-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kaa-kpi{padding:9px 11px}.kaa-kpi b{font-size:20px}.kaa-grid{grid-template-columns:minmax(0,1fr)}.kaa-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.kaa-sort{flex:1}.kaa-sort select{flex:1}}'
+  '@media (max-width:900px){.kaa-body{padding:12px}.kaa-grid{grid-template-columns:minmax(0,1fr)}.kaa-quick{grid-template-columns:repeat(2,minmax(0,1fr))}.kaa-sort{flex:1}.kaa-sort select{flex:1}}'
 );
 
 /* Suche und Sortierung */

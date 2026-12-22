@@ -287,11 +287,11 @@ F.css(
   '.kdb-pre{margin-bottom:10px}.kdb-range{margin-bottom:14px}.kdb-range input[type=date]{width:auto}.kdb-range select{width:auto;min-width:200px}'+
   '.kdb-bars{display:grid;gap:6px;margin-bottom:14px}.kdb-bar{display:grid;grid-template-columns:minmax(90px,170px) 1fr 60px;align-items:center;gap:10px;font-size:13.5px}.kdb-bar.sm{font-size:12.5px}'+
   '.kdb-bl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2,inherit)}.kdb-bar u{display:block;height:14px;border-radius:99px;background:var(--sunk);overflow:hidden;text-decoration:none}.kdb-bar.sm u{height:10px}'+
-  '.kdb-bar s{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7c4ddb,#a98bf0);text-decoration:none}.kdb-bar b{text-align:right;font-variant-numeric:tabular-nums}'+
+  '.kdb-bar s{display:block;height:100%;border-radius:99px;background:var(--glow);text-decoration:none}.kdb-bar b{text-align:right;font-variant-numeric:tabular-nums}'+
   '.kdb-foot{margin:0;font-size:13px}'+
   '.kdb-mjump{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}'+
   '.kdb-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--sunk);color:inherit;border-radius:99px;padding:5px 12px;font:600 13px var(--f-body,inherit);cursor:pointer;text-decoration:none}'+
-  '.kdb-chip.on{border-color:var(--accent,#7c4ddb);background:color-mix(in srgb,var(--accent,#7c4ddb) 18%,transparent);color:var(--ink)}.kdb-chip.dirty{border-color:var(--warn,#d97706)}'+
+  '.kdb-chip.on{border-color:var(--glow);background:color-mix(in srgb,var(--glow) 18%,transparent);color:var(--ink)}.kdb-chip.dirty{border-color:var(--warn,#d97706)}'+
   '.kdb-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.kdb-lbl{margin:4px 0;font-size:13px;font-weight:600}'+
   '.kdb-mgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}.kdb-mfields{display:grid;gap:10px}'+
   '.kdb-ph{margin:0;font-size:12.5px;color:var(--ink-3)}.kdb-ph code,.kdb-phl code{background:var(--sunk);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}'+

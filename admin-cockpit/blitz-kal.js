@@ -54,7 +54,7 @@ F.css(
 '.bk-warn.bad{background:var(--bad-soft);color:var(--bad)}'+
 '.bk-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0}'+
 '.bk-dl dt{color:var(--ink-3)} .bk-dl dd{margin:0;overflow-wrap:anywhere}'+
-'@media (max-width:720px){.bk-cal{padding:6px 12px 14px}.bk-grid{gap:3px}.bk-day{min-height:54px;padding:4px;border-radius:12px}.bk-chip{display:none}.bk-day .bk-cnt{display:inline}.bk-nav h3{min-width:0;flex:1}}'+
+'@media (max-width:720px){.bk-cal{padding:6px 12px 14px}.bk-grid{gap:3px}.bk-day{min-height:54px;padding:4px;border-radius:12px}.bk-chip{display:none}.bk-day .bk-cnt{display:inline}.bk-nav h3{min-width:0;flex:1 1 55%;white-space:nowrap}.bk-nav>span[style]{display:none}.bk-nav>.btn:not(.icon){flex:1 1 40%;justify-content:center;order:2}}'+
 '.bk-cnt{display:none;font-size:11px;font-weight:800;color:var(--warn)}'+
 /* Kundenmail: drei Karten, nichts vorausgewählt */
 '.bk-mo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}'+
@@ -123,7 +123,7 @@ F.blitzKal=function(){
   var head='<div class="bk-nav"><button class="btn icon" data-act="bkm:-1" aria-label="Vormonat" title="Vormonat">'+F.svg("chevL")+'</button><h3>'+esc(monthLabel(S.month))+'</h3><button class="btn icon" data-act="bkm:1" aria-label="Nächster Monat" title="Nächster Monat">'+F.svg("chevR")+'</button>'+
     '<button class="btn" data-act="bkm:0">Heute</button><span style="flex:1"></span>'+
     (S.loading?'<span class="muted">Lade …</span>':'')+
-    '<button class="btn" data-act="bkblock:">Sperre anlegen</button><button class="btn primary" data-act="bknew:">+ Buchung anlegen</button></div>';
+    '<button class="btn" data-act="bkblock:">Tag sperren</button></div>';
   var body;
   if(S.err&&!S.data) body='<div class="empty">Kalender nicht ladbar: '+esc(S.err)+(S.err==="unauthorized"?' – Token in Blitzdings (COCKPIT_TOKEN/STATS_TOKEN) prüfen.':'')+' <button class="btn" data-act="bkm:r">Erneut</button></div>';
   else if(!S.data) body='<div class="empty">Lade Verfügbarkeit …</div>';
@@ -146,7 +146,7 @@ F.blitzKal=function(){
     body='<div class="bk-grid">'+cells+'</div>'+
       '<div class="bk-legend"><span>Balken je Box: '+ty.map(function(x){ return esc(TYPE_LABEL[x]||x); }).join(" · ")+'</span><span><i style="background:var(--ok)"></i>frei</span><span><i style="background:var(--warn)"></i>gebucht</span><span><i style="background:var(--bad)"></i>gesperrt</span><span><i style="background:var(--glow)"></i>heute</span></div>';
   }
-  return '<section class="panel"><div class="panel-h"><h2>Verfügbarkeit &amp; Buchungen</h2><span class="muted">live aus Blitzdings · Tag anklicken</span></div><div class="bk-cal">'+head+body+'</div></section>';
+  return '<section class="panel"><div class="panel-h"><h2>Was ist frei?</h2><span class="muted">Freien Tag antippen = Buchung anlegen</span></div><div class="bk-cal">'+head+body+'</div></section>';
 };
 F.blitzKalAfter=function(){ load(false); };
 

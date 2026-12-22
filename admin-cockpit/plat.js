@@ -20,13 +20,15 @@ function prStats(){ if(!PRS) return null; var y=String(F.D.year), m=new Date().t
   return { n:l.length, gross:sum(l,"gross"), net:sum(l,"net"), margin:sum(l,"margin"), mN:lm.length, mGross:sum(lm,"gross"), mMargin:sum(lm,"margin"), open:sum(open,"gross"), last:PRS.slice().sort(function(a,b){ return String(b.createdAt).localeCompare(String(a.createdAt)); }).slice(0,8), all:l }; }
 F.prStats=prStats; F.loadPrint=loadPrint;   /* auch für die Finanzen-Übersicht (zfin.js) */
 function vDruck(){ var st=prStats(); if(!st) return F.nk.empty("printer","Druckshop-Zahlen werden geladen …","Einen Moment – die Bestellungen kommen gleich.","glow");
-  var by={}; st.all.forEach(function(o){ var k=o.product||o.title||"Sonstiges"; by[k]=(by[k]||0)+(+o.gross||0); });
-  var top=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }).slice(0,6);
-  return '<div class="kpis">'+kpi("Umsatz "+esc(F.D.year),'<span class="money">'+eur0(st.gross)+'</span>',"brutto · "+eur0(st.net)+" netto",{cls:"hero"})+kpi("Marge "+esc(F.D.year),'<span class="money">'+eur0(st.margin)+'</span>',num(st.n)+" Bestellungen")+
-    kpi("Dieser Monat",'<span class="money">'+eur0(st.mGross)+'</span>',num(st.mN)+" Bestellungen · Marge "+eur0(st.mMargin))+kpi("Offen (auf Rechnung)",'<span class="money">'+eur0(st.open)+'</span>',"noch nicht bezahlt",{vcls:st.open>0.005?"warn-t":""})+'</div>'+
-    (top.length?'<section class="panel"><div class="panel-h"><h2>Umsatz nach Produkt</h2><span class="muted">'+esc(F.D.year)+' · brutto</span></div><div class="panel-b">'+top.map(function(k){ return '<div class="row" style="justify-content:space-between"><span>'+esc(k)+'</span><span class="money">'+eur(by[k])+'</span></div>'; }).join("")+'</div></section>':'')+
-    '<section class="panel"><div class="panel-h"><h2>Letzte Bestellungen</h2><button class="btn" data-go="print">Druckshop öffnen</button></div><div class="panel-b">'+(st.last.length?'<div class="nk-group pl-in">'+st.last.map(function(o){ return '<div class="nk-card noic"><span class="nk-t"><b>'+esc(o.customer||o.nr||"Bestellung")+'</b><span class="nk-sub">'+esc(o.nr||"")+(o.product?' · '+esc(o.product):'')+'</span></span><span class="nk-rt"><b class="money">'+eur(o.gross)+'</b>'+F.nk.pill(esc(o.statusText||o.status),PR_TONE[o.status]||"glow")+'</span></div>'; }).join("")+'</div>':F.nk.empty("box","Noch keine Bestellungen","Sobald im Shop bestellt wird, steht es hier.","glow").replace('class="nk-empty"','class="nk-empty flat"'))+'</div></section>'+
-    '<p class="muted small">Die Druckshop-Rechnungen sind im Gesamtumsatz unter Finanzen bereits enthalten.</p>'; }
+  var by={}, mo={}; st.all.forEach(function(o){ var k=o.product||o.title||"Sonstiges", m=String(o.createdAt||"").slice(0,7), x=mo[m]=mo[m]||{n:0,g:0,m:0}; by[k]=(by[k]||0)+(+o.gross||0); x.n++; x.g+=+o.gross||0; x.m+=+o.margin||0; });
+  var names=Object.keys(by).sort(function(a,b){ return by[b]-by[a]; }), open=!!F.UI.platOpen.drprod, top=names.slice(0,open?30:6), cur=String(F.D.today||"").slice(0,7);
+  var mN=function(m){ var d=new Date(m+"-15T12:00:00"); return isNaN(d)?m:d.toLocaleDateString("de-AT",{month:"long"}); };
+  return plTop([{k:"Umsatz "+F.D.year,v:eur0(st.gross),s:num(st.n)+" Bestellungen"},{k:"Davon bleibt dir",v:eur0(st.margin),s:"Marge nach Einkauf"},{k:"Dieser Monat",v:eur0(st.mGross),s:num(st.mN)+" Bestellungen · Marge "+eur0(st.mMargin)}].concat(st.open>0.005?[{k:"Noch offen",v:eur0(st.open),s:"auf Rechnung",cls:"w"}]:[]))+
+    sec("Letzte Bestellungen",'<button class="btn sm" data-go="print">Alle Bestellungen</button>',st.last.length?'<ul class="pw pf">'+st.last.map(function(o){ var act=F.actions.prord&&o.id?'button type="button" data-act="prord:'+esc(o.id)+'"':'div';
+      return '<li><'+act+' class="pf-m o"><span class="pw-t"><b>'+esc(o.customer||o.nr||"Bestellung")+'</b><span>'+esc(o.product||o.nr||"")+'</span></span><span class="pf-s '+(PR_TONE[o.status]||"")+'">'+esc(o.statusText||o.status)+'</span><b class="pf-v num money">'+eur(o.gross)+'</b></'+(act.slice(0,3)==="div"?"div":"button")+'></li>'; }).join("")+'</ul>'
+      :F.nk.empty("box","Noch keine Bestellungen","Sobald im Shop bestellt wird, steht es hier.","glow").replace('class="nk-empty"','class="nk-empty flat"'))+
+    (Object.keys(mo).length?sec("Monat für Monat",'<span class="muted">Umsatz, der kräftige Teil ist deine Marge</span>',hbars(Object.keys(mo).sort().reverse().map(function(m){ var x=mo[m], g=Math.max(0,x.m); return {label:mN(m)+(m===cur?" (läuft noch)":""),right:'<span class="money">'+eur0(x.g)+'</span> · Marge <span class="money">'+eur0(x.m)+'</span> · '+num(x.n)+(x.n===1?" Bestellung":" Bestellungen"),parts:[[g,"d","Marge "+eur(x.m)],[Math.max(0,x.g-g),"e","Umsatz "+eur(x.g)]]}; }))):'')+
+    (top.length?sec("Was am meisten bringt",'<span class="muted">Umsatz '+esc(F.D.year)+'</span>',hbars(top.map(function(k){ return {label:k,right:'<span class="money">'+eur0(by[k])+'</span>',parts:[[by[k],"d",eur(by[k])]]}; }))+(names.length>6?'<div class="pf-more"><button type="button" class="link" data-act="plvtog:drprod">'+(open?"Weniger zeigen":"Mehr Produkte zeigen")+'</button></div>':'')):''); }
 var BUSY={};                                // laufende Aktionen (Doppelklick-Schutz)
 var PR_TONE={delivered:"ok",shipped:"ok",paid:"ok",problem:"bad",rejected:"bad",payment_failed:"bad",pending_payment:"warn",invoice_requested:"warn"};   /* Status-Pillen Druckshop-Bestellungen (neues Design) */
 
@@ -44,7 +46,7 @@ F.css(
 '.pl-bar .pl-bl b{font-weight:600}'+
 '.pl-track{display:flex;height:12px;border-radius:99px;background:var(--sunk);overflow:hidden}'+
 '.pl-track i{display:block;height:100%}'+
-'.pl-track .a{background:var(--ok)} .pl-track .b{background:var(--warn)} .pl-track .c{background:var(--info)} .pl-track .d{background:var(--glow)}'+
+'.pl-track .a{background:var(--ok)} .pl-track .b{background:var(--warn)} .pl-track .c{background:var(--info)} .pl-track .d{background:var(--glow)} .pl-track .e{background:color-mix(in srgb,var(--glow) 30%,transparent)}'+
 '.pl-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2)}'+
 '.pl-leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:0;background:var(--c)}'+
 '.pl-quote{padding:14px 18px;display:grid;gap:8px}'+
@@ -131,6 +133,14 @@ function num(n){ return (+n||0).toLocaleString("de-AT"); }
 function kpi(k,v,s,opts){ opts=opts||{}; var tag=opts.act?'button':'div';
   return '<'+tag+' class="panel kpi'+(opts.cls?" "+opts.cls:"")+'"'+(opts.act?' data-act="'+opts.act+'"':'')+'><span class="k">'+k+'</span><span class="v num'+(opts.vcls?" "+opts.vcls:"")+'">'+v+'</span>'+(opts.prog!=null?'<u class="pl-prog" aria-hidden="true"><s style="width:'+Math.max(0,Math.min(100,+opts.prog||0)).toFixed(1)+'%"></s></u>':'')+(s?'<span class="s">'+s+'</span>':'')+'</'+tag+'>'; }
 F.platKpi=kpi;
+/* Einzelseiten (Simon 22.12.2026 „auch die einzelnen Plattformseiten“): überall gleich – eine Zeile Kennzahlen, darunter was dich braucht, dann EINE Liste
+   (Zeile antippen = Einzelheiten). Keine Zahl steht zweimal auf der Seite. */
+function plTop(l){ return '<div class="pw-sum pf-top">'+l.filter(Boolean).map(function(x){ var t=x.act?'button type="button" data-act="'+x.act+'"':'div';
+  return '<'+t+'><span>'+esc(x.k)+'</span><b class="num'+(/€/.test(x.v)?" money":"")+(x.cls?" "+x.cls:"")+'">'+x.v+'</b>'+(x.s?'<i>'+x.s+'</i>':'')+'</'+(x.act?"button":"div")+'>'; }).join("")+'</div>'; }
+F.platTop=plTop;
+function chev(on){ return '<span class="pl-chev'+(on?" on":"")+'" aria-hidden="true">›</span>'; }
+function facts(l){ return '<dl class="pf-d">'+l.filter(function(x){ return x&&x[1]; }).map(function(x){ return '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>'; }).join("")+'</dl>'; }
+function fold(id,title,sub,body){ var on=!!F.UI.platOpen[id]; return '<section class="panel pf-fold"><button type="button" data-act="plvtog:'+id+'" aria-expanded="'+on+'"><b>'+title+'</b><span>'+(sub||"")+'</span>'+chev(on)+'</button>'+(on?body:'')+'</section>'; }
 function sevTag(l){ if(!l) return ""; var m={bezahlt:"ok",offen:"warn",ueberfaellig:"bad",entwurf:"grey",fehlt:"bad",manuell:"grey",alt:"grey",neu:"info",sonst:"grey",storniert:"grey"}; return '<span class="tag '+(m[l.state]||"grey")+'">'+esc(l.label||"")+'</span>'; }
 function invLine(l){
   if(!l) return '<span class="muted">noch nie</span>';
@@ -157,7 +167,6 @@ function donut(segs,center){
     segs.map(function(s){ return '<li style="--c:var(--'+s[2]+')"><i></i><span>'+esc(s[0])+'</span><span class="num">'+(s[3]!=null?s[3]:esc(s[1]))+'</span></li>'; }).join("")+'</ul></div>';
 }
 F.platHbars=hbars; F.platDonut=donut;
-function quote(label,done,total){ var p=total>0?Math.min(100,done/total*100):0; return '<div class="panel pl-quote"><div class="row-between"><span>'+esc(label)+'</span><b class="num">'+Math.round(p)+' %</b></div><div class="bar"><i style="width:'+p.toFixed(1)+'%"></i></div></div>'; }
 function sec(title,right,body){ return '<section class="panel"><div class="panel-h"><h2>'+title+'</h2>'+(right||"")+'</div>'+body+'</section>'; }
 /* Prüfpunkte: rows=[{lvl:"bad"|"warn"|"info",tag,text,inv (Rechnung öffnen),acts (HTML)}] – rot = Achtung, nie automatisch gebucht */
 var CK_TAG={bad:"Achtung",warn:"Prüfen",info:"Hinweis"}, CK_ORD={bad:0,warn:1,info:2};
@@ -323,62 +332,54 @@ F.css('.pw-sum{display:flex;flex-wrap:wrap;gap:10px 44px;margin:4px 0 24px}.pw-s
   '@media (min-width:1181px){.view-plat .subnav.pl-sub{display:none}}'+
   '@media (max-width:900px){.pw-sum{gap:10px 30px;margin-bottom:18px}.pw-sum b{font-size:30px}.pw-r{grid-template-columns:minmax(0,1fr);gap:0;padding:0}.pw-r>.btn{margin:0 16px 14px 70px;min-height:42px}.pw-n{display:none}.pw-m{grid-template-columns:42px minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px}.pw-i{grid-row:1/3}.pw-t>span{white-space:normal}.pw-v{justify-items:end}.pw-v u{display:none}.pw-o{grid-column:2/-1;grid-auto-flow:column;justify-content:start;align-items:baseline;gap:8px}}');
 
+F.css('.pf-top i{font-style:normal;font-size:13px;color:var(--ink-3);line-height:1.35}.pf-top>*{align-content:start;min-width:0}.pf-top b{font-size:32px}.pf-top button{cursor:pointer}.pf-top button:hover i{color:var(--glow-ink);text-decoration:underline}'+
+  '.pw.pf{margin:0;border-radius:0 0 var(--r-card) var(--r-card);background:none}.pf>li{border-top:1px solid var(--line)}.pf-m{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(100px,.9fr) minmax(130px,.9fr) 14px;align-items:center;gap:16px;width:100%;min-width:0;padding:14px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left}button.pf-m,button.pf-bm{cursor:pointer;transition:background .15s}button.pf-m:hover,button.pf-bm:hover{background:var(--panel-2)}'+
+  '.pf-m.o{grid-template-columns:minmax(0,1.5fr) minmax(110px,.8fr) minmax(84px,auto)}.pf .pw-t b{font-size:15.5px}.pf .pw-v b{font-size:16px}.pf .pw-v>span{font-size:12.5px;color:var(--ink-3)}.pf-v{text-align:right;font-size:15.5px;font-weight:700;display:grid}.pf-v span{font-size:12.5px;font-weight:500}'+
+  '.pf-s{font-size:13.5px;font-weight:600;color:var(--ink-3)}.pf-s.ok{color:var(--ok)}.pf-s.warn{color:var(--warn)}.pf-s.bad{color:var(--bad)}.pf-s.glow{color:var(--glow-ink)}'+
+  '.pf-d{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px 22px;margin:0 18px;padding:4px 0 16px}.pf-d dt{font-size:12.5px;color:var(--ink-3)}.pf-d dd{margin:2px 0 0;font-size:14.5px;font-weight:600;overflow-wrap:anywhere}'+
+  '.pf-mo{margin:0 18px 14px;padding:4px 14px;border-radius:12px;background:var(--sunk)}.pf-mo>div{display:grid;grid-template-columns:minmax(0,1fr) auto 90px;gap:14px;padding:8px 0;font-size:14px;border-top:1px solid var(--line)}.pf-mo>div:first-child{border-top:0}.pf-mo b{text-align:right}'+
+  '.pf-n{margin:0 18px 12px;font-size:13px;color:var(--ink-3)}.pf-nul{margin:-6px 4px 22px;font-size:13.5px;color:var(--ink-3)}.pf-more{padding:12px 18px;border-top:1px solid var(--line)}'+
+  '.pf-ba{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 18px 14px}.pf-b .pf-ba{padding-left:92px}.pf-b .pf-ba:empty{display:none}.pf-inv{font-size:13px;color:var(--ink-3)}'+
+  '.pf-bm{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;padding:14px 18px 10px;border:0;background:none;color:var(--ink);font:inherit;text-align:left}.pf-bm .pl-date{display:block}.pf-bm .pw-t>span{white-space:normal}.pf-bv{display:grid;gap:3px;justify-items:end}.pf-bv b{font-size:16.5px;font-weight:800}.view-plat .need .pl-date{background:var(--lamp,var(--warn));color:var(--on-lamp,#fff)}'+
+  '.pf-fold>button{display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.pf-fold>button b{font-size:16px}.pf-fold>button>span:not(.pl-chev){flex:1;font-size:13.5px;color:var(--ink-3)}'+
+  '@media (max-width:900px){.pf-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}.pf-top b{font-size:26px}.pf-m{grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:13px 16px}.pf-m .pw-t{grid-row:1/3}.pf-m .pf-s{text-align:right;font-size:12.5px}.pf-m>.pl-chev{display:none}.pf-m.o{grid-template-columns:minmax(0,1fr) auto}.pf-m.o .pf-v{grid-column:2;grid-row:1}.pf-m.o .pf-s{grid-column:2;grid-row:2}.pf-m .pw-v{text-align:right}'+
+    '.pf-bm{grid-template-columns:52px minmax(0,1fr) auto;gap:12px;padding:13px 16px 9px}.pf-b .pf-ba{padding-left:80px}.pf-ba{padding:0 16px 13px}.pf-ba .btn.btn{min-height:40px}.pf-fold>button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px}.pf-fold>button>.pl-chev{grid-column:2;grid-row:1/3}.pf-bv .pf-s{max-width:92px;text-align:right;font-size:12.5px}}');
+
 /* ---------- kochdu ---------- */
 function vKochdu(){
   var ko=P().kochdu;
   if(!ko) return F.nk.empty("plug","Keine Verbindung zu kochdu","Prüfe KOCHDU_STATS_URL und KOCHDU_STATS_TOKEN in Railway.","warn");
   var t=ko.totals||{}, rs=(ko.restaurants||[]).slice(), n=ko.nutzer||{};
   var bo=t.barOrders, oo=t.onlineOrders; if(bo==null&&oo==null){ bo=0; oo=0; rs.forEach(function(r){ bo+=+r.barOrders||0; oo+=+r.onlineOrders||0; }); }
-  var open=c2e(t.barOpenCents), settled=c2e(t.barSettledCents), online=c2e(t.onlineProvisionCents);
-  rs.sort(function(a,b){ return (+b.barOpenCents||0)-(+a.barOpenCents||0)||String(a.name||"").localeCompare(String(b.name||"")); });
-  var sevOk=!!F.D.sev;
-  var body=rs.map(function(r){
-    var ro=c2e(r.barOpenCents), rp=c2e(r.barSettledCents), ron=c2e(r.onlineProvisionCents), it=item("kochdu:"+r.id);
+  var S=sums().find(function(x){ return x.id==="kochdu"; })||{paid:0,open:0}, wait=c2e(t.barOpenCents), inv=Math.max(0,S.open-wait);
+  /* Gebühr je Lokal gesamt = online einbehalten + bar verrechnet + bar noch nicht verrechnet */
+  var all=function(r){ return c2e(r.barOpenCents)+c2e(r.barSettledCents)+c2e(r.onlineProvisionCents); };
+  var act=rs.filter(function(r){ return all(r)>0.005||(+r.barOrders||0)+(+r.onlineOrders||0)>0; }).sort(function(a,b){ return all(b)-all(a)||String(a.name||"").localeCompare(String(b.name||"")); }), nul=rs.filter(function(r){ return act.indexOf(r)<0; }), mx=Math.max.apply(null,act.map(all).concat([0.01]));
+  var row=function(r){
+    var ro=c2e(r.barOpenCents), rp=c2e(r.barSettledCents), ron=c2e(r.onlineProvisionCents), it=item("kochdu:"+r.id), id="ko-"+r.id, on=!!F.UI.platOpen[id], cnt=(+r.barOrders||0)+(+r.onlineOrders||0);
     var li=r.lastInvoice, liAt=li?String(li.at||"").slice(0,10):"";   // Bar-Monatsrechnung, die kochdu selbst erstellt und verschickt hat
-    var last=it&&it.last?invLine(it.last):li&&(!r.lastSettledAt||liAt>=String(r.lastSettledAt).slice(0,10))?'<span>'+(li.docId?'<a href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(li.docId)+'" target="_blank" rel="noopener" data-docview data-doctitle="Rechnung '+esc(li.nr||"")+'">'+esc(li.nr||"Rechnung")+'</a>':esc(li.nr||"Rechnung"))+' · '+esc(String(li.month||"").split("-").reverse().join("/"))+' <span class="tag '+(li.sent?"ok":"warn")+'">'+(li.sent?"Monatsrechnung verschickt":"Monatsrechnung, nicht verschickt")+'</span></span>'
-      :(r.lastSettledAt?'<span>'+de(String(r.lastSettledAt).slice(0,10))+' <span class="tag grey">ohne Rechnung</span></span>':'<span class="muted">noch nie</span>');
-    var acts='<span class="muted">automatisch (monatliche Rechnung)</span>';   // Verrechnen läuft automatisch über die kochdu-Monatsabrechnung
-    return '<tr><td><b>'+esc(r.name||"—")+'</b>'+(r.active===false?' <span class="tag grey" title="Lokal stillgelegt – Provisionen bleiben sichtbar">stillgelegt</span>':'')+(r.provisionRatePct!=null?'<div class="sub">'+esc(r.provisionRatePct)+' % Provision</div>':'')+'</td>'+
-      '<td class="r num" data-l="Bestellungen bar / online">'+num(r.barOrders)+' / '+num(r.onlineOrders)+'</td>'+
-      '<td class="r" data-l="Bar offen">'+money(ro,ro>0.005?"warn-t":"")+'</td>'+
-      '<td class="r" data-l="Bar verrechnet">'+money(rp,"ok-t")+'</td>'+
-      '<td class="r" data-l="Online (automatisch)">'+money(ron)+'</td>'+
-      '<td data-l="Letzte Abrechnung"><div class="invs">'+last+(it&&it.settledWithoutInvoice>0.005?'<span class="tag warn"><span class="money">'+eur(it.settledWithoutInvoice)+'</span> ohne Rechnung</span>':'')+'</div></td>'+
-      '<td class="pl-a"><div class="pl-acts">'+acts+'</div></td></tr>';
-  }).join("");
-  var appTotal=(+n.apple||0)+(+n.android||0), kunden=n.kunden!=null?n.kunden:n.total;
-  var hasApp=ko.nutzer&&(kunden!=null||n.apple!=null||n.android!=null);
-  var chartRows=rs.filter(function(r){ return (+r.barOpenCents||0)+(+r.barSettledCents||0)>0; }).map(function(r){ var a=c2e(r.barSettledCents), b=c2e(r.barOpenCents); return {label:r.name||"—",right:'<span class="money">'+eur0(a)+' verrechnet'+(b>0.005?' · '+eur0(b)+' offen':'')+'</span>',parts:[[a,"a","Verrechnet "+eur(a)],[b,"b","Offen "+eur(b)]]}; });
-  return (sevOk?'':'<div class="notice"><span>Die Buchhaltung antwortet gerade nicht. „Verrechnen“ markiert dann nur als verrechnet, ohne Rechnung.</span><button class="btn" data-act="reload">Neu laden</button></div>')+
-    checkSec("Zur Prüfung",koChecks(ko))+
-    '<div class="kpis">'+
-      kpi("Bestellungen",num((+bo||0)+(+oo||0)),num(bo)+" bar · "+num(oo)+" online",{cls:"hero"})+
-      kpi("Bar-Gebühren offen",'<span class="money">'+eur(open)+'</span>',t.barDueCents!=null&&+t.barDueCents>0?"Rückstand "+eur(c2e(t.barDueCents))+" (Zur Prüfung) · Rest am 1. automatisch":"wird am 1. automatisch verrechnet (Monatsrechnung)",{vcls:t.barDueCents!=null&&+t.barDueCents>0?"warn-t":""})+
-      kpi("Bar-Gebühren verrechnet",'<span class="money">'+eur(settled)+'</span>',"bereits abgerechnet",{vcls:"ok-t"})+
-      kpi("Online-Gebühren",'<span class="money">'+eur(online)+'</span>',"automatisch einbehalten")+
-    '</div>'+
-    quote("Verrechnet-Quote Bar-Gebühren · "+eur0(settled)+" von "+eur0(settled+open),settled,settled+open)+
-    sec("Gebühren pro Restaurant",'<span class="muted">Bar = Monatsrechnung durch kochdu · Online = Mollie behält ein</span>',
-      rs.length?'<table class="pl-tbl"><thead><tr><th>Restaurant</th><th class="r">Best. bar / online</th><th class="r">Bar offen</th><th class="r">Bar verrechnet</th><th class="r">Online</th><th>Letzte Abrechnung</th><th></th></tr></thead><tbody>'+body+'</tbody>'+
-        '<tfoot><tr><td>Gesamt</td><td class="r num" data-l="Bestellungen">'+num(bo)+' / '+num(oo)+'</td><td class="r" data-l="Bar offen">'+money(open,"warn-t")+'</td><td class="r" data-l="Bar verrechnet">'+money(settled,"ok-t")+'</td><td class="r" data-l="Online">'+money(online)+'</td><td></td><td></td></tr></tfoot></table>'
-        :'<div class="empty">Keine aktiven Restaurants mit Umsätzen im Zeitraum.</div>')+
-    lastOrdersSec(ko)+
-    (chartRows.length?sec("Bar-Gebühren je Restaurant","",hbars(chartRows,[["Verrechnet","ok"],["Offen","warn"]])):'')+
-    sec("App-Statistiken",'<span class="muted">Installationen = registrierte Geräte (Push) · Store-Downloads nur in App Store / Play Console</span>',
-      hasApp?'<div class="panel-b"><div class="kpis">'+
-        kpi("Registrierte Kunden",num(kunden),(n.web!=null?"davon Web/Desktop "+num(n.web):"")+(n.gesamt!=null?" · inkl. Team "+num(n.gesamt):""),{cls:"pl-nopriv"})+
-        kpi("App-Nutzer iOS",n.apple!=null?num(n.apple):"—","registrierte Geräte",{cls:"pl-nopriv"})+
-        kpi("App-Nutzer Android",n.android!=null?num(n.android):"—","registrierte Geräte",{cls:"pl-nopriv"})+
-        kpi("App-Nutzer gesamt",(n.apple!=null||n.android!=null)?num(appTotal):"—","iOS + Android",{cls:"pl-nopriv"})+
-      '</div></div>':'<div class="empty">kochdu liefert noch keine App-Statistik.</div>');
+    var last=it&&it.last?invLine(it.last):li&&(!r.lastSettledAt||liAt>=String(r.lastSettledAt).slice(0,10))?'<span>'+(li.docId?'<a href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(li.docId)+'" target="_blank" rel="noopener" data-docview data-doctitle="Rechnung '+esc(li.nr||"")+'">'+esc(li.nr||"Rechnung")+'</a>':esc(li.nr||"Rechnung"))+' · '+esc(String(li.month||"").split("-").reverse().join("/"))+' <span class="tag '+(li.sent?"ok":"warn")+'">'+(li.sent?"verschickt":"nicht verschickt")+'</span></span>'
+      :(r.lastSettledAt?'<span>'+de(String(r.lastSettledAt).slice(0,10))+' <span class="tag grey">ohne Rechnung</span></span>':'<span class="muted">noch keine</span>');
+    var due=it&&it.last&&it.last.state==="ueberfaellig", st=due?["bad",esc(it.last.nr||"Rechnung")+" überfällig"]:it&&+it.open>0.005?["warn",'<span class="money">'+eur(it.open)+'</span> Rechnung offen']:ro>0.005?["",'<span class="money">'+eur(ro)+'</span> kommt am 1.']:["ok","alles bezahlt"];
+    return '<li class="'+(on?"on":"")+'"><button type="button" class="pf-m" data-act="plvtog:'+esc(id)+'" aria-expanded="'+on+'"><span class="pw-t"><b>'+esc(r.name||"—")+(r.active===false?' <span class="tag grey" title="Lokal stillgelegt – Provisionen bleiben sichtbar">stillgelegt</span>':'')+'</b><span>'+num(cnt)+(cnt===1?" Bestellung":" Bestellungen")+(r.provisionRatePct!=null?' · '+esc(r.provisionRatePct)+' %':'')+'</span></span>'+
+      '<span class="pw-v"><b class="num money">'+eur(all(r))+'</b><u aria-hidden="true"><s style="width:'+Math.max(1.5,all(r)/mx*100).toFixed(1)+'%"></s></u></span><span class="pf-s '+st[0]+'">'+st[1]+'</span>'+chev(on)+'</button>'+
+      (on?facts([["Bestellungen",num(r.barOrders)+" bar · "+num(r.onlineOrders)+" online"],["Online einbehalten",money(ron)],["Bar verrechnet",money(rp)],["Bar noch nicht verrechnet",money(ro)],["Letzte Rechnung",last],it&&it.settledWithoutInvoice>0.005?["Ohne Rechnung verrechnet",money(it.settledWithoutInvoice)]:null]):'')+'</li>';
+  };
+  var kunden=n.kunden!=null?n.kunden:n.total, hasApp=ko.nutzer&&(kunden!=null||n.apple!=null||n.android!=null);
+  return (F.D.sev?'':'<div class="notice"><span>Die Buchhaltung antwortet gerade nicht – Rechnungen und Zahlungen fehlen hier.</span><button class="btn" data-act="reload">Neu laden</button></div>')+
+    plTop([{k:"Eingenommen "+F.D.year,v:eur0(S.paid),s:"Provision, bezahlt"},{k:"Noch offen",v:eur0(S.open),s:(inv>0.5?'<span class="money">'+eur0(inv)+'</span> Rechnungen · ':'')+'<span class="money">'+eur0(wait)+'</span> kommen am 1.',cls:inv>0.5?"w":""},{k:"Bestellungen",v:num((+bo||0)+(+oo||0)),s:num(bo)+" bar · "+num(oo)+" online"},
+      hasApp?{k:"Kunden",v:num(kunden),s:"App: "+(n.apple!=null?num(n.apple):"–")+" iPhone · "+(n.android!=null?num(n.android):"–")+" Android"}:null])+
+    checkSec("Braucht dich",koChecks(ko))+
+    sec("Restaurants",'<span class="muted">Provision '+esc(F.D.year)+' · Barzahlungen rechnet kochdu am 1. selbst ab</span>',act.length?'<ul class="pw pf">'+act.map(row).join("")+'</ul>':'<div class="empty">Noch keine Bestellungen im Zeitraum.</div>')+
+    (nul.length?'<p class="pf-nul">Noch ohne Bestellung: '+nul.map(function(r){ return esc(r.name||"—"); }).join(", ")+'</p>':'')+
+    lastOrdersSec(ko);
 }
 /* Letzte 5 Bestellungen über alle Restaurants */
 var KO_ST={PENDING:["neu","info"],ACCEPTED:["angenommen","info"],PREPARING:["in Zubereitung","info"],READY:["fertig","ok"],OUT_FOR_DELIVERY:["unterwegs","info"],DELIVERED:["geliefert","ok"],COMPLETED:["abgeschlossen","ok"],PICKED_UP:["abgeholt","ok"],REJECTED:["abgelehnt","bad"],CANCELLED:["storniert","bad"],DECLINED:["abgelehnt","bad"]};
 function lastOrdersSec(ko){
-  var lo=ko.lastOrders||[];
-  if(!lo.length) return sec("Letzte Bestellungen","",'<div class="empty">Noch keine Daten – kochdu liefert die letzten Bestellungen nach dem nächsten Update.</div>');
-  return sec("Letzte Bestellungen",'<span class="muted">alle Restaurants</span>','<div class="scroll"><table><tbody>'+lo.map(function(o){ var st=KO_ST[o.status]||[String(o.status||"").toLowerCase(),"grey"];
-    return '<tr><td class="nowrap num muted">'+esc(o.at?new Date(o.at).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+'</td><td><b>'+esc(o.restaurant)+'</b><div class="sub">#'+esc(o.nr)+(o.customer?' · '+esc(o.customer):'')+(o.type?' · '+esc(o.type==="DELIVERY"?"Lieferung":o.type==="PICKUP"?"Abholung":o.type==="DINE_IN"?"vor Ort":o.type.toLowerCase()):'')+'</div></td><td><span class="tag '+st[1]+'">'+esc(st[0])+'</span></td><td class="nowrap">'+esc(o.payment==="cash"?"bar":o.payment?"online":"")+'</td><td class="r num money">'+eur(c2e(o.totalCents))+'</td></tr>'; }).join("")+'</tbody></table></div>');
+  var lo=ko.lastOrders||[]; if(!lo.length) return "";
+  return sec("Letzte Bestellungen","",'<ul class="pw pf">'+lo.map(function(o){ var st=KO_ST[o.status]||[String(o.status||"").toLowerCase(),""];
+    return '<li><div class="pf-m o"><span class="pw-t"><b>'+esc(o.restaurant)+'</b><span>'+esc(o.at?new Date(o.at).toLocaleString("de-AT",{weekday:"short",hour:"2-digit",minute:"2-digit"}):"")+(o.customer?' · '+esc(o.customer):'')+(o.type?' · '+esc(o.type==="DELIVERY"?"Lieferung":o.type==="PICKUP"?"Abholung":o.type==="DINE_IN"?"vor Ort":o.type.toLowerCase()):'')+(o.payment?' · '+(o.payment==="cash"?"bar":"online"):'')+'</span></span><span class="pf-s '+(st[1]==="info"?"":st[1])+'">'+esc(st[0])+'</span><b class="pf-v num money">'+eur(c2e(o.totalCents))+'</b></div></li>'; }).join("")+'</ul>');
 }
 function kochduRest(id){ return ((P().kochdu||{}).restaurants||[]).find(function(r){ return String(r.id)===String(id); }); }
 /* Prüfpunkte aus der kochdu-Statistik (CONTRACT-fs-order §4): stornierte/fehlende Monatsabrechnung → „neu abrechnen“ (billMonth, erst Probelauf),
@@ -475,7 +476,6 @@ F.action("plkundo",function(id){
 
 /* ---------- Kantineur ---------- */
 var KA_PLANS={KANTINEUR:{label:"Kantineur",price:9},MAGAZINEUR:{label:"Magazineur",price:14.9}};
-var KA_STATUS={ACTIVE:["aktiv","ok"],TRIAL:["Testphase","info"],PAUSED:["pausiert","warn"],INACTIVE:["inaktiv","grey"],CANCELLED:["gekündigt","bad"],CANCELED:["gekündigt","bad"],EXPIRED:["abgelaufen","grey"],PENDING:["ausstehend","warn"],PAST_DUE:["Zahlung offen","bad"]};
 /* Betreiber ist ins Cockpit umgezogen (kantineur-admin.js): „Ansehen“ springt zur Kantine im Betreiber-Panel unten */
 function kaGo(name){ return F.kaAdmin?F.kaAdmin.btn(name||""):""; }
 function kaPlan(p){ return (KA_PLANS[p]||{}).label||p||"—"; }
@@ -495,54 +495,36 @@ function kaChecks(k){
 }
 /* Abo-Zahlungen mit Rechnung (Kantineur ab apiVersion 2) */
 function kaPaySec(k){
-  var ps=(k.payments||[]).slice(0,12); if(!ps.length) return "";
+  var all=k.payments||[], on=!!F.UI.platOpen.kapay, ps=all.slice(0,on?12:4); if(!ps.length) return "";
   var inv={}; ((F.D.sev&&F.D.sev.invoices)||[]).forEach(function(i){ inv[i.id]=i; if(i.mpid&&i.type!=="SR"&&!inv[i.mpid]) inv[i.mpid]=i; });
-  var ST={sent:["versendet","ok"],unsent:["nicht versendet","warn"],missing:["Rechnung fehlt","bad"]};
-  return sec("Abo-Zahlungen & Rechnungen",'<span class="muted">je Mollie-Einzug genau eine Rechnung</span>','<div class="scroll"><table class="pl-tbl"><thead><tr><th>Bezahlt</th><th>Kantine</th><th class="r">Betrag</th><th>Rechnung</th></tr></thead><tbody>'+
-    ps.map(function(p){ var i=(p.invoiceId&&inv[p.invoiceId])||inv[p.molliePaymentId], st=ST[p.invoiceState]||["?","grey"], back=(+p.refundedCents||0)+(+p.chargedBackCents||0);
-      var nr=i?(F.actions.fin?'<a href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(i.id)+'" data-act="fin:invd:'+esc(i.id)+'">'+esc(i.nr||"Entwurf")+'</a>':esc(i.nr||"Entwurf")):(p.invoiceNumber?esc(p.invoiceNumber):'<span class="muted">—</span>');
-      return '<tr><td class="nowrap" data-l="Bezahlt">'+(p.paidAt?deShort(String(p.paidAt).slice(0,10)):"—")+'</td><td data-l="Kantine"><b>'+esc(p.canteenName||"—")+'</b><div class="sub">'+esc(kaPlan(p.plan))+(p.periodStart?" · "+deShort(p.periodStart)+"–"+deShort(p.periodEnd):"")+'</div></td>'+
-        '<td class="r" data-l="Betrag">'+money(c2e(p.grossCents))+(back>0?'<div class="sub bad-t">'+(+p.chargedBackCents>0?"zurückgebucht ":"erstattet ")+'<span class="money">'+eur(c2e(back))+'</span></div>':'')+'</td>'+
-        '<td data-l="Rechnung"><span class="invs">'+nr+' <span class="tag '+(i&&i.status===100?"warn":st[1])+'">'+esc(i&&i.status===100?"Entwurf":i&&i.cancelled?"storniert":st[0])+'</span>'+(i&&Math.abs((+i.gross||0)-c2e(p.grossCents))>0.005?' <span class="tag bad">Betrag weicht ab</span>':'')+'</span>'+(p.invoiceError?'<div class="sub warn-t">'+esc(p.invoiceError)+'</div>':'')+'</td></tr>'; }).join("")+
-    '</tbody></table></div>'+(k.paymentsTruncated||(k.payments||[]).length>12?'<p class="pl-note" style="padding:0 18px 12px">Die letzten 12 Einzüge.</p>':''));
+  var ST={sent:["verschickt","ok"],unsent:["nicht verschickt","warn"],missing:["Rechnung fehlt","bad"]};
+  return sec("Zahlungen",'<span class="muted">Rechnung schreibt Kantineur selbst</span>','<ul class="pw pf">'+ps.map(function(p){ var i=(p.invoiceId&&inv[p.invoiceId])||inv[p.molliePaymentId], st=ST[p.invoiceState]||["?",""], back=(+p.refundedCents||0)+(+p.chargedBackCents||0);
+      var nr=i?(F.actions.fin?'<a href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(i.id)+'" data-act="fin:invd:'+esc(i.id)+'">'+esc(i.nr||"Entwurf")+'</a>':esc(i.nr||"Entwurf")):(p.invoiceNumber?esc(p.invoiceNumber):"");
+      return '<li><div class="pf-m o"><span class="pw-t"><b>'+esc(p.canteenName||"—")+'</b><span>'+(p.paidAt?deShort(String(p.paidAt).slice(0,10))+' · ':'')+esc(kaPlan(p.plan))+(p.periodStart?" "+deShort(p.periodStart)+"–"+deShort(p.periodEnd):"")+'</span>'+(p.invoiceError?'<span class="warn-t">'+esc(p.invoiceError)+'</span>':'')+'</span>'+
+        '<span class="pf-s '+(i&&i.status===100?"warn":st[1])+'">'+nr+' '+esc(i&&i.status===100?"Entwurf":i&&i.cancelled?"storniert":st[0])+(i&&Math.abs((+i.gross||0)-c2e(p.grossCents))>0.005?' <span class="bad-t">Betrag weicht ab</span>':'')+'</span>'+
+        '<span class="pf-v"><b class="num money">'+eur(c2e(p.grossCents))+'</b>'+(back>0?'<span class="bad-t">'+(+p.chargedBackCents>0?"zurückgebucht ":"erstattet ")+'<span class="money">'+eur(c2e(back))+'</span></span>':'')+'</span></div></li>'; }).join("")+'</ul>'+
+    (all.length>4?'<div class="pf-more"><button type="button" class="link" data-act="plvtog:kapay">'+(on?"Weniger zeigen":all.length>12?"Die letzten 12 zeigen":"Alle "+all.length+" zeigen")+'</button></div>':''));
 }
 function vKantineur(){
   var k=P().kantineur;
   if(!k) return F.nk.empty("plug","Keine Verbindung zu Kantineur","Prüfe KANTINEUR_STATS_URL und KANTINEUR_STATS_TOKEN in Railway.","warn");
-  var sub=k.subscribers||{}, bp=sub.byPlan||{}, cs=(k.canteens||{}).byStatus||{}, mrr=c2e(k.mrrCents);
+  var sub=k.subscribers||{}, bp=sub.byPlan||{}, mrr=c2e(k.mrrCents);
   var planObj=function(x){ return (x&&typeof x==="object")?x:{active:+x||0,paying:0,sponsored:0,mrrCents:0}; };
   var keys=Object.keys(KA_PLANS).concat(Object.keys(bp).filter(function(x){return !KA_PLANS[x];}));
   var plans=keys.map(function(key){ var o=planObj(bp[key]); return {key:key,label:(KA_PLANS[key]||{}).label||key,price:(KA_PLANS[key]||{}).price,active:+o.active||0,paying:+o.paying||0,sponsored:+o.sponsored||0,mrr:c2e(o.mrrCents)}; });
-  var sumA=0,sumP=0,sumS=0; plans.forEach(function(p){ sumA+=p.active; sumP+=p.paying; sumS+=p.sponsored; });
-  var spon=+sub.sponsored||0;
-  var stRows=Object.keys(cs).filter(function(s){return +cs[s]>0;}).sort(function(a,b){return cs[b]-cs[a];});
-  var tones=["ok","info","glow","warn","bad","ink-3"];
-  var cks=kaChecks(k), ckBad=cks.filter(function(r){ return r.lvl==="bad"; }).length, ckWarn=cks.filter(function(r){ return r.lvl==="warn"; }).length, ki=k.invoices||null;
-  return '<div class="kpis"'+(k.trial||ckBad||ckWarn?' style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"':'')+'>'+
-      kpi("Umsatz diesen Monat",'<span class="money">'+eur(c2e(k.thisMonthGrossCents))+'</span>',"automatisch über die Plattform",{vcls:"ok-t",cls:"hero"})+
-      kpi("Aktive Abos",num(sub.active),num(sub.paying)+" zahlend · "+num(spon)+" gesponsert")+
-      kpi("Umsatz / Monat (MRR)",'<span class="money">'+eur(mrr)+'</span>','<span class="money">'+eur(mrr*12)+'</span> pro Jahr'+(spon?" · "+spon+"× Gutschein gratis":""),{vcls:"ok-t"})+
-      kpi("Eingenommen "+esc(F.D.year),'<span class="money">'+eur(c2e(k.revenueGrossCents))+'</span>',k.revenueNetCents?'netto <span class="money">'+eur(c2e(k.revenueNetCents))+'</span>':"brutto, fließt in die Gesamt-Einnahmen")+
-      (ckBad||ckWarn?kpi("Zur Prüfung",num(ckBad+ckWarn),(ckBad?num(ckBad)+" dringend":"")+(ckBad&&ckWarn?" · ":"")+(ckWarn?num(ckWarn)+" prüfen":""),{vcls:ckBad?"bad-t":"warn-t"}):'')+
-      (k.trial?kpi("In Testzeit (Demo)",num(k.trial.running),[k.trial.endingSoon?num(k.trial.endingSoon)+" enden in 3 Tagen":"keine endet in den nächsten 3 Tagen",k.trial.expired?num(k.trial.expired)+" abgelaufen ohne Abo":""].filter(Boolean).join(" · ")+(k.trial.showcase?' <span class="muted">· ohne '+num(k.trial.showcase)+' Vorführ-Kantine'+(k.trial.showcase===1?'':'n')+'</span>':''),{vcls:k.trial.endingSoon?"warn-t":""}):'')+
-    '</div>'+
-    checkSec("Zur Prüfung",cks)+
+  var spon=+sub.sponsored||0, cks=kaChecks(k), ki=k.invoices||{}, ad=F.kaAdmin&&F.kaAdmin.stat?F.kaAdmin.stat():null, tr=k.trial||{};
+  return plTop([{k:"Pro Monat",v:eur(mrr),s:num(sub.paying)+" zahlend"+(spon?" · "+num(spon)+" gratis":"")},{k:"Eingenommen "+F.D.year,v:eur(c2e(k.revenueGrossCents)),s:"Abos, automatisch abgebucht"},
+      ad?{k:"Los in den Kantinen",v:num(ad.b30),s:'Buchungen in 30 Tagen · <span class="money">'+eur0(ad.u30)+'</span>'}:null,
+      tr.running||tr.expired?{k:"Testzeit",v:num(tr.running),s:tr.endingSoon?num(tr.endingSoon)+(+tr.endingSoon===1?" endet":" enden")+" in 3 Tagen":tr.expired?num(tr.expired)+" abgelaufen ohne Abo":"laufen gerade",cls:tr.endingSoon?"w":""}:null])+
+    checkSec("Braucht dich",cks)+
     (F.kaAdmin?F.kaAdmin.render():"")+
-    '<div class="two">'+
-      sec("Abo-Varianten",'<span class="muted">Umsatz effektiv, Gutscheine eingerechnet</span>',
-        '<table class="pl-tbl"><thead><tr><th>Variante</th><th class="r">Listenpreis</th><th class="r">Aktiv</th><th class="r">Zahlend</th><th class="r">Umsatz / Monat</th></tr></thead><tbody>'+
-        plans.map(function(p){ return '<tr><td><b>'+esc(p.label)+'</b>'+(p.sponsored?' <span class="muted">· '+p.sponsored+' gesponsert</span>':'')+'</td><td class="r" data-l="Listenpreis">'+(p.price!=null?money(p.price):'<span class="muted">—</span>')+'</td><td class="r num" data-l="Aktiv">'+num(p.active)+'</td><td class="r num" data-l="Zahlend">'+num(p.paying)+'</td><td class="r" data-l="Umsatz / Monat">'+money(p.mrr)+'</td></tr>'; }).join("")+
-        '</tbody><tfoot><tr><td>Gesamt</td><td></td><td class="r num" data-l="Aktiv">'+num(sumA)+'</td><td class="r num" data-l="Zahlend">'+num(sumP)+'</td><td class="r" data-l="Umsatz / Monat">'+money(mrr,"ok-t")+'</td></tr></tfoot></table>')+
-      sec("Abo-Verteilung","",sumA?donut(plans.filter(function(p){return p.active>0;}).map(function(p,i){ return [p.label,p.active,["info","glow","ok","warn"][i%4],num(p.active)+" Abos"]; }),num(sumA)):'<div class="empty">Noch keine aktiven Abos.</div>')+
-    '</div>'+
-    sec("Kantinen nach Status",'<span class="muted">'+num((k.canteens||{}).total)+' registriert</span>',
-      stRows.length?hbars(stRows.map(function(s,i){ var m=KA_STATUS[s]||[s.toLowerCase(),"grey"]; return {label:m[0].charAt(0).toUpperCase()+m[0].slice(1),right:num(cs[s])+(cs[s]===1?" Kantine":" Kantinen"),parts:[[+cs[s],{ok:"a",warn:"b",info:"c"}[m[1]]||"d",m[0]]]}; })):'<div class="empty">Keine Status-Aufteilung verfügbar.</div>')+
     kaPaySec(k)+
-    '<p class="pl-note">Kantineur rechnet die Abos selbst ab: je Mollie-Einzug eine Rechnung in deiner Buchhaltung, die Zahlung ordnet der Mollie-Abgleich zu. Hier ist nichts zu verrechnen'+(ki?' · Rechnungen '+num(ki.written)+(ki.missing?' · <span class="bad-t">'+num(ki.missing)+' fehlen</span>':'')+(ki.unsent?' · '+num(ki.unsent)+' nicht versendet':''):'')+'.</p>';
+    fold("kaplan","Tarife",plans.filter(function(p){ return p.active; }).map(function(p){ return esc(p.label)+" "+num(p.active); }).join(" · ")||"noch keine Abos",
+      '<ul class="pw pf">'+plans.map(function(p){ return '<li><div class="pf-m o"><span class="pw-t"><b>'+esc(p.label)+'</b><span>'+(p.price!=null?'Listenpreis '+eur(p.price):'')+'</span></span><span class="pf-s">'+num(p.paying)+' zahlend'+(p.sponsored?' · '+num(p.sponsored)+' gratis':'')+'</span><b class="pf-v num money">'+eur(p.mrr)+'</b></div></li>'; }).join("")+'</ul>')+
+    (ki.missing||ki.unsent?'<p class="pl-note">'+[ki.missing?'<span class="bad-t">'+num(ki.missing)+' Rechnungen fehlen</span>':'',ki.unsent?num(ki.unsent)+' nicht versendet':''].filter(Boolean).join(" · ")+'</p>':'');
 }
 
 /* ---------- Blitzdings ---------- */
-function bzPayTag(b){ return b.paymentStatus==="PAID"?'<span class="tag ok">bezahlt</span>':b.paymentStatus==="REFUNDED"?'<span class="tag grey">erstattet</span>':'<span class="tag warn">offen</span>'; }
 /* BD-10: Buchungsliste nicht (aktuell) geladen → sichtbar, nie still „0 zu verrechnen“ */
 function bzStatusNote(){ var s=F.D&&F.D.abgleich&&F.D.abgleich.blitzStatus; if(!s||(s.status!=="fehlt"&&s.status!=="stale"&&!s.partial)) return "";
   return '<div class="notice" style="background:var(--warn-soft)"><span><b>Blitzdings-Buchungen '+(s.status==="fehlt"?"nicht geladen":"nicht aktuell")+'</b> – Liste unvollständig'+(s.status==="stale"&&s.at?" (Stand "+esc(new Date(s.at).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))+")":"")+(s.error?": "+esc(s.error):"")+'. „Zu verrechnen“ kann zu niedrig sein.</span><button class="btn" data-act="reload">Neu laden</button></div>'; }
@@ -584,42 +566,38 @@ function vBlitz(){
   if(!bz) return bzStatusNote()+F.nk.empty("plug","Keine Verbindung zu Blitzdings","Prüfe BLITZDINGS_STATS_URL und BLITZDINGS_STATS_TOKEN in Railway.","warn")+checkSec("Zur Prüfung",bzChecks(null))+kal;
   var r=bz.revenue||{}, bk=bz.bookings||{}, ups=(bz.upcoming||[]).slice().sort(function(a,b){ return String(a.eventDate||"").localeCompare(String(b.eventDate||"")); });
   var sevOk=!!F.D.sev;
-  var list=ups.map(function(b){
-    var d=b.eventDate?new Date(String(b.eventDate).slice(0,10)+"T12:00:00"):null, day=String(b.eventDate||"").slice(0,10);
-    var end=b.eventEndDate&&String(b.eventEndDate).slice(0,10)!==day?" – "+deShort(b.eventEndDate):"";
-    var it=item("blitz:"+b.id), recs=billRecs("blitz:"+b.id), rec=recs[recs.length-1];
-    var inv="";
-    if(it&&it.last) inv='<span class="invs">'+invLine(it.last)+'</span>';
-    else if(rec) inv='<span>'+(rec.id?'<a href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(rec.id)+'" target="_blank" rel="noopener" data-docview data-doctitle="Rechnung '+esc(rec.nr||"Entwurf")+'">'+esc(rec.nr||"Entwurf")+'</a>':esc(rec.nr||"Rechnung"))+' <span class="tag info">angelegt '+deShort(rec.date)+'</span></span>';
+  var row=function(b){
+    var day=String(b.eventDate||"").slice(0,10), d=day?new Date(day+"T12:00:00"):null, end=b.eventEndDate&&String(b.eventEndDate).slice(0,10)!==day?" – "+deShort(b.eventEndDate):"";
+    var it=item("blitz:"+b.id), recs=billRecs("blitz:"+b.id), rec=recs[recs.length-1], inv="";
+    if(it&&it.last) inv=invLine(it.last);
+    else if(rec) inv='<span>'+(rec.id?'<a href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(rec.id)+'" target="_blank" rel="noopener" data-docview data-doctitle="Rechnung '+esc(rec.nr||"Entwurf")+'">'+esc(rec.nr||"Entwurf")+'</a>':esc(rec.nr||"Rechnung"))+' · angelegt '+deShort(rec.date)+'</span>';
     var sto=!!(it&&it.last&&it.last.state==="storniert"), diff=!!(it&&it.action&&inv&&!sto&&+it.unbilled>0.005&&!it.depositOnly);   /* storniert → wieder zu verrechnen; Betrag geändert → Differenz */
     var offer=b.offerOpen===true||(b.status==="PENDING"&&b.paymentStatus!=="PAID");   /* Angebot/Anfrage noch nicht angenommen: nie eine Rechnung (sonst Doppelrechnung bei Annahme) */
-    var canInv=(!inv||sto||diff)&&+b.totalCents>0&&!offer&&b.invoiceInProgress!==true;
-    var paid=b.paymentStatus==="PAID";
-    return '<div class="pl-bk"><div class="pl-date"><b>'+(d?d.getDate():"–")+'</b><span>'+(d?esc(d.toLocaleDateString("de-AT",{month:"short"})):"")+'</span></div>'+
-      '<div style="min-width:0"><div><b>'+esc(b.package||"Buchung")+'</b>'+(b.reference?' <span class="tag grey">'+esc(b.reference)+'</span>':'')+'</div>'+
-        '<div class="pl-meta"><span>'+esc(b.customerName||"—")+'</span>'+(b.location?'<span>'+esc(b.location)+'</span>':'')+(b.customerPhone?'<a href="tel:'+esc(String(b.customerPhone).replace(/[^\d+]/g,""))+'">'+esc(b.customerPhone)+'</a>':'')+(b.customerEmail?'<span>'+esc(b.customerEmail)+'</span>':'')+'<span>'+(d?esc(d.toLocaleDateString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric"})):"")+esc(end)+'</span></div>'+
-        ((b.extras||[]).length?'<div class="pl-meta">+ '+esc(b.extras.map(function(e){return e&&e.name;}).filter(Boolean).join(", "))+'</div>':'')+
-      '</div>'+
-      '<div class="pl-right"><span class="pl-amt money">'+eur(c2e(b.totalCents))+'</span>'+(offer?'<span class="tag info">'+(b.offerOpen?"Angebot offen":"nicht angenommen")+'</span>':bzPayTag(b))+
-        '<div class="pl-acts">'+inv+
-          (canInv?'<button class="btn" data-act="plbinv:'+esc(b.id)+'"'+(sevOk?'':' disabled title="Buchhaltung ist gerade nicht erreichbar"')+'>'+(diff?"Differenz · "+money(+it.unbilled):"Rechnung")+'</button>':'')+
-          (it&&it.depositOnly&&+it.unbilled>0.005&&F.actions.bkshow?'<button class="btn" data-act="bkshow:'+esc(b.id)+'" title="Anzahlung verrechnet – Restrechnung im Buchungsfenster vorbereiten">Restrechnung · '+money(+it.unbilled)+'</button>':'')+
-          '<button class="btn'+(paid?"":" primary")+'" data-act="plbpay:'+esc(b.id)+'"'+(BUSY["b"+b.id]?" disabled":"")+'>'+(paid?"↺ Auf offen":"Als bezahlt")+'</button>'+
-        '</div></div></div>';
-  }).join("");
-  return bzStatusNote()+'<div class="kpis">'+
-      kpi("Bezahlt",'<span class="money">'+eur(c2e(r.paidCents))+'</span>',num(bk.paidCount)+" bezahlte Buchungen",{vcls:"ok-t",cls:"hero",prog:(+r.paidCents||0)+(+r.openCents||0)>0?(+r.paidCents||0)/((+r.paidCents||0)+(+r.openCents||0))*100:null})+
-      kpi("Offen",'<span class="money">'+eur(c2e(r.openCents))+'</span>',num(bk.openCount)+" offen",{vcls:r.openCents>0?"warn-t":""})+
-      kpi("Anstehende Termine",num(bk.upcomingCount!=null?bk.upcomingCount:ups.length),"ab heute")+
-      kpi("Diesen Monat bezahlt",'<span class="money">'+eur(c2e(r.thisMonthPaidCents))+'</span>',r.refundedCents?'<span class="money">'+eur(c2e(r.refundedCents))+'</span> erstattet':"seit Monatsanfang")+
-    '</div>'+checkSec("Zur Prüfung",bzChecks(bz))+kal+
-    sec("Nächste Termine",'<span class="muted">„Als bezahlt“ wird direkt in Blitzdings gespeichert</span>',ups.length?list:'<div class="empty">Keine anstehenden Termine.</div>')+
-    bzPastSec(sevOk)+bzDocs()+
-    sec("Bezahlt vs. offen",'<span class="muted">'+esc(F.D.year)+'</span>',donut([["Bezahlt",c2e(r.paidCents),"ok",'<span class="money">'+eur(c2e(r.paidCents))+'</span>'],["Offen",c2e(r.openCents),"warn",'<span class="money">'+eur(c2e(r.openCents))+'</span>']].concat(r.refundedCents?[["Erstattet",c2e(r.refundedCents),"ink-3",'<span class="money">'+eur(c2e(r.refundedCents))+'</span>']]:[]),num((+bk.paidCount||0)+(+bk.openCount||0))));
+    var canInv=(!inv||sto||diff)&&+b.totalCents>0&&!offer&&b.invoiceInProgress!==true, paid=b.paymentStatus==="PAID", back=b.paymentStatus==="REFUNDED";
+    var ex=(b.extras||[]).map(function(e){return e&&e.name;}).filter(Boolean).join(", "), st=offer?["glow",b.offerOpen?"Angebot offen":"Neue Anfrage"]:paid?["ok","bezahlt"]:back?["","erstattet"]:["warn","noch nicht bezahlt"];
+    var show=F.actions.bkshow, tag=show?'button type="button" data-act="bkshow:'+esc(b.id)+'"':'div';
+    return '<li class="pf-b'+(offer||(!paid&&!back)?" need":"")+'"><'+tag+' class="pf-bm"><span class="pl-date"><b>'+(d?d.getDate():"–")+'</b><span>'+(d?esc(d.toLocaleDateString("de-AT",{month:"short"})+(day.slice(0,4)!==String(F.D.today||"").slice(0,4)?" "+day.slice(2,4):"")):"")+'</span></span>'+
+      '<span class="pw-t"><b>'+esc(b.customerName||"Buchung")+'</b><span>'+(d?esc(d.toLocaleDateString("de-AT",{weekday:"long"})):"")+esc(end)+' · '+esc(String(b.package||"Buchung").replace(/^Blitzdings\s+/,""))+(b.location?' · '+esc(b.location):'')+'</span>'+(ex?'<span>+ '+esc(ex)+'</span>':'')+'</span>'+
+      '<span class="pf-bv"><b class="num money">'+eur(c2e(b.totalCents))+'</b><span class="pf-s '+st[0]+'">'+st[1]+'</span></span></'+(show?"button":"div")+'>'+
+      '<div class="pf-ba">'+(b.customerPhone?'<a class="btn sm" href="tel:'+esc(String(b.customerPhone).replace(/[^\d+]/g,""))+'">Anrufen</a>':'')+
+        (offer&&show?'<button class="btn sm primary" data-act="bkshow:'+esc(b.id)+'">Anfrage ansehen</button>':'')+
+        (!paid&&!back&&!offer?'<button class="btn sm primary" data-act="plbpay:'+esc(b.id)+'"'+(BUSY["b"+b.id]?" disabled":"")+'>Ist bezahlt</button>':'')+
+        (canInv?'<button class="btn sm" data-act="plbinv:'+esc(b.id)+'"'+(F.D.sev?'':' disabled title="Buchhaltung ist gerade nicht erreichbar"')+'>'+(diff?"Differenz verrechnen · "+money(+it.unbilled):"Rechnung schreiben")+'</button>':'')+
+        (it&&it.depositOnly&&+it.unbilled>0.005&&show?'<button class="btn sm" data-act="bkshow:'+esc(b.id)+'" title="Anzahlung verrechnet – Restrechnung im Buchungsfenster vorbereiten">Restrechnung · '+money(+it.unbilled)+'</button>':'')+
+        (inv?'<span class="pf-inv">'+inv+'</span>':'')+
+      '</div></li>';
+  };
+  var allU=!!F.UI.platOpen.bzall, un=+bk.openCount||0;
+  return bzStatusNote()+plTop([{k:"Eingenommen "+F.D.year,v:eur0(c2e(r.paidCents)),s:num(bk.paidCount)+" bezahlte Buchungen"+(r.refundedCents?' · <span class="money">'+eur0(c2e(r.refundedCents))+'</span> erstattet':'')},
+      {k:"Noch offen",v:eur0(c2e(r.openCents)),s:un?num(un)+(un===1?" Buchung":" Buchungen")+(F.actions.bzbf?" ansehen":""):"alles bezahlt",cls:r.openCents>0?"w":"",act:un&&F.actions.bzbf?"bzbf:unpaid":""},
+      {k:"Dieser Monat",v:eur0(c2e(r.thisMonthPaidCents)),s:"bezahlt"}])+
+    checkSec("Braucht dich",bzChecks(bz))+bzPastSec(sevOk)+
+    sec("Nächste Termine",'<button class="btn sm primary" data-act="bknew:">+ Buchung anlegen</button>',ups.length?'<ul class="pw pf">'+ups.slice(0,allU?99:5).map(row).join("")+'</ul>'+(ups.length>5?'<div class="pf-more"><button type="button" class="link" data-act="plvtog:bzall">'+(allU?"Weniger zeigen":"Alle "+ups.length+" Termine zeigen")+'</button></div>':''):'<div class="empty">Keine anstehenden Termine.</div>')+
+    kal+bzDocs();
 }
 /* Anleitungen zum Download (Simon 07.11.2026): Papierwechsel (geht auch automatisch am Vortag an den Kunden) + DNP-Bedienungsanleitung */
 function bzDocs(){ var b="https://www.blitzdings.co.at/papierwechsel/", d=function(f,t,s2){ return '<a class="pl-doc" href="'+b+f+'" target="_blank" rel="noopener" download><b>'+t+'</b><span class="muted small">'+s2+'</span></a>'; };
-  return sec("Anleitungen",'<span class="muted">zum Ausdrucken oder Weiterschicken</span>','<div class="panel-b"><div class="pl-docs">'+d("papierwechsel-anleitung.pdf","Papierwechsel – Fotodrucker","PDF im Blitzdings-Design · 12 Schritte mit Bildern · geht am Tag vor dem Event automatisch an Kunden mit Drucker")+d("dnp-ds620-ds820-bedienungsanleitung.pdf","DNP DS620 / DS820 – Bedienungsanleitung","Original des Herstellers (Deutsch, 28 Seiten)")+'</div></div>'); }
+  return fold("bzdocs","Anleitungen zum Drucker","Papierwechsel, DNP-Handbuch",'<div class="panel-b"><div class="pl-docs">'+d("papierwechsel-anleitung.pdf","Papierwechsel","12 Schritte mit Bildern · Kunden mit Drucker bekommen sie am Vortag automatisch")+d("dnp-ds620-ds820-bedienungsanleitung.pdf","DNP DS620 / DS820","Handbuch des Herstellers, 28 Seiten")+'</div></div>'); }
 F.css('.pl-docs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.pl-doc{display:grid;gap:3px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);text-decoration:none}.pl-doc:hover{background:var(--hover,var(--sunk))}.pl-doc b{font-weight:600}');
 /* Vergangene Buchungen ohne Rechnung (aus dem Abgleich): Rechnung, bezahlte Rechnung, einer bestehenden zuordnen oder ausblenden */
 function bzPastSec(sevOk){
@@ -684,52 +662,41 @@ F.action("plbinv",function(id){
 function vValuero(){
   var va=P().valuero;
   if(!va) return F.nk.empty("plug","Keine Verbindung zu VALUERO","Die VALUERO-Objekte (Antonhaus, Alpinappart) antworten gerade nicht.","warn");
-  var objs=va.objects||[], sevOk=!!F.D.sev, tOpen=0,tPaid=0,tTot=0,tRef=0;
+  var objs=va.objects||[], sevOk=!!F.D.sev, today=F.D.today||"", tOpen=0,tPaid=0,tPend=0,tRef=0,next="";
   var cards=objs.map(function(o){
-    var it=item("valuero:"+o.key)||{invoiced:0,unbilled:0,refund:0}, prov=c2e(o.provisionCents), settled=vaYear(it), open=+it.unbilled||0, refund=+it.refund||0;
-    var canUndo=billRecs("valuero:"+o.key).length>0||!!it.last, busy=!!BUSY["v"+o.key];
-    tOpen+=open; tPaid+=settled; tTot+=prov; tRef+=refund;
-    var opened=!!F.UI.platOpen[o.key];
+    var it=item("valuero:"+o.key)||{invoiced:0,unbilled:0,refund:0}, prov=c2e(o.provisionCents), settled=vaYear(it), open=+it.unbilled||0, refund=+it.refund||0, pend0=+it.pending||0;
+    var canUndo=billRecs("valuero:"+o.key).length>0||!!it.last, busy=!!BUSY["v"+o.key], opened=!!F.UI.platOpen[o.key], n=+o.feeBookings||0, later=it.start&&it.start>today;
+    tOpen+=open; tPaid+=settled; tPend+=pend0; tRef+=refund; if(it.nextBilling&&(!next||it.nextBilling<next)) next=it.nextBilling;
     var months=(o.months||[]).slice().sort(function(a,b){ return String(a.month).localeCompare(String(b.month)); });
     var mName=function(m){ var d=new Date(m+"-15T12:00:00"); return isNaN(d)?m:d.toLocaleDateString("de-AT",{month:"long",year:"numeric"}); };
-    return '<div class="pl-obj"><div class="pl-objh"><button type="button" class="pl-tog" data-act="plvtog:'+esc(o.key)+'" aria-expanded="'+opened+'">'+
-        '<h3><span class="pl-chev'+(opened?" on":"")+'">›</span>'+esc(o.name)+(o.ratesLabel?' <span class="tag ok">'+esc(o.ratesLabel)+'</span>':'')+'</h3>'+
-        '<span class="muted">fällig '+money(open)+' · verrechnet '+money(settled)+' · gesamt '+money(prov)+(it.pending>0.005?' · noch nicht fällig '+money(it.pending):'')+(it.nextBilling?' · nächste Abrechnung '+esc(de(it.nextBilling)):'')+(refund>0.005?' · <b class="bad-t">erstatten '+money(refund)+'</b>':'')+' · '+num(o.feeBookings)+' Buchungen</span>'+
-        (it.last?'<span class="invs">Letzte Rechnung: '+invLine(it.last)+'</span>':'')+
-      '</button><div class="pl-acts">'+
-        (open>0.005?'<button class="btn primary" data-act="plvbill:'+esc(o.key)+'"'+(busy?" disabled":"")+' title="Rechnungsentwurf für die fälligen Zeiträume anlegen">Verrechnen · '+money(open)+'</button>':'')+
-        (it.catchupAction?'<button class="btn" data-act="vacatch:'+esc(o.key)+'"'+(busy?" disabled":"")+' title="Rechnungsentwurf für Anreisen, die nach der Abrechnung dazugekommen sind">Nachverrechnen · '+money(it.catchup)+'</button>':'')+
-        (canUndo?'<button class="btn" data-act="plvundo:'+esc(o.key)+'"'+(busy?" disabled":"")+' title="Letzte Abrechnung zurücknehmen">Rückgängig</button>':'')+
-      '</div></div>'+
+    var st=refund>0.005?["bad",'<span class="money">'+eur(refund)+'</span> zu viel verrechnet']:open>0.005?["warn",'<span class="money">'+eur(open)+'</span> fällig']:later?["","Abrechnung ab "+esc(de(it.start))]:pend0>0.005?["",'<span class="money">'+eur(pend0)+'</span> kommt'+(it.nextBilling?" am "+esc(deShort(it.nextBilling)):" noch")]:["ok","nichts offen"];
+    var sw=BILL&&BILL.valuero&&BILL.valuero[o.key]&&BILL.valuero[o.key].switch;
+    return '<li class="'+(opened?"on":"")+'"><button type="button" class="pf-m" data-act="plvtog:'+esc(o.key)+'" aria-expanded="'+opened+'"><span class="pw-t"><b>'+esc(o.name)+'</b><span>'+num(n)+(n===1?" Buchung":" Buchungen")+(o.ratesLabel?' · '+esc(o.ratesLabel):'')+'</span></span>'+
+        '<span class="pw-v"><b class="num money">'+eur(prov)+'</b><span>Gebühren '+esc(F.D.year)+'</span></span><span class="pf-s '+st[0]+'">'+st[1]+'</span>'+chev(opened)+'</button>'+
+      (open>0.005||it.catchupAction?'<div class="pf-ba">'+(open>0.005?'<button class="btn primary" data-act="plvbill:'+esc(o.key)+'"'+(busy?" disabled":"")+' title="Rechnungsentwurf für die fälligen Zeiträume anlegen">Verrechnen · '+money(open)+'</button>':'')+
+        (it.catchupAction?'<button class="btn" data-act="vacatch:'+esc(o.key)+'"'+(busy?" disabled":"")+' title="Rechnungsentwurf für Anreisen, die nach der Abrechnung dazugekommen sind">Nachverrechnen · '+money(it.catchup)+'</button>':'')+'</div>':'')+
       vaBlock(o.key,it)+
       (refund>0.005?'<div class="pl-refund">Zu viel verrechnet: <b class="money">'+eur(refund)+'</b>. Es wurde mehr verrechnet, als heute an Gebühren angefallen ist (Storno, Senkung oder später online bezahlt). Nicht „Rückgängig“ – die Rechnung bleibt gültig: Gutschrift prüfen.'+(it.last&&it.last.id?' <button class="btn" data-act="'+(/bezahlt|teil/i.test(it.last.label||"")?"fincn:":"fin:invd:")+esc(it.last.id)+'">'+(/bezahlt|teil/i.test(it.last.label||"")?"Gutschrift zu "+esc(it.last.nr||"Rechnung"):"Rechnung "+esc(it.last.nr||"")+" öffnen")+'</button>':'')+'</div>':'')+
-      (opened?'<div class="pl-months"><table class="pl-tbl"><thead><tr><th>Anreisemonat</th><th class="r">Buchungen</th><th class="r">Gebühr</th></tr></thead><tbody>'+
-        (months.length?months.map(function(m){ return '<tr><td>'+esc(mName(m.month))+'</td><td class="r num" data-l="Buchungen">'+num(m.bookings)+'</td><td class="r" data-l="Gebühr">'+money(c2e(m.provisionCents),"ok-t")+'</td></tr>'; }).join(""):'<tr><td colspan="3" class="empty">Keine Buchungen im Jahr.</td></tr>')+
-        '</tbody></table></div>':'')+
-    '</div>';
+      (opened?facts([["Verrechnet "+esc(F.D.year),money(settled)],["Noch nicht fällig",pend0>0.005?money(pend0):""],["Nächste Abrechnung",it.nextBilling?esc(de(it.nextBilling)):""],["Letzte Rechnung",it.last?invLine(it.last):""]])+
+        (months.length?'<div class="pf-mo">'+months.map(function(m){ return '<div><span>'+esc(mName(m.month))+'</span><span class="muted">'+num(m.bookings)+(+m.bookings===1?" Buchung":" Buchungen")+'</span><b class="num money">'+eur(c2e(m.provisionCents))+'</b></div>'; }).join("")+'</div>':'')+
+        (sw?'<p class="pf-n">Umstellung auf Anreise bestätigt am '+esc(de(String(sw.confirmedAt||"").slice(0,10)))+' (bis '+esc(de(sw.cutoff))+' nach Eingang, '+esc(sw.invoiceNr||"RE-1272")+' bleibt bestehen) · <button class="link" data-act="vaswitchundo:'+esc(o.key)+'">zurücknehmen</button></p>':'')+
+        (canUndo?'<div class="pf-ba"><button class="btn sm" data-act="plvundo:'+esc(o.key)+'"'+(busy?" disabled":"")+'>Letzte Abrechnung zurücknehmen</button></div>':''):'')+
+    '</li>';
   }).join("");
   var miss=items("valuero").filter(function(x){ return x.missing; }), nl=va.notLive||[];
   return (sevOk?'':'<div class="notice"><span>Die Buchhaltung antwortet gerade nicht. „Verrechnen“ vermerkt dann nur den Betrag, ohne Rechnung.</span><button class="btn" data-act="reload">Neu laden</button></div>')+
     (miss.length?'<div class="notice"><span><b>Gebührendaten fehlen:</b> '+miss.map(function(x){ return esc(x.name)+(x.last&&x.last.nr?" (zuletzt "+esc(x.last.nr)+")":""); }).join(" · ")+' – kein Verrechnen und keine Erstattung, bis die Daten wieder da sind.</span><button class="btn" data-act="reload">Neu laden</button></div>':'')+
     (nl.length?'<div class="notice"><span><b>Auf der Partner-Plattform, aber nicht für die Abrechnung freigegeben:</b> '+nl.map(function(h){ return esc(h.name||h.key)+(h.billingStartSuggestion?" (Start-Vorschlag "+esc(h.billingStartSuggestion.slice(5,7)+"/"+h.billingStartSuggestion.slice(0,4))+")":""); }).join(" · ")+' – wird nicht verrechnet.</span></div>':'')+
-    '<div class="kpis">'+
-      kpi("Fällige Gebühren",'<span class="money">'+eur(tOpen)+'</span>',"abgelaufene Zeiträume, nach Aufenthalt",{vcls:tOpen>0.005?"warn-t":"",cls:"hero"})+
-      kpi("Verrechnet "+esc(F.D.year),'<span class="money">'+eur(tPaid)+'</span>',"Rechnungen "+esc(F.D.year)+", ohne Stornos",{vcls:"ok-t"})+
-      kpi("Gebühren gesamt",'<span class="money">'+eur(tTot)+'</span>',num(objs.reduce(function(a,o){return a+(+o.feeBookings||0);},0))+" Buchungen")+
-      (tRef>0.005?kpi("Zu erstatten",'<span class="money">'+eur(tRef)+'</span>',"mehr verrechnet als angefallen",{vcls:"bad-t"}):kpi("Objekte",num(objs.length),"Antonhaus, Alpinappart …"))+
-    '</div>'+
-    quote("Verrechnet-Quote · "+eur0(Math.min(tPaid,tTot))+" von "+eur0(tTot),Math.min(tPaid,tTot),tTot)+
-    sec("Gebühren je Objekt",'<span class="muted">Zeile antippen für die Monatsaufstellung</span>',objs.length?cards:'<div class="empty">Keine Gebühren im Zeitraum.</div>')+
-    sec("Verrechnet vs. offen","",donut([["Verrechnet",Math.min(tPaid,tTot),"ok",'<span class="money">'+eur(Math.min(tPaid,tTot))+'</span>'],["Offen",tOpen,"warn",'<span class="money">'+eur(tOpen)+'</span>']].concat(tRef>0.005?[["Zu erstatten",tRef,"bad",'<span class="money">'+eur(tRef)+'</span>']]:[]),tTot>0?Math.round(Math.min(tPaid,tTot)/tTot*100)+" %":"–"));
+    plTop([{k:"Jetzt zu verrechnen",v:eur0(tOpen),s:tOpen>0.005?"abgelaufene Zeiträume":"nichts fällig",cls:tOpen>0.005?"w":""},{k:"Kommt noch",v:eur0(tPend),s:next?"nächste Abrechnung "+esc(de(next)):""},{k:"Verrechnet "+F.D.year,v:eur0(tPaid),s:"ohne Stornos"},tRef>0.005?{k:"Zu viel verrechnet",v:eur0(tRef),s:"Gutschrift prüfen",cls:"b"}:null])+
+    sec("Häuser",'<span class="muted">Gebühr je Buchung, abgerechnet nach dem Aufenthalt</span>',objs.length?'<ul class="pw pf">'+cards+'</ul>':'<div class="empty">Keine Gebühren im Zeitraum.</div>');
 }
 function vaObj(key){ return ((P().valuero||{}).objects||[]).find(function(o){ return o.key===key; }); }
 /* Gesperrtes Objekt (Daten fehlen, Datumsbasis, Umstellung/Freigabe/Abrechnungsbeginn offen): Hinweis + Ein-Klick-Vorschlag, dazu Hinweise ohne Aktion */
 function vaBlock(key,it){
   if(!it) return "";
-  var p=it.proposal, sw=BILL&&BILL.valuero&&BILL.valuero[key]&&BILL.valuero[key].switch;
+  var p=it.proposal;
   return (it.blocked?'<div class="pl-block"><span>'+esc(it.blocked)+'</span>'+(p?'<button class="btn primary" data-act="vaprop:'+esc(key)+'">'+esc(p.label||"Prüfen")+'</button>':(it.missing?'<button class="btn" data-act="reload">Neu laden</button>':''))+'</div>':'')+
-    ((it.notes||[]).length?'<ul class="pl-notes">'+it.notes.map(function(n){ return '<li>'+esc(n)+'</li>'; }).join("")+'</ul>':'')+
-    (sw?'<div class="muted small" style="margin:0 18px 10px">Umstellung auf Anreise bestätigt am '+esc(de(String(sw.confirmedAt||"").slice(0,10)))+' (bis '+esc(de(sw.cutoff))+' nach Eingang, '+esc(sw.invoiceNr||"RE-1272")+' bleibt bestehen) · <button class="link" data-act="vaswitchundo:'+esc(key)+'">zurücknehmen</button></div>':'');
+    ((it.notes||[]).length?'<ul class="pl-notes">'+it.notes.map(function(n){ return '<li>'+esc(n)+'</li>'; }).join("")+'</ul>':'');
 }
 function vaPost(body,msg){ BUSY["v"+body.key]=1; F.render();
   return F.api("/admin/api/billing",{body:body}).then(function(j){ delete BUSY["v"+body.key]; if(!okRes(j)){ F.toast("Nicht gespeichert: "+((j&&j.error)||"unbekannt"),true); F.render(); return; } BILL=j.billing||BILL; F.toast(msg); F.load(true); })
@@ -798,8 +765,8 @@ function vPlat(){
   var tab=F.UI.plat, nc=newCounts(), p=P();
   var subnav='<nav class="subnav pl-sub" aria-label="Plattformen">'+TABS.map(function(t){ var n=nc[TAB2SEEN[t[0]]]||(t[0]==="ski"&&F.skikaiserOffen?F.skikaiserOffen():0); return '<button type="button" data-act="pltab:'+t[0]+'" aria-current="'+(t[0]===tab)+'">'+t[1]+(n?'<b>'+n+'</b>':'')+'</button>'; }).join("")+'</nav>';
   var src={kochdu:p.kochdu,kantineur:p.kantineur,blitz:p.blitzdings,valuero:p.valuero}[tab];
-  var right=(LINKS[tab]?ext(LINKS[tab][0],LINKS[tab][1]+" öffnen"):'')+(tab!=="ueb"&&tab!=="ski"&&tab!=="hg"&&tab!=="druck"?(F.actions.fin?'<button class="btn" data-act="fin:inv">Rechnungen</button>':'<button class="btn" data-go="geld">Finanzen</button>'):'');
-  var subs={ueb:"Was jedes Produkt "+esc(F.D.year)+" bringt und wo du etwas tun musst.",druck:"Online-Druckshop · Umsatz und Marge aus den Bestellungen.",kochdu:"Bestellplattform · Bar-Gebühren rechnet kochdu monatlich selbst ab, Online-Provisionen behält Mollie ein.",kantineur:"Vereinskasse · Abos werden automatisch abgerechnet.",blitz:"Fotobox & 360° · Verfügbarkeit, Buchungen, Zahlungen und Rechnungen.",valuero:"Vermittlungsgebühren je Objekt · Abrechnung per Rechnung.",ski:"App mit In-App-Käufen (Einmalkäufe).",hg:"Idle-Game für iOS mit Edelweiß-Paketen (Einmalkäufe)."};
+  var right=LINKS[tab]&&(tab==='kantineur'||!F.views.some(function(v){ return v.id===(tab==='blitz'?'blitzdings':tab); }))?ext(LINKS[tab][0],LINKS[tab][1]+' öffnen'):'';   /* kochdu und Blitzdings: „Verwalten“ liegt im Umschalter */
+  var subs={ueb:"Was jedes Produkt "+esc(F.D.year)+" bringt und wo du etwas tun musst.",druck:"Was der Online-Druckshop bringt.",kochdu:"Bestellplattform für Restaurants.",kantineur:"Digitale Kasse für Vereine und Kantinen.",blitz:"Fotobox-Verleih.",valuero:"Vermittlung von Ferienhäusern.",ski:"Das Skispiel fürs Handy.",hg:"Idle-Game für iOS mit Edelweiß-Paketen (Einmalkäufe)."};
   var body=tab==="kochdu"?vKochdu():tab==="kantineur"?vKantineur():tab==="blitz"?vBlitz():tab==="valuero"?vValuero():tab==="ski"?(F.skikaiserView?F.skikaiserView():F.nk.empty("snow","Skikaiser-Modul fehlt","","warn")):tab==="druck"?vDruck():tab==="hg"?(F.huettengaudiView?F.huettengaudiView():F.nk.empty("snow","Hüttengaudi-Modul fehlt","","warn")):vUeb();
   var NM={ueb:"Plattformen",kochdu:"kochdu",kantineur:"Kantineur",blitz:"Blitzdings",valuero:"VALUERO",ski:"Skikaiser",druck:"Druckshop",hg:"Hüttengaudi"};
   return F.head(NM[tab]||"Plattformen",subs[tab]+(src&&src.fetchedAt?' <span class="muted">· '+esc(stamp(src.fetchedAt))+'</span>':''),right?'<div class="row wrap pl-head-r">'+right+'</div>':'')+subnav+F.plSeg(tab,"zahlen")+body;
@@ -807,7 +774,8 @@ function vPlat(){
 F.view({id:"plat",label:"Plattformen",short:"Plattf.",icon:"plat",order:70,
   count:function(){ var n=newCounts(); return (n.kochdu||0)+(n.blitz||0)+(n.valuero||0); },
   render:vPlat,
-  after:function(){ var k=TAB2SEEN[F.UI.plat]; if(k&&clearSeen(k)) setTimeout(F.renderNav,0); if(F.UI.plat==="blitz"&&F.blitzKalAfter) F.blitzKalAfter(); if((F.UI.plat==="ueb"||F.UI.plat==="druck")&&(!PRS||Date.now()-PRS_AT>300000)) loadPrint().then(function(r){ if(r&&F.current==="plat") F.render(); }); if(!BILL) loadBill().then(function(b){ if(b&&F.current==="plat") F.render(); }); }
+  after:function(){ setTimeout(function(){ var nv=document.querySelector('.pl-sub'), on=nv&&nv.querySelector('[aria-current="true"]'); if(!on||nv.scrollWidth<=nv.clientWidth) return; var a=nv.getBoundingClientRect(), b=on.getBoundingClientRect(); nv.scrollLeft+=b.left-a.left-(a.width-b.width)/2; },0);   /* Handy: gewählte Plattform in der Leiste sichtbar */
+    var k=TAB2SEEN[F.UI.plat]; if(k&&clearSeen(k)) setTimeout(F.renderNav,0); if(F.UI.plat==="blitz"&&F.blitzKalAfter) F.blitzKalAfter(); if((F.UI.plat==="ueb"||F.UI.plat==="druck")&&(!PRS||Date.now()-PRS_AT>300000)) loadPrint().then(function(r){ if(r&&F.current==="plat") F.render(); }); if(!BILL) loadBill().then(function(b){ if(b&&F.current==="plat") F.render(); }); }
 });
 
 /* Schnellsuche: Restaurants, Buchungen, Objekte */
