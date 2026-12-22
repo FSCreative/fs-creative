@@ -49,12 +49,39 @@ function loadCosts(force){
 var ERRTXT={nichts_zum_zuruecknehmen:"Es gibt keine Abrechnung zum Zurücknehmen.",save_failed:"Die Datei konnte am Server nicht gespeichert werden.",bad_op:"Ungültige Anfrage."};
 function billPost(body){
   return F.api("/admin/api/billing",{body:body}).then(function(j){
-    if(j&&j.ok&&j.billing){ B=j.billing; reloadCockpit(); }
+    if(j&&j.ok&&j.billing){ B=j.billing; reloadCockpit(); loadAuto(); }
     else { F.toast("Speichern fehlgeschlagen"+(j&&j.error?": "+(ERRTXT[j.error]||j.error):""),true); loadBilling(); }
     rerender(); return j||{};
   }).catch(function(){ F.toast("Speichern fehlgeschlagen – keine Verbindung",true); loadBilling(); return {}; });
 }
 F.onData(function(){ bStale=true; });
+/* Automatik am 1.1. (Simon 22.12.2026): Vorschau kommt fertig vom Server, damit Anzeige und Lauf nie auseinandergehen */
+var AU=null, auBusy=false, auTry=0;
+function loadAuto(){ if(auBusy) return; auBusy=true; auTry=Date.now(); F.api("/admin/api/billing/auto").then(function(j){ auBusy=false; if(j&&j.ok) AU=j; rerender(); }).catch(function(){ auBusy=false; }); }
+function autoPost(body,msg){ return F.api("/admin/api/billing/auto",{body:Object.assign({confirm:true},body)}).then(function(j){ if(!j||!j.ok) return F.toast((j&&j.error)||"Speichern fehlgeschlagen",true); AU=j; F.toast(msg); rerender(); }).catch(function(){ F.toast("Keine Verbindung zum Server",true); }); }
+var AUST={ok:["ok","wird gesendet"],kunde:["warn","Kunde fehlt"],mail:["warn","E-Mail fehlt"],aus:["grey","nicht automatisch"],storno:["warn","storniert, von Hand"],versucht:["bad","Fehler"],bezahlt:["grey","schon bezahlt"]};
+function vAuto(){
+  if(!AU){ if(!auBusy&&Date.now()-auTry>30000) loadAuto(); return ""; }
+  var R=AU.rows||[], day=de(AU.day), ok=R.filter(function(r){ return r.state==="ok"; }), need=R.filter(function(r){ return /^(kunde|mail|versucht|storno)$/.test(r.state); }), sum=ok.reduce(function(a,r){ return a+r.amount; },0);
+  var ord={versucht:0,storno:1,kunde:2,mail:2,ok:3,aus:4,bezahlt:5}, L=R.slice().sort(function(a,b){ return ord[a.state]-ord[b.state]||a.name.localeCompare(b.name,"de"); }), open=U.au!==false;
+  var bad=(AU.log||[]).filter(function(l){ return l.state!=="gesendet"&&l.invoiceId; }), cnt='<b>'+ok.length+(ok.length===1?" Rechnung":" Rechnungen")+'</b> über <b class="money">'+eur(sum)+'</b>';
+  return '<section class="panel w-au"><div class="panel-h"><h2>Rechnungen am '+esc(day)+'</h2><button type="button" class="btn'+(AU.on?"":" primary")+'" data-act="wauto:'+(AU.on?"off":"on")+'">'+(AU.on?"Automatik ausschalten":"Automatik einschalten")+'</button></div>'+
+    '<p class="w-aup">'+(AU.on?cnt+' '+(ok.length===1?"geht":"gehen")+' an diesem Tag ab 8 Uhr von selbst per E-Mail raus.':'Noch ausgeschaltet, es wird nichts gesendet. Eingeschaltet '+(ok.length===1?"ginge ":"gingen ")+cnt+' raus.')+' Danach jedes Jahr am 1.1., solange die Website aktiv ist.'+(need.length?' <b class="w-aun">'+need.length+(need.length===1?" braucht":" brauchen")+' dich noch.</b>':'')+'</p>'+
+    (AU.incomplete?'<p class="w-aup">Die Website-Liste oder die Buchhaltung ist gerade nicht vollständig geladen.</p>':'')+
+    (bad.length?'<ul class="w-aul">'+bad.map(function(l){ return '<li><button type="button" data-act="fin:invd:'+esc(l.invoiceId)+'"><span class="w-aut"><b>'+esc(l.name)+'</b><span>Rechnung '+esc(l.nr||"Entwurf")+' angelegt, aber nicht gesendet'+(l.error?": "+esc(l.error):"")+'</span></span><span class="w-auz"></span><b class="num money">'+eur(l.amount)+'</b><span class="tag bad">bitte senden</span></button></li>'; }).join("")+'</ul>':'')+
+    (open?'<ul class="w-aul">'+L.map(function(r){ var st=AUST[r.state]||["grey",r.state], paid=r.state==="bezahlt";
+      return '<li><button type="button" data-act="wsite:'+esc(r.key)+'"><span class="w-aut"><b>'+esc(r.name)+'</b><span>'+(r.customer?esc(r.customer)+(r.email?" · "+esc(r.email):""):"noch kein Kunde hinterlegt")+(r.state==="versucht"&&r.done?" · "+esc(r.done.error||"abgebrochen"):"")+'</span></span>'+
+        '<span class="w-auz">'+(paid?'bis '+esc(de(r.had))+'<i>nächste Rechnung '+esc(de(r.date))+'</i>':esc(de(r.from))+' – '+esc(de(r.to)))+'</span><b class="num money">'+eur(r.amount)+'</b><span class="tag '+st[0]+'">'+st[1]+'</span></button>'+
+        (r.state==="versucht"&&!(r.done&&r.done.invoiceId)?'<button type="button" class="btn sm" data-act="wautoretry:'+esc(r.id)+'">Nochmal versuchen</button>':'')+'</li>'; }).join("")+'</ul>':'')+
+    '<div class="w-auf"><button type="button" class="link" data-act="wautoshow">'+(open?"Liste einklappen":"Liste anzeigen ("+R.length+")")+'</button></div></section>';
+}
+F.css('.w-st{min-width:0}.w-st .tag{white-space:normal;max-width:100%}.w-aup{margin:0;padding:0 18px 14px;font-size:14.5px;line-height:1.5}.w-aun{color:var(--warn)}.w-aul{list-style:none;margin:0;padding:0}.w-aul li{border-top:1px solid var(--line);display:flex;align-items:center;gap:8px}.w-aul li>button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1.2fr) 96px 160px;gap:14px;align-items:center;padding:11px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.w-aul li>button:first-child:hover{background:var(--sunk)}.w-aul .num{text-align:right}.w-aul .tag{justify-self:start}.w-aut{display:grid;gap:2px;min-width:0}.w-aut>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w-aut span,.w-auz{font-size:13px;color:var(--ink-3)}.w-auz i{display:block;font-style:normal}.w-auf{padding:12px 18px;border-top:1px solid var(--line)}'+
+  '@media (max-width:760px){.w-aul li>button:first-child{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.w-aul .w-auz{grid-column:1;grid-row:2}.w-aul .tag{grid-column:2;grid-row:2;justify-self:end}.w-aut span{white-space:normal;overflow-wrap:anywhere}}');
+F.action("wautoshow",function(){ U.au=U.au===false; F.render(); });
+F.action("wauto",function(v){ if(v==="off") return autoPost({op:"off"},"Automatik ausgeschaltet, es wird nichts gesendet");
+  var ok=(AU&&AU.rows||[]).filter(function(r){ return r.state==="ok"; }), sum=ok.reduce(function(a,r){ return a+r.amount; },0);
+  F.confirm("Am "+de(AU.day)+" "+(ok.length===1?"geht 1 Rechnung":"gehen "+ok.length+" Rechnungen")+" über zusammen "+eur(sum)+" automatisch per E-Mail an die Kunden, danach jedes Jahr am 1.1. Bis dahin kannst du alles noch ändern oder ausschalten.","Einschalten",function(){ autoPost({op:"on"},"Automatik eingeschaltet"); }); });
+F.action("wautoretry",function(id){ autoPost({op:"retry",id:id},"Wird beim nächsten stündlichen Lauf noch einmal versucht"); });
 
 /* ---------- Hilfen ---------- */
 function num(n){ return (+n||0).toLocaleString("de-AT"); }
@@ -146,11 +173,12 @@ function cfg(s){
   var c=Object.assign({},s.alias&&B&&B.sites?B.sites[s.alias]:null,(B&&B.sites&&B.sites[s.key])||{});   /* alias: Einstellungen des aufgegangenen Alt-Projekts als Vorgabe */
   if(!B) return {active:!!s.active,domain:false,hosting:false,mail:false,mailQty:1,extra:0,extraLabel:"",customer:s.customer||"",billedUntil:s.billedUntil||null,own:s.own!=null?!!s.own:OWN_RX.test(s.name),w4y:s.w4y||w4yDef(s.name),w4yQty:s.w4yQty||1};
   var ab=c.active&&!c.hidden?abItem(s.key):null;
-  return {hidden:!!c.hidden,active:!!c.active,domain:!!c.domain,hosting:!!c.hosting,mail:!!c.mail,mailQty:+c.mailQty||1,extra:+c.extra||0,extraLabel:c.extraLabel||"",customer:c.customer||"",billedUntil:ab?ab.billedUntil:(c.billedUntil||null),own:c.own!=null?!!c.own:OWN_RX.test(s.name),w4y:Array.isArray(c.w4y)?c.w4y:w4yDef(s.name),w4yQty:+c.w4yQty||1,
+  return {hidden:!!c.hidden,active:!!c.active,domain:!!c.domain,hosting:!!c.hosting,mail:!!c.mail,mailQty:+c.mailQty||1,extra:+c.extra||0,extraLabel:c.extraLabel||"",fix:+c.fix||0,contactId:c.contactId||"",toEmail:c.toEmail||"",auto:c.auto!==false,customer:c.customer||"",billedUntil:ab?ab.billedUntil:(c.billedUntil||null),own:c.own!=null?!!c.own:OWN_RX.test(s.name),w4y:Array.isArray(c.w4y)?c.w4y:w4yDef(s.name),w4yQty:+c.w4yQty||1,
     ab:ab,gaps:ab?abGaps(s.key):[],storno:!!(ab&&ab.storno)};
 }
 function perPeriod(price,per,period){ price=+price||0; return per==="year"?price*period/12:price*period; }
 function siteLines(s,c){ var P=prices(), n=+P.period||12, L=[];
+  if(c.fix>0&&(c.domain||c.hosting||c.mail)){ L.push({name:[c.hosting&&(P.hostingLabel||"Hosting"),c.domain&&(P.domainLabel||"Domain"),c.mail&&(P.mailLabel||"E-Mail")].filter(Boolean).join(", ")+(s.domain?" "+s.domain:""),amount:c.fix}); if(c.extra>0) L.push({name:c.extraLabel||"Zusatzleistung",amount:c.extra}); return L; }   /* vereinbarter Preis statt Preisliste (wie am Server) */
   if(c.domain) L.push({name:(P.domainLabel||"Domain")+(s.domain?" "+s.domain:""),amount:perPeriod(P.domain,P.domainPer,n)});
   if(c.hosting) L.push({name:(P.hostingLabel||"Hosting")+(s.domain?" "+s.domain:""),amount:perPeriod(P.hosting,P.hostingPer,n)});
   if(c.mail) L.push({name:(P.mailLabel||"E-Mail")+(c.mailQty>1?" ("+c.mailQty+" Postfächer)":""),amount:perPeriod(P.mail,P.mailPer,n)*(c.mailQty||1)});
@@ -374,7 +402,7 @@ function vBill(){
     {act:"wbf:due",lbl:"Jetzt zu verrechnen",val:'<span class="money">'+eur0(dueSum)+'</span>',sub:due.length+' Website'+(due.length===1?"":"s")+' fällig',tone:due.length?"warn":""},
     {act:"wcosts",lbl:"Kosten / Jahr",val:costAct?'<span class="money">'+eur0(costAct)+'</span>':"—",sub:R?'Ergebnis <span class="money '+(perYear-costAct>=0?"pos":"neg")+'">'+eur0(perYear-costAct)+'</span> · Railway + Domains'+(costOwn?' · davon eigene '+eur0(costOwn):''):(rBusy?"rechne Railway-Kosten …":"Railway + Domains, inkl. eigene Projekte"),title:"Kosten neu berechnen"},
     {act:"wbf:active",lbl:"Aktive Kunden-Websites",val:String(act.length),sub:"von "+custAll.length+" Kundenprojekten",tone:"ok"}
-  ])+webNeeds()+
+  ])+webNeeds()+vAuto()+
   '<section class="panel w-list"><div class="panel-h"><h2>Kunden-Websites &amp; Abrechnung</h2><div class="chips nk-chips">'+
     chip("wbf","all",bf,"Alle",custAll.length)+chip("wbf","due",bf,"Fällig",cnt(function(x){ return dueAmt(x.s,x.c)>0.005; }))+chip("wbf","active",bf,"Aktiv",act.length)+chip("wbf","inactive",bf,"Nicht verrechnet",custAll.length-act.length)+chip("wbf","bad",bf,"Probleme",cnt(function(x){ return siteBad(x.s); }))+
   '</div></div>'+
@@ -486,6 +514,9 @@ function drawerHtml(){
     '<div class="w-sec" data-wdkey="'+K+'"><div class="row wrap">'+stateTag(c)+'</div>'+
       '<div class="row wrap"><button class="btn'+(c.active&&sum>0?" primary":"")+'" data-act="wbill:'+K+'"'+(c.active&&sum>0?"":" disabled")+'>Verrechnen · <span class="money">'+eur(dueAmt(s,c)||sum)+'</span></button>'+(li?'<button class="btn" data-act="wunbill:'+K+'">↺ Letzte zurücknehmen</button>':'')+'</div>'+
       '<label class="fl">Kunde (Kontakt)<input class="f" data-wf="customer" list="wContacts" value="'+esc(c.customer)+'" placeholder="'+esc(s.name)+'" autocomplete="off"></label><datalist id="wContacts"></datalist>'+
+      '<div class="grid2"><label class="fl">Rechnung an (E-Mail)<input class="f" type="email" data-wf="toEmail" value="'+esc(c.toEmail)+'" placeholder="'+esc(wMail(c)||"E-Mail des Kontakts")+'"></label><label class="fl">Schon bezahlt bis<input class="f" type="date" data-wf="billedUntil" value="'+esc(((B.sites||{})[s.key]||{}).billedUntil||"")+'"></label></div>'+
+      '<label class="fl">Vereinbarter Preis statt Preisliste (€, '+(P.gross?"brutto":"netto")+')<input class="f num" type="number" step="0.01" min="0" data-wf="fix" value="'+(c.fix||"")+'" placeholder="laut Preisliste"></label>'+
+      '<label class="row small" style="gap:8px"><input type="checkbox" data-wf="auto"'+(c.auto?" checked":"")+'> Am 1.1. automatisch verrechnen und senden</label>'+
       '<div><div class="sec-t">Was wird verrechnet?</div>'+
         opt("active","Aktiv – wird verrechnet","")+
         opt("domain",esc(P.domainLabel||"Domain"),per("domain"))+
@@ -508,6 +539,7 @@ function drawerRender(){
   var dl=document.getElementById("wContacts");
   if(dl&&F.loadMeta) F.loadMeta(function(m){ var x=document.getElementById("wContacts"); if(x&&!x.childNodes.length) x.innerHTML=(m.contacts||[]).map(function(c){ return '<option value="'+esc(c.name)+'"></option>'; }).join(""); });
 }
+function wMail(c){ var m=F.metaCached&&F.metaCached(), h=m&&c.contactId?m.contacts.find(function(x){ return String(x.id)===String(c.contactId); }):null; return h?h.email:""; }
 function openSite(key){ drawerKey=key; if(!B&&!bBusy) loadBilling(); if(!R) loadCosts(false); drawerRender(); }
 
 /* ---------- Speichern ---------- */
@@ -523,6 +555,9 @@ F.listen("change","[data-wf]",function(el){
   if(f==="extra"){ v=parseFloat(v); if(!isFinite(v)||v<0) v=0; }
   if(f==="mailQty"){ v=parseInt(v,10); if(!(v>0)) v=1; }
   if(typeof v==="string") v=v.trim();
+  if(f==="fix"){ v=parseFloat(v); if(!isFinite(v)||v<0) v=0; }
+  if(f==="toEmail"&&v&&!el.checkValidity()) return F.toast("Das ist keine gültige E-Mail-Adresse",true);
+  if(f==="customer"){ patch.customer=v; return F.loadMeta(function(m){ var h=(m.contacts||[]).filter(function(c){ return F.normName(c.name)===F.normName(v); }); patch.contactId=h.length===1?String(h[0].id):""; setSite(key,patch); }); }   /* Kontakt fest verknüpfen, Adresse und E-Mail kommen von dort */
   patch[f]=v; setSite(key,patch);
 });
 F.listen("keydown","[data-wf]",function(el,e){ if(e.key==="Enter"&&el.tagName==="INPUT"&&el.type!=="checkbox"){ e.preventDefault(); el.blur(); } });

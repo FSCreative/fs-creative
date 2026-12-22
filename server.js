@@ -2544,6 +2544,11 @@ function billingOp(pl) {
     if ("mailQty" in P) { const n = parseInt(P.mailQty, 10); cur.mailQty = n > 0 ? Math.min(n, 999) : 1; }
     if ("w4y" in P) cur.w4y = Array.isArray(P.w4y) ? P.w4y.filter(x => Object.prototype.hasOwnProperty.call(W4Y_PKG, x)).slice(0, 5) : undefined;
     if ("w4yQty" in P) { const n = parseInt(P.w4yQty, 10); cur.w4yQty = n > 0 ? Math.min(n, 99) : 1; }
+    if ("fix" in P) { const n = parseFloat(String(P.fix).replace(",", ".")); cur.fix = isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }   // vereinbarter Preis je Abrechnung statt Preisliste
+    if ("auto" in P) cur.auto = P.auto === false ? false : undefined;   // false = am 1.1. nicht automatisch verrechnen
+    if ("customer" in P && !("contactId" in P)) cur.contactId = "";     // anderer Name → alte Kontakt-Zuordnung gilt nicht mehr
+    if ("contactId" in P) cur.contactId = String(P.contactId || "").replace(/\D/g, "").slice(0, 20);
+    if ("toEmail" in P) cur.toEmail = /^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$/i.test(String(P.toEmail || "").trim()) ? String(P.toEmail).trim().slice(0, 160) : "";
     ["extraLabel", "customer", "note"].forEach(f => { if (f in P) cur[f] = String(P[f] || "").slice(0, 200); });
     if ("billedUntil" in P) cur.billedUntil = /^\d{4}-\d{2}-\d{2}$/.test(P.billedUntil || "") ? P.billedUntil : null;
     o.sites[k] = cur;
@@ -2747,10 +2752,15 @@ function siteRwCost(s, rc) {
   acc.eur = Math.max(0, round2(acc.eur)); Object.keys(acc.parts).forEach(k => { acc.parts[k] = Math.max(0, Math.round(acc.parts[k] * 10000) / 10000); });
   return acc;
 }
-function siteCfgOf(bill, s) { const c = Object.assign({}, s.alias && bill.sites ? bill.sites[s.alias] : null, (bill.sites && bill.sites[s.key]) || {}); return { hidden: !!c.hidden, activeSince: /^\d{4}-\d{2}-\d{2}$/.test(c.activeSince || "") ? c.activeSince : null, active: !!c.active, domain: !!c.domain, hosting: !!c.hosting, mail: !!c.mail, mailQty: +c.mailQty || 1, extra: +c.extra || 0, extraLabel: c.extraLabel || "", customer: c.customer || "", billedUntil: c.billedUntil || null, own: c.own != null ? !!c.own : OWN_DEFAULT_RX.test(s.name), w4y: Array.isArray(c.w4y) ? c.w4y : w4yDefault(s.name), w4yQty: +c.w4yQty || 1 }; }
+function siteCfgOf(bill, s) { const c = Object.assign({}, s.alias && bill.sites ? bill.sites[s.alias] : null, (bill.sites && bill.sites[s.key]) || {}); return { hidden: !!c.hidden, activeSince: /^\d{4}-\d{2}-\d{2}$/.test(c.activeSince || "") ? c.activeSince : null, active: !!c.active, domain: !!c.domain, hosting: !!c.hosting, mail: !!c.mail, mailQty: +c.mailQty || 1, extra: +c.extra || 0, extraLabel: c.extraLabel || "", fix: +c.fix || 0, customer: c.customer || "", billedUntil: c.billedUntil || null, own: c.own != null ? !!c.own : OWN_DEFAULT_RX.test(s.name), w4y: Array.isArray(c.w4y) ? c.w4y : w4yDefault(s.name), w4yQty: +c.w4yQty || 1 }; }
 function perPeriodOf(price, per, period) { price = +price || 0; return per === "year" ? price * period / 12 : price * period; }
 function siteLinesOf(s, c, P) {
   const n = +P.period || 12, L = [];
+  if (c.fix > 0 && (c.domain || c.hosting || c.mail)) {   // mit dem Kunden vereinbarter Preis statt Preisliste (Simon 22.12.2026)
+    L.push({ name: [c.hosting && (P.hostingLabel || "Hosting"), c.domain && (P.domainLabel || "Domain"), c.mail && (P.mailLabel || "E-Mail")].filter(Boolean).join(", ") + (s.domain ? " " + s.domain : ""), amount: c.fix });
+    if (c.extra > 0) L.push({ name: c.extraLabel || "Zusatzleistung", amount: c.extra });
+    return L.map(l => ({ name: l.name, amount: round2(l.amount) }));
+  }
   if (c.domain) L.push({ name: (P.domainLabel || "Domain") + (s.domain ? " " + s.domain : ""), amount: perPeriodOf(P.domain, P.domainPer, n) });
   if (c.hosting) L.push({ name: (P.hostingLabel || "Hosting") + (s.domain ? " " + s.domain : ""), amount: perPeriodOf(P.hosting, P.hostingPer, n) });
   if (c.mail) L.push({ name: (P.mailLabel || "E-Mail") + (c.mailQty > 1 ? " (" + c.mailQty + " Postfächer)" : ""), amount: perPeriodOf(P.mail, P.mailPer, n) * (c.mailQty || 1) });
@@ -3115,6 +3125,7 @@ function abgleichBuild(ctx) {
         unbilled: g.amount, invoiced: 0, paid: 0, open: 0, refund: 0, billedUntil: billedUntil || null, gap: { site: "site:" + s.key, from: r.from, to: r.to }, storno: true, last: links[i], invoices: [links[i]], action: g.action });
     });
   });
+  if (ctx.sitesOnly) return { items };   // Website-Automatik (site-auto.js): nur dieser Abschnitt
   // 2) kochdu: Bar-Gebühren je Restaurant. kochdu rechnet seit 15.10.2026 selbst ab (Monatsrechnung am 1., Online-Provisionen behält Mollie ein):
   //    keine eigene Rechnung mehr (KO-4); „zu verrechnen“ ist nur der Rückstand abgeschlossener Monate (barDueCents) – Ein-Klick dafür im kochdu-Reiter
   //    (billMonth); der laufende Monat (barCurrentMonthCents) kommt am 1. automatisch. Die Monatsrechnungen von kochdu werden verlinkt (KO-3/X5),
@@ -3600,6 +3611,18 @@ function cockpitMail(mail) {
   const list = msgs.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))).slice(0, 200).map((m, i) => { if (i < 30 || !m || !m.uid) return m; const x = Object.assign({}, m, { lite: true }); delete x.body; return x; });
   return Object.assign({ accounts: (mail && mail.accounts) || [], fetchedAt: mail && mail.fetchedAt, messages: list }, mailFlags());
 }
+// Websites automatisch verrechnen (Simon 22.12.2026) – Regeln und Sicherungen in site-auto.js
+let SITE_AUTO_CTX = { sev: null, snap: null };
+const SITE_AUTO = require("./site-auto.js")({
+  items: (day, bill) => abgleichBuild({ sitesOnly: true, year: day.slice(0, 4), today: day, sev: SITE_AUTO_CTX.sev, bill, sitesSnap: SITE_AUTO_CTX.snap }).items,
+  sites: async () => { const [sev0, snap] = await Promise.all([withTimeout(sevSnapshot(), 30000, null), withTimeout(sitesSnapshot(), 30000, null)]); SITE_AUTO_CTX = { sev: sev0, snap };
+    const bad = !sev0 || !Array.isArray(sev0.invoices) || !snap || !!snap.error || !snap.railway || !!snap.railway.error || !!snap.railway.stale;
+    return { list: cockpitSites(snap, readBilling()), incomplete: bad }; },
+  contacts: async fresh => ((await sevMeta(!!fresh)).contacts || []), readBilling, writeBilling, billingOp, createInvoice: sevCreateInvoice, invoiceDetail: id => SEV_OPS.invoiceDetail(id), invoiceOp: pl => SEV_OPS.invoiceOp(pl), mailDefaults: (d, k, r) => SEV_OPS.mailDefaults(d, k, r),
+  notify: m => (process.env.DATABASE_URL ? PUSH.send("*", m) : null), today: viennaToday, hour: () => +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Vienna", hour: "2-digit", hour12: false }).format(new Date()),
+});
+setTimeout(() => SITE_AUTO.run().catch(e => console.error("Website-Rechnungen:", e.message)), 4 * 60 * 1000);
+setInterval(() => SITE_AUTO.run().catch(e => console.error("Website-Rechnungen:", e.message)), 60 * 60 * 1000);
 async function cockpitBuild(year, forceForecast) {
   const today = viennaToday();
   const weatherP = withTimeout(weatherNow(), 3000, null);
@@ -5469,6 +5492,11 @@ async function handleAdmin(req, res, u, p) {
   // ---- Abrechnung (Preise, Website-Einstellungen, letzte Rechnungen) ----
   if (p === "/admin/api/billing" && req.method === "GET") {
     return send(res, 200, JSON.stringify(readBilling()), TYPES[".json"], { "Cache-Control": "no-store" });
+  }
+  if (p === "/admin/api/billing/auto") {   // Websites am 1.1. automatisch verrechnen und senden (site-auto.js): Vorschau, ein/aus
+    const J = o => send(res, 200, JSON.stringify(o), TYPES[".json"], { "Cache-Control": "no-store" });
+    try { if (req.method === "POST") SITE_AUTO.op(await sevBody(req, 5000)); return J(Object.assign({ ok: true }, await SITE_AUTO.view())); }
+    catch (e) { return J({ ok: false, error: String(e.message || e).slice(0, 200) }); }
   }
   if (p === "/admin/api/billing" && req.method === "POST") {
     try { const pl = await sevBody(req, 100000); delete pl._switch; if (pl.op === "vaswitch" && pl.undo !== true) pl._switch = await vaSwitchSnapshot(pl.key);
