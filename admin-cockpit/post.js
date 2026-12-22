@@ -525,7 +525,9 @@ M.fmtBytes=fmtBytes;
 var AV_TONES=["info","glow","ok","warn","bad"];
 function avTone(s){ s=String(s||"?"); var h=0; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return AV_TONES[h%AV_TONES.length]; }
 function initials(n,a){ var s=String(n||a||"?").trim(); if(!n&&s.indexOf("@")>-1) return s.charAt(0).toUpperCase(); var p=s.replace(/[",<>]/g,"").split(/\s+/).filter(Boolean); return (((p[0]||"?").charAt(0))+((p[1]||"").charAt(0))).toUpperCase(); }
-function av(name,addr,cls,attrs,inner){ var t=avTone(name||addr); return '<span class="mav '+(cls||"")+'" style="background:var(--'+t+'-soft);color:var(--'+t+')"'+(attrs||"")+'><span class="i">'+esc(initials(name,addr))+'</span>'+(inner||"")+'</span>'; }
+var AV_HUES=[200,168,264,322,28,222,142,46,292,186];
+function avHue(s){ s=String(s||"?").toLowerCase(); var h=7; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0; return AV_HUES[h%AV_HUES.length]; }
+function av(name,addr,cls,attrs,inner){ return '<span class="mav '+(cls||"")+'" style="--h:'+avHue(name||addr)+'"'+(attrs||"")+'><span class="i">'+esc(initials(name,addr))+'</span>'+(inner||"")+'</span>'; }
 M.av=av; M.avTone=avTone; M.relTime=function(d){ return relTime(d); };
 function accPill(m){ if(!multiAcc()||UI.macct!=="all"||m.outbox||m.draftLocal) return ""; var k=accOf(m), t=accTone(k); if(k===primaryAcct()) return "";   /* Hauptkonto ohne Etikett – nur kochdu/Gmail usw. gekennzeichnet */ return '<span class="accpill" style="background:var(--'+t+'-soft);color:var(--'+t+')">'+esc(accInfo(k).label)+'</span>'; }
 function linkify(s){ return esc(s).replace(/https?:\/\/[^\s<>"')]+/g,function(u){ return '<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u+'</a>'; }); }
@@ -550,12 +552,16 @@ function folderPanel(o){
     fb("outbox","outbox","Postausgang",ob.length,{cls:ob.some(function(o){return o.status==="failed";})?"warn":"",hot:ob.length>0})+
     fb("sent","sent","Gesendet",0)+fb("spam","spam","Spam",c.spam,{drop:"__spam"})+fb("trash","trash","Papierkorb",0,{drop:"__trash"});
   var cf=customFolders(UI.macct!=="all"?UI.macct:null);
-  if(cf.length){ var lastA=null; if(!multiAcc()||UI.macct!=="all") h+='<div class="fdiv" data-facc="'+esc(UI.macct!=="all"?UI.macct:primaryAcct())+'">Ordner</div>';
-    cf.forEach(function(f){ if(multiAcc()&&UI.macct==="all"&&f.acc!==lastA){ h+='<div class="fdiv" data-facc="'+esc(f.acc)+'">Ordner · '+esc(accInfo(f.acc).label)+'</div>'; lastA=f.acc; }
+  if(cf.length){ var lastA=null, zu=!o.sheet&&!!F.ls("fsc_mfzu"), tg=function(){ return o.sheet||cf.length<9?"":'<button type="button" class="fdz" data-act="mfzu" aria-expanded="'+(!zu)+'" title="'+(zu?"Alle Ordner zeigen":"Ordner zuklappen")+'" aria-label="'+(zu?"Alle Ordner zeigen":"Ordner zuklappen")+'">'+(zu?cf.length:"")+ic("chev")+'</button>'; };
+    if(!multiAcc()||UI.macct!=="all") h+='<div class="fdiv" data-facc="'+esc(UI.macct!=="all"?UI.macct:primaryAcct())+'">Ordner'+tg()+'</div>';
+    else if(zu) h+='<div class="fdiv">Ordner'+tg()+'</div>';
+    if(zu) cf=cf.filter(function(f){ return f.unread>0||UI.mf==="f:"+f.acc+"|"+f.path; });
+    cf.forEach(function(f,fi){ if(!zu&&multiAcc()&&UI.macct==="all"&&f.acc!==lastA){ h+='<div class="fdiv" data-facc="'+esc(f.acc)+'">Ordner · '+esc(accInfo(f.acc).label)+(fi?"":tg())+'</div>'; lastA=f.acc; }
       h+=fb("f:"+f.acc+"|"+f.path,"folder",folderName(f.path,f.acc),f.unread,{hot:f.unread>0,drop:f.acc+"|"+f.path,fdrag:fSpecial(f.acc,f.path)?"":f.acc+"|"+f.path,depth:fdepth(f.acc,f.path)}); }); }
   return h;
 }
 M.folderPanel=folderPanel;
+F.action("mfzu",function(){ F.ls("fsc_mfzu",F.ls("fsc_mfzu")?0:1); F.render(); });
 /* Ungelesene in Unterordnern je Konto (Wunsch Simon 29.10.2026): Ordner-Zeichen mit Anzahl neben der Mailadresse;
    Klick springt in den ersten Ordner mit Ungelesenen, jeder weitere Klick in den nächsten */
 function foldUnread(k){ return customFolders(k==="all"?null:k).filter(function(f){ return f.unread>0; }); }
@@ -568,10 +574,17 @@ F.action("mfjump",function(k){ var l=foldUnread(k); if(!l.length) return;
 var FNAMES={inbox:"Posteingang",drafts:"Entwürfe",outbox:"Postausgang",sent:"Gesendet",spam:"Spam",trash:"Papierkorb",unread:"Ungelesen",starred:"Markiert"};
 function curFolderLabel(){ var f=UI.mf; if(FNAMES[f]) return FNAMES[f]; if(f.indexOf("f:")===0){ var p=parseFolderKey(f); return folderName(p.path,p.acc); } return f; }
 
+/* Anfragen über das eigene Formular kommen vom eigenen Absender („FS Creative“): in der Liste steht, WER anfragt, darunter die eigentliche Nachricht (Simon 22.12.2026) */
+function formOf(m){ if(!m||m.outbox||m.draftLocal||isSent(m)||!ownAddr(mAddr(m.from))) return null;
+  var x=/^((?:AW|Re|WG|Fwd):\s*)?Neue Anfrage:\s*(.+?)\s+[–-]\s+(\S.*)$/i.exec(String(m.subject||"")); if(!x) return null;
+  var pv=String(m.preview||""), t=pv.replace(/^\s*Name:.*?\bSeite:\s*(?:Website-Chat \(KI\)|\S+)\s*/,"");
+  var ml=(/E-?Mail:\s*([^\s<>,;"]+@[^\s<>,;"]+)/i.exec(pv)||[])[1]||"";
+  return {who:x[3].trim(),topic:x[2].trim(),mail:ml,text:t&&t!==pv?t:pv}; }
+M.formOf=formOf;
 /* ---------- Liste ---------- */
 function rowHtml(m,o){ o=o||{};
-  var sent=isSent(m)||!!m.outbox||!!m.draftLocal, nm=sent?m.toName:m.fromName, ad=sent?m.to:m.from;
-  var who=sent?esc("An: ")+hl(m.toName||m.to||"—"):hl(m.fromName||m.from||"—");
+  var sent=isSent(m)||!!m.outbox||!!m.draftLocal, fo=formOf(m), nm=sent?m.toName:fo?fo.who:m.fromName, ad=sent?m.to:fo?(fo.mail||fo.who):m.from;
+  var who=sent?esc("An: ")+hl(m.toName||m.to||"—"):fo?hl(fo.who):hl(m.fromName||m.from||"—");
   if(m.draftLocal) who='<span class="bad-t">Entwurf</span> · '+esc(m.to?("An: "+m.to):"(kein Empfänger)");
   if(m.outbox) who+=(m.ob.status==="failed"?' <span class="tag bad">Fehlgeschlagen</span>':' <span class="tag info">Wird gesendet</span>');
   var rs=replyState(m), ics="";
@@ -592,8 +605,8 @@ function rowHtml(m,o){ o=o||{};
   var whoT=m.draftLocal?"Entwurf":(sent?"An: ":"")+((nm&&ad&&nm!==ad)?nm+" <"+ad+">":(nm||ad||""));
   return '<div class="mrow2'+(m.read&&!o.unread?"":" unread")+(UI.msel===m.id?" sel":"")+(picked?" picked":"")+(isTrashed(m)?" trashed":"")+(o.child?" thc":"")+(o.open?" thopen":"")+(UI.mcur===m.id?" kcur":"")+'" data-mid="'+esc(m.id)+'" tabindex="0"'+(UI.msel===m.id?' aria-current="true"':'')+(canPick?' draggable="true"':'')+'>'+avBtn+
     '<div class="mm"><div class="l1"><span class="who" title="'+esc(whoT)+'">'+who+'</span>'+accPill(m)+'<span class="when" title="'+esc(m.date?new Date(m.date).toLocaleString("de-AT"):"")+'">'+esc(fmtMailDate(m.date))+'</span></div>'+
-    '<div class="l2"><span class="subj" title="'+esc(m.subject||"")+'">'+hl(m.subject||"(kein Betreff)")+'</span>'+fl+thn+'<span class="ics">'+ics+'</span>'+star+'</div>'+
-    (m.preview?'<div class="pre">'+hl(m.preview)+'</div>':'')+'</div>'+qa+'</div>';
+    '<div class="l2"><span class="subj" title="'+esc(m.subject||"")+'">'+(fo?'<span class="k-form">Anfrage</span> '+hl(fo.topic):hl(m.subject||"(kein Betreff)"))+'</span>'+fl+thn+'<span class="ics">'+ics+'</span>'+star+'</div>'+
+    (m.preview?'<div class="pre">'+hl(fo?fo.text:m.preview)+'</div>':'')+'</div>'+qa+'</div>';
 }
 function chipsHtml(list){
   var base=baseView(), f=UI.mf, cur=UI.mfilt||"all";
@@ -697,17 +710,20 @@ function inviteHtml(m){ var v=m&&m.invite; if(!v||!(v.start||v.summary)) return 
     (v.online?'<a class="btn sm" href="'+esc(v.online)+'" target="_blank" rel="noopener">Online beitreten</a>':'')+(ics?'<a class="btn sm" href="'+esc(M.attHref(m,ics))+'" download>Einladung (.ics)</a>':'')+'</div></div>'; }
 function attachmentsHtml(m){
   var atts=(m&&m.attachments)||[]; if(!atts.length) return "";
-  var chips=atts.map(function(a){
+  var junk=function(a){ return /^(image\d+|signatur[^.]*|logo[^.]*|outlook-[^.]*)\.(png|jpe?g|gif)$/i.test(a.filename||"")&&(+a.size||0)<120000||/^unbenannte anlage.*\.(htm|html|txt)$/i.test(a.filename||"")||/^smime\.p7s$/i.test(a.filename||""); };
+  var chip=function(a){
     var href=M.attHref(m,a), vs=M.voucherSent(m,a), canV=M.isVoucherAtt(a);
     var dv=/^(PDF|Bild)$/.test(attIconTxt(a))?' data-docview data-doctitle="'+esc(a.filename||"Anhang")+'"':'';
     return '<span class="att"><a href="'+esc(href)+'&inline=1" target="_blank" rel="noopener" title="'+esc((a.filename||"Anhang")+" – ansehen")+'"'+dv+'><span class="ak">'+esc(attIconTxt(a))+'</span><span class="nm">'+esc(a.filename||"Anhang")+'</span><span class="sz">'+esc(fmtBytes(a.size))+'</span></a>'+
       '<a href="'+esc(href)+'&dl=1" download="'+esc(a.filename||"anhang")+'" title="Herunterladen" aria-label="'+esc((a.filename||"Anhang")+" herunterladen")+'">'+ic("down")+'</a>'+
       (canV?'<button type="button" class="'+(vs?"done":"")+'" data-act="mvoucher:'+esc(m.id)+'|'+esc(a.index||0)+'" title="'+(vs?"Bereits als Beleg erfasst – erneut erfassen":"Als Beleg erfassen")+'" aria-label="Als Beleg erfassen">'+(vs?ic("check"):ic("receipt"))+'</button>':'')+(canV&&M.kiVoucherBtn?M.kiVoucherBtn(m,a):'')+(F.viwOn?'<button type="button" data-act="mviw:'+esc(m.id)+'|'+esc(a.index||0)+'" title="In VIW Cloud speichern" aria-label="In VIW Cloud speichern">'+ic("cloud")+'</button>':'')+(canV&&F.payFromMail?'<button type="button" data-act="mpay:'+esc(m.id)+'|'+esc(a.index||0)+'" title="Überweisung anlegen – KI liest Empfänger, IBAN und Betrag aus dieser Rechnung" aria-label="Überweisung anlegen">'+ic("pay")+'</button>':'')+'</span>';
-  }).join("");
+  }, good=atts.filter(function(a){ return !junk(a); }), rest=atts.filter(junk);
+  if(!good.length){ good=atts; rest=[]; }
+  var chips=good.map(chip).join("")+(rest.length?'<details class="attmore"><summary>'+rest.length+(rest.length===1?" kleine Datei":" kleine Dateien")+' <span>Signatur, leere Anlagen</span></summary><div class="attl">'+rest.map(chip).join("")+'</div></details>':'');
   var zip="";
   if(atts.length>1){ var z="/admin/api/mail-attachments-zip?folder="+encodeURIComponent(m.folder||"INBOX")+"&uid="+encodeURIComponent(m.uid)+"&account="+encodeURIComponent(accOf(m))+"&name="+encodeURIComponent(m.subject||"Anhaenge")+"&atts="+encodeURIComponent(JSON.stringify(atts.map(function(a){ return {index:a.index,filename:a.filename}; })));
     zip='<span class="atta"><a class="link" href="'+esc(z)+'" download>'+ic("down")+' Alle als ZIP</a>'+(F.viwOn?'<button type="button" class="link" data-act="mviw:'+esc(m.id)+'|all">'+ic("cloud")+' Alle in VIW Cloud</button>':'')+'</span>'; }
-  return '<div class="attbox"><div class="atth"><span>'+ic("clip")+' '+atts.length+(atts.length>1?" Anhänge":" Anhang")+'</span>'+zip+'</div><div class="attl">'+chips+'</div></div>';
+  return '<div class="attbox"><div class="atth"><span>'+ic("clip")+' '+good.length+(good.length>1?" Anhänge":" Anhang")+'</span>'+zip+'</div><div class="attl">'+chips+'</div></div>';
 }
 function outboxReader(o){
   var tb='<div class="rtool" role="toolbar" aria-label="Aktionen">'+rb("mback","back","Zurück",{cls:"rb-back",mob:1})+(o.status==="failed"?rb("mob:retry|"+o.oid,"refresh","Erneut senden",{cls:"pri",lvl:1,mob:1}):'')+rb("mob:edit|"+o.oid,"edit","Bearbeiten",{lvl:2,mob:1})+rb("mob:discard|"+o.oid,"trash","Verwerfen",{cls:"dg",lvl:2,mob:1})+'</div>';
@@ -835,11 +851,17 @@ F.action("mct",function(id){
   if(F.actions.sdct){ try{ F.actions.sdct(id); return; }catch(e){ console.error(e); } }
   if(F.actions.sdctgo) F.actions.sdctgo(id); else F.go("geld");
 });
+/* Startbild im Lesebereich (Simon 22.12.2026 „Postfach noch schöner“): Postkarte aus dem Dorf (Tageszeit wie auf „Heute“) und der nächste sinnvolle Schritt */
+function startHtml(){ var un=S.messages.filter(function(x){ return acctOk(x)&&!isHidden(x)&&!x.read&&(x.folder||"INBOX")==="INBOX"; }).sort(function(a,b){ return new Date(b.date)-new Date(a.date); }), f=un[0], fo=f&&formOf(f), img=F.dorfMini?F.dorfMini():"";
+  return '<div class="mstart">'+(img?'<div class="mst-img">'+img+'</div>':'')+
+    '<div class="mst-t"><b>'+(un.length?un.length+(un.length===1?" neue Mail":" neue Mails"):"Alles gelesen")+'</b><span>'+(f?"Zuletzt: "+esc(fo?fo.who:(f.fromName||f.from||""))+" · "+esc(fo?"Anfrage "+fo.topic:(f.subject||"(kein Betreff)")):"Neue Mails erscheinen hier von selbst.")+'</span>'+
+    '<div class="ea">'+(f?'<button type="button" class="btn primary" data-act="mrel:'+esc(f.id)+'">'+ic("mailopen")+' Neueste öffnen</button>':'')+'<button type="button" class="btn" data-act="compose">'+ic("edit")+' Neue Mail</button></div>'+
+    '<small class="hide-m"><span class="kbd">J</span> <span class="kbd">K</span> blättern · <span class="kbd">C</span> schreiben · <span class="kbd">?</span> alle Kürzel</small></div></div>'; }
 function readerHtml(){
   var sel=UI.msel;
   if(sel&&sel.indexOf("ob_")===0&&M.findOb){ var o=M.findOb(sel); if(o) return outboxReader(o); }
   var m=sel?find(sel):null;
-  if(!m){ var c=counts(); return '<div class="mempty tall"><span class="ei">'+ic("mailopen")+'</span><b>Wähle links eine Mail aus</b><span>'+(c.inboxUnread?c.inboxUnread+" ungelesen im Posteingang. ":"")+'<span class="hide-m">Mit <span class="kbd">J</span> <span class="kbd">K</span> durchblättern, <span class="kbd">C</span> schreibt eine neue Mail, <span class="kbd">?</span> zeigt alle Tastenkürzel.</span></span><div class="ea"><button type="button" class="btn" data-act="compose">'+ic("edit")+' Neue Mail</button></div></div>'; }
+  if(!m) return startHtml();
   var sent=isSent(m), trashed=isTrashed(m), spam=isSpam(m), dbox=isDraftBox(m), id=esc(m.id);
   /* Hauptaktionen mit Beschriftung, Seltenes hinter „…“ (mxmore) */
   var tb=rb("mback","back","Zurück",{cls:"rb-back",mob:1});
@@ -974,7 +996,7 @@ function vPost(){
   '</div>'+(UI.msel||M.selectedIds().length?'':'<button type="button" class="mfab lbl" data-act="compose" aria-label="Neue Mail">'+ic("edit")+'<span>Neue Mail</span></button>');
 }
 /* Breite der Mailliste am PC selbst ziehen (Wunsch Simon 20.10.2026): Griff am rechten Rand der Liste, Pfeiltasten ±20 px, Doppelklick = Standard; bleibt gespeichert */
-var MLW_MIN=300, MLW_READ=260;   // Mindestbreiten Liste bzw. Lesebereich
+var MLW_MIN=300, MLW_READ=400;   // Mindestbreiten Liste bzw. Lesebereich
 function listW(){ var w=UI.mlistW!=null?UI.mlistW:F.ls("fsc_mlist_w"); return w&&isFinite(w)?Math.round(w):0; }
 function listMax(box){ var f=box.querySelector(".mfold"), fw=f&&f.offsetParent?f.offsetWidth:0; return Math.max(MLW_MIN,box.clientWidth-fw-MLW_READ); }
 function setListW(box,w,save){ w=Math.round(Math.max(MLW_MIN,Math.min(listMax(box),w))); box.style.setProperty("--mlist-w",w+"px"); UI.mlistW=w; if(save) F.ls("fsc_mlist_w",w); return w; }
@@ -1921,6 +1943,22 @@ F.css([
 "@container (max-width:859px){.rcust .rc-pre{display:none}}",
 "@container (max-width:559px){.rcust{flex-wrap:wrap}}",
 "@container (max-width:399px){.rb.l1 .rl{display:none}.rb.l1{padding:0 9px}.rsep{display:none}}",
+/* Feinschliff 22.12.2026 (Simon: „können wir das Postfach noch schöner machen?“) */
+".mav{background:hsl(var(--h,200) 34% 25%);color:hsl(var(--h,200) 72% 82%)}[data-theme=light] .mav{background:hsl(var(--h,200) 52% 89%);color:hsl(var(--h,200) 58% 28%)}",
+".k-form{display:inline-block;vertical-align:1px;margin-right:3px;padding:1px 8px 2px;border-radius:99px;background:var(--glow-soft);color:var(--glow-ink);font-size:11.5px;font-weight:700;line-height:1.45}",
+".attmore{flex-basis:100%;min-width:0;font-size:12.5px;color:var(--ink-3)}.attmore>summary{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer;font-weight:700;color:var(--ink-2);list-style:none}.attmore>summary::-webkit-details-marker{display:none}.attmore>summary::before{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .15s}.attmore[open]>summary::before{transform:rotate(45deg)}.attmore>summary span{font-weight:500;color:var(--ink-3)}.mh-tools .attmore .attl,.attmore .attl{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}",
+/* Startkarte statt leerem Lesebereich */
+".mstart{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}.mst-img{position:relative;flex:1 1 0;min-height:180px;overflow:hidden;border-radius:18px 18px 0 0}.mst-t{flex:none;display:grid;gap:6px;justify-items:start;padding:22px 26px 24px}.mst-t>b{font-size:24px;font-weight:800;letter-spacing:-.02em}.mst-t>span{color:var(--ink-2);font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}.mst-t .ea{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mst-t small{color:var(--ink-3);font-size:12.5px;margin-top:10px}",
+/* Werkzeugleiste immer eine Zeile */
+".mread .rtool{flex-wrap:nowrap}.mread .rtool>*{flex:none}.mread .rtool>.rsp{flex:1 1 0}",
+"@container (max-width:479px){.rtool .rsep{display:none}.rtool{padding:8px;gap:0}.rtool .rb{min-width:34px;padding:0 7px}.rb.l1 .rl{display:none}}",
+/* Kopf der Mail flacher, damit der Text früher kommt */
+"@container (max-width:739px){.mhero{gap:12px;padding:16px 18px 14px}.mh-subj{font-size:20px}.mh-strip{gap:8px 16px;padding:9px 12px}.mh-snd .mav.lg{width:44px;height:44px;border-radius:14px;font-size:16px}.mh-last{display:none}.mh-acts .ch-ab:not(.ic):not(.pri) span{display:none}.mh-acts .ch-ab:not(.ic):not(.pri){width:34px;padding:0;justify-content:center}}",
+/* Ordnergruppe */
+".fdiv{display:flex;align-items:center;gap:8px}.fdz{margin-left:auto;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 6px;border:0;border-radius:8px;background:none;color:var(--ink-3);font:700 12px/1 var(--f-body);cursor:pointer}.fdz:hover{background:var(--sunk);color:var(--ink)}.fdz svg{width:14px;height:14px;transition:transform .15s}.fdz[aria-expanded=true] svg{transform:rotate(180deg)}",
+/* Lesebereich nie zu schmal: Liste gibt zuerst nach, Ordnerspalte klappt bis 1330 px weg */
+"@media (min-width:901px){.mbox{grid-template-columns:220px minmax(0,min(var(--mlist-w,440px),42%)) minmax(0,1fr)}.app.has-side .mbox{grid-template-columns:minmax(0,min(var(--mlist-w,420px),45%)) minmax(0,1fr)}}@media (min-width:1751px){.app.has-side .mbox{grid-template-columns:220px minmax(0,min(var(--mlist-w,440px),42%)) minmax(0,1fr)}}",
+"@media (min-width:901px) and (max-width:1330px){.mbox{grid-template-columns:minmax(0,min(var(--mlist-w,420px),45%)) minmax(0,1fr)}.mbox>.mfold{display:none}.fpill{display:inline-flex}}",
 ":root{--m-blue:var(--glow);--m-red:var(--bad)}   /* Handy-Akzent (auch kalm.js/mobile.js) */",
 "@media (max-width:900px){",
 /* Grundgerüst: Kopf und Werkzeugleiste des Desktops weg, Liste randlos auf einer (getönten) Fläche ohne Lücken */

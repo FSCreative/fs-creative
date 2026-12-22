@@ -503,7 +503,6 @@ F.css(
 
 /* Leiste: Uhr, Wetter, 4-Tage-Vorschau, Hinweis-Chips */
 ".view-heute .hx-strip{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:10px 18px;min-width:0;padding:14px 18px;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh)}"+
-".view-heute .hx-strip.has-alp{min-height:210px;overflow:hidden}.view-heute .hx-strip.has-alp .hx-fd{background:color-mix(in srgb,var(--panel) 72%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}"+
 ".view-heute .hx-now{display:flex;align-items:center;gap:14px;min-width:0;flex:1 1 280px}"+
 ".view-heute .hx-clock{flex:none;min-width:3.4ch;font:800 28px/1 var(--f-body);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}"+
 ".view-heute .hx-wx{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px;color:var(--ink-2)}.view-heute .hx-wx svg{width:20px;height:20px;flex:none;color:var(--glow)}"+
@@ -516,25 +515,8 @@ F.css(
 ".view-heute .hx-fh{display:inline-flex;align-items:center;gap:5px}.view-heute .hx-ft,.view-heute .hx-fp{display:inline-flex;align-items:center;gap:5px}"+
 ".view-heute .hx-fd em{font-style:normal}.view-heute .hx-pr{display:inline-flex;align-items:center;gap:3px;font-weight:700;color:var(--glow)}.view-heute .hx-pr svg{width:12px;height:12px}"+
 ".view-heute .hx-pr.sn{color:var(--ink)}.view-heute .hx-pr.dry{font-weight:600;color:var(--ink-3)}.view-heute .hx-fx{display:none}"+
-/* Desktop: eigenes Feld mit dem ganzen breiten Bild (Höhe ≈ Breite/5 wie das Bild), Uhr + Wetter in einer leichten Glas-Karte links (Simon 04.12.2026) */
-"@media (min-width:901px){"+
-  ".view-heute .hx-d{container-type:inline-size}"+
-  ".view-heute .hx-strip.has-alp{height:clamp(330px,20cqw,470px);min-height:0;align-items:flex-start;align-content:flex-start;padding:18px}"+
-  ".view-heute .hx-glass{display:flex;flex-direction:column;gap:14px;width:min(470px,100%);padding:16px 18px 18px;border-radius:20px;color:var(--ink);"+
-    "background:color-mix(in srgb,var(--panel) 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35);"+
-    "box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 38%,transparent),0 10px 30px rgba(15,23,42,.10)}"+
-  ":root[data-theme='dark'] .view-heute .hx-glass{box-shadow:inset 0 0 0 1px rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.35)}"+
-  ".view-heute .hx-glass .hx-now{flex:none;flex-direction:column;align-items:flex-start;gap:6px}"+
-  ".view-heute .hx-glass .hx-clock{font-size:46px;letter-spacing:-.03em}"+
-  ".view-heute .hx-glass .hx-wx{align-items:flex-start;font-size:14px;color:var(--ink-2)}.view-heute .hx-glass .hx-wx span{white-space:normal}"+
-  ".view-heute .hx-glass .hx-fc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}"+
-  ".view-heute .hx-strip.has-alp .hx-glass .hx-fd{flex-direction:column;align-items:flex-start;gap:4px;padding:9px 10px 10px;border-radius:14px;white-space:normal;"+
-    "background:color-mix(in srgb,var(--panel) 50%,transparent);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent)}"+
-  ".view-heute .hx-glass .hx-fh{width:100%;justify-content:space-between}.view-heute .hx-glass .hx-ft{font-size:15px;font-weight:800}.view-heute .hx-glass .hx-fp{flex-wrap:wrap;gap:2px 6px;font-size:12px}"+
-  ".view-heute .hx-glass .hx-fx{display:block;width:100%;font-size:11px;line-height:1.3;color:var(--ink-3)}"+
-  ".view-heute .hx-strip.has-alp>.hx-chips{flex-basis:auto;align-self:flex-start}"+
-"}"+
-
+/* Desktop: Bild, Uhr und Vorschau gestaltet zwetter.js (Simon 22.12.2026) */
+"@media (min-width:901px){.view-heute .hx-d{container-type:inline-size}}"+
 ".view-heute .hx-chip{border:0;border-radius:99px;padding:7px 13px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}.view-heute .hx-chip.glow{background:var(--glow-soft);color:var(--glow-ink)}.view-heute .hx-chip.bad{background:var(--bad-soft);color:var(--bad)}"+
 
 /* Symbol-Kacheln (Braucht dich, Überblick, Schnellaktionen) */
@@ -657,7 +639,7 @@ F.css(
 /* Handy */
 "@media (max-width:900px){"+
   ".view-heute .hx-m{gap:16px}"+
-  ".view-heute .hx-strip{padding:12px 14px;gap:10px;border-radius:20px}.view-heute .hx-strip.has-alp{min-height:250px}"+
+  ".view-heute .hx-strip{padding:12px 14px;gap:10px;border-radius:20px}"+
   ".view-heute .hx-now{flex-basis:100%;align-items:flex-start;gap:12px}"+
   ".view-heute .hx-clock{font-size:26px}"+
   ".view-heute .hx-wx{align-items:flex-start;font-size:13.5px;padding-top:2px}.view-heute .hx-wx span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}"+

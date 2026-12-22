@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, ".."), FIX = require("./cockpit-ui-fixture.js"
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 if (typeof WebSocket === "undefined" || !fs.existsSync(CHROME)) { console.log("cockpit-ui: Chrome oder Node ≥ 22 fehlt – übersprungen"); process.exit(0); }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".html": "text/html" };
+const MIME = { ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".html": "text/html" };
 
 /* Kleiner Server: Seite wie am echten Server zusammengesetzt (core.js, shared.js, dann alphabetisch), Daten aus der Fixture */
 const writes = [];
@@ -68,9 +68,18 @@ const srv = http.createServer((q, r) => {
         }); }
     }
     if (!only.length || only.includes("dorf")) { await size(1440, 620); await load("heute");
-      for (const [th, h, ic] of [["dark", 22, "sun"], ["dark", 22, "cloud"], ["dark", 22, "snow"], ["dark", 13, "sun"], ["dark", 15.9, "cloudSun"], ["light", 13, "sun"], ["light", 22, "fog"], ["light", 13, "rain"]]) await t("Bergdorf " + [th, h, ic].join(" "), async () => {
-        await ev("var d=new Date();d.setHours(0,0,0,0);var T=d.getTime()+" + h * 3600e3 + ";window.__dn=window.__dn||Date.now;Date.now=function(){return T};document.documentElement.setAttribute('data-theme','" + th + "');FSC.D.weather.icon='" + ic + "';document.dispatchEvent(new Event('fsc-theme'))"); await wait(700);
-        const n = await ev("return [document.querySelectorAll('.ag-alp .alp-mat image').length,document.querySelectorAll('.ag-alp').length]"); await ev("Date.now=window.__dn"); assert.deepStrictEqual(n, [3, 1]); await shot("dorf-" + th + "-" + h + "-" + ic); }); }
+      for (const [th, h, ic, tag] of [["dark", 22, "sun"], ["dark", 22, "cloud"], ["dark", 22, "snow"], ["dark", 13, "sun"], ["dark", 15.9, "cloudSun"], ["light", 13, "sun"], ["light", 22, "fog"], ["light", 13, "rain"], ["dark", 16.4, "sun"], ["light", 13, "sun", 200], ["dark", 20.6, "cloudSun", 200], ["dark", 23, "sun", 200], ["light", 12, "storm", 290]]) await t("Bergdorf " + [th, h, ic, tag || ""].join(" "), async () => {
+        await ev("var d=new Date();d.setHours(0,0,0,0);var T=d.getTime()+" + (h * 3600e3 + (tag || 0) * 864e5) + ";window.__dn=window.__dn||Date.now;Date.now=function(){return T};document.documentElement.setAttribute('data-theme','" + th + "');FSC.D.weather.icon='" + ic + "';document.dispatchEvent(new Event('fsc-theme'))"); await wait(700);
+        const n = await ev("return [document.querySelectorAll('.ag-alp .do-img').length,document.querySelectorAll('.ag-alp').length]"); await ev("Date.now=window.__dn"); assert.deepStrictEqual(n, [1, 1]); if (/snow|rain|storm/.test(ic)) assert.ok(await ev("return [...document.querySelectorAll('.ag-alp .do-fx i')].every(x=>/^url/.test(getComputedStyle(x).backgroundImage))&&document.querySelectorAll('.ag-alp .do-fx i').length>1"), "Niederschlag fehlt"); await shot("dorf-" + th + "-" + h + "-" + ic + (tag ? "-t" + tag : "")); }); }
+    for (const w of [375, 1024, 1183, 1440]) { if (only.length && !only.includes("neu")) break; await size(w, 820); await load("heute");
+      if (w !== 1183) await t("Dorf entdecken: Punkte, Tiere suchen, schließen @" + w, async () => { const w0 = writes.length; await ev("localStorage.removeItem('fsc_dorf');FSC.actions.dorf()"); await wait(900); await shot("entdecken-" + w);
+        const a = await ev("return {s:document.querySelectorAll('.dv-s').length,t:document.querySelectorAll('.dv-t').length,out:[...document.querySelectorAll('.dv-top,.dv-ctl')].some(x=>{var b=x.getBoundingClientRect();return b.left<0||b.right>innerWidth})}"); assert.ok(a.s === 6 && a.t === 5 && !a.out, JSON.stringify(a));
+        await ev("document.querySelector('.dv-s[data-s=kirche]').click()"); assert.ok(/Sonnenaufgang rund \d\d:\d\d/.test(await ev("return document.querySelector('.dv-card').textContent"))); await shot("entdecken-punkt-" + w);
+        await ev("document.querySelectorAll('.dv-t').forEach(b=>b.click())"); assert.ok(/Alle 5/.test(await ev("return document.querySelector('.dv-n').textContent")));
+        await ev("window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); assert.strictEqual(await ev("return document.querySelectorAll('.dv').length"), 0); assert.strictEqual(writes.length, w0); });
+      await t("Postfach: Leiste einzeilig, Lesebereich breit genug @" + w, async () => { await ev("FSC.go('post')"); await wait(600); await shot("start-" + w); await ev("FSC.actions.mrel('m3')"); await wait(700); await shot("mail-" + w);
+        const r = await ev("var b=document.querySelector('.rtool'),v=[...b.children].filter(x=>x.offsetWidth&&!/rsp|rsep/.test(x.className)),R=document.querySelector('.mread').getBoundingClientRect();return {rows:new Set(v.map(x=>Math.round((x.getBoundingClientRect().top+x.getBoundingClientRect().bottom)/2))).size,over:v.some(x=>x.getBoundingClientRect().right>R.right+1),w:Math.round(R.width)}");
+        assert.ok(r.rows === 1 && !r.over && (w < 900 || r.w >= 390), JSON.stringify(r)); }); }
     for (const w of [375, 1440]) { if (only.length && !only.includes("extra")) break; await size(w, 900); await load("heute"); const mob = w < 900;
       await t("Braucht dich @" + w, async () => {
         const L = () => ev("return [...document.querySelectorAll('.hx-nl .feed>li')].map(l=>(l.querySelector('.t')||{}).textContent)");

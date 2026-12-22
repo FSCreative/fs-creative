@@ -412,10 +412,10 @@ M.mailHero=function(m,o){
     var openS=k.invs.filter(function(i){ return invKind(i)==="offen"; }).reduce(function(a,i){ return a+(+i.open||+i.gross||0); },0), odS=k.invs.some(function(i){ return invKind(i)==="offen"&&i.overdue; });
     var ab=function(a,icn,l,cls){ return '<button type="button" class="ch-ab'+(cls?" "+cls:"")+'" data-act="'+esc(a)+'" title="'+esc(l)+'" aria-label="'+esc(l)+'">'+icn+'<span>'+esc(l)+'</span></button>'; }, hop=heroOpen(), ed=UI.vedit===key;
     strip='<div class="mh-strip"><div class="mh-kpi"><small>Umsatz</small><b>'+esc(F.eur(k.revenue||0))+'</b></div>'+
-      '<div class="mh-kpi'+(openS>0.005?(odS?" bad":" warn"):"")+'"><small>'+(odS?"Überfällig":"Offen")+'</small><b>'+esc(F.eur(openS))+'</b></div>'+
+      (openS>0.005?'<div class="mh-kpi'+(odS?" bad":" warn")+'"><small>'+(odS?"Überfällig":"Offen")+'</small><b>'+esc(F.eur(openS))+'</b></div>':'')+
       (function(){ var dr=k.invs.filter(function(i){ return invKind(i)==="entwurf"; }), ds=dr.reduce(function(a,i){ return a+(+i.gross||0); },0);   /* Rechnungsentwürfe summiert (Simon 15.12.2026) */
-        return '<div class="mh-kpi'+(ds>0.005?" info":"")+'" title="'+dr.length+(dr.length===1?" Rechnungsentwurf":" Rechnungsentwürfe")+'"><small>Entwurf</small><b>'+esc(F.eur(ds))+'</b></div>'; })()+
-      '<div class="mh-kpi"><small>Aufträge</small><b>'+nAuf+'</b></div><div class="mh-kpi mh-last"><small>Letzte Bestellung</small><b>'+esc(last)+'</b></div><span class="mh-sp"></span>'+
+        return ds<=0.005?'':'<div class="mh-kpi info" title="'+dr.length+(dr.length===1?" Rechnungsentwurf":" Rechnungsentwürfe")+'"><small>Entwurf</small><b>'+esc(F.eur(ds))+'</b></div>'; })()+
+      (nAuf?'<div class="mh-kpi"><small>Aufträge</small><b>'+nAuf+'</b></div>':'')+(last!=="–"?'<div class="mh-kpi mh-last"><small>'+(lastO?"Letzte Bestellung":"Letzte Rechnung")+'</small><b>'+esc(last)+'</b></div>':'')+'<span class="mh-sp"></span>'+
       '<div class="mh-acts">'+(k.phone?'<a class="ch-ab" href="tel:'+esc(k.phone.replace(/[^\d+]/g,""))+'" title="'+esc(k.phone)+'">'+F.svg("phone")+'<span>Anrufen</span></a>':'')+
         (F.openInvoice?ab("chinv:invoice|"+key,ic("inv"),"Rechnung")+ab("chinv:offer|"+key,ic("receipt"),"Angebot","ic"):'')+
         ab("chas:"+m.id,F.svg("link"),"Einer anderen Kundenakte zuordnen","ic")+ab("vedit:"+key,ed?F.svg("close"):F.svg("edit"),ed?"Abbrechen":"Kundendaten bearbeiten","ic"+(ed?" on":""))+
