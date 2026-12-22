@@ -1937,6 +1937,10 @@ module.exports = function (D) {
     const v = { product: r2(productPrice), listProduct: listProduct > productPrice + 0.004 ? listProduct : undefined, shipping: r2(cost(best)), total: r2(productPrice + cost(best)), deliveryDate: String(best.deliveryDate || "").slice(0, 10), carrier: String(best.carrier || ""), method: String(best.method || ""), earliest: String(fastest.deliveryDate || "").slice(0, 10),
       // alle Liefertage dieser Produktionszeit mit dem günstigsten Versand je Tag (für die Datumsleiste)
       days: Object.values(poss.reduce((m, x) => { const d = String(x.deliveryDate || "").slice(0, 10); if (/^\d{4}-\d\d-\d\d$/.test(d) && (!m[d] || cost(x) < m[d].ship)) m[d] = { d, ship: r2(cost(x)), carrier: String(x.carrier || ""), method: String(x.method || "") }; return m; }, {})).sort((a, b) => a.d.localeCompare(b.d)).slice(0, 25) };
+    /* 22.12.2026 (Sitzwürfel „Rahmen“): der Hersteller macht aus manchen Ausführungen „unbedruckt“ (printtype 00), obwohl Farbdruck angefragt ist → blank, dann braucht es keine Druckdatei.
+       plano = Datenformat laut Preisabfrage (mm) – zweite Quelle neben der offiziellen Druckvorlage */
+    { const ro = (pr && pr.options) || {}, sent = String((n.pcOpts || {}).printtype || ""); if (/^0+$/.test(String(ro.printtype == null ? "" : ro.printtype)) && sent && !/^0+$/.test(sent)) v.blank = true;
+      if (+ro.planoWidth > 0 && +ro.planoHeight > 0) v.plano = [+ro.planoWidth, +ro.planoHeight]; }
     PRICE_CACHE.set(key, { at: Date.now(), v }); PC_DIRTY = true; if (PRICE_CACHE.size > 20000) { const old = Array.from(PRICE_CACHE.keys()).slice(0, 4000); old.forEach(k => PRICE_CACHE.delete(k)); }
     return v;
   }
@@ -2415,6 +2419,22 @@ module.exports = function (D) {
   //    deutsche Dateien bevorzugt, Mac-Ballast und andere Sprachen weg. Nie den Partnernamen zeigen: Adresse enthält nur Produkt + Datei-ID.
   const WF_LIST = new Map(), WF_ZIP = new Map();
   const WF_TYPES = { pdf: "application/pdf", ai: "application/postscript", eps: "application/postscript", svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", idml: "application/vnd.adobe.indesign-idml-package", indd: "application/x-indesign", psd: "image/vnd.adobe.photoshop", zip: "application/zip" };
+  /* Exakte Maße der offiziellen Druckvorlage (22.12.2026): Seite und Endformat (TrimBox) in mm, x/y ab links oben – Grundlage für die Vorlagen-Ebene in beiden Studios
+     (print/template-overlay.js) und für die Formatprüfung beim Hochladen. Infoblätter sind keine Vorlagen im Druckformat. */
+  const WF_INFO = /info.?sheet|lookbook|manual|instruction|anleitung/i;
+  async function wfBoxes(buf) {
+    const { PDFDocument } = require("pdf-lib"), d = await PDFDocument.load(buf, { updateMetadata: false }), mm = v => Math.round(v / MM_PT * 100) / 100;
+    return d.getPages().slice(0, 6).map(p => { const c = p.getCropBox(), t = p.getTrimBox(); return { w: mm(c.width), h: mm(c.height), trim: { x: mm(t.x - c.x), y: mm(c.y + c.height - t.y - t.height), w: mm(t.width), h: mm(t.height) } }; });
+  }
+  const tplTol = m => Math.max(0.5, m * 0.0005);   // 0,5 mm, bei sehr großen Formaten 0,05 %
+  // Passt die Datei (Seitengröße in mm) zur Vorlage? "exakt" | "beschnitt" (Endformat stimmt, rundum gleich viel anderer Beschnitt) | "gedreht" | ""
+  function tplMatch(boxes, w, h) {
+    const near2 = (a, b) => Math.abs(a - b) <= tplTol(Math.max(a, b));
+    if (boxes.some(b => near2(b.w, w) && near2(b.h, h))) return "exakt";
+    if (boxes.some(b => { const dw = w - b.trim.w, dh = h - b.trim.h; return Math.abs(dw - dh) <= tplTol(Math.max(w, h)) && dw >= -tplTol(w) && dw <= 120; })) return "beschnitt";
+    return boxes.some(b => near2(b.w, h) && near2(b.h, w)) ? "gedreht" : "";
+  }
+  async function tplBoxesOf(prod, n) { const out = []; for (const f of await workfileList(prod, n)) if (f.boxes) out.push(...f.boxes); return out; }
   async function workfileZip(rel) {
     if (!/^[a-z0-9_-]{1,80}\/[0-9a-f-]{36}\.zip$/.test(rel)) throw new Error("Pfad");
     let z = WF_ZIP.get(rel); if (z && Date.now() - z.at < 864e5) return z.files;
@@ -2424,6 +2444,7 @@ module.exports = function (D) {
     const LANG = /[_\- (](EN|FR|NL|ES|IT|PL|PT|DA|SV|NO|FI|CS|HU)[_\-. )]/i, DE = /[_\- (](DE|AT)[_\-. )]/i;
     const keep = names.some(nm => DE.test(nm)) ? names.filter(nm => !LANG.test(nm)) : names.some(nm => !LANG.test(nm) && !DE.test(nm)) ? names.filter(nm => !LANG.test(nm)) : names.filter(nm => /[_\- (]EN[_\-. )]/i.test(nm)).concat(names.filter(nm => !LANG.test(nm)));
     const files = (keep.length ? keep : names).sort().map(nm => { const b = Buffer.from(all[nm]); return { name: nm.split("/").pop(), buf: b, type: WF_TYPES[(nm.split(".").pop() || "").toLowerCase()] }; });
+    for (const f of files) if (f.type === "application/pdf" && !WF_INFO.test(f.name)) f.boxes = await wfBoxes(f.buf).catch(() => null);
     WF_ZIP.set(rel, { at: Date.now(), files }); if (WF_ZIP.size > 40) WF_ZIP.delete(WF_ZIP.keys().next().value);
     return files;
   }
@@ -2436,7 +2457,7 @@ module.exports = function (D) {
     const out = [];
     for (const url of (r && r.workfiles) || []) { const m = /^https:\/\/app\.print\.com\/workfiles\/([a-z0-9_-]{1,80}\/[0-9a-f-]{36}\.zip)$/.exec(String(url)); if (!m) continue;
       const files = await workfileZip(m[1]).catch(() => []), base = "/print/api/wf/" + m[1].replace(/\.zip$/, "");
-      files.forEach((f, i) => { if (out.some(o => o.name === f.name)) return; out.push({ name: f.name, size: f.buf.length, type: (f.name.split(".").pop() || "").toUpperCase(), url: base + "/" + i + "/" + encodeURIComponent(f.name) }); }); }
+      files.forEach((f, i) => { if (out.some(o => o.name === f.name)) return; out.push({ name: f.name, size: f.buf.length, type: (f.name.split(".").pop() || "").toUpperCase(), url: base + "/" + i + "/" + encodeURIComponent(f.name), boxes: f.boxes || undefined }); }); }
     WF_LIST.set(key, { at: Date.now(), files: out }); if (WF_LIST.size > 500) WF_LIST.delete(WF_LIST.keys().next().value);
     return out;
   }
@@ -3350,6 +3371,14 @@ module.exports = function (D) {
       if (type !== "pdf") throw Object.assign(new Error("Für dieses Produkt bitte eine druckfertige PDF hochladen"), { status: 400 });
       const info = await pdfInfoX(buf); if (info.encrypted) throw bad("Die PDF ist verschlüsselt/geschützt – bitte ohne Kennwortschutz exportieren");
       target.pages = info.pages;
+      /* 22.12.2026: „muss vom Maß her perfekt passen“ – mit der offiziellen Druckvorlage zur Ausführung vergleichen; Fehler nur, wenn auch die Preisabfrage dasselbe Datenformat nennt */
+      const tb = info.media ? await tplBoxesOf(prod, t0.n).catch(() => []) : [];
+      if (tb.length) { const mt = tplMatch(tb, info.media.w, info.media.h), is = fmtMm(r2(info.media.w)) + " × " + fmtMm(r2(info.media.h)) + " mm", soll = Array.from(new Set(tb.map(b => fmtMm(b.w) + " × " + fmtMm(b.h)))).slice(0, 3).join(" / ") + " mm";
+        const pl = await quote(prod, t0.n, "AT", "", {}).then(q => q.purchase && q.purchase.plano).catch(() => null), sure = !!pl && !!tplMatch(tb, pl[0], pl[1]);
+        const ck = mt === "exakt" ? { level: "ok", text: "Maß stimmt genau mit der offiziellen Druckvorlage überein. (" + is + ")" }   // gleiche Sätze wie print/template-overlay.js info() (Wörterbücher)
+          : mt === "beschnitt" ? { level: "warn", text: "Endformat stimmt, aber der Beschnitt ist anders als in der offiziellen Druckvorlage. (" + is + " ≠ " + soll + ")" }
+          : { level: sure ? "error" : "warn", text: (mt === "gedreht" ? "Datei ist gegenüber der offiziellen Druckvorlage gedreht angelegt." : "Maß stimmt nicht mit der offiziellen Druckvorlage überein.") + " (" + is + " ≠ " + soll + ")" };
+        return newFile("upload", name, buf, target, [ck], { original: "pdf" }); }
       return newFile("upload", name, buf, target, [{ level: "warn", text: "Das Format kann hier nicht automatisch geprüft werden – bitte kontrolliere es selbst laut Produktbeschreibung oder wähle an der Kasse den Profi-Datencheck." + (info.media ? " Seitengröße der Datei: " + info.media.w + " × " + info.media.h + " mm." : "") }], { original: "pdf" });
     }
     if (type === "pdf") {
@@ -4050,7 +4079,7 @@ module.exports = function (D) {
       if (pfNorm(f.checks).some(c => c.level === "error") && input.__check !== "pro" && input.__check !== "graphic") throw fail(w + "Die Druckdatei hat noch Fehler – bitte korrigieren oder den Profi-Datencheck wählen (dann richten wir die Datei für dich)");
       return f;
     };
-    let fm = null, motifs = null; const noFile = noFileNeeded(prod, n.sel);
+    let fm = null, motifs = null; const noFile = noFileNeeded(prod, n.sel) || (!isLogo(prod) && await quote(prod, n, cust.country, cust.zip, {}).then(q0 => !!(q0.purchase && q0.purchase.blank)).catch(() => false));   // laut Hersteller unbedruckt (z. B. nur Rahmen)
     // Mehrere Motive (Sortenmix): Stückzahlen je Motiv = Gesamtauflage; die Druckdateien werden zu einem PDF zusammengeführt (Motiv für Motiv), an Print.com als variants
     if (noFile) { /* unbedruckt: keine Druckdatei */ }
     else if (Array.isArray(input.motifs) && input.motifs.length > 1 && (prod.kind || "flat") === "flat") {
@@ -8307,7 +8336,7 @@ module.exports = function (D) {
   // Version aus dem Inhalt der Shop-Dateien: beim Umschalten eines Deploys kann eine Anfrage noch beim alten Server landen – der liefert dann seine
   // (alte) Datei nur unter seiner eigenen Version aus, für fremde Versionen ohne Zwischenspeichern (siehe unten), sonst bliebe alter Code stundenlang im Cache
   const ASSET_BUF = {};   // Shop-Dateien einmal je Start lesen (ändern sich nur mit Deploy)
-  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/snow.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/bcard.js", "print/view3d.js", "print/model-viewer.min.js", "print/i18n-fr.js", "print/i18n-cs.js", "print/i18n-et.js", "print/i18n-it.js", "print/i18n-es.js", "print/i18n-pl.js", "print/i18n-pt.js", "print/i18n-sv.js", "print/i18n-da.js"].concat(["nl", "fi", "sk", "hu", "sl", "hr", "ro", "bg", "el", "lv", "lt", "en"].map(l => "print/i18n-" + l + ".js"), ["print.html"]).forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
+  const ASSET_V = (() => { try { const h = crypto.createHash("sha1"); ["print/app.js", "print/snow.js", "print/print.css", "print/designer.js", "print/templates.js", "print/flagshapes.js", "print/template-overlay.js", "print/bcard.js", "print/view3d.js", "print/model-viewer.min.js", "print/i18n-fr.js", "print/i18n-cs.js", "print/i18n-et.js", "print/i18n-it.js", "print/i18n-es.js", "print/i18n-pl.js", "print/i18n-pt.js", "print/i18n-sv.js", "print/i18n-da.js"].concat(["nl", "fi", "sk", "hu", "sl", "hr", "ro", "bg", "el", "lv", "lt", "en"].map(l => "print/i18n-" + l + ".js"), ["print.html"]).forEach(f => { try { h.update(fs.readFileSync(path.join(__dirname, f))); } catch (e) {} }); return h.digest("hex").slice(0, 12); }
     catch (e) { return String(process.env.RAILWAY_GIT_COMMIT_SHA || Date.now()).replace(/[^\w.-]/g, "").slice(0, 12); } })();
   // Aktionsbanner in der Kopfzeile: aktiver Gutschein mit banner:true bzw. WILLKOMMEN10 (endet automatisch mit Ablauf/Deaktivierung im Cockpit)
   function promoOf() { const t = today(), ok = x => x && x.active !== false && (!x.until || t <= x.until) && !(x.maxUses && (x.used || 0) >= x.maxUses) && +x.pct > 0, L = Object.values(VOUCHERS || {});
@@ -9596,7 +9625,7 @@ module.exports = function (D) {
         buf = await pcVariant(buf, fm, o);
         return D.send(res, 200, req.method === "HEAD" ? "" : buf, "application/pdf", { "Content-Length": String(buf.length), "Content-Disposition": 'inline; filename="' + o.nr + '.pdf"', "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" });
       }
-      if (p === "/print/app.js" || p === "/print/i18n-fr.js" || p === "/print/i18n-cs.js" || p === "/print/i18n-et.js" || p === "/print/i18n-it.js" || I18N_PATH_RX.test(p) || p === "/print/snow.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/model-viewer.min.js" || p === "/print/print.css") {   // model-viewer.min.js = Google model-viewer 4.3.1 (Apache-2.0) für die 3D-Ansicht der Feuerzeuge; i18n-*.js = Wörterbücher der Shops im Ausland
+      if (p === "/print/app.js" || p === "/print/i18n-fr.js" || p === "/print/i18n-cs.js" || p === "/print/i18n-et.js" || p === "/print/i18n-it.js" || I18N_PATH_RX.test(p) || p === "/print/snow.js" || p === "/print/designer.js" || p === "/print/templates.js" || p === "/print/flagshapes.js" || p === "/print/template-overlay.js" || p === "/print/bcard.js" || p === "/print/view3d.js" || p === "/print/model-viewer.min.js" || p === "/print/print.css") {   // model-viewer.min.js = Google model-viewer 4.3.1 (Apache-2.0) für die 3D-Ansicht der Feuerzeuge; i18n-*.js = Wörterbücher der Shops im Ausland
         let js = ""; try { js = ASSET_BUF[p] || (ASSET_BUF[p] = fs.readFileSync(path.join(__dirname, "print", p.slice(7)))); } catch (e) { return D.send(res, 404, "Not found"); }
         const vq = u && u.searchParams ? u.searchParams.get("v") : "";
         /* Speed 13.11.2026: mit aktueller Versionsnummer (= Prüfsumme der Dateien) darf Cloudflare/der Browser die Datei 1 Jahr behalten – jeder Deploy hat einen neuen Link */
@@ -10173,7 +10202,7 @@ module.exports = function (D) {
         // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
         let cmp = null; try { const c = country === "AT" && !prod.own ? cmpFor(prod.key, n.sel, n.copies, n.urgency || b.urgency) : null;
           if (c && q.gross > 0 && Object.keys(c.p).every(k => q.gross < c.p[k] - 0.005)) cmp = { at: c.at, p: Object.keys(c.p).map(k => ({ n: CMP_NAME[k], g: c.p[k] })).sort((x, y) => x.g - y.g) }; } catch (e) { cmp = null; }
-        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
+        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel) || (!isLogo(prod) && !!(q.purchase && q.purchase.blank)), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
       }
       if (p === "/print/api/deltas") {   // Aufpreise je Option („+ 4,20 €“) gegenüber der aktuellen Auswahl – gleiches Druckverfahren, niedrige Priorität, max. 12 je Anfrage
         if (limited("delta", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
@@ -11300,6 +11329,9 @@ module.exports = function (D) {
               try { const j = await pcApi("GET", "/pdf/preflight/" + encodeURIComponent(tmp.preflight.id), undefined, { base: cfg().pcPlatform }); if (j && j.status && j.status !== "PROCESSING") tmp.preflight = { id: tmp.preflight.id, status: j.status, errors: (j.errors || []).map(x => x.message), warnings: (j.warnings || []).map(x => x.message), fixes: (j.fixes || []).map(x => x.message), reason: j.failure_reason, raw: j }; } catch (e) { tmp.preflight.err = e.message; } }
             void putFile; return J(res, 200, { ok: true, preflight: tmp.preflight }); }
           if (b.op === "pcorder") { const nr = String(b.nr || ""); if (!/^\d{6,14}$/.test(nr)) return J(res, 400, { ok: false, error: "nr" }); return J(res, 200, { ok: true, raw: await pcApi("GET", "/orders/" + nr) }); }
+          // Maße Shop ↔ offizielle Vorlage ↔ Preisabfrage (nur lesen): { op:"tplbox", sku:"x", key, sel? } – sel fehlt = Startausführung
+          if (b.op === "tplbox") { const pd = await findProduct(String(b.key || sku)); if (!pd) return J(res, 404, { ok: false, error: "Produkt nicht verfügbar" }); const nn = normalizeSel(pd, b.sel ? { sel: objOf(b.sel), copies: b.copies || (pd.tiers || [])[0] || 1 } : stdInput(pd) || {});
+            const bx = await tplBoxesOf(pd, nn), q0 = await quote(pd, nn, "AT", "", {}).catch(e => ({ err: e.message })); return J(res, 200, { ok: true, key: pd.key, size: nn.size, bleed: pd.bleed, safe: pd.safe, sel: nn.sel, boxes: bx, plano: (q0.purchase && q0.purchase.plano) || null, blank: !!(q0.purchase && q0.purchase.blank), err: q0.err || undefined }); }
           if (b.op === "wf") return J(res, 200, { ok: true, raw: await pcApi("POST", "/products/" + encodeURIComponent(sku) + "/workfile", { options: b.options || {} }) });
           if (b.op === "tpl") return J(res, 200, { ok: true, raw: await pcApi("POST", "/printjobs/templates", { sku, options: b.options || {} }, { base: "https://platform.print.com" }) });
           return J(res, 400, { ok: false, error: "op" });

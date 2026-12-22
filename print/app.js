@@ -3351,7 +3351,7 @@
         '<div class="ps-upv-file"><span class="ic">' + (f.kind === "design" ? "✎" : "PDF") + '</span><div><b>' + (f.kind === "design" ? "Deine Gestaltung" : esc(f.name)) + '</b><small>' + (f.pages ? f.pages + " Seite" + (f.pages === 1 ? "" : "n") : "") + (f.bytes ? (f.pages ? " · " : "") + (f.bytes / 1048576).toFixed(1).replace(".", ",") + " MB" : "") + '</small></div><div class="act">' +
         (f.kind === "design" ? '<button type="button" class="ps-link" data-act="editdesign">Bearbeiten</button>' : "") + '<a class="ps-link" target="_blank" rel="noopener" href="' + esc(fileUrl(f)) + '">PDF</a><button type="button" class="ps-link" data-act="clearfile">Andere Datei</button></div></div>' +
         qualHtml(f) +
-        '<div class="ps-upv-chk" id="psStuChk">' + checksHtml(shown) + (rest.length ? '<details><summary>Alle Prüfungen anzeigen (' + top.length + ")</summary>" + checksHtml(rest) + "</details>" : "") + '<div id="psPfvW"></div></div>' +
+        '<div id="psTplW"></div><div class="ps-upv-chk" id="psStuChk">' + checksHtml(shown) + (rest.length ? '<details><summary>Alle Prüfungen anzeigen (' + top.length + ")</summary>" + checksHtml(rest) + "</details>" : "") + '<div id="psPfvW"></div></div>' +
         coverCardHtml(cvN) + bleedFixHtml(f) + backHtml(f) + adjHtml(f) +
         (f.preflight && f.preflight.status === "PROCESSING" ? '<p class="pd-muted"><span class="ps-spin"></span> Die Datei wird zusätzlich geprüft …</p>' : "") + reqHtml(false) +
         '<ul class="ps-pfv-l"><li><i class="b"></i>Beschnitt – wird abgeschnitten</li><li><i class="t"></i>Endformat – hier wird geschnitten</li><li><i class="s"></i>Sicherheitsabstand – Texte &amp; Logos innerhalb halten</li>' + (S.price && S.price.folds ? '<li><i class="f"></i>Falzlinie</li>' : "") + (cassetteMm(f.size || sizeOf()) ? '<li><i class="k"></i>Kassette unten – ca. ' + cassetteMm(f.size || sizeOf()) + " mm nicht sichtbar, nur Hintergrund</li>" : "") + "</ul>" +
@@ -3372,13 +3372,26 @@
     return "Seite " + (i + 1);
   }
   function stuLabel(i, n) { return pgLabel(i, n); }
+  /* Offizielle Druckvorlage im Studio (22.12.2026): Baustein print/template-overlay.js, derselbe wie im Cockpit */
+  var tplLib = null;
+  function tplLoad() { var p = S.prod; if (!p || isLogo()) return Promise.resolve([]);
+    if (!tplLib) tplLib = window.PSTPL ? Promise.resolve() : new Promise(function (res, rej) { var s = document.createElement("script"); s.src = "/print/template-overlay.js?v=" + (window.PRINT_V || "1"); s.onload = res; s.onerror = function () { tplLib = null; rej(new Error("Vorlage")); }; document.head.appendChild(s); });
+    var c = { sel: S.sel, copies: S.copies }; if (isCustom()) c.custom = S.custom;
+    return tplLib.then(function () { return window.PSTPL.load({ product: p.key, c: c, pdfjs: pdfjs }); }).catch(function () { return []; }); }
+  function tplHtml(l, strict) { l = l.filter(Boolean); if (!l.length) return ""; var ORD = { error: 0, warn: 1, ok: 2 }, r = l.slice().sort(function (a, b) { return ORD[a.lv] - ORD[b.lv]; })[0], ok = l.some(function (x) { return x.lv === "ok"; });
+    var dbl = S.file && (S.file.checks || []).some(function (c) { return /offiziellen Druckvorlage/.test(c.text || ""); });   /* steht schon in der Prüfung vom Hochladen */
+    if (r.lv === "error" && !strict) return "";   /* bekanntes Format: das prüft der Shop selbst – Abweichungen zur Vorlage sieht nur das Cockpit */
+    return (dbl ? "" : '<ul class="ps-checks"><li class="' + r.lv + '"><span>' + esc(r.t) + "</span> <span>" + esc(r.mm) + "</span></li></ul>") + (ok || r.lv === "warn" ? '<ul class="ps-pfv-l"><li><i class="vp"></i>Schnitt laut Vorlage</li><li><i class="vo"></i>Falz laut Vorlage</li><li><i class="vg"></i>Sicherheitsbereich laut Vorlage</li></ul>' : ""); }
+  function tplShow(h) { var el = document.getElementById("psTplW"); if (el) el.innerHTML = h || ""; }
   function studioPaint() {
     var box = document.getElementById("psStuPages"); if (!box || !S.file) return; var f = S.file, key = box.getAttribute("data-key");
     if (S.stuView && can3d()) { studio3d(box, f); return; }
-    if (STU[key] && STU[key].html) { box.innerHTML = STU[key].html; return; }
+    if (STU[key] && STU[key].html) { box.innerHTML = STU[key].html; tplShow(STU[key].tpl); return; }
     if (STU[key]) { if (STU[key].figs.length) box.innerHTML = STU[key].figs.join(""); return; }   // läuft schon – fertige Seiten zeigen, der Rest folgt
     var trim = f.size || sizeOf(), bleed = f.bleed != null ? f.bleed : (S.prod.bleed || 0), safe = safeOf(), off = !!S.pfvOff, job = STU[key] = { figs: [] };
-    if (!trim) { box.innerHTML = ""; return; }
+    /* 22.12.2026: Produkte ohne festes Rechteck-Format (Sitzwürfel, Boxen …) blieben hier leer – jetzt mit den Linien der offiziellen Druckvorlage */
+    var noTrim = !trim; if (noTrim) trim = { w: 0, h: 0 };
+    var tplP = Promise.race([tplLoad(), new Promise(function (r) { setTimeout(function () { r([]); }, 9000); })]), tplRes = [];
     var rnd = shapeNow(), fo = S.price && S.price.folds;
     var show = function () { var b = document.getElementById("psStuPages"); if (b && S.stuView && b.querySelector(".ps-stu-3d")) return; /* 3D-Vorschau offen: nicht überschreiben */ if (b && b.getAttribute("data-key") === key) b.innerHTML = job.figs.join("") + (job.html ? "" : '<div class="ps-stu-load"><span class="ps-spin"></span> weitere Seiten werden geladen …</div>'); };
     var q3 = can3d() ? { fid: f.fileId, pv: [], b: [], mmW: [], asp: 0, doc: null } : null;   /* saubere Seitenbilder (ohne Linien) für die 3D-Vorschau – ohne zweites Laden der Datei */
@@ -3398,14 +3411,15 @@
         var wmm = pg.wmm, hmm = pg.hmm, b = Math.abs(wmm - (trim.w + 2 * bleed)) < 2 || Math.abs(wmm - (trim.h + 2 * bleed)) < 2 ? bleed : 0;
         // Seite größer/kleiner, aber gleiches Seitenverhältnis wie Endformat + Beschnitt → der Server skaliert sie passend: Linien im Druckmaß einzeichnen
         var tw = trim.w + 2 * bleed, th = trim.h + 2 * bleed, mmW = wmm;
-        if (!b && bleed) { if (Math.abs(wmm / hmm - tw / th) < 0.012) { b = bleed; mmW = tw; } else if (Math.abs(wmm / hmm - th / tw) < 0.012) { b = bleed; mmW = th; } }
+        if (noTrim) b = 0; else if (!b && bleed) { if (Math.abs(wmm / hmm - tw / th) < 0.012) { b = bleed; mmW = tw; } else if (Math.abs(wmm / hmm - th / tw) < 0.012) { b = bleed; mmW = th; } }
         var cv = pg.cv;
-        return Promise.resolve().then(function () {
+        return tplP.then(function (tpls) {
+          var hit = tpls.length ? window.PSTPL.choose(tpls, idx, n, wmm, hmm) : null; if (tpls.length && !(hit && hit.back)) tplRes.push(window.PSTPL.info(tpls, hit, wmm, hmm));
           var x = cv.getContext("2d"), W = cv.width, H = cv.height, pxmm = W / mmW, bp = b * pxmm, sp = (b + safe) * pxmm;
           if (q3 && idx < 2) { try { var c3 = Math.round(bp), cc = document.createElement("canvas"); cc.width = Math.max(1, W - 2 * c3); cc.height = Math.max(1, H - 2 * c3); var x3 = cc.getContext("2d"); x3.fillStyle = "#fff"; x3.fillRect(0, 0, cc.width, cc.height); x3.drawImage(cv, -c3, -c3);
             q3.pv[idx] = cc.toDataURL("image/jpeg", 0.86); q3.b[idx] = b; q3.mmW[idx] = mmW; if (!idx) q3.asp = cc.width / cc.height; if (q3.pv[0]) S3Q = q3; } catch (e3) {} }
           if (!off && rnd) shapeEdges(x, W, H, bp, sp, rnd, 2, [8, 5]);
-          else if (!off) { x.save(); x.fillStyle = "rgba(255,59,48,.28)"; if (bp > 0) { x.fillRect(0, 0, W, bp); x.fillRect(0, H - bp, W, bp); x.fillRect(0, bp, bp, H - 2 * bp); x.fillRect(W - bp, bp, bp, H - 2 * bp); }
+          else if (!off && !noTrim) { x.save(); x.fillStyle = "rgba(255,59,48,.28)"; if (bp > 0) { x.fillRect(0, 0, W, bp); x.fillRect(0, H - bp, W, bp); x.fillRect(0, bp, bp, H - 2 * bp); x.fillRect(W - bp, bp, bp, H - 2 * bp); }
             x.lineWidth = 2; x.strokeStyle = "#ff3b30"; if (bp > 0) x.strokeRect(bp, bp, W - 2 * bp, H - 2 * bp); else x.strokeRect(1, 1, W - 2, H - 2);
             x.strokeStyle = "#30d158"; x.setLineDash([8, 5]); x.strokeRect(sp, sp, W - 2 * sp, H - 2 * sp);
             /* Roll-up: Kassette unten als eigene Zone (Simon 11.12.2026: fehlte in der Druckansicht – nur die versteckte Randanalyse hatte sie) */
@@ -3415,10 +3429,11 @@
               fo.y.forEach(function (fy) { var Y = bp + fy * pxmm; x.beginPath(); x.moveTo(0, Y); x.lineTo(W, Y); x.stroke(); });
               foldTags(x, fo, trim, idx % 2, pxmm, bp, Math.max(12, Math.round(W / 62))); }
             x.restore(); }
+          if (!off && hit && hit.page) window.PSTPL.draw(x, W, wmm, hit);   /* offizielle Druckvorlage darüber – gleicher Baustein wie im Cockpit-Studio */
           job.figs.push('<figure class="ps-stu-pg" id="psStuPg' + (idx + 1) + '"><img src="' + cv.toDataURL("image/png") + '" alt="' + esc(stuLabel(idx, n)) + '"><figcaption><b>' + esc(stuLabel(idx, n)) + "</b></figcaption></figure>");
           show(); }); }).then(step); };
       return step().then(function () { if (!src.cached && n && saveImgs.filter(Boolean).length === n) api(pgUrl, { pages: saveImgs }).catch(function () {}); });
-    }).then(function () { job.html = job.figs.join(""); show(); if (q3) setTimeout(need3d, 900); })
+    }).then(function () { job.html = job.figs.join(""); job.tpl = tplHtml(tplRes, noTrim); tplShow(job.tpl); show(); if (q3) setTimeout(need3d, 900); })
       .catch(function () { delete STU[key]; var b3 = document.getElementById("psStuPages"); if (b3 && !(S.stuView && b3.querySelector(".ps-stu-3d"))) b3.innerHTML = '<p class="pd-muted">Vorschau gerade nicht möglich – <a class="ps-link" target="_blank" rel="noopener" href="' + esc(fileUrl(f)) + '">PDF ansehen</a>.</p>'; });
   }
   var rbSeq = 0;
@@ -3426,7 +3441,7 @@
     clearTimeout(fileRebind.t); fileRebind.t = setTimeout(function () {
       api("/print/api/file/rebind", { fileId: f.fileId, token: f.token, config: cfgOf() }).then(function (j) { if (my !== rbSeq) return;
         if (!j || !j.ok) { S.file = null; S.previews = null; toast((j && j.error) || "Ausführung geändert – bitte die Datei erneut hochladen.", true); render(); return; }
-        S.file = j; S.previews = null; S.fh = null; render(); toast(j.blocked ? "Ausführung geändert – deine Datei passt so nicht mehr, bitte prüfen" : "Ausführung geändert – deine Datei wurde neu geprüft ✓", !!j.blocked); pollPreflight(); })
+        STU = {}; S.file = j; S.previews = null; S.fh = null; render(); toast(j.blocked ? "Ausführung geändert – deine Datei passt so nicht mehr, bitte prüfen" : "Ausführung geändert – deine Datei wurde neu geprüft ✓", !!j.blocked); pollPreflight(); })
         .catch(function () { if (my !== rbSeq) return; S.file = null; render(); toast("Ausführung geändert – bitte die Datei erneut hochladen.", true); }); }, 600); }
   // Warenkorb → Studio: Position mit Ausführung und Datei wieder öffnen; erneut „Änderung übernehmen“ ersetzt sie (cartAdd, S.cartEdit)
   function cartStudio(x, step) {
