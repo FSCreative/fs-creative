@@ -1073,7 +1073,10 @@ function bleedScan(d, W, H, R, pxmm) {
   var run = function (start, step, lim, horiz) { var c = 0, sh = function (pos) { return horiz ? wsh(x0, x1, true, pos) : wsh(y0, y1, false, pos); };
     for (var k = 0; k < lim; k++) { if (sh(start + step * k) < 0.985) break; c++; }
     if (c >= lim || !c) return 0; var k2 = Math.min(lim - 1, c + Math.max(1, Math.round(0.3 * pxmm))); return sh(start + step * c) < 0.6 && sh(start + step * k2) < 0.6 ? c : 0; };
-  var L = mmr(run(x0 + 1, 1, maxX, false)), Rr = mmr(run(x1 - 2, -1, maxX, false)), T = mmr(run(y0 + 1, 1, maxY, true)), B = mmr(run(y1 - 2, -1, maxY, true));
+  /* Haarfeiner weißer Streifen (unter ca. 0,3 mm, Simon 22.12.2026, Magazin Rückseite S. 48): nur die äußerste Pixelreihe ist ganz weiß, 0,6 mm weiter innen ist Motiv → 0,5 mm überdecken */
+  var edge = function (start, step, lim, horiz) { var c = mmr(run(start, step, lim, horiz)); if (c) return c;
+    var sh = function (pos) { return horiz ? wsh(x0, x1, true, pos) : wsh(y0, y1, false, pos); }, k6 = Math.max(3, Math.round(0.6 * pxmm)); return k6 < lim && sh(start - step) >= 0.985 && sh(start + step * k6) < 0.6 ? 0.5 : 0; };
+  var L = edge(x0 + 1, 1, maxX, false), Rr = edge(x1 - 2, -1, maxX, false), T = edge(y0 + 1, 1, maxY, true), B = edge(y1 - 2, -1, maxY, true);
   var mx0 = x0 + Math.round(L * pxmm), mx1 = x1 - Math.round(Rr * pxmm), my0 = y0 + Math.round(T * pxmm), my1 = y1 - Math.round(B * pxmm);
   var px = function (x, y) { return (y * W + x) * 4; };
   var near = function (o, q, tol) { return Math.abs(d[o] - d[q]) <= tol && Math.abs(d[o + 1] - d[q + 1]) <= tol && Math.abs(d[o + 2] - d[q + 2]) <= tol; };
@@ -1119,13 +1122,13 @@ function bleedScan(d, W, H, R, pxmm) {
     t: detect(w, function (k, q) { return px(mx0 + k, my0 + q); }, h2, false),
     b: detect(w, function (k, q) { return px(mx0 + k, my1 - 1 - q); }, h2, false) } };
 }
-function prInsets(oid,fid,size,bleed){ return prdPdf().then(function(L){ return L.getDocument({url:fileUrlOf(oid,fid,false),withCredentials:true,disableAutoFetch:true,disableStream:true,rangeChunkSize:524288}).promise; }).then(function(doc){ var out=[], n=Math.min(doc.numPages,8);
-  var one=function(i){ if(i>n) return Promise.resolve(out); return doc.getPage(i).then(function(pg){ var v0=pg.getViewport({scale:1}), sc=Math.min(6,1400/v0.width), vp=pg.getViewport({scale:sc}), cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); var x=cv.getContext("2d",{willReadFrequently:true}); x.fillStyle="#fff"; x.fillRect(0,0,cv.width,cv.height);
+function prInsets(oid,fid,size,bleed){ return prdPdf().then(function(L){ return L.getDocument({url:fileUrlOf(oid,fid,false),withCredentials:true,disableAutoFetch:true,disableStream:true,rangeChunkSize:524288}).promise; }).then(function(doc){ var out=[], n=Math.min(doc.numPages,400);   /* alle Seiten messen – vorher nur 8, die Rückseite eines Magazins blieb ungeprüft (Simon 22.12.2026) */
+  var one=function(i){ if(i>n) return Promise.resolve(out); if(i>8&&i%8===1) F.toast("Prüfe Ränder … Seite "+i+" von "+n); return doc.getPage(i).then(function(pg){ var v0=pg.getViewport({scale:1}), sc=Math.min(6,1400/v0.width), vp=pg.getViewport({scale:sc}), cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); var x=cv.getContext("2d",{willReadFrequently:true}); x.fillStyle="#fff"; x.fillRect(0,0,cv.width,cv.height);
     return pg.render({canvasContext:x,viewport:vp}).promise.then(function(){ var W=cv.width, H=cv.height, wmm=v0.width/72*25.4, hmm=v0.height/72*25.4, pxmm=W/wmm, d=x.getImageData(0,0,W,H).data;
       var bl=size&&bleed&&((Math.abs(wmm-(size.w+2*bleed))<2&&Math.abs(hmm-(size.h+2*bleed))<2)||(Math.abs(wmm-(size.h+2*bleed))<2&&Math.abs(hmm-(size.w+2*bleed))<2))?bleed:0;
       /* Endformat-Bereich genau wie der Server: ab Beschnitt links/unten, Breite/Höhe = Endformat – auch wenn die Datei etwas weniger Beschnitt hat (z. B. 107 × 76 statt 108 × 77, Simon 19.11.2026: Balken waren versetzt) */
       var fitW=bl&&Math.abs(wmm-(size.w+2*bleed))<2, x0=fitW?Math.max(0,Math.round((wmm-size.w)/2*pxmm)):Math.round(bl*pxmm), y0=fitW?Math.max(0,Math.round((hmm-size.h)/2*pxmm)):x0, x1=fitW?Math.min(W,x0+Math.round(size.w*pxmm)):W-x0, y1=fitW?Math.min(H,y0+Math.round(size.h*pxmm)):H-y0, max=Math.round(Math.min(6*pxmm,(x1-x0)*0.1)), maxY=Math.round(Math.min(6*pxmm,(y1-y0)*0.1));
-      out.push(bleedScan(d,W,H,{x0:x0,y0:y0,x1:x1,y1:y1},pxmm)); return one(i+1); }); }); };
+      out.push(bleedScan(d,W,H,{x0:x0,y0:y0,x1:x1,y1:y1},pxmm)); d=null; cv.width=cv.height=0; return one(i+1); }); }); };
   return one(1); }).catch(function(){ return null; }); }
 F.action("prbleed",function(v){ var p=String(v).split("|"), mi=p[1]===""?undefined:+p[1];
   var send=function(ins){ F.api("/admin/api/print/bleed",{body:{id:p[0],motif:mi,mode:p[2],insets:ins||undefined}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } var w=(ins||[]).some(function(x){ return x.l||x.r||x.t||x.b; });

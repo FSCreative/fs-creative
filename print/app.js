@@ -3690,7 +3690,10 @@
     var run = function (start, step, lim, horiz) { var c = 0, sh = function (pos) { return horiz ? wsh(x0, x1, true, pos) : wsh(y0, y1, false, pos); };
       for (var k = 0; k < lim; k++) { if (sh(start + step * k) < 0.985) break; c++; }
       if (c >= lim || !c) return 0; var k2 = Math.min(lim - 1, c + Math.max(1, Math.round(0.3 * pxmm))); return sh(start + step * c) < 0.6 && sh(start + step * k2) < 0.6 ? c : 0; };
-    var L = mmr(run(x0 + 1, 1, maxX, false)), Rr = mmr(run(x1 - 2, -1, maxX, false)), T = mmr(run(y0 + 1, 1, maxY, true)), B = mmr(run(y1 - 2, -1, maxY, true));
+    /* Haarfeiner weißer Streifen (unter ca. 0,3 mm, Simon 22.12.2026, Magazin Rückseite S. 48): nur die äußerste Pixelreihe ist ganz weiß, 0,6 mm weiter innen ist Motiv → 0,5 mm überdecken */
+    var edge = function (start, step, lim, horiz) { var c = mmr(run(start, step, lim, horiz)); if (c) return c;
+      var sh = function (pos) { return horiz ? wsh(x0, x1, true, pos) : wsh(y0, y1, false, pos); }, k6 = Math.max(3, Math.round(0.6 * pxmm)); return k6 < lim && sh(start - step) >= 0.985 && sh(start + step * k6) < 0.6 ? 0.5 : 0; };
+    var L = edge(x0 + 1, 1, maxX, false), Rr = edge(x1 - 2, -1, maxX, false), T = edge(y0 + 1, 1, maxY, true), B = edge(y1 - 2, -1, maxY, true);
     var mx0 = x0 + Math.round(L * pxmm), mx1 = x1 - Math.round(Rr * pxmm), my0 = y0 + Math.round(T * pxmm), my1 = y1 - Math.round(B * pxmm);
     var px = function (x, y) { return (y * W + x) * 4; };
     var near = function (o, q, tol) { return Math.abs(d[o] - d[q]) <= tol && Math.abs(d[o + 1] - d[q + 1]) <= tol && Math.abs(d[o + 2] - d[q + 2]) <= tol; };
@@ -3742,17 +3745,18 @@
       return api("/print/api/file/bleed", { fileId: j.fileId, token: j.token, mode: "mirror", refine: true, insets: ins }).then(function (r) { if (r && r.ok && S.file && S.file.fileId === j.fileId) { S.file = r; S.previews = null; S.fh = null; render(); pollPreflight(); } }); }).catch(function () {});
   }
   function edgeInsets(f) {
-    var work = pdfDoc(fileUrl(f)).then(function (doc) { var out = [], n = Math.min(doc.numPages, 8);
-      var one = function (i) { if (i > n) return out; return doc.getPage(i).then(function (pg) { var v0 = pg.getViewport({ scale: 1 }), sc = Math.min(5, 1200 / v0.width), vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    /* alle Seiten messen, Umschlagseiten zuerst (vorher nur 8 – die Rückseite eines Magazins blieb ungeprüft, Simon 22.12.2026); dauert es zu lange, zählt das bis dahin Gemessene */
+    var out = [], work = pdfDoc(fileUrl(f)).then(function (doc) { var n = Math.min(doc.numPages, 400), ord = [1, 2, n, n - 1]; for (var z = 3; z < n - 1; z++) ord.push(z); ord = ord.filter(function (x, k) { return x >= 1 && x <= n && ord.indexOf(x) === k; });
+      var one = function (q) { if (q >= ord.length) return out; var i = ord[q]; return doc.getPage(i).then(function (pg) { var v0 = pg.getViewport({ scale: 1 }), sc = Math.min(5, 1200 / v0.width), vp = pg.getViewport({ scale: sc }), cv = document.createElement("canvas"); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
         var x = cv.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
         return pg.render({ canvasContext: x, viewport: vp }).promise.then(function () {
           /* Seite hat schon Beschnitt (z. B. beim Hochladen automatisch ergänzt): Endformat mittig messen – genau wie der Server */
           var W = cv.width, H = cv.height, wmm = v0.width / 72 * 25.4, hmm = v0.height / 72 * 25.4, pxmm = W / wmm, sz = f.size, bl = +f.bleed || 0, R = { x0: 0, y0: 0, x1: W, y1: H };
           if (sz && bl) { var tw = Math.abs(wmm - (sz.w + 2 * bl)) < 2 && Math.abs(hmm - (sz.h + 2 * bl)) < 2 ? [sz.w, sz.h] : Math.abs(wmm - (sz.h + 2 * bl)) < 2 && Math.abs(hmm - (sz.w + 2 * bl)) < 2 ? [sz.h, sz.w] : null;
             if (tw) { R.x0 = Math.max(0, Math.round((wmm - tw[0]) / 2 * pxmm)); R.y0 = Math.max(0, Math.round((hmm - tw[1]) / 2 * pxmm)); R.x1 = Math.min(W, R.x0 + Math.round(tw[0] * pxmm)); R.y1 = Math.min(H, R.y0 + Math.round(tw[1] * pxmm)); } }
-          out.push(bleedScan(x.getImageData(0, 0, W, H).data, W, H, R, pxmm)); return one(i + 1); }); }); };
-      return one(1); });
-    return Promise.race([work, new Promise(function (r) { setTimeout(function () { r(null); }, 15000); })]).catch(function () { return null; });
+          out[i - 1] = bleedScan(x.getImageData(0, 0, W, H).data, W, H, R, pxmm); cv.width = cv.height = 0; return one(q + 1); }); }); };
+      return one(0); });
+    return Promise.race([work, new Promise(function (r) { setTimeout(function () { r(out.length ? out.slice() : null); }, 25000); })]).catch(function () { return null; });
   }
   /* Schnelle Vorschau (Simon 10.11.2026): bei Bild-Uploads schickt der Browser eine verkleinerte Kopie (max. 2000 px, ohne EXIF-Drehung – wie der Server),
      der Server baut daraus mit derselben Platzierung eine kleine Vorschau-PDF (&pv=1). Ohne Kopie liefert der Server die volle Datei. */
