@@ -2,8 +2,8 @@
    EINE Datei für das Studio im Shop (print/app.js) und das Studio im Cockpit (admin-cockpit/zprint.js) – nie getrennt nachbauen.
    Quelle: /print/api/workfiles (Vorlage des Herstellers zur gewählten Ausführung, mit exakten Maßen aus der PDF: boxes).
    Grundsatz: Linien nur, wenn das Maß wirklich stimmt – kein Skalieren, kein „ungefähr“. Sonst Klartext mit beiden Maßen.
-   Aus der weißen Vorlagenseite wird eine durchsichtige Ebene: Linien (Pink = Schnitt, Orange = Falz, Grün = Sicherheit) mit hellem Saum, damit man sie
-   auf jedem Motiv sieht; der graue Beschriftungskasten in der Mitte fällt weg. */
+   Aus der weißen Vorlagenseite wird eine durchsichtige Ebene: Linien (Pink = Schnitt, Orange = Falz, Grün = Sicherheit) genau so dünn und gestrichelt
+   wie in der Vorlage – kein Saum, keine Verstärkung (Vorgabe 22.12.2026); der graue Beschriftungskasten in der Mitte fällt weg. */
 (function (root, factory) { var m = factory(); if (typeof module === "object" && module.exports) module.exports = m; else root.PSTPL = m; })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var CACHE = {}, LISTS = {};
@@ -51,17 +51,13 @@
     for (Y = 0; Y < H; Y += 2) for (X = 0; X < W; X += 2) if (d[(Y * W + X) * 4 + 3] > 100) cell[Math.floor(Y / H * N) * N + Math.floor(X / W * N)]++;
     for (Y = 0; Y < N; Y++) for (X = 0; X < N / 2; X++) { var p = cell[Y * N + X], q = cell[Y * N + N - 1 - X]; L += Math.max(p, q); D += Math.abs(p - q); }
     x.putImageData(im, 0, 0);
-    var halo = canvas(W, H), hx = halo.getContext("2d"), out = canvas(W, H), ox = out.getContext("2d"), r = Math.max(1.6, Math.max(W, H) / 620);
-    hx.drawImage(cv, 0, 0); hx.globalCompositeOperation = "source-in"; hx.fillStyle = "#fff"; hx.fillRect(0, 0, W, H);
-    ox.globalAlpha = 0.55; for (i = 0; i < 8; i++) ox.drawImage(halo, Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r);
-    ox.globalAlpha = 1; [[0, 0], [r * 0.35, 0], [-r * 0.35, 0], [0, r * 0.35], [0, -r * 0.35]].forEach(function (o) { ox.drawImage(cv, o[0], o[1]); });
-    return { img: out, sym: !L || D / L < 0.35 };
+    return { img: cv, sym: !L || D / L < 0.35 };
   }
   function pdfPages(L, f) {
     if (CACHE[f.url]) return CACHE[f.url];
     CACHE[f.url] = L.getDocument({ url: f.url }).promise.then(function (doc) {
       var out = [], i = 0, step = function () { if (i >= f.boxes.length || i >= doc.numPages) { try { doc.destroy(); } catch (e) {} return out; } var b = f.boxes[i++];
-        return doc.getPage(i).then(function (pg) { var v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: 1500 / Math.max(v0.width, v0.height) }), cv = canvas(Math.round(vp.width), Math.round(vp.height));
+        return doc.getPage(i).then(function (pg) { var v0 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: Math.min(1800 / v0.width, 2600 / v0.height) }), cv = canvas(Math.round(vp.width), Math.round(vp.height));
           return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp, background: "#fff" }).promise.then(function () { var k = layer(cv); out.push({ w: b.w, h: b.h, trim: b.trim, img: k.img, sym: k.sym }); }); }).then(step); };
       return step(); });
     CACHE[f.url].catch(function () { delete CACHE[f.url]; }); return CACHE[f.url];
