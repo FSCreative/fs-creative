@@ -4111,6 +4111,8 @@ module.exports = function (D) {
       try { const url = await createPayment(orders); for (const o of orders) { hist(o, "Mollie-Zahlung " + o.payment.mollieId + " erstellt"); await store.putOrder(o); } return { orders, checkoutUrl: url, groupId, account }; }
       catch (e) { for (const x of prepared) { if (x.fm) { x.fm.orderId = null; await store.putFile(x.fm); } x.o.status = "payment_failed"; hist(x.o, "Zahlung konnte nicht gestartet werden: " + e.message); await store.putOrder(x.o); } throw Object.assign(new Error("Zahlung konnte nicht gestartet werden – bitte später erneut versuchen"), { status: 502 }); }
     }
+    // Intern „zur Prüfung“ (Simon 22.12.2026: „immer mir in Arbeit“): hold = anlegen und liegen lassen, bestellt wird erst mit seinem Klick im Cockpit
+    if (method === "intern" && input.hold === true) { for (const o of orders) { hist(o, "Zur Prüfung angelegt – bestellt wird erst mit deinem Klick"); await store.putOrder(o); } return { orders, groupId, account }; }
     for (const o of orders) await submitted((await store.getOrder(o.id)) || o);   // frisch laden: die erste Position kann den ganzen Warenkorb schon bestellt haben (Simon 07.12.2026: intern 5 Positionen doppelt an Print.com)
     return { orders, groupId, account };
   }

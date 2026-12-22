@@ -549,18 +549,25 @@ function folderPanel(o){
   var ob=M.outbox?M.outbox():[];
   if(o.sheet&&multiAcc()) h+='<div class="fdiv">Postfach</div>';
   h+=fb("inbox","inbox","Posteingang",c.inboxUnread,{hot:true,drop:"INBOX"})+fb("drafts","draft","Entwürfe",c.drafts)+
-    fb("outbox","outbox","Postausgang",ob.length,{cls:ob.some(function(o){return o.status==="failed";})?"warn":"",hot:ob.length>0})+
+    (!ob.length&&UI.mf!=="outbox"&&!o.sheet?"":fb("outbox","outbox","Postausgang",ob.length,{cls:ob.some(function(o){return o.status==="failed";})?"warn":"",hot:ob.length>0}))+
     fb("sent","sent","Gesendet",0)+fb("spam","spam","Spam",c.spam,{drop:"__spam"})+fb("trash","trash","Papierkorb",0,{drop:"__trash"});
   var cf=customFolders(UI.macct!=="all"?UI.macct:null);
   if(cf.length){ var lastA=null, zu=!o.sheet&&!!F.ls("fsc_mfzu"), tg=function(){ return o.sheet||cf.length<9?"":'<button type="button" class="fdz" data-act="mfzu" aria-expanded="'+(!zu)+'" title="'+(zu?"Alle Ordner zeigen":"Ordner zuklappen")+'" aria-label="'+(zu?"Alle Ordner zeigen":"Ordner zuklappen")+'">'+(zu?cf.length:"")+ic("chev")+'</button>'; };
     if(!multiAcc()||UI.macct!=="all") h+='<div class="fdiv" data-facc="'+esc(UI.macct!=="all"?UI.macct:primaryAcct())+'">Ordner'+tg()+'</div>';
     else if(zu) h+='<div class="fdiv">Ordner'+tg()+'</div>';
     if(zu) cf=cf.filter(function(f){ return f.unread>0||UI.mf==="f:"+f.acc+"|"+f.path; });
+    if(!zu&&!o.sheet&&cf.length>8) h+='<div class="mfq">'+ic("search")+'<input type="search" id="mfq" data-keepfocus="mfq" placeholder="Ordner suchen" aria-label="Ordner suchen" autocomplete="off" value="'+esc(UI.mfq||"")+'"></div>';
     cf.forEach(function(f,fi){ if(!zu&&multiAcc()&&UI.macct==="all"&&f.acc!==lastA){ h+='<div class="fdiv" data-facc="'+esc(f.acc)+'">Ordner · '+esc(accInfo(f.acc).label)+(fi?"":tg())+'</div>'; lastA=f.acc; }
       h+=fb("f:"+f.acc+"|"+f.path,"folder",folderName(f.path,f.acc),f.unread,{hot:f.unread>0,drop:f.acc+"|"+f.path,fdrag:fSpecial(f.acc,f.path)?"":f.acc+"|"+f.path,depth:fdepth(f.acc,f.path)}); }); }
   return h;
 }
 M.folderPanel=folderPanel;
+/* Ordner filtern: blendet nur aus, Ordnerlogik (Ziehen, Kontextmenü, Zähler) bleibt unberührt; Enter öffnet den ersten Treffer, Esc leert */
+function mfqApply(){ var i=document.getElementById("mfq"), n=i&&i.closest(".mfold"); if(!n) return; var q=String(i.value||"").trim().toLowerCase(), hit=0;
+  n.querySelectorAll('.fbtn[data-act^="mfolder:f:"]').forEach(function(b){ var on=!q||b.title.toLowerCase().indexOf(q)>-1; b.hidden=!on; if(on) hit++; });
+  var no=n.querySelector(".mfq-0"); if(!hit&&!no){ no=document.createElement("div"); no.className="mfq-0"; no.textContent="Kein Ordner gefunden"; n.appendChild(no); } if(no) no.hidden=!!hit; }
+F.listen("input","#mfq",function(el){ UI.mfq=el.value; mfqApply(); });
+F.listen("keydown","#mfq",function(el,e){ if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); el.value=UI.mfq=""; mfqApply(); } else if(e.key==="Enter"){ var b=el.closest(".mfold").querySelector('.fbtn[data-act^="mfolder:f:"]:not([hidden])'); if(b&&el.value.trim()){ e.preventDefault(); UI.mfq=""; b.click(); } } });
 F.action("mfzu",function(){ F.ls("fsc_mfzu",F.ls("fsc_mfzu")?0:1); F.render(); });
 /* Ungelesene in Unterordnern je Konto (Wunsch Simon 29.10.2026): Ordner-Zeichen mit Anzahl neben der Mailadresse;
    Klick springt in den ersten Ordner mit Ungelesenen, jeder weitere Klick in den nächsten */
@@ -851,12 +858,8 @@ F.action("mct",function(id){
   if(F.actions.sdct){ try{ F.actions.sdct(id); return; }catch(e){ console.error(e); } }
   if(F.actions.sdctgo) F.actions.sdctgo(id); else F.go("geld");
 });
-/* Startbild im Lesebereich (Simon 22.12.2026 „Postfach noch schöner“): Postkarte aus dem Dorf (Tageszeit wie auf „Heute“) und der nächste sinnvolle Schritt */
-function startHtml(){ var un=S.messages.filter(function(x){ return acctOk(x)&&!isHidden(x)&&!x.read&&(x.folder||"INBOX")==="INBOX"; }).sort(function(a,b){ return new Date(b.date)-new Date(a.date); }), f=un[0], fo=f&&formOf(f), img=F.dorfMini?F.dorfMini():"";
-  return '<div class="mstart">'+(img?'<div class="mst-img">'+img+'</div>':'')+
-    '<div class="mst-t"><b>'+(un.length?un.length+(un.length===1?" neue Mail":" neue Mails"):"Alles gelesen")+'</b><span>'+(f?"Zuletzt: "+esc(fo?fo.who:(f.fromName||f.from||""))+" · "+esc(fo?"Anfrage "+fo.topic:(f.subject||"(kein Betreff)")):"Neue Mails erscheinen hier von selbst.")+'</span>'+
-    '<div class="ea">'+(f?'<button type="button" class="btn primary" data-act="mrel:'+esc(f.id)+'">'+ic("mailopen")+' Neueste öffnen</button>':'')+'<button type="button" class="btn" data-act="compose">'+ic("edit")+' Neue Mail</button></div>'+
-    '<small class="hide-m"><span class="kbd">J</span> <span class="kbd">K</span> blättern · <span class="kbd">C</span> schreiben · <span class="kbd">?</span> alle Kürzel</small></div></div>'; }
+/* Lesebereich ohne gewählte Mail: bewusst schlicht, kein Bild (Simon 22.12.2026) */
+function startHtml(){ var c=counts(); return '<div class="mempty tall"><span class="ei">'+ic("mailopen")+'</span><b>Wähle links eine Mail aus</b><span>'+(c.inboxUnread?c.inboxUnread+" ungelesen im Posteingang. ":"")+'<span class="hide-m">Mit <span class="kbd">J</span> <span class="kbd">K</span> durchblättern, <span class="kbd">C</span> schreibt eine neue Mail, <span class="kbd">?</span> zeigt alle Tastenkürzel.</span></span></div>'; }
 function readerHtml(){
   var sel=UI.msel;
   if(sel&&sel.indexOf("ob_")===0&&M.findOb){ var o=M.findOb(sel); if(o) return outboxReader(o); }
@@ -1948,7 +1951,9 @@ F.css([
 ".k-form{display:inline-block;vertical-align:1px;margin-right:3px;padding:1px 8px 2px;border-radius:99px;background:var(--glow-soft);color:var(--glow-ink);font-size:11.5px;font-weight:700;line-height:1.45}",
 ".attmore{flex-basis:100%;min-width:0;font-size:12.5px;color:var(--ink-3)}.attmore>summary{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer;font-weight:700;color:var(--ink-2);list-style:none}.attmore>summary::-webkit-details-marker{display:none}.attmore>summary::before{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:rotate(-45deg);transition:transform .15s}.attmore[open]>summary::before{transform:rotate(45deg)}.attmore>summary span{font-weight:500;color:var(--ink-3)}.mh-tools .attmore .attl,.attmore .attl{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}",
 /* Startkarte statt leerem Lesebereich */
-".mstart{position:relative;flex:1;display:flex;flex-direction:column;min-height:0}.mst-img{position:relative;flex:1 1 0;min-height:180px;overflow:hidden;border-radius:18px 18px 0 0}.mst-t{flex:none;display:grid;gap:6px;justify-items:start;padding:22px 26px 24px}.mst-t>b{font-size:24px;font-weight:800;letter-spacing:-.02em}.mst-t>span{color:var(--ink-2);font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}.mst-t .ea{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.mst-t small{color:var(--ink-3);font-size:12.5px;margin-top:10px}",
+/* Menü links aufgeräumt (Simon 22.12.2026 „Anpassungen in Menüansicht“): Konten einzeilig, dichtere Zeilen, Ordner mit Suchfeld */
+"@media (min-width:901px){.mbox>.mfold{gap:1px;padding:4px 8px 14px 2px}.mbox>.mfold .fbtn,.mbox>.mfold .accbtn{min-height:33px;padding:5px 10px;font-size:13.5px;border-radius:9px}.mbox>.mfold .fbtn svg{width:16px;height:16px}.mbox>.mfold .accbtn .atx{flex-direction:row;align-items:center;gap:8px}.mbox>.mfold .accbtn .atm{display:none}.mbox>.mfold .fbtn[aria-current=true],.mbox>.mfold .accbtn[aria-current=true]{box-shadow:none;background:var(--sunk)}.mbox>.mfold .fbtn[aria-current=true]{background:var(--glow-soft);color:var(--ink)}.mbox>.mfold .fdiv{padding:14px 10px 5px;font-size:12px;text-transform:none;letter-spacing:0;font-weight:700}}",
+".mfq{position:relative;margin:2px 2px 4px}.mfq svg{position:absolute;left:9px;top:50%;width:14px;height:14px;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}.mfq input{width:100%;min-height:32px;padding:5px 8px 5px 29px;border:1px solid var(--line);border-radius:9px;background:var(--sunk);color:var(--ink);font:inherit;font-size:13px}.mfold [hidden]{display:none!important}.mfq-0{padding:6px 10px;color:var(--ink-3);font-size:13px}",
 /* Werkzeugleiste immer eine Zeile */
 ".mread .rtool{flex-wrap:nowrap}.mread .rtool>*{flex:none}.mread .rtool>.rsp{flex:1 1 0}",
 "@container (max-width:479px){.rtool .rsep{display:none}.rtool{padding:8px;gap:0}.rtool .rb{min-width:34px;padding:0 7px}.rb.l1 .rl{display:none}}",
