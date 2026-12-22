@@ -10982,7 +10982,10 @@ module.exports = function (D) {
         const upAt = {}; for (const f of allF) { const mm = await store.fileMeta(f).catch(() => null); if (mm) { pagesOf[f] = +mm.pages || 1; if (mm.createdAt) upAt[f] = mm.createdAt; } }   // Uploaddatum je Datei (Studio-Sortierung)
         // eigenes Produkt: Bestelltext für den Lieferanten (nur Cockpit) – Logo-PDF über den Download im Auftrag
         const ownText = o.own ? OWN.orderText(o) : undefined;
-        return J(res, 200, { ok: true, docs, pagesOf, upAt, ownText, order: Object.assign({}, o, { fileChecks: dropMidRes(o.fileChecks, prodX) }), file: fm ? { id: fm.id, name: fm.name, kind: fm.kind, bytes: fm.bytes, pages: fm.pages, checks: dropMidRes(fm.checks, prodX), preflight: fm.preflight || null, dpi: fm.dpi || null, src: !!fm.src } : null, statusText: STATUS_DE[o.status] || o.status, progress: progressOf(o), autoSend: (await settings()).autoSend });
+        // Motiv hochgeladen, aber der Hersteller liefert die Ausführung unbedruckt? (Preisabfrage, 6 h gemerkt; höchstens 4 s warten)
+        const blank = !!(o.fileId && !o.noFile && prodX && !prodX.own && !isLogo(prodX) && /^(paid|invoice_requested|problem)$/.test(o.status || "") && !((o.printcom || {}).orderNumber)) && await Promise.race([
+          (async () => { const q = await quote(prodX, normalizeSel(prodX, { sel: o.sel, copies: o.copies, custom: o.custom || undefined }), "AT", "", {}); return !!(q.purchase && q.purchase.blank); })().catch(() => false), new Promise(r => setTimeout(() => r(false), 4000))]);
+        return J(res, 200, { ok: true, blank, docs, pagesOf, upAt, ownText, order: Object.assign({}, o, { fileChecks: dropMidRes(o.fileChecks, prodX) }), file: fm ? { id: fm.id, name: fm.name, kind: fm.kind, bytes: fm.bytes, pages: fm.pages, checks: dropMidRes(fm.checks, prodX), preflight: fm.preflight || null, dpi: fm.dpi || null, src: !!fm.src } : null, statusText: STATUS_DE[o.status] || o.status, progress: progressOf(o), autoSend: (await settings()).autoSend });
       }
       // Print.com-Sortiment (nur lesend): alle Produkte bzw. ein Produkt mit Eigenschaften – zum Auswählen fürs Shop-Sortiment
       if (p === "/admin/api/print/pcproducts" && req.method === "GET") {

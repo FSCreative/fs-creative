@@ -3381,6 +3381,7 @@
   function tplHtml(l, strict) { l = l.filter(Boolean); if (!l.length) return ""; var ORD = { error: 0, warn: 1, ok: 2 }, r = l.slice().sort(function (a, b) { return ORD[a.lv] - ORD[b.lv]; })[0], ok = l.some(function (x) { return x.lv === "ok"; });
     var dbl = S.file && (S.file.checks || []).some(function (c) { return /offiziellen Druckvorlage/.test(c.text || ""); });   /* steht schon in der Prüfung vom Hochladen */
     if (r.lv === "error" && !strict) return "";   /* bekanntes Format: das prüft der Shop selbst – Abweichungen zur Vorlage sieht nur das Cockpit */
+    if (r.lv === "warn" && !strict) dbl = true;
     return (dbl ? "" : '<ul class="ps-checks"><li class="' + r.lv + '"><span>' + esc(r.t) + "</span> <span>" + esc(r.mm) + "</span></li></ul>") + (ok || r.lv === "warn" ? '<ul class="ps-pfv-l"><li><i class="vp"></i>Schnitt laut Vorlage</li><li><i class="vo"></i>Falz laut Vorlage</li><li><i class="vg"></i>Sicherheitsbereich laut Vorlage</li></ul>' : ""); }
   function tplShow(h) { var el = document.getElementById("psTplW"); if (el) el.innerHTML = h || ""; }
   function studioPaint() {
