@@ -1530,7 +1530,8 @@ module.exports = function (D) {
   // Startausführung, die bei Print.com keinen Preis hat, ersetzt die Sortiments-Prüfung durch eine gefundene Alternative (DB print_startfix)
   let START_FIX = null; const startFixLoad = () => START_FIX ? Promise.resolve(START_FIX) : store.getMeta("print_startfix").then(v => (START_FIX = v || {}), () => (START_FIX = {}));
   // feste Wünsche für die Startausführung (z. B. Jahreskalender: 13 Blatt, übliche Menge) – eine von der Prüfung gefundene Alternative geht vor
-  const START_PREF = { "wire-o-wall-calendar": { copies: 25, sel: { pages: "26.0" } }, "wire-o-desk-calendars": { copies: 25, sel: { pages: "26.0" } } };
+  const START_PREF = { "hockers-cardboard": { sel: { presentation_set: "frame_fabric" } },   /* Sitzwürfel: immer das Set (22.12.2026) – „Rahmen“ allein ist unbedruckt */
+ "wire-o-wall-calendar": { copies: 25, sel: { pages: "26.0" } }, "wire-o-desk-calendars": { copies: 25, sel: { pages: "26.0" } } };
   /* Prüfbefund 18.12.2026 (Etiketten auf Rolle: Startausführung „Für diese Auswahl gibt es …“, Klebeband: Staffel 108 Stk. ohne Preis): meldet Print.com für die
      Startausführung „no supplier prices“, sucht der Server EINMAL im Hintergrund eine Alternative (auditFix, niedrige Priorität, je Produkt höchstens alle 12 h → print_startfix);
      fehlt der Preis nur bei einer Staffel der Startausführung, kommt diese Staffel 7 Tage aus der Mengenliste (print_badtiers). Keine zusätzlichen Abfragen je Seitenaufruf –
@@ -1569,6 +1570,37 @@ module.exports = function (D) {
   const bad = m => Object.assign(new Error(m), { status: 400 });
   // Auswahl prüfen: nur angebotene Optionen, sonst Fehler (nie stillschweigend etwas anderes bestellen). Unsere Ausschlussregeln blockieren nicht –
   // maßgeblich ist Print.com (Preisabfrage); „excluded“ wird nur für eine verständliche Fehlermeldung gemerkt.
+  /* „Immer die offizielle Vorlage rechnen“ (22.12.2026): Endformat + Beschnitt kommen je Ausführung aus der Druckvorlage des Herstellers (Seite = Datenformat), nicht aus den
+     Produktdaten – die nannten z. B. beim Bauzaunbanner 40 statt 10 mm, beim Spielteppich 3 statt 50 mm. offiLoad() holt die Maße (nur Produkte mit PDF-Vorlage laut Vorlagen-Prüfung),
+     normalizeSel() liest sie. Übernommen wird nur, was zum Produkt gehört: Vorlage und Shop- bzw. Preisabfrage-Format müssen zusammenpassen; Falz/mehrseitig/freie Größe bleiben wie gehabt. */
+  const OFFI = new Map(); let OFFI_KEYS = null, OFFI_LOADING = null, OFFI_T = null;
+  const offiKey = (prod, sel) => prod.key + "|" + JSON.stringify(Object.keys(sel || {}).sort().map(k => [k, sel[k]]));
+  function offiInit() { return OFFI_LOADING || (OFFI_LOADING = (async () => { const a = await store.getMeta("print_tplaudit").catch(() => null), m = await store.getMeta("print_tplsize").catch(() => null);
+    Object.keys((m && m.e) || {}).forEach(k => OFFI.set(k, m.e[k]));
+    OFFI_KEYS = new Set(((a && a.rows) || []).filter(r => (r.wf || []).some(x => /\.pdf$/i.test(x) && !/info.?sheet|lookbook/i.test(x))).map(r => r.key)); })().catch(e => { OFFI_LOADING = null; log("Vorlagenmaße:", e.message); })); }
+  // boxes = Vorlagenseiten, own/plano = Format laut Shop bzw. Preisabfrage [w,h] → { w, h, b } (w + 2b × h + 2b = Seite der Vorlage) oder null
+  function offiPick(boxes, own, plano) {
+    const eq = (w, h, r) => { const t = Math.max(1, Math.max(w, h) * 0.002); return !!r && Math.abs(w - r[0]) <= t && Math.abs(h - r[1]) <= t; }, r1 = v => Math.round(v * 100) / 100, refs = [plano, own].filter(Boolean);
+    for (const r of refs) for (const b of boxes) { const t = b.trim, m = [t.x, t.y, b.w - t.x - t.w, b.h - t.y - t.h], even = Math.max(...m) - Math.min(...m) <= 0.35;
+      if (eq(t.w, t.h, r) || eq(b.w, b.h, r)) return even ? { w: r1(t.w), h: r1(t.h), b: r1(m[0]) } : { w: r1(b.w), h: r1(b.h), b: 0 }; }
+    // Vorlage ohne eigenes Endformat, rundum gleich viel größer als das Produkt (z. B. 50 × 220 zu 44 × 214): Rest = Beschnitt
+    for (const r of refs) for (const b of boxes) { const dw = b.w - r[0], dh = b.h - r[1]; if (Math.abs(b.trim.w - b.w) < 0.2 && Math.abs(b.trim.h - b.h) < 0.2 && dw > 0.5 && dw <= 60 && Math.abs(dw - dh) <= 0.6) return { w: r[0], h: r[1], b: r1(dw / 2) }; }
+    return null;
+  }
+  const offiFor = (prod, n) => !!OFFI_KEYS && OFFI_KEYS.has(prod.key) && !prod.own && /^(flat|banner)$/.test(n.kind) && !n.folds && !n.pages && !n.sel.custom && n.sel.size !== "custom";
+  // Maße der Vorlage zur Ausführung laden; true = neu dazugekommen → normalizeSel noch einmal aufrufen
+  async function offiLoad(prod, n) {
+    try { await offiInit(); if (!prod || !n || !offiFor(prod, n)) return false; const k = offiKey(prod, n.sel), hit = OFFI.get(k); if (hit && Date.now() - hit.at < (hit.w ? 30 : 1) * 864e5) return false;
+      const boxes = await tplBoxesOf(prod, { pcOpts: Object.assign({}, n.pcOpts, { copies: (prod.tiers || [])[0] || n.copies }) });
+      const plano = await quote(prod, n, "AT", "", {}).then(q => q.purchase && q.purchase.plano).catch(() => null), pk = offiPick(boxes, n.sizeShop ? [n.sizeShop.w, n.sizeShop.h] : null, plano);
+      if (!pk && !plano) return false;   // Preisabfrage ohne Maß: später noch einmal
+      OFFI.set(k, Object.assign({ at: Date.now() }, pk || {})); if (OFFI.size > 6000) OFFI.delete(OFFI.keys().next().value);
+      if (!OFFI_T) { OFFI_T = setTimeout(() => { OFFI_T = null; store.setMeta("print_tplsize", { e: Object.fromEntries(OFFI) }).catch(() => {}); }, 20000); if (OFFI_T.unref) OFFI_T.unref(); }
+      return !!pk;
+    } catch (e) { log("Vorlagenmaße", prod && prod.key, e.message); return false; }
+  }
+  // normalizeSel mit den Maßen der offiziellen Vorlage (wartet höchstens ms)
+  async function normOffi(prod, input, ms) { const n = normalizeSel(prod, input); const got = await Promise.race([offiLoad(prod, n), new Promise(r => setTimeout(() => r(false), ms || 25000))]); return got ? normalizeSel(prod, input) : n; }
   function normalizeSel(prod, input) {
     input = input || {};
     const kind = prod.kind || "flat", sel = {}, extra = {}, more = [];
@@ -1659,6 +1691,7 @@ module.exports = function (D) {
     if (size && size.w <= 2 && size.h <= 2) size = null;   /* Print.com-Platzhalter 1 × 1 mm („Unbedruckt“/Druckfläche unbekannt) ist kein Format */
     let folds = null, closed = null;
     if (size && all.fold) { folds = foldSpec(all.fold, size.w, size.h); if (folds) { closed = size; size = folds.open; more.push(["Format offen", size.w + " × " + size.h + " mm"]); } }
+    const sizeShop = size, off = offiFor(prod, { kind, folds, pages: !positions && pagesOf(prod, all), sel }) ? OFFI.get(offiKey(prod, sel)) : null; if (off && off.w) size = { w: off.w, h: off.h };   // offizielle Vorlage (offiLoad)
     if (!fmt && size && !prod.props.some(pr => pr.slug === "size") && kind === "flat") fmt = ["Endformat", fmtDims([size.w, size.h])];
     const labels = (fmt ? [fmt] : []).concat(prod.props.map(pr => [pr.title, (pr.options.find(o => o.slug === sel[pr.slug]) || {}).name || sel[pr.slug]]), more);
     const pmWanted = String(input.pm || "auto").replace(/[^a-z0-9_]/gi, "").slice(0, 40) || "auto";   // Druckverfahren: „auto“ = Offset wo möglich, sonst günstigstes
@@ -1676,7 +1709,7 @@ module.exports = function (D) {
     }
     const pages = positions ? null : pagesOf(prod, all);
     { const ev = envOf({ sel, closed, size, copies }), li = labels.findIndex(l => l[0] === "Umschläge"); if (ev && li > -1) labels[li] = ["Umschläge", ev.name + " · " + ev.sizeName + " · nassklebend"]; }
-    return { sel, fileSel, copies, urgency, pcOpts, pcMore: variantsOf(prod, pcOpts), labels, pmWanted, pmAlts, sides: positions ? positions.length : pages || sidesOf(all), pages, size, folds, closed, variants, positions, textile: tex, excluded: excl, kind, wish };
+    return { sel, fileSel, copies, urgency, pcOpts, pcMore: variantsOf(prod, pcOpts), labels, pmWanted, pmAlts, sides: positions ? positions.length : pages || sidesOf(all), pages, size, folds, closed, variants, positions, textile: tex, excluded: excl, kind, wish, bleed: off && off.w ? off.b : prod.bleed, tpl: !!(off && off.w), sizeShop };
   }
 
   // ── Steuer ──
@@ -2543,7 +2576,7 @@ module.exports = function (D) {
   const TPL_CACHE = new Map();
   async function templatePdf(prod, n) {
     const PDFDocument = require("pdfkit");
-    const bleed = n.kind === "textile" || n.kind === "promo" || prod.imprint ? 0 : +prod.bleed || 0, safe = safeFor(prod, n.sel);
+    const bleed = n.tpl ? n.bleed : n.kind === "textile" || n.kind === "promo" || prod.imprint ? 0 : +prod.bleed || 0, safe = safeFor(prod, n.sel);
     const shape = shapeOf(n.sel, n.labels), round = shape === "round", hex = shape === "hex";
     const sheets = [];
     if (n.size) { const sd = n.folds ? 2 : Math.max(1, Math.min(2, n.sides || 1)); for (let i = 0; i < sd; i++) sheets.push({ w: n.size.w, h: n.size.h, b: bleed, title: n.folds ? (i ? "Innenseite" : "Außenseite") : sd > 1 ? (i ? "Rückseite" : "Vorderseite") : "Motiv", side: i, area: !!prod.imprint }); }
@@ -3089,9 +3122,9 @@ module.exports = function (D) {
   }
   async function targetOf(input, loose) {
     const prod = await findProduct(input.product); if (!prod) throw Object.assign(new Error("Produkt nicht verfügbar"), { status: 400 });
-    const n = normalizeSel(prod, input);
+    const n = await normOffi(prod, input);
     if (!n.size && !loose) throw Object.assign(new Error("Format unbekannt – bitte Druckdatei hochladen oder Gestaltung anfragen"), { status: 400 });
-    return { prod, n, target: { product: prod.key, sel: n.fileSel, size: n.size, bleed: prod.bleed, sides: n.sides, multi: !!n.pages } };
+    return { prod, n, target: { product: prod.key, sel: n.fileSel, size: n.size, bleed: n.bleed, sides: n.sides, multi: !!n.pages } };
   }
   const isLogo = prod => prod.kind === "textile" || prod.kind === "promo";
   // Unbedruckt ohne Konturschnitt (Simon 12.11.2026: Kartonstützen u. a. Zubehör) → keine Druckdatei nötig; Konturschnitt braucht immer eine Datei (Schneidlinie)
@@ -4069,7 +4102,7 @@ module.exports = function (D) {
     const where = total > 1 ? "Position " + (idx + 1) + ": " : "";
     const fail = (m, st) => Object.assign(new Error(where + m), { status: st || 400 });
     const prod = await findProduct(input.product, s); if (!prod) throw fail("Produkt nicht verfügbar");
-    const n = normalizeSel(prod, input);
+    const n = await normOffi(prod, input, 6000);
     const chk = async (fid, tok, label) => {
       const f = await store.fileMeta(String(fid || "")), w = label ? label + ": " : "";
       if (!f || !sigOk("file", f.id, tok)) throw fail(w + "Druckdatei nicht gefunden – bitte erneut hochladen");
@@ -4108,7 +4141,7 @@ module.exports = function (D) {
     const id = "P" + Date.now().toString(36).toUpperCase() + rnd(6);
     const o = { id, nr: "D-" + today().slice(2).replace(/-/g, "") + "-" + rnd(4), createdAt: nowIso(), status: method === "invoice" ? "invoice_requested" : method === "intern" ? "paid" : "pending_payment",
       product: { key: prod.key, title: prod.title, sku: prod.sku, kind: prod.kind || "flat", group: prod.group || "" }, sel: n.sel,
-      custom: n.kind === "banner" ? n.size : undefined, textile: n.textile || undefined, variants: n.variants || (motifs ? motifs.map(m => ({ copies: m.copies })) : undefined), motifs: motifs || undefined, pageMap: (fm || {}).pageMap || undefined, logoFiles: (fm || {}).logos || undefined, labels: n.labels, copies: n.copies, urgency: n.urgency, pcOptions: n.pcOpts, sides: n.sides, size: n.size, bleed: prod.bleed,
+      custom: n.kind === "banner" ? n.size : undefined, textile: n.textile || undefined, variants: n.variants || (motifs ? motifs.map(m => ({ copies: m.copies })) : undefined), motifs: motifs || undefined, pageMap: (fm || {}).pageMap || undefined, logoFiles: (fm || {}).logos || undefined, labels: n.labels, copies: n.copies, urgency: n.urgency, pcOptions: n.pcOpts, sides: n.sides, size: n.size, bleed: n.bleed,
       fileId: fm ? fm.id : null, fileName: fm ? fm.name : "", fileKind: fm ? fm.kind : "none", fileChecks: fm ? fm.checks || [] : [], noFile: noFile || undefined, cover: cover || undefined, customer: cust, uidCheck: uidRes ? { valid: uidRes.valid, name: uidRes.name || "", at: nowIso() } : null,
       price: { net: q.net, vat: q.vat, gross: q.gross, rate: q.rate, taxCase: q.taxCase, taxNote: q.taxNote, deliveryDate: q.deliveryDate, wish: q.wish || undefined, purchase: q.purchase, margin: q.margin, markupPct: q.markupPct, minMarginEur: q.minMarginEur, bonus: q.bonus || undefined },
       payment: { method, status: method === "invoice" ? "invoice" : method === "intern" ? "intern" : "open" }, invoice: {}, printcom: {}, mails: {}, history: [],
@@ -4874,6 +4907,29 @@ module.exports = function (D) {
     ex.mollieId = String(pay.id || ""); ex.status = String(pay.status || "open");
     return (pay._links && pay._links.checkout && pay._links.checkout.href) || "";
   }
+  /* „Sobald der Kunde den Zahlungslink bezahlt, soll die Bestellung automatisch rausgehen“ (22.12.2026): nach bezahltem Aufpreis sofort bestellen.
+     Voraussetzung ist die Freigabe im Studio (docOk für genau diese Datei) – bei „selbst geprüft“ ohne Dateifehler geht es auch ohne. Nie automatisch: Fehler in der Datei,
+     Motiv bei unbedruckter Ausführung, Textil mit mehreren Druckpositionen, eigene Produkte. Im Warenkorb müssen alle Positionen so weit sein. why = Grund, warum nicht */
+  const autoBlock = async o => {
+    if (o.own) return ""; if (o.printcom && o.printcom.orderNumber) return "";
+    if (o.status !== "paid") return "Bestellung ist noch nicht bezahlt"; if (o.payHold) return "ein Aufpreis ist noch offen";
+    if ((o.textile && (o.textile.positions || []).length > 1) || (o.fileKind === "logos" && (o.pageMap || []).filter(p => p && p.pos).length > 1)) return "mehrere Druckpositionen – bitte selbst prüfen";
+    if (o.noFile) return "";
+    const mot = Array.isArray(o.motifs) && o.motifs.length > 1, files = mot ? o.motifs.map((m, i) => ["m" + i, m.fileId]) : [["f", o.fileId]]; if (files.some(f => !f[1])) return "Druckdatei fehlt";
+    if (pfNorm(o.fileChecks || []).some(c => c.level === "error")) return "Druckdatei hat noch Fehler";
+    const prod = await findProduct(o.product.key, null, true).catch(() => null), q = prod && !isLogo(prod) && await quote(prod, normalizeSel(prod, { sel: o.sel, copies: o.copies, custom: custOf(o) }), "AT", "", {}).catch(() => null);
+    if (q && q.purchase && q.purchase.blank) return "die Ausführung wird unbedruckt geliefert, es gibt aber ein Motiv";
+    const okAll = files.every(([k, fid]) => o.docOk && o.docOk[k] && o.docOk[k].fid === fid);
+    return okAll || (o.check === "self" && !o.cover) ? "" : "Druckdaten sind im Studio noch nicht freigegeben"; };
+  async function autoAfterPay(o0) {
+    let why = ""; try { const o = await store.getOrder(o0.id), list = isGroup(o) ? await siblingsOf(o) : [o];
+      if (o.own) return { ok: false, why: "eigenes Produkt – bitte beim Lieferanten bestellen" };
+      for (const x of list) { if (x.status === "rejected") continue; const w = await autoBlock(x); if (w) { why = (list.length > 1 ? x.nr + ": " : "") + w; break; } }
+      if (!why) { await placeOrder(o.id, "automatisch nach bezahltem Aufpreis"); return { ok: true }; }
+      const f = await store.getOrder(o.id); hist(f, "Aufpreis bezahlt, aber nicht automatisch bestellt: " + why); await store.putOrder(f);
+    } catch (e) { why = clip(e.message, 160); log("Automatisch nach Aufpreis", o0.nr, e.message); }
+    return { ok: false, why };
+  }
   async function extraWebhook(pay, md) {
     const o = await store.getOrder(String(md.orderId || "")); if (!o) return;
     const ex = (o.extrasPending || []).find(x => x.id === md.extraId); if (!ex) return;
@@ -4895,7 +4951,8 @@ module.exports = function (D) {
       if (!(o.extrasPending || []).some(x => x.kind === "format")) delete o.payHold; await store.putOrder(o);
       try { await extraInvoice(o, ex, true); } catch (e) { hist(o, "Rechnung für den Aufpreis fehlgeschlagen: " + clip(e.message, 160)); }
       await store.putOrder(o);
-      if (D.push) D.push("lead", { title: "Aufpreis bezahlt: " + o.nr, body: eur(ex.gross) + " · " + ex.label + (o.payHold ? "" : "\nJetzt bei Print.com bestellen"), url: "/admin#print", tag: "fmpay-" + o.id }).catch(() => {});
+      const sent = o.payHold ? { why: "es ist noch ein weiterer Aufpreis offen" } : await autoAfterPay(o);
+      if (D.push) D.push("lead", { title: "Aufpreis bezahlt: " + o.nr, body: eur(ex.gross) + " · " + ex.label + (sent.ok ? "\nAutomatisch bestellt" : "\nNoch nicht bestellt: " + sent.why), url: "/admin#print", tag: "fmpay-" + o.id }).catch(() => {});
       return;
     }
     const ok = canRedate(o) && ch;
@@ -9920,8 +9977,8 @@ module.exports = function (D) {
         }
         let b = {}; try { b = JSON.parse(String(u.searchParams.get("c") || "{}")) || {}; } catch (e) {}
         const inp = { sel: objOf(b.sel), custom: objOf(b.custom), copies: b.copies || (prod.tiers || [])[0] || (prod.qty && prod.qty[0] && prod.qty[0].min) || 1, textile: b.textile };
-        let n; try { n = normalizeSel(prod, inp); } catch (e) { if (prod.kind !== "textile") return J(res, 400, { ok: false, error: e.message }); n = { kind: "textile", positions: prod.positions, labels: [] }; }
-        const key = prod.key + JSON.stringify([n.size, n.folds && n.folds.slug, n.sides, n.positions && n.positions.map(x => x.slug), (n.labels || []).map(l => l[1]).join("|").slice(0, 300)]);
+        let n; try { n = await normOffi(prod, inp); } catch (e) { if (prod.kind !== "textile") return J(res, 400, { ok: false, error: e.message }); n = { kind: "textile", positions: prod.positions, labels: [] }; }
+        const key = prod.key + JSON.stringify([n.size, n.bleed, n.folds && n.folds.slug, n.sides, n.positions && n.positions.map(x => x.slug), (n.labels || []).map(l => l[1]).join("|").slice(0, 300)]);
         let hit = TPL_CACHE.get(key); if (!hit) { hit = await templatePdf(prod, n); TPL_CACHE.set(key, hit); if (TPL_CACHE.size > 200) TPL_CACHE.delete(TPL_CACHE.keys().next().value); }
         const s0 = hit.sheets[0], nm = ("Druckvorlage_" + prod.title + "_" + (s0 ? Math.round(s0.w + 2 * s0.b) + "x" + Math.round(s0.h + 2 * s0.b) + "mm" : "")).replace(/[^A-Za-z0-9ÄÖÜäöüß_-]+/g, "-");
         return D.send(res, 200, hit.pdf, "application/pdf", { "Content-Disposition": (u.searchParams.get("dl") === "1" ? "attachment" : "inline") + '; filename="' + nm.replace(/[^\x20-\x7e]/g, "_") + '.pdf"; filename*=UTF-8\'\'' + encodeURIComponent(nm) + ".pdf", "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex" });
@@ -10203,9 +10260,10 @@ module.exports = function (D) {
         let q; try { q = await quote(prod, n, country, COUNTRIES[country] && PLZ[country].test(zip) ? zip : "", cust); }
         catch (e) { if (e && e.qtyNext !== undefined) return J(res, 200, { ok: false, error: e.message, qtyNext: e.qtyNext }); if (country === "AT" && !b.urgency) startNoPrice(prod, b, e); throw e; }   // Menge nicht im Offset → Shop zeigt Pop-up mit nächster Menge; Startausführung/Staffel ohne Preis → Hintergrund-Reparatur (18.12.2026)
         // Preisvergleich (gleiche Ausführung + Menge): nur zeigen, wenn wir bei allen verglichenen Mitbewerbern günstiger sind
+        const nT = await normOffi(prod, b, 3500).catch(() => n); n.size = nT.size; n.bleed = nT.bleed; n.tpl = nT.tpl; n.labels = nT.labels;   // Maße der offiziellen Vorlage (beim ersten Mal kurz warten, danach gemerkt)
         let cmp = null; try { const c = country === "AT" && !prod.own ? cmpFor(prod.key, n.sel, n.copies, n.urgency || b.urgency) : null;
           if (c && q.gross > 0 && Object.keys(c.p).every(k => q.gross < c.p[k] - 0.005)) cmp = { at: c.at, p: Object.keys(c.p).map(k => ({ n: CMP_NAME[k], g: c.p[k] })).sort((x, y) => x.g - y.g) }; } catch (e) { cmp = null; }
-        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel) || (!isLogo(prod) && !!(q.purchase && q.purchase.blank)), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: prod.bleed, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
+        return J(res, 200, { ok: true, cmp, noFile: noFileNeeded(prod, n.sel) || (!isLogo(prod) && !!(q.purchase && q.purchase.blank)), price: publicPrice(q), voucher: dd.voucher ? { code: dd.voucher.code, pct: dd.voucher.pct } : null, voucherErr: dd.voucherErr || "", sides: n.sides, pages: n.pages || null, size: n.size, folds: n.folds, closed: n.closed, bleed: n.bleed, tpl: n.tpl || undefined, copies: n.copies, labels: n.labels, positions: n.positions, maxDesigns: prod.maxDesigns || null });
       }
       if (p === "/print/api/deltas") {   // Aufpreise je Option („+ 4,20 €“) gegenüber der aktuellen Auswahl – gleiches Druckverfahren, niedrige Priorität, max. 12 je Anfrage
         if (limited("delta", ip, 300, 600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen – bitte kurz warten" });
@@ -11336,8 +11394,8 @@ module.exports = function (D) {
             void putFile; return J(res, 200, { ok: true, preflight: tmp.preflight }); }
           if (b.op === "pcorder") { const nr = String(b.nr || ""); if (!/^\d{6,14}$/.test(nr)) return J(res, 400, { ok: false, error: "nr" }); return J(res, 200, { ok: true, raw: await pcApi("GET", "/orders/" + nr) }); }
           // Maße Shop ↔ offizielle Vorlage ↔ Preisabfrage (nur lesen): { op:"tplbox", sku:"x", key, sel? } – sel fehlt = Startausführung
-          if (b.op === "tplbox") { const pd = await findProduct(String(b.key || sku)); if (!pd) return J(res, 404, { ok: false, error: "Produkt nicht verfügbar" }); const nn = normalizeSel(pd, b.sel ? { sel: objOf(b.sel), copies: b.copies || (pd.tiers || [])[0] || 1 } : stdInput(pd) || {});
-            const bx = await tplBoxesOf(pd, nn), q0 = await quote(pd, nn, "AT", "", {}).catch(e => ({ err: e.message })); return J(res, 200, { ok: true, key: pd.key, size: nn.size, bleed: pd.bleed, safe: pd.safe, sel: nn.sel, boxes: bx, plano: (q0.purchase && q0.purchase.plano) || null, blank: !!(q0.purchase && q0.purchase.blank), err: q0.err || undefined }); }
+          if (b.op === "tplbox") { const pd = await findProduct(String(b.key || sku)); if (!pd) return J(res, 404, { ok: false, error: "Produkt nicht verfügbar" }); const nn = await normOffi(pd, b.sel ? { sel: objOf(b.sel), copies: b.copies || (pd.tiers || [])[0] || 1 } : stdInput(pd) || {});
+            const bx = await tplBoxesOf(pd, nn), q0 = await quote(pd, nn, "AT", "", {}).catch(e => ({ err: e.message })); return J(res, 200, { ok: true, key: pd.key, size: nn.size, bleed: nn.bleed, tpl: nn.tpl, sizeShop: nn.sizeShop, bleedShop: pd.bleed, safe: pd.safe, sel: nn.sel, boxes: bx, plano: (q0.purchase && q0.purchase.plano) || null, blank: !!(q0.purchase && q0.purchase.blank), err: q0.err || undefined }); }
           if (b.op === "wf") return J(res, 200, { ok: true, raw: await pcApi("POST", "/products/" + encodeURIComponent(sku) + "/workfile", { options: b.options || {} }) });
           if (b.op === "tpl") return J(res, 200, { ok: true, raw: await pcApi("POST", "/printjobs/templates", { sku, options: b.options || {} }, { base: "https://platform.print.com" }) });
           return J(res, 400, { ok: false, error: "op" });
@@ -11921,7 +11979,7 @@ module.exports = function (D) {
           o.fileHistory = (o.fileHistory || []).concat([{ at: nowIso(), old: o.fileId, new: comb.id, motif: null, name: comb.name, by: "Cockpit (in " + N + " Motive aufgeteilt)" }]).slice(-30);
           o.motifs = list.map((x, i) => ({ motif: i + 1, copies: x.copies, fileId: x.fm.id, fileName: x.fm.name })); o.variants = o.motifs.map(m => ({ copies: m.copies })); o.pageMap = pageMap;
           o.fileId = comb.id; o.fileName = comb.name; o.fileKind = "motifs"; o.fileChecks = checks;
-          o.sel = n.sel; o.pcOptions = n.pcOpts; o.labels = n.labels; o.size = n.size; o.sides = n.sides; o.bleed = prod.bleed;
+          o.sel = n.sel; o.pcOptions = n.pcOpts; o.labels = n.labels; o.size = n.size; o.sides = n.sides; o.bleed = n.bleed;
           o.price.purchase = Object.assign({}, q.purchase); if (!pu.actual) o.price.margin = r2((o.price.margin || 0) - (total - oldTotal));
           if (o.proof && o.proof.status !== "approved") o.proof.stale = true;
           const errs = checks.filter(c => c.level === "error").length;
@@ -11959,6 +12017,7 @@ module.exports = function (D) {
           if (!canRedate(o)) throw new Error("Schon bei Print.com bestellt – " + PNAME + " lässt sich hier nicht mehr ändern");
           if (!KEYS.length) throw new Error("Nichts geändert – bitte eine andere Auswahl treffen");
           for (const k of KEYS) { if (!pOf(k) || !pOf(k).options.some(x => x.slug === CH[k])) throw new Error(nameOf(k) + ": diese Option gibt es für das Produkt nicht"); }
+          if (await offiLoad(prod, normWith(draft))) log("Vorlagenmaße geladen", prod.key);   // Endformat + Beschnitt laut offizieller Vorlage der neuen Ausführung
           const n = normWith(draft); n.fresh = true;
           if (n.excluded || KEYS.some(k => String(n.sel[k]) !== CH[k])) throw new Error("Diese Kombination bietet Print.com nicht an");
           if (CH.umschlag && CH.umschlag !== ENV_NONE && !envOf(n)) throw new Error("Für dieses Format gibt es keine passenden Kuverts");
@@ -11973,7 +12032,7 @@ module.exports = function (D) {
           if (b.preview) return J(res, 200, { ok: true, preview: true, changes: KEYS.map(k => ({ prop: k, title: nameOf(k), from: optName(k, curOf(k)), to: optName(k, CH[k]) })), text: changeTxt, method: o.payment && o.payment.method, buy: total, oldBuy: oldTotal, shopGross: q.gross, paidProduct: paidProd, extra, biz: !!(o.customer && o.customer.company), rate: o.price.rate });
           const keepPc = o.pcOptions;
           o.sel = n.sel; o.labels = n.labels;
-          if (!ENVP) { o.pcOptions = n.pcOpts; o.size = n.size; o.sides = n.sides; o.bleed = prod.bleed; } else if (keepPc) o.pcOptions = keepPc;
+          if (!ENVP) { o.pcOptions = n.pcOpts; o.size = n.size; o.sides = n.sides; o.bleed = n.bleed; } else if (keepPc) o.pcOptions = keepPc;
           if (n.envPc) { const ev = envOf(n); o.envelope = { sku: "colored-envelope", options: Object.assign({}, n.envPc, { copies: o.copies }), color: ev ? ev.name : "", size: ev ? ev.sizeName : "", by: o.envelope && o.envelope.by || (CH.umschlag ? "Cockpit" : undefined) }; }
           else if (CH.umschlag || o.envelope) { delete o.envelope; if (o.sel) delete o.sel.umschlag; o.labels = (o.labels || []).filter(l => l[0] !== "Umschläge"); }
           if (o.price.envBase) { delete o.price.envBase; delete o.price.envCost; }   // Einkauf kommt jetzt komplett aus der neuen Preisabfrage (Umschläge inklusive)
@@ -11985,8 +12044,10 @@ module.exports = function (D) {
               if (info && !info.encrypted) {
                 const keep = (fm.checks || []).filter(c => c && !/^(Erweiterte Prüfung)|Seitengröße|Endformat|Beschnitt|Seitenverhältnis|Seite\(n\) –|Seiten –|Die Datei hat \d+ Seiten/i.test(c.text || ""));
                 // ohne festes Format (Sitzwürfel, Boxen …): Vergleich mit der offiziellen Druckvorlage – checkPdf(null) brach hier ab, „Ausführung ändern“ ging nicht (22.12.2026)
-                const checks = (n.size ? checkPdf(info, n.size, prod.bleed, n.sides, false) : [await tplCheck(prod, n, info)]).concat(keep.filter(c => !/Das Format kann hier nicht|offiziellen Druckvorlage/.test(c.text || "")));
-                const nf = await newFile("replace", fm.name || "druck.pdf", data, { product: o.product.key, sel: n.fileSel || n.sel, size: n.size, bleed: prod.bleed, sides: n.sides, pages: info.pages }, checks, { orderId: o.id, src: fm.src, original: fm.original });
+                const checks = (n.size ? checkPdf(info, n.size, n.bleed, n.sides, false) : [await tplCheck(prod, n, info)]).concat(keep.filter(c => !/Das Format kann hier nicht|offiziellen Druckvorlage/.test(c.text || "")));
+                const nf = await newFile("replace", fm.name || "druck.pdf", data, { product: o.product.key, sel: n.fileSel || n.sel, size: n.size, bleed: n.bleed, sides: n.sides, pages: info.pages }, checks, { orderId: o.id, src: fm.src, original: fm.original });
+                // gleiche Datei, im Studio schon freigegeben und ohne Fehler: Freigabe bleibt (sonst ginge die Bestellung nach bezahltem Aufpreis nicht automatisch raus)
+                if (o.docOk && o.docOk.f && o.docOk.f.fid === o.fileId && !checks.some(c => c.level === "error")) o.docOk.f = Object.assign({}, o.docOk.f, { fid: nf.id });
                 o.fileHistory = (o.fileHistory || []).concat([{ at: nowIso(), old: o.fileId, new: nf.id, motif: null, name: nf.name, by: "Cockpit (" + PNAME + " geändert)" }]).slice(-30);
                 o.fileId = nf.id; o.fileName = nf.name; o.fileChecks = checks; fileNote = checks.some(c => c.level === "error") ? " · Datei passt noch nicht" : " · Datei neu geprüft"; } } }
           if (o.proof && o.proof.status !== "approved" && !ENVP) o.proof.stale = true;

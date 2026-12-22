@@ -1231,6 +1231,7 @@
   var FOLD_RX = /^(single|singlehorizontal|wikkel|zigzag|luik|cross|halffold|zigzagcross)_\d+$/;   /* wie FOLD_RX am Server (print-shop.js) – auch Pläne (halffold/zigzagcross) */
   function sizeOf() {
     if (S.sel.fold && FOLD_RX.test(S.sel.fold)) return S.price && S.price.folds && S.price.size ? S.price.size : null;   // Folder: Größe = gefalzt, Datei = offenes Format (vom Server)
+    if (S.price && S.price.tpl && S.price.size) return S.price.size;   // Endformat laut offizieller Druckvorlage (Server: offiLoad)
     if (isCustom()) { var f = S.prod.custom.unit === "cm" ? 10 : 1, w = Math.round(parseFloat(S.custom.w) * f), h = Math.round(parseFloat(S.custom.h) * f); return w > 0 && h > 0 ? { w: w, h: h } : null; }
     var sp = S.prod.props.filter(function (x) { return x.slug === "size"; })[0]; var o = sp && sp.options.filter(function (x) { return x.slug === S.sel.size; })[0];
     return o && o.w ? { w: o.w, h: o.h } : S.prod.dims ? { w: S.prod.dims[0], h: S.prod.dims[1] } : (S.price && S.price.size) || null;
@@ -1291,7 +1292,7 @@
       var seq = ++pSeq;
       api("/print/api/price", Object.assign(cfgOf(), { country: S.customer.country || S.country, zip: S.customer.zip || "", customerType: S.ctype, uid: S.ctype === "company" ? S.uid : "" })).then(function (j) {
         if (seq !== pSeq) return; S.priceBusy = false;
-        if (j.ok) { var before = isLogo() ? logoKey() : ""; S.noFile = !!j.noFile && !isLogo(); if (S.noFile) { if (!S.file || !S.file.noFile) { S.file = noFileObj(); S.previews = null; S.design = null; } } else if (S.file && S.file.noFile) S.file = null; S.price = j.price; S.price.size = j.size; S.price.folds = j.folds || null; S.price.closed = j.closed || null; S.price.bleed = j.bleed; S.price.sides = j.sides; S.price.pages = j.pages || null; S.price.copies = j.copies; S.price.labels = j.labels; S.price.positions = j.positions; S.price.cmp = j.cmp || null; S.priceErr = "";
+        if (j.ok) { var before = isLogo() ? logoKey() : ""; S.noFile = !!j.noFile && !isLogo(); if (S.noFile) { if (!S.file || !S.file.noFile) { S.file = noFileObj(); S.previews = null; S.design = null; } } else if (S.file && S.file.noFile) S.file = null; S.price = j.price; S.price.size = j.size; S.price.tpl = !!j.tpl; S.price.folds = j.folds || null; S.price.closed = j.closed || null; S.price.bleed = j.bleed; S.price.sides = j.sides; S.price.pages = j.pages || null; S.price.copies = j.copies; S.price.labels = j.labels; S.price.positions = j.positions; S.price.cmp = j.cmp || null; S.priceErr = "";
           if (isLogo() && before !== logoKey()) { S.logos = {}; S.file = null; } }
         else if (S.undo && /nicht lieferbar|keinen Preis/i.test(j.error || "")) {   // gerade gewählte Option geht nicht → zurück zur letzten bestellbaren Auswahl
           var u = S.undo, t0 = Object.assign({}, u.sel); t0[u.slug] = u.val; BAD[badKey(t0)] = 1; BAD[badKey(S.sel)] = 1; S.undo = null;
