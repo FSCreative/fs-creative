@@ -2748,4 +2748,4 @@ html[lang="fr"] .ps-nlf,html[lang="fr"] .ps-nlopt,html[lang="cs"] .ps-nlf,html[l
 .ps-new .ps-feat .ph img{object-fit:contain;padding:6px;box-sizing:border-box}
 
 /* Probedruck (22.12.2026) */
-.ps-probe .ps-segs{margin-top:8px}.ps-probe .ps-td{display:block;margin-top:8px}.ps-ci-smp{display:inline-block;align-self:flex-start;width:max-content;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)}
+.ps-probe .ps-segs{margin-top:8px}.ps-cfg .ps-tile.ps-probe:not(.open)>.ps-td{display:block;grid-column:2;margin-top:8px}@media (max-width:600px){.ps-cfg .ps-tile.ps-probe>.ps-segs,.ps-cfg .ps-tile.ps-probe:not(.open)>.ps-td{grid-column:1/-1!important}}.ps-ci-smp{display:inline-block;align-self:flex-start;width:max-content;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)}

@@ -1379,7 +1379,7 @@
   var tierSeq = 0;
   function tierKick() {
     S.tierHint = null; S.splitHint = null; var p = S.prod, n = +S.copies || 0, my = ++tierSeq;
-    if (!p || !S.price || !n || kind() === "textile" || (S.mot && S.mot.n > 1)) return;
+    if (!p || !S.price || !n || isSmp(S.sel) || kind() === "textile" || (S.mot && S.mot.n > 1)) return;
     // auch runde Mengen über/zwischen der Staffel (Simon 10.12.2026: 6 000 Flyer fast 5× so teuer wie 7 500 – Print.com druckt nur bestimmte Auflagen im Offset, dazwischen digital)
     var next = (p.tiers || []).concat([1000, 2500, 5000, 7500, 10000, 15000, 20000, 25000, 50000, 100000].filter(function (t) { return !p.maxCopies || t <= p.maxCopies; }))
       .filter(function (t, i, a) { return t > n && a.indexOf(t) === i; }).sort(function (a, b) { return a - b; }).slice(0, 2);
