@@ -74,9 +74,9 @@ function mount(){ if(F.current!=="heute") return; var hero=document.querySelecto
   if(CUR.el.parentNode!==hero) hero.insertBefore(CUR.el,hero.firstChild);
   hero.classList.add("has-alp");
   if(OB!==hero&&window.ResizeObserver){ if(RO) RO.disconnect(); RO=new ResizeObserver(fit); RO.observe(hero); OB=hero; } fit(); }
-/* Dorf deckt das Feld ganz; überschüssige Höhe fällt überwiegend unten weg (Wiese), am Handy bleibt der Ortskern mit Kirche im Bild */
+/* Dorf deckt das Feld ganz; der Ausschnitt endet unter Kirche und Brücke (81 % der Bildhöhe) – zuerst fällt die Wiese weg, dann Himmel (Simon 22.12.2026: am breiten Bildschirm war vom Dorf nichts zu sehen) */
 function fit(){ var el=CUR.el; if(!el||!el.isConnected) return; var W=el.clientWidth, H=el.clientHeight; if(!W||!H) return; var w=Math.max(W,H*AR), h=w/AR, sc=el.firstChild;
-  sc.style.width=w.toFixed(1)+"px"; sc.style.height=h.toFixed(1)+"px"; sc.style.left=(-(w-W)*.72).toFixed(1)+"px"; sc.style.top=(-(h-H)*.2).toFixed(1)+"px"; el.style.setProperty("--u",(w/2000).toFixed(4)); }
+  sc.style.width=w.toFixed(1)+"px"; sc.style.height=h.toFixed(1)+"px"; sc.style.left=(-(w-W)*.72).toFixed(1)+"px"; sc.style.top=(-Math.max(0,Math.min(h-H,h*.81-H))).toFixed(1)+"px"; el.style.setProperty("--u",(w/2000).toFixed(4)); }
 F.dorf={state:state};
 /* Standbild für andere Seiten (Postfach): dasselbe Dorf in der Stimmung von jetzt */
 F.dorfMini=function(){ var st=state(); st.rm=true; return '<div class="ag-alp do-mini '+look(st)+'" aria-hidden="true"><div class="do-sc">'+skyHtml(st)+'<div class="do-img" style="background-image:url('+IMG+pic(st)+'-1400.webp)"></div></div></div>'; };
@@ -100,6 +100,8 @@ F.css([
 ".view-heute .has-alp .hx-fh{display:contents}.view-heute .has-alp .hx-fh b{grid-column:2;grid-row:1;font-size:13px}.view-heute .has-alp .hx-fh svg{grid-column:1;grid-row:1/3;width:34px;height:34px;color:var(--glow)}",
 ".view-heute .has-alp .hx-ft{grid-column:2;grid-row:1;justify-self:end;font-size:15px;font-weight:800}.view-heute .has-alp .hx-fp{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;gap:0 8px;font-size:12.5px;min-width:0}.view-heute .has-alp .hx-pop{order:1}.view-heute .has-alp .hx-fx{order:2;display:block;width:100%;font-size:12px;line-height:1.35;color:var(--ink-3)}",
 ".view-heute .has-alp>.hx-chips{position:relative;z-index:2;padding:0 16px 14px;background:var(--panel);cursor:default}",
+/* Breiter Bildschirm: Vorschau als Spalte rechts neben dem Bild, damit Berge UND Dorf Platz haben */
+"@container (min-width:1300px){.view-heute .hx-strip.has-alp{--fw:clamp(290px,20cqw,460px);--ph:clamp(350px,27cqw,640px)}.has-alp.ag-hero>.ag-alp{right:var(--fw)}.view-heute .has-alp .hx-now{right:calc(var(--fw) + 20px)}.view-heute .has-alp .hx-fc{position:absolute;right:0;top:0;width:var(--fw);height:var(--ph);grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr))}.view-heute .hx-strip.has-alp .hx-fd{align-content:center;padding:8px 22px;border-left:0;border-top:1px solid var(--line)}.view-heute .hx-strip.has-alp .hx-fd:first-child{border-top:0}.view-heute .has-alp>.hx-chips{padding-top:14px}}",
 /* Bild */
 ".ag-alp{position:absolute;overflow:hidden;contain:strict;--u:.6;--fg:234 240 247}.ag-alp.ph-dusk{--fg:142 152 184}.ag-alp.ph-night{--fg:44 64 104}.ag-hero>.ag-alp{left:0;right:0;top:0;height:var(--ph)}",
 ".do-sc{position:absolute;left:0;top:0;width:100%;aspect-ratio:2800/1412;transform-origin:0 0}.do-sc>*{position:absolute}",

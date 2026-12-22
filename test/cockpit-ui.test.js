@@ -76,6 +76,9 @@ const srv = http.createServer((q, r) => {
       await t("Postfach: Leiste einzeilig, Lesebereich breit genug @" + w, async () => { await ev("FSC.go('post')"); await wait(600); await shot("start-" + w); await ev("FSC.actions.mrel('m3')"); await wait(700); await shot("mail-" + w);
         const r = await ev("var b=document.querySelector('.rtool'),v=[...b.children].filter(x=>x.offsetWidth&&!/rsp|rsep/.test(x.className)),R=document.querySelector('.mread').getBoundingClientRect();return {rows:new Set(v.map(x=>Math.round((x.getBoundingClientRect().top+x.getBoundingClientRect().bottom)/2))).size,over:v.some(x=>x.getBoundingClientRect().right>R.right+1),w:Math.round(R.width)}");
         assert.ok(r.rows === 1 && !r.over && (w < 900 || r.w >= 390), JSON.stringify(r)); }); }
+    for (const w of [375, 1440, 1720, 2200, 2560]) { if (only.length && !only.includes("ausschnitt")) break; await size(w, 1000); await load("heute");
+      await t("Dorf: Kirche, Häuser und Brücke ganz im Ausschnitt @" + w, async () => { const r = await ev("var a=document.querySelector('.ag-hero>.ag-alp').getBoundingClientRect(),s=document.querySelector('.ag-alp .do-sc').getBoundingClientRect(),f=document.querySelector('.hx-fc').getBoundingClientRect();return {o:(a.top-s.top)/s.height,u:(a.bottom-s.top)/s.height,frei:f.top>=a.bottom-1||f.left>=a.right-1,voll:[...document.querySelectorAll('.hx-fd')].every(x=>x.scrollHeight<=x.clientHeight+1)}"); await shot("ausschnitt-" + w);
+        assert.ok(r.o <= .22 && r.u >= .8 && r.frei && r.voll, JSON.stringify(r)); }); }
     for (const w of [375, 1440]) { if (only.length && !only.includes("extra")) break; await size(w, 900); await load("heute"); const mob = w < 900;
       await t("Braucht dich @" + w, async () => {
         const L = () => ev("return [...document.querySelectorAll('.hx-nl .feed>li')].map(l=>(l.querySelector('.t')||{}).textContent)");
