@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- iPhone Duo aufgeklappt (Simon 24.12.2026): als App am Home-Bildschirm bleiben neben der seitlichen Statusleiste nur 867 px – die Desktop-Ansicht beginnt bei 901 px. Dort die Seite auf 920 px auslegen (6 % kleiner); zugeklappt und hochkant normal. -->
+<script>(function(){var m=document.querySelector('meta[name=viewport]'),n=m.content,w="width=920, maximum-scale=1, user-scalable=no, viewport-fit=cover";
+function duo(){try{var v=window.visualViewport,b=v?v.width*v.scale:window.innerWidth,on=b>=780&&b<=900&&matchMedia("(pointer:coarse)").matches&&matchMedia("(orientation:landscape)").matches,c=on?w:n;if(m.content!==c)m.content=c;}catch(e){}}
+/* iOS meldet die endgültige Breite beim Start und beim Klappen teils verspätet und ohne resize – deshalb kurz nachprüfen */
+function soon(){duo();[60,250,700,1500,3000].forEach(function(t){setTimeout(duo,t);});}
+soon();window.addEventListener("resize",duo);if(window.visualViewport)visualViewport.addEventListener("resize",duo);["orientationchange","pageshow","load"].forEach(function(e){window.addEventListener(e,soon);});document.addEventListener("visibilitychange",function(){if(!document.hidden)soon();});})();</script>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="/logos/cockpit-favicon.png">
 <link rel="apple-touch-icon" href="/logos/cockpit-icon-180.png">
@@ -54,6 +60,7 @@ try{if(JSON.parse(L.getItem("fsc_priv")||"false"))d.classList.add("priv-pre");}c
 :root[data-theme="light"]{ color-scheme:light; }
 *{box-sizing:border-box}
 html,body{height:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
