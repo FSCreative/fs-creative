@@ -140,6 +140,8 @@ document.addEventListener("keydown",function(e){
 var SW=null, TH=0.38;
 function mob(){ return window.innerWidth<=900; }
 function vib(){ try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){} }
+/* Liste ganz oben? Am Handy scrollt die Seite, aufgeklappt die Liste selbst */
+function atTop(ls){ if(mob()) return window.scrollY<=0&&!F.UI.msel; var s=ls.querySelector(".mscroll"); return !s||s.scrollTop<=0; }
 function holdRender(){ F._scrollAt=Date.now(); }
 /* Wischgesten einstellbar (Wunsch Simon 13.11.2026): je Richtung Löschen, Archivieren, Verschieben oder Gelesen/Ungelesen */
 var SWOPT=[["trash","Löschen"],["archive","Archivieren"],["move","Verschieben"],["read","Gelesen / Ungelesen"]];
@@ -168,20 +170,20 @@ function rowSheet(m,x,y){ var id=m.id, tr=M.isTrashed(m);
   M.ctx(x,y,its,(m.fromName||m.from||m.subject||"Mail").slice(0,60)); }
 function swUnwrap(s){ if(!s.wrap||!s.wrap.parentNode) return; s.wrap.parentNode.insertBefore(s.row,s.wrap); s.wrap.remove(); s.wrap=null; }
 document.addEventListener("touchstart",function(e){
-  if(!mob()||e.touches.length!==1) { SW=null; return; }
+  if(!(mob()||F.duo&&F.duo())||e.touches.length!==1) { SW=null; return; }
   var t=e.touches[0], row=e.target.closest&&e.target.closest(".mrow2");
   var rd=e.target.closest&&e.target.closest(".mread");
   if(rd&&t.clientX<28&&F.UI.msel){ SW={kind:"back",el:rd,x:t.clientX,y:t.clientY,dx:0,lock:null}; return; }
-  if(!row){ var ls=e.target.closest&&e.target.closest(".mlistp"); SW=ls&&window.scrollY<=0&&!F.UI.msel?{kind:"ptr",x:t.clientX,y:t.clientY,dy:0,lock:null}:null; return; }
+  if(!row){ var ls=e.target.closest&&e.target.closest(".mlistp"); SW=ls&&atTop(ls)?{kind:"ptr",x:t.clientX,y:t.clientY,dy:0,lock:null}:null; return; }
   if(e.target.closest(".star")){ SW=null; return; }
   var id=row.getAttribute("data-mid"), m=M.find(id);
-  SW={kind:"row",row:row,id:id,m:m,x:t.clientX,y:t.clientY,dx:0,lock:null,w:row.offsetWidth,t0:Date.now(),go:false};
+  SW={kind:"row",row:row,id:id,m:m,x:t.clientX,y:t.clientY,dx:0,lock:null,top:!mob()&&atTop(row.closest(".mlistp")||document),w:row.offsetWidth,t0:Date.now(),go:false};
   if(m&&!m.outbox&&!m.draftLocal) SW.hold=setTimeout(function(){ if(SW&&SW.row===row&&SW.lock===null){ SW.held=true; F._swHeldAt=Date.now(); vib();
     if(M.selectedIds().length||m.local){ F._forceRender=true; M.togglePick(id); } else rowSheet(m,SW.x,SW.y); } },430);
 },{passive:true});
 document.addEventListener("touchmove",function(e){
   if(!SW) return; var t=e.touches[0], dx=t.clientX-SW.x, dy=t.clientY-SW.y;
-  if(SW.lock===null&&(Math.abs(dx)>8||Math.abs(dy)>8)){ SW.lock=Math.abs(dx)>Math.abs(dy)*1.2?"x":"y"; clearTimeout(SW.hold); }
+  if(SW.lock===null&&(Math.abs(dx)>8||Math.abs(dy)>8)){ SW.lock=Math.abs(dx)>Math.abs(dy)*1.2?"x":"y"; clearTimeout(SW.hold); if(SW.kind==="row"&&SW.lock==="y"&&dy>0&&SW.top) SW.kind="ptr"; }
   if(SW.kind==="ptr"){
     if(SW.lock!=="y"||dy<=0||window.scrollY>0) return; SW.dy=dy; holdRender();
     var p=document.querySelector(".mptr"); if(!p) return; var h=Math.min(70,dy*0.5); p.style.transition="none"; p.style.height=h+"px"; p.classList.toggle("ready",h>=56); return;

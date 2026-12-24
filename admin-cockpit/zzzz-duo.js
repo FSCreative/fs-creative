@@ -5,12 +5,34 @@
 var F=window.FSC; if(!F||!F.css) return;
 var P=":root .view-post", H=":root .view-heute .hx-strip.has-alp";
 F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){"+
-  ":root{--rail-w:calc(64px + env(safe-area-inset-left,0px));--top-h:calc(54px + env(safe-area-inset-top,0px))}"+
-  /* Kopfzeile und Seitenleiste flacher */
+  ":root{--rail-w:calc(86px + env(safe-area-inset-left,0px));--top-h:calc(54px + env(safe-area-inset-top,0px))}"+
+  /* Leiste links: sieben große, beschriftete Bereiche (Daumen), der Rest unter „Mehr“ */
+  ":root .rail-in>:not(#duoNav){display:none}#duoNav{display:grid;grid-auto-rows:minmax(0,1fr);gap:4px;height:100%;min-height:0}"+
+  "#duoNav button{position:relative;display:grid;align-content:center;justify-items:center;gap:5px;min-width:0;padding:0 2px;border:0;border-radius:16px;background:none;color:var(--ink-2);font-family:inherit;font-size:12.5px;line-height:1.15;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background .15s}#duoNav svg{width:24px;height:24px;color:var(--ink-3)}"+
+  "#duoNav button:active{background:var(--sunk)}#duoNav [aria-current=page]{background:var(--sunk);color:var(--ink);font-weight:700}#duoNav [aria-current=page] svg{color:var(--glow)}"+
+  "#duoNav i{position:absolute;top:max(4px,calc(50% - 32px));left:calc(50% + 5px);min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:99px;background:var(--lamp,var(--glow));color:var(--on-lamp,var(--on-glow));font:normal 700 11.5px/20px var(--f-mono);text-align:center}#duoNav i.bad{min-width:10px;width:10px;height:10px;padding:0;background:var(--bad)}"+
+  /* Kopfzeile: Suche, Assistent, Mitteilungen, Neu – Beträge, Einstellungen, Aktualisieren stehen unter „Mehr“ */
+  ":root .topbar :is([data-act=priv],[data-act=settings],#refresh,.stamp){display:none!important}.nm-grid .nm-f,.qreply .qh,:root .view-post [data-act=mrefresh]{display:none}"+
+  "html{overscroll-behavior-y:none}"+   /* beim Herunterziehen federt nicht die ganze Seite mit */
+  /* Tippflächen */
+  ":root main .btn:not(.icon),:root .dialog .btn,:root .drawer .btn{min-height:42px}:root main .chip,:root main .subnav button{min-height:38px}:root main :is(.btn,.chip,button){touch-action:manipulation}:root :is(input,textarea,select).f{font-size:16px}"+
+  /* Fenster: „Speichern“ bleibt immer sichtbar */
+  ":root .modal .dialog .foot{position:sticky;bottom:-20px;z-index:3;margin:0 -20px -20px;padding:12px 20px 14px;background:var(--panel-solid,var(--panel));border-top:1px solid var(--line)}"+
+  /* „Mehr“ als Raster */
+  ":root .ka-b{display:flex;flex-wrap:wrap;gap:6px}:root .ka-b .btn{flex:1 1 0;justify-content:center;padding-inline:6px;background:var(--sunk)}:root .ka-b .btn.primary{flex:1 1 100%;background:var(--glow)}.fsd-nav kbd,.fsd-nav .kbd{display:none}"+
+  ".msheet .seg button{text-align:center;justify-content:center}.fsd-nav .fsd-search{display:none}.dialog.msheet{width:min(720px,100%);gap:12px}.msheet-t{font-size:13px;color:var(--ink-3);font-weight:700}.mtiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.mquick{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}"+
+  ".mtile,.mquick>*{position:relative;display:grid;justify-items:center;align-content:center;gap:7px;min-height:84px;padding:8px 2px;border:0;border-radius:16px;background:var(--sunk);color:var(--ink);font-family:inherit;font-size:12.5px;line-height:1.2;font-weight:600;text-align:center;text-decoration:none}.mquick>*{min-height:66px;color:var(--ink-2)}.mtile svg{width:26px;height:26px}.mquick svg{width:21px;height:21px}.mtile:active,.mquick>:active{transform:scale(.96)}"+
+  ".mtile[aria-current=page]{box-shadow:inset 0 0 0 2px var(--glow)}.mt-i{position:relative;display:grid}.mt-c{position:absolute;top:-7px;left:16px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:99px;background:var(--lamp,var(--glow));color:var(--on-lamp,var(--on-glow));font:700 11.5px/20px var(--f-mono)}"+
+  ".mconn{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:0;border-radius:14px;background:var(--bad-soft);color:var(--ink);font:inherit;font-weight:600;text-align:left}.mconn svg{width:20px;height:20px;color:var(--bad)}.mconn span{flex:1}.mq-dot{position:absolute;top:10px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--bad)}"+
+  /* Wischgesten: gleiche Farben wie am Handy */
+  ":is(.msw,.gsw){position:relative;overflow:hidden}:is(.msw,.gsw)>:not(.msw-bg){position:relative;z-index:1;background:var(--panel-solid,var(--panel))}.msw-bg{display:flex!important;position:absolute;inset:0;align-items:center;gap:10px;padding:0 24px;color:var(--on-glow);font-weight:700;font-size:15px}.msw-bg svg{width:23px;height:23px;transition:transform .18s}.msw-bg.go svg,.gbg.go span{transform:scale(1.15)}"+
+  ".msw-bg.l{justify-content:flex-end;background:var(--bad)}.msw-bg.r{background:var(--glow)}.msw-bg.a-trash{background:var(--bad)}.msw-bg.a-read{background:var(--glow)}.msw-bg:is(.a-archive,.a-restore){background:var(--ok)}.msw-bg.a-move{background:var(--warn)}.gbg:is(.c-l,.c-l2){background:var(--warn)}.gbg.c-g{background:var(--ink-3)}:is(.msw,.gsw).out{transition:height .22s ease,opacity .22s ease}"+
+  P+" .mptr{display:grid;place-items:center;position:absolute;left:0;right:0;top:52px;z-index:4;height:0;overflow:hidden;background:var(--panel-solid,var(--panel));color:var(--glow);transition:height .2s}"+P+" .mptr svg{width:22px;height:22px;transition:transform .2s}"+P+" .mptr.ready svg{transform:rotate(180deg)}.mptr.spin svg,.gptr.spin svg{animation:duospin .8s linear infinite}"+
+  ".gptr{display:grid;place-items:center;position:fixed;top:8px;left:50%;z-index:60;width:42px;height:42px;border-radius:50%;background:var(--panel-solid,var(--panel));color:var(--glow);box-shadow:var(--shadow-pop);transform:translate(-50%,-60px);opacity:0;transition:transform .25s,opacity .25s;pointer-events:none}.gptr svg{width:22px;height:22px;transition:transform .2s}.gptr.ready svg{transform:rotate(180deg)}"+
+  /* Kopfzeile flacher */
   ":root .topbar{gap:6px;padding-inline:14px calc(14px + env(safe-area-inset-right,0px))}:root .tb-search{height:40px}:root .tb-search kbd,"+P+" kbd{display:none}"+
   ":root .topbar .tb-new,:root .topbar .tb-i{height:40px;min-height:40px}"+
-  ":root .rail-in{padding:calc(8px + env(safe-area-inset-top,0px)) 6px 6px calc(6px + env(safe-area-inset-left,0px))}:root .brand{padding:0 0 4px}:root .rail .nav-btn{padding:0;min-height:40px;align-items:center}"+
-  ":root .nav-g{padding:3px 0 2px;margin-top:3px}:root .rail-user{padding:5px 0 0}"+
+  ":root .rail-in{padding:calc(8px + env(safe-area-inset-top,0px)) 5px max(8px,calc(env(safe-area-inset-bottom,0px) - 14px)) calc(5px + env(safe-area-inset-left,0px))}"+
   /* Inhalt */
   ":root main{padding:2px calc(14px + env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) 14px}:root .view{gap:12px}"+
   ":root .view>.head{align-items:center;padding:0;gap:8px}:root .view>.head h1{font-size:22px}:root .view>.head p{margin-top:2px;font-size:13px}"+
@@ -39,8 +61,9 @@ F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) an
   H+"{--fw:264px;--ph:232px}"+H+">.ag-alp{right:var(--fw)}"+H+" .hx-now{left:18px;top:14px;right:calc(var(--fw) + 16px)}"+H+" .hx-clock{font-size:42px}"+
   H+" .hx-fc{position:absolute;right:0;top:0;width:var(--fw);height:var(--ph);grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(4,minmax(0,1fr))}"+
   H+" .hx-fd{align-content:center;padding:4px 18px;border-left:0;border-top:1px solid var(--line)}"+H+" .hx-fd:first-child{border-top:0}"+H+" .hx-fx{display:none}"+H+" .hx-fh svg{width:30px;height:30px}"+
-  H+">.hx-chips{padding:12px 16px}"+
-"}");
+  H+">.hx-chips{display:none}"+   /* steht aufgeklappt gleich darunter in „Braucht dich“ und als Zähler in der Leiste */
+  ":root .view-heute .hx-quick{padding:6px;border-radius:18px}:root .view-heute .hx-q{flex-direction:row;gap:10px;min-height:54px;padding:4px 8px;font-size:14px}:root .view-heute .hx-qi{width:38px;height:38px;border-radius:12px}"+
+"}@keyframes duospin{to{transform:rotate(360deg)}}#duoNav[hidden]{display:none!important}");
 /* Platz der Knöpfe rechts oben messen, damit die Mailsuche genau daneben endet */
 var Q=window.matchMedia&&matchMedia("(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse)");
 function fit(){ if(!Q||!Q.matches||F.current!=="post") return; var x=innerWidth; document.querySelectorAll(".topbar>*").forEach(function(e){ var b=e.getBoundingClientRect(); if(b.width) x=Math.min(x,b.left); });
@@ -48,4 +71,19 @@ function fit(){ if(!Q||!Q.matches||F.current!=="post") return; var x=innerWidth;
   if(document.documentElement.style.getPropertyValue("--duo-tb")!==w) document.documentElement.style.setProperty("--duo-tb",w); }
 var p=0; function soon(){ if(!p) p=requestAnimationFrame(function(){ p=0; fit(); }); }
 window.addEventListener("resize",soon); var mn=document.getElementById("main"); if(mn&&window.MutationObserver) new MutationObserver(soon).observe(mn,{childList:true}); soon();
+/* Leiste mit Namen: Zähler wie in der normalen Leiste; was unter „Mehr“ liegt, zählt dort zusammen */
+var BAR=[["heute","Heute"],["post","Postfach"],["kunden","Aufträge"],["kal","Kalender"],["geld","Finanzen"],["print","Druckshop"]], bar=null; F.duoBar=BAR.map(function(b){ return b[0]; });
+function cnt(v){ try{ return F.D&&v&&v.count?+v.count()||0:0; }catch(e){ return 0; } }
+function draw(){ var host=document.getElementById("railIn"); if(!host) return; if(!bar){ bar=document.createElement("nav"); bar.id="duoNav"; bar.setAttribute("aria-label","Bereiche"); host.appendChild(bar); }
+  bar.hidden=!(F.duo&&F.duo()); if(bar.hidden) return;
+  var vis=F.views.filter(function(v){ return !v.hidden; }), cv=F.views.find(function(v){ return v.id===F.current; }), cur=cv&&cv.parent||F.current, inBar=BAR.some(function(b){ return b[0]===cur; }), rest=0, bad=F.connErrors?F.connErrors():0;
+  vis.forEach(function(v){ if(!BAR.some(function(b){ return b[0]===v.id; })) rest+=cnt(v); });
+  var one=function(attr,ic,name,on,badge){ return '<button type="button" '+attr+(on?' aria-current="page"':'')+'>'+ic+'<span>'+name+'</span>'+badge+'</button>'; };
+  var h=BAR.map(function(b){ var v=vis.find(function(x){ return x.id===b[0]; }); if(!v) return ""; var c=cnt(v); return one('data-go="'+b[0]+'"',F.navIcon(v),b[1],cur===b[0],c?'<i>'+c+'</i>':''); }).join("")+
+    one('data-act="moresheet"',F.svg("more"),"Mehr",!inBar,rest?'<i>'+rest+'</i>':bad?'<i class="bad"></i>':'');
+  if(bar._h!==h){ bar.innerHTML=h; bar._h=h; } }
+var rn=F.renderNav; F.renderNav=function(){ var r=rn.apply(this,arguments); draw(); return r; };
+window.addEventListener("resize",draw);
+/* leichtes Antippen spürbar (nur in der eigenen iPhone-App vorhanden) */
+document.addEventListener("click",function(e){ if(F.duo&&F.duo()&&navigator.vibrate&&e.target.closest&&e.target.closest("#duoNav button,.btn.primary,.mtile,.tb-new")) try{ navigator.vibrate(5); }catch(x){} },true);
 })();

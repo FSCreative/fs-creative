@@ -2,7 +2,25 @@ import SwiftUI
 import WebKit
 import WidgetKit
 
+/// Langer Druck auf das App-Symbol: Neue Mail, Termin, Rechnung, Beleg (Einträge stehen in Cockpit-Info.plist)
+final class AppHelfer: NSObject, UIApplicationDelegate {
+    func application(_ a: UIApplication, configurationForConnecting s: UISceneSession, options o: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let i = o.shortcutItem { Steuerung.sprung(i.type) }
+        let k = UISceneConfiguration(name: nil, sessionRole: s.role); k.delegateClass = SzenenHelfer.self; return k
+    }
+}
+final class SzenenHelfer: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ s: UIWindowScene, performActionFor i: UIApplicationShortcutItem) async -> Bool { Steuerung.sprung(i.type) }
+}
+/// Die Seite ruft navigator.vibrate auf – das gibt es am iPhone nur über die App
+final class Tastgefuehl: NSObject, WKScriptMessageHandler {
+    private let leicht = UIImpactFeedbackGenerator(style: .light), mittel = UIImpactFeedbackGenerator(style: .medium)
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { ((m.body as? Int ?? 0) > 6 ? mittel : leicht).impactOccurred() }
+    static let skript = "try{Object.defineProperty(navigator,'vibrate',{configurable:true,value:function(n){try{webkit.messageHandlers.tasten.postMessage(Number(Array.isArray(n)?n[0]:n)||0)}catch(e){}return true}})}catch(e){}"
+}
+
 @main struct CockpitApp: App {
+    @UIApplicationDelegateAdaptor(AppHelfer.self) private var helfer
     @State private var steuer = Steuerung()
     @Environment(\.scenePhase) private var phase
     init() {
@@ -49,9 +67,16 @@ struct Netz: UIViewRepresentable {
     @ObservationIgnored private var laden: [ObjectIdentifier: URL] = [:]
     private var speicher: WKHTTPCookieStore { ansicht.configuration.websiteDataStore.httpCookieStore }
 
+    /// Sprungziel vom App-Symbol; beim Kaltstart gibt es die Ansicht noch nicht
+    private static weak var aktiv: Steuerung?
+    private static var vorab: Ziel?
+    @discardableResult static func sprung(_ name: String) -> Bool { guard let z = Ziel(rawValue: name) else { return false }; if let a = aktiv { a.gehe(z) } else { vorab = z }; return true }
+
     override init() {
         super.init()
         let c = WKWebViewConfiguration()
+        c.userContentController.add(Tastgefuehl(), name: "tasten")
+        c.userContentController.addUserScript(WKUserScript(source: Tastgefuehl.skript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         c.allowsInlineMediaPlayback = true
         ansicht = WKWebView(frame: .zero, configuration: c)
         ansicht.navigationDelegate = self; ansicht.uiDelegate = self
@@ -63,6 +88,7 @@ struct Netz: UIViewRepresentable {
         #endif
         speicher.add(self)
         start()
+        Self.aktiv = self; if let z = Self.vorab { Self.vorab = nil; gehe(z) }
     }
     func start() { fehler = nil; ansicht.load(URLRequest(url: Kern.basis.appending(path: "admin"), timeoutInterval: 30)) }
 

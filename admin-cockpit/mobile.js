@@ -5,6 +5,10 @@
 "use strict";
 var F=window.FSC, esc=F.esc;
 function mob(){ return window.innerWidth<=900; }
+/* Aufgeklapptes iPhone Duo: Desktop-Ansicht, aber Finger statt Maus → gleiche Wischgesten und „Mehr“-Raster wie am Handy (Simon 24.12.2026) */
+var DUO=window.matchMedia&&matchMedia("(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse)");
+F.duo=function(){ return !!(DUO&&DUO.matches); };
+function tch(){ return mob()||F.duo(); }
 var OWN={post:1,kal:1};          // Seiten mit eigener Handy-Kopfzeile
 
 /* ---------- Kopfzeile: F.head liefert zusätzlich die Handy-Variante ---------- */
@@ -46,13 +50,13 @@ var IC={
 };
 var _more=F.actions.moresheet;
 F.action("moresheet",function(){
-  if(!mob()&&_more) return _more();
+  if(!tch()&&_more) return _more();
   var t=F.theme(), cnt=function(v){ var c=0; try{ c=F.D&&v.count?v.count():0; }catch(e){} return c?'<span class="mt-c">'+c+'</span>':''; };
   var bad=F.connErrors?F.connErrors():0, conn=!!F.actions.conn;
   var ico=function(v){ return F.navIcon?F.navIcon(v):F.svg(v.icon); };
   F.modal((bad&&conn?'<button type="button" class="mconn" data-act="conn">'+F.svg("alertCircle")+'<span>'+(bad===1?"1 Verbindung gestört":bad+" Verbindungen gestört")+'</span>'+F.svg("chevR")+'</button>':'')+
-    '<div class="msheet-t">Alle Bereiche</div><div class="mtiles" id="moreSheet">'+F.views.filter(function(v){ return !v.hidden; }).map(function(v){
-      return '<button type="button" class="mtile" data-go="'+v.id+'"'+(v.id===F.current?' aria-current="page"':'')+'><span class="mt-i">'+ico(v)+cnt(v)+'</span><span class="mt-l">'+esc(v.short||v.label)+'</span></button>'; }).join("")+'</div>'+
+    (F.duo()?'<div class="row-between"><h2 style="font-size:19px">Mehr</h2>'+F.btnClose()+'</div>':'<div class="msheet-t">Alle Bereiche</div>')+'<div class="mtiles" id="moreSheet">'+F.views.filter(function(v){ return !v.hidden&&!(F.duo()&&F.duoBar&&F.duoBar.indexOf(v.id)>-1); }).map(function(v){   /* aufgeklappt stehen die Hauptbereiche schon links */
+      return '<button type="button" class="mtile" data-go="'+v.id+'"'+(v.id===F.current?' aria-current="page"':'')+'><span class="mt-i">'+ico(v)+cnt(v)+'</span><span class="mt-l">'+esc(F.duo()?v.label:v.short||v.label)+'</span></button>'; }).join("")+'</div>'+
     '<div class="msheet-t">Darstellung</div>'+(F.themeSeg?F.themeSeg(true):'<div class="seg">'+[["dark","Dunkel"],["light","Hell"],["auto","System"]].map(function(o){ return '<button type="button" data-act="theme:'+o[0]+'" aria-pressed="'+(t===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div>')+
     '<div class="mquick'+(conn?' q4':'')+'"><button type="button" data-act="search">'+IC.search+'<span>Suchen</span></button><button type="button" data-act="priv">'+IC.eye+'<span>Beträge</span></button><button type="button" data-act="settings">'+IC.gear+'<span>Einstellungen</span></button><button type="button" data-act="pushcfg">'+F.svg("bell")+'<span>Mitteilungen</span></button>'+
       (conn?'<button type="button" data-act="conn">'+F.svg("plug")+(bad?'<i class="mq-dot" aria-hidden="true"></i>':'')+'<span>Verbindungen</span></button>':'')+
@@ -167,7 +171,7 @@ function pivEls(){
 }
 function pivSet(els,x,op,tr){ els.forEach(function(c){ c.style.transition=tr; c.style.transform=x; c.style.opacity=op; }); }
 document.addEventListener("touchstart",function(e){
-  SG=null; if(!mob()||e.touches.length!==1||F.modalOpen()) return;
+  SG=null; if(!tch()||e.touches.length!==1||F.modalOpen()) return;
   var t=e.touches[0], tg=e.target; if(!tg.closest) return;
   if(F.current==="post"||F.current==="kal") return;
   if(tg.closest(".tabbar,input,textarea,select,.chips,.subnav,.pipe,.scroll:not(:has(.mcards)),.kgrid,.chart")) return;   // Reiterleiste hat eigenes Ziehen (core.js)
@@ -226,12 +230,12 @@ function ptrEnd(){ if(!PTR) return; var p=PTR; p.style.transition=""; if(p.class
 /* Blätter nach unten zuwischen, Detailansichten nach rechts */
 var SH=null;
 document.addEventListener("touchstart",function(e){
-  SH=null; if(!mob()||e.touches.length!==1) return; var tg=e.target; if(!tg.closest) return;
+  SH=null; if(!tch()||e.touches.length!==1) return; var tg=e.target; if(!tg.closest) return;
   /* Verfassen-Fenster hat eigene Geste (post-compose.js: nur an der Griffleiste ziehen → verkleinern). Vorher griff diese hier auch dort:
      Scrollen im Text schob das ganze Fenster, Loslassen ließ es halb unten hängen (F.closeModal schließt #mcompose nicht) – Simon 18.12.2026 */
   var dlg=tg.closest("#mcompose")?null:tg.closest(".modal .dialog"), dr=tg.closest("#drawer.on");
   if(dlg&&dlg.scrollTop<=0&&!tg.closest("input,textarea,select")) SH={el:dlg,kind:"sheet",y:e.touches[0].clientY,x:e.touches[0].clientX,d:0};
-  else if(dr&&e.touches[0].clientX<40) SH={el:dr,kind:"drawer",y:e.touches[0].clientY,x:e.touches[0].clientX,d:0};
+  else if(dr&&e.touches[0].clientX-dr.getBoundingClientRect().left<40) SH={el:dr,kind:"drawer",y:e.touches[0].clientY,x:e.touches[0].clientX,d:0};
 },{passive:true});
 document.addEventListener("touchmove",function(e){
   if(!SH) return; var t=e.touches[0];
