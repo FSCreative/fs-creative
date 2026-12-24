@@ -5418,6 +5418,16 @@ async function handleAdmin(req, res, u, p) {
       return cockpitSend(req, res, u, JSON.stringify(Object.assign({}, d, fresh))); }
     catch (e) { return send(res, 500, JSON.stringify({ error: String(e && e.message || e).slice(0, 200) }), TYPES[".json"]); }
   }
+  // Kurzstand für die Widgets der iPhone-App (Simon 24.12.2026): nur lesen, gleiche Anmeldung wie das Cockpit – Logik in cockpit-widget.js
+  if (p === "/admin/api/widget" && req.method === "GET") {
+    try { const d = await cockpitData(String(new Date().getFullYear()), false, false);
+      if (d.mail && !MAIL_SNAP.at && MAIL.url && MAIL.token) await withTimeout(mailSnapshot(), 4000, null).catch(() => null);
+      const mail = MAIL_SNAP.data && MAIL_SNAP.okAt > (Date.parse(d.fetchedAt || 0) || 0) ? cockpitMail(MAIL_SNAP.data) : d.mail;
+      const pr = await withTimeout(Promise.resolve().then(() => PRINT.widgetStats()), 5000, null).catch(() => null);
+      const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" });
+      return send(res, 200, JSON.stringify(require("./cockpit-widget.js").build(Object.assign({}, d, { mail, leads: readLeads(), weather: WEATHER.data || d.weather }), pr, day)), TYPES[".json"], { "Cache-Control": "no-store" }); }
+    catch (e) { return send(res, 500, JSON.stringify({ ok: false, error: "Daten gerade nicht verfügbar" }), TYPES[".json"], { "Cache-Control": "no-store" }); }
+  }
   if (p === "/admin/api/leads" && req.method === "POST") {
     try { const pl = await sevBody(req, 100000); return send(res, 200, JSON.stringify({ ok: true, leads: leadOp(pl) }), TYPES[".json"]); }
     catch (e) { return send(res, 200, JSON.stringify({ ok: false, error: String(e.message || e).slice(0, 200) }), TYPES[".json"]); }

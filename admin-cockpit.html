@@ -61,6 +61,8 @@ try{if(JSON.parse(L.getItem("fsc_priv")||"false"))d.classList.add("priv-pre");}c
 *{box-sizing:border-box}
 html,body{height:100%}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* iPhone: Datums- und Zeitfelder haben dort eine eigene Mindestbreite und ragten aus Formularen (Simon 24.12.2026) */
+@supports (-webkit-touch-callout:none){input[type=date],input[type=time],input[type=month],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%}label:has(>:is(input[type=date],input[type=time])){min-width:0}}
 body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.5 var(--f-body);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}

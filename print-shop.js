@@ -8158,6 +8158,14 @@ module.exports = function (D) {
     const r2 = v => Math.round(v * 100) / 100;
     return { monthly: r2(margin / days * 30.4), revenueMonthly: r2(net / days * 30.4), orders: list.length, days: Math.round(days) };
   }
+  // Widgets der iPhone-App (Simon 24.12.2026): gleiche Auswahl wie die Kennzahlen-Karten im Cockpit (zprint.js kpis, isAct)
+  async function widgetStats() {
+    const vie = x => new Date(x).toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" }), day = vie(Date.now()), mk = day.slice(0, 7);
+    const list = (await ordersCached()).filter(o => o && o.product && o.price && o.customer && o.payment && o.createdAt).map(orderSummary);
+    const ok = list.filter(o => ["pending_payment", "payment_failed", "rejected"].indexOf(o.status) < 0), m = ok.filter(o => vie(o.createdAt).slice(0, 7) === mk);
+    return { review: list.filter(o => o.review).length, active: list.filter(o => (o.pcOrder && !o.pcNoFile || o.extern && !o.externOpen) && ["ordered", "in_production"].indexOf(o.status) > -1).length,
+      today: m.filter(o => vie(o.createdAt) === day).length, month: m.length, net: m.reduce((a, o) => a + (+o.net || 0), 0) };
+  }
   async function ordersWeek() {
     if (Date.now() - OWEEK.at < 10 * 60e3) return OWEEK.by;
     const by = {}, from = Date.now() - 7 * 864e5;
@@ -12150,7 +12158,7 @@ module.exports = function (D) {
   }
   // Buchhaltung (fin-docmatch.js, Dreiecksgeschäft): Bestellnummer D-… → Lieferland (AT, CZ, FR …) bzw. "" wenn unbekannt
   async function orderCountry(nr) { try { const all = await ordersCached(); const o = (all || []).find(x => x && x.nr === nr); return o ? String((shipOf(o) || {}).country || "AT").toUpperCase() : ""; } catch (e) { return ""; } }
-  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, langLlmsTxt: lgLlmsTxt, langLlmsFull: lgLlmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, mailL, invHead, invItems, frPub, frHref, langHref, langOf, validCustomer, validShipTo, frEee, frNo, abroadErr, quote, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, dimsFromText, sizeFor, locLink, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
+  return { orderCountry, mailSuggest, chatOffer, shopKnowledge, incomeStats, widgetStats, gtagOn: () => !!(SETTINGS && SETTINGS.gtagId), xmasOn: () => XMAS.season().on, llmsTxt, llmsFull, frLlmsTxt, langLlmsTxt: lgLlmsTxt, langLlmsFull: lgLlmsFull, chatPrices, chatProducts, sitemapExtra, indexSigs, live, liveReady, handlePublic, handleAdmin, tick, placeOrder, linkFromMails, pollActive: () => pollDue() ? pollAll() : Promise.resolve(0), health, proposalValid, catalog, syncTasks, marketingProducts, invoiceIndex, claimOrders, _test: { custOf, neutralSender, envOf, envSizeFor, envStock, mailL, invHead, invItems, frPub, frHref, langHref, langOf, validCustomer, validShipTo, frEee, frNo, abroadErr, quote, sidesOf: sel => sidesOf(sel), unspread, workdayAfter, custShift, pcWishDate, mailOfferText, mailSuggest, mattAdvice, dimsFromText, sizeFor, locLink, addBleed, coverSpread, sheetSpreads, spotNeedsOf, spotCheck, spotReview, spotFixForPrint, cartRemindDue, crGet, cleanupFiles, taxFor, pdfInfo, svgSafe, imgDims, sniff, dimsOf, cmyk, svgPagesToPdf, FONTS, AGB_VERSION, categoryOf, parseProduct, normalizeSel, solveSel, hitRules, startOf, filledOf, CURATED, cmsTrim, rejectOrder, taskInfo, orderSummary, feedbackMails, feedbackDue, stepDates, orderPublic, FOUND_VIA, originOf, regionOf, feedImg, gpcOf, fmtNice, RETURN_LD, ACC_RX } };
 };
 module.exports._bonusCalc = bonusCalc;
 module.exports._seo = { seoHead, seoTitle, seoCut };   // Tests: SEO-Kopf (Titel/Beschreibung entdoppeln und kürzen)
