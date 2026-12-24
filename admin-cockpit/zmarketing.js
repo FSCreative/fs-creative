@@ -322,7 +322,7 @@ function igPaint(){
 function localDT(iso){ var d=new Date(iso); if(isNaN(d)) return ""; var z=function(n){ return String(n).padStart(2,"0"); }; return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"T"+z(d.getHours())+":"+z(d.getMinutes()); }
 function igResHtml(){
   if(!IGI||IGI.loading) return '<span class="muted">Lade Kommentare …</span>'; if(!IGI.res) return '';
-  var st=IGI.res.stats, out=[st.late?st.late+" nach Schluss":"",st.tags?st.tags+" zu wenige Markierungen":"",st.keyword?st.keyword+" ohne Stichwort":"",st.dupes?st.dupes+" weitere Kommentare derselben Person":"",st.excluded?st.excluded+(st.excluded===1?" eigenes Konto":" eigene Konten"):"",!IGI.rules.replies&&st.replies?st.replies+" Antworten":""].filter(Boolean);
+  var st=IGI.res.stats, out=[st.noName?st.noName+" ohne Namen (Instagram liefert ihn nicht mit)":"",st.late?st.late+" nach Schluss":"",st.tags?st.tags+" zu wenige Markierungen":"",st.keyword?st.keyword+" ohne Stichwort":"",st.dupes?st.dupes+" weitere Kommentare derselben Person":"",st.excluded?st.excluded+(st.excluded===1?" eigenes Konto":" eigene Konten"):"",!IGI.rules.replies&&st.replies?st.replies+" Antworten":""].filter(Boolean);
   return '<b>'+IGI.res.participants.length.toLocaleString("de-AT")+' Lose</b> von '+IGI.res.persons.toLocaleString("de-AT")+' Personen aus '+st.total.toLocaleString("de-AT")+' Kommentaren'+(out.length?'<br><span class="muted small">Raus: '+out.join(" · ")+'</span>':'');
 }
 function igRun(reload){ if(!IGI||!IGI.sel) return; IGI.loading=true; var el=document.getElementById("mkIgRes"); if(el) el.innerHTML=igResHtml(); var snap=JSON.stringify(IGI.rules);

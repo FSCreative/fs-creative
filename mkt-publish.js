@@ -543,11 +543,14 @@ module.exports = function (D) {
   async function igMedia(ch, tok) { const r = await req("GET", B.ig + "/" + GV + "/" + ch.account.id + "/media" + q({ fields: "id,caption,timestamp,permalink,media_type,thumbnail_url,media_url,comments_count", limit: "18", access_token: tok.access })); return r.data || []; }
   // Kommentare samt Antworten (je Kommentar bis 50 Antworten über das Feld replies)
   async function igComments(ch, tok, mediaId) {
-    const out = []; let url = B.ig + "/" + GV + "/" + mediaId + "/comments" + q({ fields: "id,username,text,timestamp,replies.limit(50){id,username,text,timestamp}", limit: "50", access_token: tok.access });
+    // Name steht je nach Konto in username oder nur in from.username – beides abfragen; lehnt Instagram from ab, wie bisher ohne
+    const urlFor = f => B.ig + "/" + GV + "/" + mediaId + "/comments" + q({ fields: "id," + f + "text,timestamp,replies.limit(50){id," + f + "text,timestamp}", limit: "50", access_token: tok.access });
+    const nameOf = c => c.username || (c.from && c.from.username) || "";
+    const out = []; let url = urlFor("username,from{id,username},");
     for (let i = 0; url && i < 400; i++) {
-      const r = await req("GET", url);
-      (r.data || []).forEach(c => { out.push({ id: c.id, username: c.username || "", text: c.text || "", at: c.timestamp || "", reply: false });
-        ((c.replies && c.replies.data) || []).forEach(x => out.push({ id: x.id, username: x.username || "", text: x.text || "", at: x.timestamp || "", reply: true, parent: c.id })); });
+      let r; try { r = await req("GET", url); } catch (e) { if (i || e.auth) throw e; r = await req("GET", urlFor("username,")); }
+      (r.data || []).forEach(c => { out.push({ id: c.id, username: nameOf(c), text: c.text || "", at: c.timestamp || "", reply: false });
+        ((c.replies && c.replies.data) || []).forEach(x => out.push({ id: x.id, username: nameOf(x), text: x.text || "", at: x.timestamp || "", reply: true, parent: c.id })); });
       url = r.paging && r.paging.next || "";
     }
     return out;
