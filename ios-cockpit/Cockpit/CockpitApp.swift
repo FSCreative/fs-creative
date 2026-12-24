@@ -43,7 +43,7 @@ final class Tastgefuehl: NSObject, WKScriptMessageHandler {
     }
 }
 
-/// Zugeklappt liegt rechts unter Kamera, Uhr und Akku ein leerer Streifen: dort stehen die Menüpunkte, die untere Leiste der Seite entfällt.
+/// Rechts unter Uhr und Akku liegt am Duo ein leerer Streifen, zugeklappt wie aufgeklappt: dort stehen die Menüpunkte, die Leiste der Seite (unten bzw. links) entfällt.
 struct Leistenstand: Equatable { var aktuell = "", zahlen: [String: Int] = [:], fensterOffen = false }
 struct Streifen: View {
     let steuer: Steuerung
@@ -58,18 +58,19 @@ struct Streifen: View {
     ]
     var body: some View {
         GeometryReader { g in
-            let breite = g.safeAreaInsets.trailing, zugeklappt = breite > 50 && g.size.height > g.size.width
+            let breite = g.safeAreaInsets.trailing, da = breite > 50, hoch = g.size.height > g.size.width
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
-                if zugeklappt, let s = steuer.leiste {
+                if da, let s = steuer.leiste {
                     VStack(spacing: 2) { ForEach(Self.punkte, id: \.id) { p in knopf(p, s) } }
-                        .padding(.top, breite * 1.95).padding(.bottom, 10).padding(.horizontal, 5)
+                        .padding(.top, breite * (hoch ? 1.95 : 1.3))   // zugeklappt sitzt darüber auch die Kamera
+                        .padding(.bottom, 10).padding(.horizontal, 5)
                         .frame(width: breite)
                         .disabled(s.fensterOffen).opacity(s.fensterOffen ? 0.35 : 1)
                 }
             }
             .ignoresSafeArea()
-            .onChange(of: zugeklappt, initial: true) { _, z in steuer.streifen = z }
+            .onChange(of: da, initial: true) { _, z in steuer.streifen = z }
         }
     }
     @ViewBuilder private func knopf(_ p: (id: String, name: String, bild: String, lang: [(String, String, String)]), _ s: Leistenstand) -> some View {
@@ -122,7 +123,7 @@ struct Netz: UIViewRepresentable {
     var fehler: String?
     var leiste: Leistenstand?
     var streifen = false { didSet { if streifen != oldValue { leisteMelden() } } }
-    /// Untere Leiste der Seite nur ausblenden, wenn der Streifen rechts wirklich da ist
+    /// Leiste der Seite nur ausblenden, wenn der Streifen rechts wirklich da ist
     func leisteMelden() { if leiste != nil { ansicht.evaluateJavaScript("window.FSC&&FSC.setAppBar&&FSC.setAppBar(\(streifen));0") } }
     func tippe(_ id: String) {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
