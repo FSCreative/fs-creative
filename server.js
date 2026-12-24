@@ -5831,6 +5831,8 @@ const server = http.createServer((req, res) => {
   try {
     const u = new URL(req.url, "http://x");
     const p = u.pathname;
+    // Diktieren in Mails: Mikrofon nur im Cockpit, nur für die eigene Seite
+    if (p === "/admin" || p === "/admin/") res.setHeader("Permissions-Policy", SEC_HEADERS["Permissions-Policy"].replace("microphone=()", "microphone=(self)"));
 
     // Nur eine Version online: alles (auch der Admin und die Railway-Adresse) läuft über www.fs-creative.at.
     // Ausnahmen: lokale Entwicklung und Railway-intern. GET/HEAD → 301, sonst 308 (Methode bleibt erhalten).

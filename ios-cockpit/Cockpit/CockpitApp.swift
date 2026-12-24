@@ -1,3 +1,5 @@
+import AVFoundation
+import Speech
 import SwiftUI
 import WebKit
 import WidgetKit
@@ -101,6 +103,68 @@ final class Leistenpost: NSObject, WKScriptMessageHandler {
     }
 }
 
+/// Diktieren in Mails: die Seite startet und stoppt, der erkannte Text geht laufend an FSC.diktat zurück
+final class Diktat: NSObject, WKScriptMessageHandler {
+    weak var steuer: Steuerung?
+    private let ton = AVAudioEngine()
+    private var anfrage: SFSpeechAudioBufferRecognitionRequest?, lauf: SFSpeechRecognitionTask?
+    private var bisher = "", nummer = 0
+
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == Kern.basis.host(), let an = (m.body as? [String: Any])?["an"] as? Bool else { return }
+        aus(); guard an else { return }
+        let n = nummer
+        Task { @MainActor in
+            guard await Self.erlaubt() else { return self.melden(["e": "not-allowed"]) }
+            guard n == self.nummer else { return }
+            do { try self.los() } catch { self.aus(); self.melden(["e": "audio-capture"]) }
+        }
+    }
+    private static nonisolated func erlaubt() async -> Bool {
+        let sprache = await withCheckedContinuation { k in SFSpeechRecognizer.requestAuthorization { k.resume(returning: $0 == .authorized) } }
+        guard sprache else { return false }
+        return await AVAudioApplication.requestRecordPermission()
+    }
+    @MainActor private func los() throws {
+        guard let e = SFSpeechRecognizer(locale: Locale(identifier: "de-AT")) ?? SFSpeechRecognizer(locale: Locale(identifier: "de-DE")), e.isAvailable else { return melden(["e": "service-not-allowed"]) }
+        let s = AVAudioSession.sharedInstance()
+        try s.setCategory(.record, mode: .measurement, options: .duckOthers); try s.setActive(true, options: .notifyOthersOnDeactivation)
+        let a = SFSpeechAudioBufferRecognitionRequest(); a.shouldReportPartialResults = true; a.addsPunctuation = true; a.taskHint = .dictation
+        if e.supportsOnDeviceRecognition { a.requiresOnDeviceRecognition = true }   // bleibt dann am Gerät
+        let f = ton.inputNode.outputFormat(forBus: 0)
+        guard f.sampleRate > 0, f.channelCount > 0 else { throw CocoaError(.featureUnsupported) }
+        Self.anzapfen(ton.inputNode, f, a)
+        ton.prepare(); try ton.start(); anfrage = a; bisher = ""; let n = nummer
+        lauf = Self.erkennen(e, a) { [weak self] text, fertig, fehler in Task { @MainActor in self?.ergebnis(text, fertig, fehler, n) } }
+    }
+    private static nonisolated func anzapfen(_ k: AVAudioInputNode, _ f: AVAudioFormat, _ a: SFSpeechAudioBufferRecognitionRequest) {
+        k.installTap(onBus: 0, bufferSize: 2048, format: f) { @Sendable b, _ in a.append(b) }
+    }
+    private static nonisolated func erkennen(_ e: SFSpeechRecognizer, _ a: SFSpeechAudioBufferRecognitionRequest, _ da: @escaping @Sendable (String?, Bool, Bool) -> Void) -> SFSpeechRecognitionTask {
+        e.recognitionTask(with: a) { @Sendable r, f in da(r?.bestTranscription.formattedString, r?.isFinal ?? false, f != nil) }
+    }
+    @MainActor private func ergebnis(_ text: String?, _ fertig: Bool, _ fehler: Bool, _ n: Int) {
+        guard n == nummer else { return }
+        if let t = text, !t.isEmpty {
+            // nach einer Sprechpause beginnt die Erkennung manchmal von vorn: den Satz davor festhalten
+            if !bisher.isEmpty, t.count * 2 < bisher.count, !bisher.lowercased().hasPrefix(t.lowercased().prefix(6)) { melden(["t": bisher, "f": true]) }
+            bisher = t; melden(["t": t, "f": fertig]); if fertig { bisher = "" }
+        }
+        if fertig || fehler {   // Zeitgrenze oder lange Pause: Text sichern und gleich weiterhören
+            if !bisher.isEmpty { melden(["t": bisher, "f": true]) }
+            aus(); let neu = nummer
+            Task { @MainActor in try? await Task.sleep(for: .milliseconds(300)); guard neu == self.nummer else { return }
+                do { try self.los() } catch { self.aus(); self.melden(["e": "audio-capture"]) } }
+        }
+    }
+    @MainActor private func aus() {
+        nummer += 1; bisher = ""
+        if anfrage != nil { ton.inputNode.removeTap(onBus: 0); ton.stop(); anfrage?.endAudio(); lauf?.cancel(); anfrage = nil; lauf = nil
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    }
+    @MainActor private func melden(_ m: [String: Any]) { steuer?.ansicht.callAsyncJavaScript("window.FSC&&FSC.diktat&&FSC.diktat(m)", arguments: ["m": m], in: nil, in: .page) }
+}
+
 struct Offline: View {
     let text: String, nochmal: () -> Void
     var body: some View {
@@ -146,6 +210,7 @@ struct Netz: UIViewRepresentable {
         c.userContentController.add(Tastgefuehl(), name: "tasten")
         c.userContentController.addUserScript(WKUserScript(source: Tastgefuehl.skript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let post = Leistenpost(); post.steuer = self; c.userContentController.add(post, name: "leiste")
+        let diktat = Diktat(); diktat.steuer = self; c.userContentController.add(diktat, name: "diktat")
         c.allowsInlineMediaPlayback = true
         ansicht = WKWebView(frame: .zero, configuration: c)
         ansicht.navigationDelegate = self; ansicht.uiDelegate = self
