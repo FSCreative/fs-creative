@@ -86,4 +86,21 @@ var rn=F.renderNav; F.renderNav=function(){ var r=rn.apply(this,arguments); draw
 window.addEventListener("resize",draw);
 /* leichtes Antippen spürbar (nur in der eigenen iPhone-App vorhanden) */
 document.addEventListener("click",function(e){ if(F.duo&&F.duo()&&navigator.vibrate&&e.target.closest&&e.target.closest("#duoNav button,.btn.primary,.mtile,.tb-new")) try{ navigator.vibrate(5); }catch(x){} },true);
+/* Leiste gedrückt halten → gleich etwas anlegen (Simon 24.12.2026: wie die Schnellaktionen am App-Symbol, das kann eine Web-App am iPhone nicht).
+   Gilt für die Leiste am aufgeklappten Duo und die untere Leiste am Handy; nur Formulare öffnen, nie etwas speichern. */
+var K={mail:["post","Neue Mail","compose"],termin:["kal","Neuer Termin","newevent"],aufgabe:["check","Neue Aufgabe","tknew"],rechnung:["euro","Neue Rechnung","newinvoice"],angebot:["offer","Neues Angebot","newoffer"],auftrag:["board","Neuer Auftrag","newproj"],kunde:["kunden","Neuer Kunde / Lead","newlead"],beleg:["camera","Beleg erfassen",""]};
+var HOLD={heute:["mail","termin","rechnung","beleg"],post:["mail"],kal:["termin","aufgabe"],kunden:["kunde","angebot","auftrag"],geld:["rechnung","beleg"]};
+function beleg(){ var i=document.createElement("input"); i.type="file"; i.className="fsd-scan"; i.accept="image/*,application/pdf"; i.multiple=true; i.hidden=true; document.querySelectorAll("body>.fsd-scan").forEach(function(o){ o.remove(); }); document.body.appendChild(i); i.click(); }
+function holdMenu(b){ var l=(HOLD[b.getAttribute("data-go")]||[]).filter(function(k){ return !K[k][2]||F.actions[K[k][2]]; }); if(!l.length||!F.M||!F.M.ctx) return false;
+  var r=b.getBoundingClientRect(), side=!!b.closest("#duoNav");
+  F.M.ctx(side?r.right+8:r.left,side?r.top:r.top-l.length*48-22,l.map(function(k){ return {icon:K[k][0],label:K[k][1],act:function(){ if(K[k][2]) F.actions[K[k][2]](""); else beleg(); }}; })); return true; }
+var hb=null, ht=0, hx=0, hy=0, eat=0;
+function off(){ clearTimeout(ht); ht=0; hb=null; }
+document.addEventListener("pointerdown",function(e){ off(); eat=0; if(e.pointerType==="mouse"||!e.isPrimary) return; hb=e.target.closest&&e.target.closest("#duoNav [data-go],.tabbar [data-go]"); if(!hb) return; hx=e.clientX; hy=e.clientY;
+  ht=setTimeout(function(){ var b=hb; ht=0; if(b&&b.isConnected&&holdMenu(b)) eat=1; },450); },true);
+document.addEventListener("pointermove",function(e){ if(ht&&Math.abs(e.clientX-hx)+Math.abs(e.clientY-hy)>12) off(); },true);
+["pointerup","pointercancel"].forEach(function(t){ document.addEventListener(t,function(){ off(); if(eat) setTimeout(function(){ eat=0; },350); },true); });
+window.addEventListener("click",function(e){ if(!eat) return; e.preventDefault(); e.stopImmediatePropagation(); },true);   /* Loslassen nach dem Halten wechselt nicht zusätzlich die Seite */
+document.addEventListener("contextmenu",function(e){ if(e.target.closest&&e.target.closest("#duoNav,.tabbar")&&matchMedia("(pointer:coarse)").matches) e.preventDefault(); });
+F.css("#duoNav button,.tabbar button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}@media (pointer:coarse){.mctx button{min-height:48px;font-size:16px;padding:8px 16px}.mctx .mci{width:24px;height:24px}.mctx .mci svg{width:21px;height:21px}}");
 })();
