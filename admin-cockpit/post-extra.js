@@ -14,8 +14,8 @@ function ctxHost(){ if(!ctxEl){ ctxEl=document.createElement("div"); ctxEl.class
     else if(e.key==="Escape"||e.key==="Tab"){ e.preventDefault(); e.stopPropagation(); hideCtx(); } });
 } return ctxEl; }
 function hideCtx(){ if(ctxEl&&!ctxEl.hidden){ ctxEl.hidden=true; ctxEl.innerHTML=""; ctxItems=[]; if(ctxEl._ret&&ctxEl._ret.focus) try{ ctxEl._ret.focus(); }catch(e){} } }
-M.ctx=function(x,y,items,title){
-  var h=ctxHost(); ctxItems=items; h._ret=document.activeElement;
+M.ctx=function(x,y,items,title,fest){
+  var h=ctxHost(); ctxItems=items; h._ret=document.activeElement; h._fest=!!fest;   /* fest: hängt an einer festen Leiste, Rollen der Seite schließt nicht */
   var withIc=items.some(function(it){ return it&&it.icon; });
   h.innerHTML=(title?'<div class="mctx-t">'+esc(title)+'</div>':'')+items.map(function(it,i){ return it.sep?'<hr>':'<button type="button" role="menuitem" data-ci="'+i+'"'+(it.danger?' class="dg"':'')+'>'+(withIc?'<span class="mci">'+(it.icon&&M.ic?M.ic(it.icon):'')+'</span>':'')+'<span class="mcl">'+esc(it.label)+'</span></button>'; }).join("");
   h.hidden=false;
@@ -26,7 +26,7 @@ M.ctx=function(x,y,items,title){
 };
 document.addEventListener("click",function(e){ if(ctxEl&&!ctxEl.hidden&&!ctxEl.contains(e.target)) hideCtx(); },true);
 window.addEventListener("blur",hideCtx);
-document.addEventListener("scroll",function(e){ if(ctxEl&&!ctxEl.contains(e.target)) hideCtx(); },true);
+document.addEventListener("scroll",function(e){ if(ctxEl&&!ctxEl._fest&&!ctxEl.contains(e.target)) hideCtx(); },true);
 window.addEventListener("resize",hideCtx);
 M.ctxOpen=function(){ return ctxEl&&!ctxEl.hidden; };
 

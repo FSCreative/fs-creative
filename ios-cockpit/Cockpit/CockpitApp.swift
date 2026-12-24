@@ -33,12 +33,70 @@ final class Tastgefuehl: NSObject, WKScriptMessageHandler {
             ZStack {
                 Farbe.grund.ignoresSafeArea()
                 Netz(steuer: steuer).ignoresSafeArea(.container, edges: [.vertical, .leading])
+                Streifen(steuer: steuer)
                 if let f = steuer.fehler { Offline(text: f) { steuer.start() } }
             }
             .preferredColorScheme(.dark)
             .onOpenURL { u in if u.scheme == "fscockpit", let z = Ziel(rawValue: u.host() ?? "") { steuer.gehe(z) } }
             .onChange(of: phase) { _, p in if p == .background { steuer.sitzungMerken(); WidgetCenter.shared.reloadAllTimelines() } }
         }
+    }
+}
+
+/// Zugeklappt liegt rechts unter Kamera, Uhr und Akku ein leerer Streifen: dort stehen die Menüpunkte, die untere Leiste der Seite entfällt.
+struct Leistenstand: Equatable { var aktuell = "", zahlen: [String: Int] = [:], fensterOffen = false }
+struct Streifen: View {
+    let steuer: Steuerung
+    private static let punkte: [(id: String, name: String, bild: String, lang: [(String, String, String)])] = [
+        ("heute", "Heute", "sun.max", [("Neue Mail", "envelope", "compose"), ("Neuer Termin", "calendar.badge.plus", "newevent"), ("Neue Rechnung", "eurosign", "newinvoice"), ("Beleg erfassen", "camera", "beleg")]),
+        ("post", "Postfach", "tray", [("Neue Mail", "envelope", "compose")]),
+        ("kunden", "Aufträge", "rectangle.split.3x1", [("Neuer Kunde / Lead", "person.badge.plus", "newlead"), ("Neues Angebot", "doc.text", "newoffer"), ("Neuer Auftrag", "rectangle.split.3x1", "newproj")]),
+        ("kal", "Kalender", "calendar", [("Neuer Termin", "calendar.badge.plus", "newevent"), ("Neue Aufgabe", "checkmark", "tknew")]),
+        ("geld", "Finanzen", "creditcard", [("Neue Rechnung", "eurosign", "newinvoice"), ("Beleg erfassen", "camera", "beleg")]),
+        ("print", "Druckshop", "printer", []),
+        ("mehr", "Mehr", "ellipsis", [])
+    ]
+    var body: some View {
+        GeometryReader { g in
+            let breite = g.safeAreaInsets.trailing, zugeklappt = breite > 50 && g.size.height > g.size.width
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if zugeklappt, let s = steuer.leiste {
+                    VStack(spacing: 2) { ForEach(Self.punkte, id: \.id) { p in knopf(p, s) } }
+                        .padding(.top, breite * 1.95).padding(.bottom, 10).padding(.horizontal, 5)
+                        .frame(width: breite)
+                        .disabled(s.fensterOffen).opacity(s.fensterOffen ? 0.35 : 1)
+                }
+            }
+            .ignoresSafeArea()
+            .onChange(of: zugeklappt, initial: true) { _, z in steuer.streifen = z }
+        }
+    }
+    @ViewBuilder private func knopf(_ p: (id: String, name: String, bild: String, lang: [(String, String, String)]), _ s: Leistenstand) -> some View {
+        let an = s.aktuell == p.id, n = s.zahlen[p.id] ?? 0
+        let bild = VStack(spacing: 4) {
+            Image(systemName: p.bild).font(.system(size: 20, weight: an ? .semibold : .regular)).frame(height: 24)
+                .foregroundStyle(an ? Farbe.eis : Farbe.leise)
+                .overlay(alignment: .topTrailing) {
+                    if n > 0 { Text(n > 99 ? "99+" : "\(n)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(Farbe.grund).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18).background(Farbe.gelb, in: .capsule).fixedSize().offset(x: 13, y: -7) }
+                }
+            Text(p.name).font(.system(size: 11.5, weight: an ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(an ? Farbe.text : Farbe.leise)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(an ? Farbe.karte : .clear, in: .rect(cornerRadius: 16)).contentShape(.rect)
+        Group {
+            if p.lang.isEmpty { Button { steuer.tippe(p.id) } label: { bild } }
+            else { Menu { ForEach(p.lang, id: \.2) { l in Button(l.0, systemImage: l.1) { steuer.neu(l.2) } } } label: { bild } primaryAction: { steuer.tippe(p.id) } }
+        }
+        .buttonStyle(.plain).accessibilityLabel(n > 0 ? "\(p.name), \(n) offen" : p.name).accessibilityAddTraits(an ? .isSelected : [])
+    }
+}
+/// Meldungen der Seite: aktueller Bereich, Zähler, Fenster offen
+final class Leistenpost: NSObject, WKScriptMessageHandler {
+    weak var steuer: Steuerung?
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, let d = m.body as? [String: Any], let cur = d["cur"] as? String else { return }
+        steuer?.leiste = Leistenstand(aktuell: cur, zahlen: d["c"] as? [String: Int] ?? [:], fensterOffen: d["zu"] as? Bool ?? false)
+        steuer?.leisteMelden()
     }
 }
 
@@ -62,6 +120,15 @@ struct Netz: UIViewRepresentable {
 
 @Observable @MainActor final class Steuerung: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, WKHTTPCookieStoreObserver {
     var fehler: String?
+    var leiste: Leistenstand?
+    var streifen = false { didSet { if streifen != oldValue { leisteMelden() } } }
+    /// Untere Leiste der Seite nur ausblenden, wenn der Streifen rechts wirklich da ist
+    func leisteMelden() { if leiste != nil { ansicht.evaluateJavaScript("window.FSC&&FSC.setAppBar&&FSC.setAppBar(\(streifen));0") } }
+    func tippe(_ id: String) {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        ansicht.evaluateJavaScript(id == "mehr" ? "FSC.actions.moresheet('');0" : "FSC.go('\(id)');0")
+    }
+    func neu(_ aktion: String) { ansicht.evaluateJavaScript(aktion == "beleg" ? Ziel.beleg.skript + ";0" : "FSC.actions.\(aktion)&&FSC.actions.\(aktion)('');0") }
     @ObservationIgnored private(set) var ansicht: WKWebView!
     @ObservationIgnored private var wartet: Ziel?
     @ObservationIgnored private var laden: [ObjectIdentifier: URL] = [:]
@@ -77,6 +144,7 @@ struct Netz: UIViewRepresentable {
         let c = WKWebViewConfiguration()
         c.userContentController.add(Tastgefuehl(), name: "tasten")
         c.userContentController.addUserScript(WKUserScript(source: Tastgefuehl.skript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let post = Leistenpost(); post.steuer = self; c.userContentController.add(post, name: "leiste")
         c.allowsInlineMediaPlayback = true
         ansicht = WKWebView(frame: .zero, configuration: c)
         ansicht.navigationDelegate = self; ansicht.uiDelegate = self
@@ -135,6 +203,7 @@ struct Netz: UIViewRepresentable {
         let h = (r.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition") ?? ""
         return h.lowercased().hasPrefix("attachment") || !r.canShowMIMEType ? .download : .allow
     }
+    func webView(_ w: WKWebView, didCommit: WKNavigation!) { if w === ansicht { leiste = nil } }
     func webView(_ w: WKWebView, didFinish: WKNavigation!) { if w === ansicht { fehler = nil; sitzungMerken(); if wartet != nil { springen(noch: 60) } } }
     func webView(_ w: WKWebView, didFailProvisionalNavigation: WKNavigation!, withError e: Error) {
         let c = (e as NSError).code

@@ -84,6 +84,16 @@ function draw(){ var host=document.getElementById("railIn"); if(!host) return; i
   if(bar._h!==h){ bar.innerHTML=h; bar._h=h; } }
 var rn=F.renderNav; F.renderNav=function(){ var r=rn.apply(this,arguments); draw(); return r; };
 window.addEventListener("resize",draw);
+/* Eigene App, zugeklappt (Simon 24.12.2026): die Menüpunkte stehen im leeren Streifen rechts unter Uhr und Akku. Den Streifen zeichnet die App selbst,
+   die Seite meldet ihr nur Bereich, Zähler und ob ein Fenster offen ist, und blendet dafür die untere Leiste aus. Im Browser passiert hier nichts. */
+var AB=null, al=""; try{ AB=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.leiste||null; }catch(e){}
+function tell(){ if(!AB||!F.D) return; var cv=F.views.find(function(v){ return v.id===F.current; }), cur=cv&&cv.parent||F.current, c={}, rest=0;
+  F.views.forEach(function(v){ if(v.hidden) return; if(F.duoBar.indexOf(v.id)>-1) c[v.id]=cnt(v); else rest+=cnt(v); }); c.mehr=rest;
+  var m={cur:F.duoBar.indexOf(cur)>-1?cur:"mehr",c:c,zu:!!(F.modalOpen&&F.modalOpen())}, k=JSON.stringify(m); if(k===al) return; al=k; try{ AB.postMessage(m); }catch(e){} }
+F.setAppBar=function(on){ F.appBar=!!on; document.documentElement.classList.toggle("app-bar",F.appBar); };
+if(AB){ var rn2=F.renderNav; F.renderNav=function(){ var r=rn2.apply(this,arguments); tell(); return r; }; var mh=document.getElementById("modalHost"); if(mh&&window.MutationObserver) new MutationObserver(tell).observe(mh,{childList:true});
+  /* öffnet die App selbst ein Formular, blieb dessen Einblenden bis zum ersten Antippen stehen → in der App ohne Animation */
+  F.css(".modal,.modal .dialog{animation:none!important}html.app-bar .tabbar{display:none!important}html.app-bar :is(.mfab,.mfabx){bottom:calc(18px + env(safe-area-inset-bottom,0px))!important}html.app-bar body:not(.mc-min) .toast{bottom:calc(24px + env(safe-area-inset-bottom,0px))}html.app-bar body main{padding-bottom:84px}"); }
 /* leichtes Antippen spürbar (nur in der eigenen iPhone-App vorhanden) */
 document.addEventListener("click",function(e){ if(F.duo&&F.duo()&&navigator.vibrate&&e.target.closest&&e.target.closest("#duoNav button,.btn.primary,.mtile,.tb-new")) try{ navigator.vibrate(5); }catch(x){} },true);
 /* Leiste gedrückt halten → gleich etwas anlegen (Simon 24.12.2026: wie die Schnellaktionen am App-Symbol, das kann eine Web-App am iPhone nicht).
@@ -93,7 +103,7 @@ var HOLD={heute:["mail","termin","rechnung","beleg"],post:["mail"],kal:["termin"
 function beleg(){ var i=document.createElement("input"); i.type="file"; i.className="fsd-scan"; i.accept="image/*,application/pdf"; i.multiple=true; i.hidden=true; document.querySelectorAll("body>.fsd-scan").forEach(function(o){ o.remove(); }); document.body.appendChild(i); i.click(); }
 function holdMenu(b){ var l=(HOLD[b.getAttribute("data-go")]||[]).filter(function(k){ return !K[k][2]||F.actions[K[k][2]]; }); if(!l.length||!F.M||!F.M.ctx) return false;
   var r=b.getBoundingClientRect(), side=!!b.closest("#duoNav");
-  F.M.ctx(side?r.right+8:r.left,side?r.top:r.top-l.length*48-22,l.map(function(k){ return {icon:K[k][0],label:K[k][1],act:function(){ if(K[k][2]) F.actions[K[k][2]](""); else beleg(); }}; })); return true; }
+  F.M.ctx(side?r.right+8:r.left,side?r.top:r.top-l.length*48-22,l.map(function(k){ return {icon:K[k][0],label:K[k][1],act:function(){ if(K[k][2]) F.actions[K[k][2]](""); else beleg(); }}; }),"",true); return true; }
 var hb=null, ht=0, hx=0, hy=0, eat=0;
 function off(){ clearTimeout(ht); ht=0; hb=null; }
 document.addEventListener("pointerdown",function(e){ off(); eat=0; if(e.pointerType==="mouse"||!e.isPrimary) return; hb=e.target.closest&&e.target.closest("#duoNav [data-go],.tabbar [data-go]"); if(!hb) return; hx=e.clientX; hy=e.clientY;
