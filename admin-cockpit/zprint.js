@@ -44,16 +44,25 @@ F.css('.pr-list{display:grid}.pr-row{display:grid;grid-template-columns:minmax(0
   '@media(max-width:700px){.pr-so{grid-template-columns:40px minmax(0,1fr)}.pr-so .a{grid-column:1/-1;justify-content:flex-start}}.pr-grp{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);margin-top:8px}'+
   '.pr-livedot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#30d158;vertical-align:middle;margin-right:4px;animation:prpulse 1.6s infinite}@keyframes prpulse{0%{box-shadow:0 0 0 0 rgba(48,209,88,.55)}70%{box-shadow:0 0 0 8px rgba(48,209,88,0)}100%{box-shadow:0 0 0 0 rgba(48,209,88,0)}}'+
   '.pr-live{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;font-weight:600;font-size:13px}.pr-live.off{background:var(--warn-soft);color:var(--warn)}.pr-live.on{background:var(--ok-soft);color:var(--ok)}');
-function load(force){ if(busy) return; busy=true; F.api("/admin/api/print/state").then(function(j){ busy=false; at=Date.now(); ST=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler",orders:[]}; if(ST.ok) ST.review=(ST.orders||[]).filter(isRev).length; F.renderFor("print","heute"); try{ prdWarm(); }catch(e){} }).catch(function(){ busy=false; ST={ok:false,error:"Nicht erreichbar",orders:[]}; F.render(); }); }
+/* Offener Aufpreis (Simon 25.12.2026: „steht nicht auf Zahlung warten, sondern nur auf prüfen“): Die Übersicht kennt payHold nicht, deshalb je geprüfter
+   Bestellung kurz nachsehen. Druckdaten schon freigegeben → wartet auf den Kunden („Zahlung offen“), sonst bleibt sie „Zur Prüfung“ mit Hinweis. Nur Anzeige. */
+var HOLD={};
+function holdSet(x,d){ var h=d&&d.payHold; if(!h) return; x.hold=+h.gross||0; x.holdFree=prFree(d); if(x.holdFree){ x.review=false; x.statusText="Wartet auf Aufpreis "+eur(x.hold); } }
+function holdWait(x){ return x.hold!=null&&!!x.holdFree; }
+function holdInfo(j){ var L=j&&j.ok?(j.orders||[]).filter(function(x){ return x.review&&!x.pcOrder&&(x.status==="paid"||x.status==="invoice_requested"); }).slice(0,20):[]; if(!L.length) return j;
+  var all=Promise.all(L.map(function(x){ var k=x.id+"|"+x.updatedAt, c=HOLD[k]; if(c&&!c.payHold){ return; }
+    return F.api("/admin/api/print/order?id="+encodeURIComponent(x.id)).then(function(r){ if(r&&r.ok&&r.order){ HOLD[k]=r.order; holdSet(x,r.order); } else if(c) holdSet(x,c); },function(){ if(c) holdSet(x,c); }); }));
+  return Promise.race([all,new Promise(function(f){ setTimeout(f,5000); })]).then(function(){ return j; }); }
+function load(force){ if(busy) return; busy=true; F.api("/admin/api/print/state").then(holdInfo).then(function(j){ busy=false; at=Date.now(); ST=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler",orders:[]}; if(ST.ok) ST.review=(ST.orders||[]).filter(isRev).length; F.renderFor("print","heute"); try{ prdWarm(); }catch(e){} }).catch(function(){ busy=false; ST={ok:false,error:"Nicht erreichbar",orders:[]}; F.render(); }); }
 /* Simon 22.11.2026: „In Arbeit“ nur, was Print.com angenommen hat (Print.com-Auftragsnummer da, Druckdatei dort angekommen, kein Problem/Ablehnung).
    Abgelehnte Datei/neue Datei angefordert, Problem bei Print.com, Druckdatei fehlt bei Print.com oder bestellt ohne Nummer → „Zur Prüfung“. */
 function isAct(x){ return (!!x.pcOrder&&!x.pcNoFile||!!x.extern&&!x.externOpen)&&["ordered","in_production"].indexOf(x.status)>-1; }   // extern = Fremdauftrag (anderer Lieferant), Simon 30.11.2026
-function isRev(x){ if(isAct(x)) return false; return !!x.review||(x.redo==="open"&&(x.status==="paid"||x.status==="invoice_requested"))||["ordered","in_production","problem"].indexOf(x.status)>-1; }
+function isRev(x){ if(isAct(x)||holdWait(x)) return false; return !!x.review||(x.redo==="open"&&(x.status==="paid"||x.status==="invoice_requested"))||["ordered","in_production","problem"].indexOf(x.status)>-1; }
 /* Simon 16.12.2026: „versendet“, aber laut voraussichtlichem Liefertermin schon mehr als 2 Tage überfällig → eigene Spalte „Zustellung überfällig“ */
 function lateDays(x){ if(!x||x.status!=="shipped") return 0; var d=(x.progress&&x.progress.delivery)||x.deliveryDate||(x.price&&x.price.deliveryDate)||""; if(!/^\d{4}-\d{2}-\d{2}/.test(d)) return 0;
   var t=new Date(String(d).slice(0,10)+"T23:59:59"), n=Math.floor((Date.now()-t.getTime())/864e5); return n>=2?n:0; }
 function isLate(x){ return lateDays(x)>0; }
-function list(){ var o=(ST&&ST.orders)||[]; if(FILTER==="review") return o.filter(isRev); if(FILTER==="late") return o.filter(isLate); if(FILTER==="unpaid") return o.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }); if(FILTER==="active") return o.filter(isAct); if(FILTER==="done") return o.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }); return o; }
+function list(){ var o=(ST&&ST.orders)||[]; if(FILTER==="review") return o.filter(isRev); if(FILTER==="late") return o.filter(isLate); if(FILTER==="unpaid") return o.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"||holdWait(x); }); if(FILTER==="active") return o.filter(isAct); if(FILTER==="done") return o.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }); return o; }
 /* Fortschrittsleiste: Bestellt → Print.com → In Produktion → Versendet → Zugestellt (Status kommt per Webhook/Abfrage von Print.com) */
 var STEPS=[["order","Bestellt"],["printcom","Bei Print.com"],["production","In Produktion"],["shipped","Versendet"],["delivered","Zugestellt"]];
 /* Farbcode je Schritt und Status (Simon 20.11.2026: „mach mit Farbcode, nicht alles blau“): Bestellt/Prüfung Bernstein, Print.com Blau, Produktion Violett, Versand Türkis, Zugestellt Grün */
@@ -141,13 +150,14 @@ function pillTxt(){ var L=PRLIVE; if(!ST||!ST.live) return "Shop gesperrt"; retu
 function grouped(L){ var seen={}, out=[];
   L.forEach(function(o){ if(!o.groupId||(o.groupSize||1)<2){ out.push(row(o)); return; } if(seen[o.groupId]) return; seen[o.groupId]=1;
     var g=L.filter(function(x){ return x.groupId===o.groupId; }); if(g.length<2){ out.push(row(o)); return; }
-    var sum=g.reduce(function(a,x){ return a+(+x.gross||0); },0), mg=g.reduce(function(a,x){ return a+(+x.margin||0); },0), sts={}; g.forEach(function(x){ sts[x.statusText]=x.status; });
+    var sum=g.reduce(function(a,x){ return a+(+x.gross||0); },0), mg=g.reduce(function(a,x){ return a+(+x.margin||0); },0), sts={}; g.forEach(function(x){ sts[x.statusText]=holdWait(x)?"pending_payment":x.status; });
     out.push('<div class="pr-cart"><div class="pr-cart-h">'+av(o.customer)+'<span><b>'+esc(o.customer)+'</b><span class="muted">Warenkorb · '+g.length+' Positionen'+(g.length<(o.groupSize||g.length)?' (von '+o.groupSize+')':'')+' · '+de(String(o.createdAt).slice(0,10))+' · '+(o.payment==="intern"?"Intern (ohne Bezahlung)":o.payment==="invoice"?"Rechnung":"Mollie ("+esc(payDe(o.paymentStatus))+")")+'</span></span><span class="num" style="text-align:right">'+(o.payment==="intern"&&!g.some(function(x){ return x.internRevenue; })?'<b>intern</b><span class="muted">kein Umsatz</span>':'<b>'+eur(sum)+'</b><span class="muted">Marge '+eur(mg)+'</span>')+'</span>'+
       Object.keys(sts).map(function(t){ return '<span class="tag '+(TAG[sts[t]]||"grey")+'">'+esc(t)+'</span>'; }).join("")+'</div><div class="pr-cart-b">'+g.map(row).join("")+'</div></div>'); });
   return out.join(""); }
 /* Auftragskarte (neues Design 03.12.2026): Produkt als Titel, Kunde · Menge · Datum, Hinweise als Chips, Status + Nr. in einer Zeile, rechts Preis/Marge */
 function row(o){
-  var rv=o.status==="paid"||o.status==="invoice_requested", fl=[], chip=function(c,t){ fl.push('<span class="pr-flag '+c+'">'+t+'</span>'); };
+  var hw=holdWait(o), sk=hw?"pending_payment":o.status, rv=!hw&&(o.status==="paid"||o.status==="invoice_requested"), fl=[], chip=function(c,t){ fl.push('<span class="pr-flag '+c+'">'+t+'</span>'); };
+  if(o.hold!=null) chip("warn",hw?"Druckdaten freigegeben · geht nach der Zahlung raus":"Aufpreis "+eur(o.hold)+" noch offen");
   if(o.check==="pro") chip(rv?"bad":"grey","Profi-Datencheck"+(rv?" – du prüfst":""));
   if(o.protect) chip("ok","Sorglos-Schutz");   /* Transportschaden: Ersatz laut Staffel (20 % / 80 % des Anteils / Nachdruck) */
   if(o.redo==="open") chip("warn","Daten angefordert"+(o.redoTries?" · "+o.redoTries+" abgelehnt":"")); else if(o.redo==="uploaded") chip("bad","Neue Daten – prüfen"); else if(o.redo==="graphic") chip("bad","Grafikaufbereitung beauftragt");
@@ -160,7 +170,7 @@ function row(o){
   return '<button type="button" class="pr-row pr-card'+(o.redo==="open"?' pr-redo':'')+'" data-act="prord:'+esc(o.id)+'" title="'+esc([o.nr,o.customer,o.product,o.copies+" Stk."].filter(Boolean).join(" · "))+'">'+av(o.customer)+
     '<span class="pr-rt"><b>'+esc(o.product)+'</b><span class="muted">'+esc(o.customer)+' · '+esc(String(o.copies))+' Stk. · '+de(String(o.createdAt).slice(0,10))+'</span>'+(fl.length?'<span class="pr-flags">'+fl.join("")+'</span>':'')+'</span>'+
     '<span class="num pr-rp">'+money+'</span>'+
-    '<span class="pr-rs"><span class="tag pr-stag '+(TAG[o.status]||"grey")+'" style="--sc:'+(ST_C[o.status]||"#94a3b8")+'">'+esc(o.statusText)+'</span><span class="muted">'+esc(o.nr)+' · '+esc(pay)+(o.pcOrder?' · Print.com '+esc(o.pcOrder):'')+(o.origin?' · über '+esc(o.origin.channel):'')+'</span></span>'+
+    '<span class="pr-rs"><span class="tag pr-stag '+(TAG[sk]||"grey")+'" style="--sc:'+(ST_C[sk]||"#94a3b8")+'">'+esc(o.statusText)+'</span><span class="muted">'+esc(o.nr)+' · '+esc(pay)+(o.pcOrder?' · Print.com '+esc(o.pcOrder):'')+(o.origin?' · über '+esc(o.origin.channel):'')+'</span></span>'+
     (FILTER==="active"&&o.progress?stepper(o,o.progress):progBar(o))+'</button>'; }
 var STEPN={pending_payment:0,payment_failed:0,rejected:0,paid:1,invoice_requested:1,problem:1,ordered:1,in_production:2,shipped:3,delivered:4};
 function progBar(o){ var n=STEPN[o.status]||0; if(!n) return ''; var bad=o.pcNoFile||o.status==="problem"; return '<span class="pr-prog'+(bad?' bad':'')+'" aria-hidden="true">'+[1,2,3,4].map(function(i){ return '<i'+(i<=n?' class="on"':'')+'></i>'; }).join('')+'</span>'; }
@@ -178,7 +188,7 @@ function render(){
   var o0=ST.orders||[], nAct=o0.filter(isAct).length;
   var tb=function(k,l,n,icn,hot){ return '<button type="button" data-act="prf:'+k+'" aria-current="'+(FILTER===k)+'">'+(icn?ico(icn):'')+'<span>'+esc(l)+'</span>'+(n?'<em class="'+(hot?"hot":"")+'">'+n+'</em>':'')+'</button>'; };
   var nDone=o0.filter(function(x){ return ["shipped","delivered","rejected"].indexOf(x.status)>-1; }).length;
-  var nUnp=o0.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"; }).length;
+  var nUnp=o0.filter(function(x){ return x.status==="pending_payment"||x.status==="payment_failed"||holdWait(x); }).length;
   var nLate=o0.filter(isLate).length;
   var tool=PR_TOOLS.filter(function(t){ return t[0]===FILTER; })[0], tBadge=PR_TOOLS.reduce(function(a,t){ return a+toolBadge(t[0]); },0);
   var top='<div class="pr-top"><div class="pr-vseg" role="tablist" aria-label="Ansicht"><button type="button" role="tab" data-act="prview:orders" aria-selected="'+(VIEW!=="live"||!!tool)+'">Aufträge</button><button type="button" role="tab" data-act="prview:live" aria-selected="'+(VIEW==="live"&&!tool)+'">Live &amp; Zahlen</button></div>'+
@@ -449,7 +459,7 @@ function detail(j){
   var lowM=(p.margin||0)<3;
   /* rechte Seitenleiste */
   var side='<aside class="pro-side" aria-label="Eckdaten des Auftrags">'+
-    '<section class="pro-ss pro-sh" data-ps="ov"><div class="pro-ht"><h2>'+esc(o.nr)+'</h2><span class="tag '+(TAG[o.status]||"grey")+'">'+esc(j.statusText)+'</span></div>'+
+    '<section class="pro-ss pro-sh" data-ps="ov"><div class="pro-ht"><h2>'+esc(o.nr)+'</h2><span class="tag '+(TAG[o.payHold&&prFree(o)?"pending_payment":o.status]||"grey")+'">'+esc(o.payHold&&prFree(o)?"Wartet auf Aufpreis "+eur(o.payHold.gross||0):j.statusText)+'</span></div>'+
       (o.check==="pro"||o.check==="graphic"||o.protect?'<div class="pro-chips">'+(o.check==="pro"?'<span class="pr-chip warn">Profi-Datencheck</span>':o.check==="graphic"?'<span class="pr-chip warn">Grafikaufbereitung</span>':'')+(o.protect?'<span class="pr-chip ok" title="Transportschaden: leicht beschädigt 20 % Gutschrift · Teilschaden 80 % des beschädigten Anteils (Nachdruck oder Gutschrift) · über 50 % unbrauchbar kompletter Nachdruck · Meldung binnen 48 h mit Fotos">Sorglos-Schutz</span>':'')+'</div>':'')+
       '<div class="pro-kfs"><div class="pro-kf"><small>Betrag</small><b>'+eur(p.gross)+'</b><span>netto '+eur(p.net)+' · <em class="'+(lowM?"bad":"ok")+'">Marge '+eur(p.margin)+'</em>'+(p.markupPct!=null?' · '+esc(String(p.markupPct))+' %':'')+'</span></div>'+
       '<div class="pro-kf"><small>Liefertermin</small><b>'+esc(ddT)+'</b><span>'+esc(o.urgency||"")+(p.wish?(o.urgency?' · ':'')+'Wunschtermin':'')+(can&&o.pcOptions?' · <button type="button" class="link" data-act="prwish:'+id+'">ändern</button>':'')+'</span></div></div></section>'+

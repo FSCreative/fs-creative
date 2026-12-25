@@ -56,6 +56,10 @@ const srv = http.createServer((q, r) => {
   try {
     for (const [w, h] of [[375, 812], [1024, 768], [1440, 900]]) {
       await size(w, h); await load("heute");
+      if (w !== 1024) await t("Druck: offener Aufpreis steht unter Zahlung offen, nicht zur Prüfung @" + w, async () => { await ev("FSC.go('print')"); await wait(900);
+        const sieh = async (f) => { await ev("FSC.actions.prf(" + JSON.stringify(f) + ")"); await wait(250); await shot("aufpreis-" + f + "-" + w); return ev("return [...document.querySelectorAll('.pr-row')].map(x=>x.innerText.replace(/\\s+/g,' ')).filter(x=>/HOLD/.test(x))"); };
+        const u = await sieh("unpaid"), r = await sieh("review"), n = await ev("return FSC.prLive().review"); assert.ok(u.length === 1 && /HOLD-h1/.test(u[0]) && /Wartet auf Aufpreis/.test(u[0]) && !/zur Prüfung|du prüfst/.test(u[0]), JSON.stringify(u));
+        assert.ok(r.length === 1 && /HOLD-h2/.test(r[0]) && /noch offen/.test(r[0]) && n === 1, JSON.stringify([r, n])); await ev("FSC.go('heute')"); await wait(300); });
       if (w === 1024) await t("Schmales Menü: nur Symbole, mittig, Zähler sichtbar", async () => { const r = await ev("var R=document.querySelector('.rail').getBoundingClientRect();return [[...document.querySelectorAll('#nav .nav-btn svg')].every(function(x){var b=x.getBoundingClientRect();return Math.abs((b.left+b.right)/2-(R.left+R.right)/2)<6}),[...document.querySelectorAll('#nav .nav-g')].every(function(x){return parseFloat(getComputedStyle(x).fontSize)===0}),document.querySelectorAll('#nav .count').length>0]"); assert.deepStrictEqual(r, [true, true, true]); });
       const views = await ev("return FSC.views.map(v=>v.id)");
       for (const v of views) { if (only.length && !only.includes(v)) continue;
