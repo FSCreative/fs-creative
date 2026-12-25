@@ -85,7 +85,7 @@ struct Streifen: View {
                 }
             Text(p.name).font(.system(size: 11.5, weight: an ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(an ? Farbe.text : Farbe.leise)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(an ? Farbe.karte : .clear, in: .rect(cornerRadius: 16)).contentShape(.rect)
+        .frame(maxWidth: .infinity, maxHeight: .infinity).background(an ? Farbe.karte : .clear, in: .rect(corners: .concentric(minimum: .fixed(16)))).contentShape(.rect)
         Group {
             if p.lang.isEmpty { Button { steuer.tippe(p.id) } label: { bild } }
             else { Menu { ForEach(p.lang, id: \.2) { l in Button(l.0, systemImage: l.1) { steuer.neu(l.2) } } } label: { bild } primaryAction: { steuer.tippe(p.id) } }

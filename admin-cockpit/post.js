@@ -686,15 +686,33 @@ function frame(html,title){ return '<iframe class="mframe" sandbox="allow-same-o
 /* Handy: Mail-Inhalt wie in Outlook – volle Höhe statt Rahmen mit eigenem Scrollbalken, breite Newsletter auf Bildschirmbreite verkleinert
    (allow-same-origin ohne allow-scripts: im Rahmen läuft kein Skript, das Cockpit darf nur messen) */
 function fitFrame(f){
-  if(window.innerWidth>900) return; var d; try{ d=f.contentDocument; }catch(x){ return; } if(!d||!d.body) return;
-  var b=d.body; b.style.zoom=""; b.style.margin="12px 4px";
-  var w=d.documentElement.scrollWidth, cw=d.documentElement.clientWidth||f.clientWidth;
-  if(w>cw+4) b.style.zoom=String(Math.max(.4,cw/w));
-  f.style.height=Math.max(160,Math.ceil(d.documentElement.scrollHeight))+"px";
+  var voll=window.innerWidth<=900||!!(F.duo&&F.duo()), gross=document.documentElement.classList.contains("m-gross"), d; try{ d=f.contentDocument; }catch(x){ return; } if(!d||!d.body||!f.clientWidth) return;
+  var b=d.body; b.style.zoom=""; if(voll) b.style.margin=gross?"16px 18px":"12px 4px";
+  var w=d.documentElement.scrollWidth, cw=d.documentElement.clientWidth||f.clientWidth, z=gross?1.25:1;
+  if(w>cw+4||gross) z=Math.max(.4,Math.min(z,cw/w)); if(z===1&&gross) z=1.25; if(z!==1) b.style.zoom=String(z);
+  if(gross&&d.documentElement.scrollWidth>cw+4) b.style.zoom=String(Math.max(.4,z*cw/d.documentElement.scrollWidth));
+  if(!voll) return;   /* Mac: Rahmen behält seine Höhe, nur zu breite Mails werden eingepasst */
+  f.style.height="160px"; f.style.height=Math.max(160,Math.ceil(d.documentElement.scrollHeight))+"px";
   if(!f._fit){ f._fit=1; try{ d.addEventListener("toggle",function(){ fitFrame(f); },true); }catch(x){} }
 }
 document.addEventListener("load",function(e){ var f=e.target; if(f&&f.classList&&f.classList.contains("mframe")){ fitFrame(f); setTimeout(function(){ fitFrame(f); },400); setTimeout(function(){ fitFrame(f); },1500); } },true);
 M.frame=frame;
+M.fitAll=function(){ document.querySelectorAll("iframe.mframe").forEach(fitFrame); };
+var fitT=0; window.addEventListener("resize",function(){ clearTimeout(fitT); fitT=setTimeout(M.fitAll,180); });
+/* Mailinhalt nachladen. Bricht die Verbindung ab (Handy im Ruhezustand, Funkloch), einmal selbst wiederholen, danach Knopf –
+   vorher blieb die Mail für immer auf „Inhalt wird geladen …“ (Simon 25.12.2026) */
+function holInhalt(m){ m._loading=true; var fertig=false, ende=function(err){ if(fertig) return; fertig=true; clearTimeout(t); m._loading=false;
+    if(!err){ m._err=""; m._nr=0; } else if(!m._nr){ m._nr=1; m._loading=true; setTimeout(function(){ holInhalt(m); },1200); return; } else { m._err=err; m._nr=0; } F.render(); };
+  var t=setTimeout(function(){ ende("Mailserver antwortet gerade nicht"); },30000);
+  F.api("/admin/api/mail-message?account="+encodeURIComponent(accOf(m))+"&folder="+encodeURIComponent(m.folder||"INBOX")+"&uid="+encodeURIComponent(m.uid)).then(function(j){ if(fertig) return;
+    if(j&&j.ok&&j.message){ var keep={read:m.read,starred:m.starred}; Object.assign(m,j.message,keep); m.lite=false; ende(""); } else ende((j&&j.error)||"Inhalt konnte nicht geladen werden"); },function(){ ende("Keine Verbindung"); }); }
+function inhaltInfo(m){ return m._err?esc(m._err)+' <button type="button" class="btn sm" data-act="minhalt:'+esc(m.id)+'">Erneut laden</button>':"Inhalt wird geladen …"; }
+F.action("minhalt",function(id){ var x=((F.D&&F.D.mail&&F.D.mail.messages)||[]).concat(S.messages||[]).filter(function(y){ return y.id===id; }); x.forEach(function(y){ y._err=""; }); F.render(); });
+/* Große Ansicht am aufgeklappten Duo: Liste und Kopfzeile weg, Mail über die ganze Breite */
+M.gross=function(an){ var h=document.documentElement; if(h.classList.contains("m-gross")===!!an) return; h.classList.toggle("m-gross",!!an);
+  document.querySelectorAll('[data-act="mgross"]').forEach(function(b){ var l=an?"Liste wieder zeigen":"Mail groß anzeigen"; b.title=l; b.setAttribute("aria-label",l); }); setTimeout(M.fitAll,30); setTimeout(M.fitAll,350); };
+F.action("mgross",function(){ M.gross(!document.documentElement.classList.contains("m-gross")); });
+function grossKnopf(){ var an=document.documentElement.classList.contains("m-gross"); return '<button type="button" class="rb mgr" data-act="mgross" title="'+(an?"Liste wieder zeigen":"Mail groß anzeigen")+'" aria-label="'+(an?"Liste wieder zeigen":"Mail groß anzeigen")+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mgr-a" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="mgr-z" d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></svg></button>'; }
 /* Unzustellbar-Meldung (Simon 10.11.2026): Empfänger + Grund aus dem Zustellbericht (message/delivery-status) oben anzeigen */
 var BOUNCE={};
 function bounceTxt(t){ var rc=[], dg=""; String(t||"").split(/\r?\n/).forEach(function(l){ var a=/^(Final|Original)-Recipient:\s*(?:rfc822;)?\s*(.+)$/i.exec(l); if(a){ var x=a[2].trim(); if(rc.indexOf(x)<0&&/@/.test(x)) rc.push(x); } var d=/^Diagnostic-Code:\s*(?:smtp;)?\s*(.+)$/i.exec(l); if(d&&!dg) dg=d[1].trim(); });
@@ -898,18 +916,18 @@ function readerHtml(){
   var canQr=!trashed&&!sent&&!dbox&&(m.replyTo||m.from);
   var qrVal=UI.mqrFor===m.id?(UI.mqr||""):"";
   var qr=canQr?'<div class="qreply"><textarea id="mqr" data-keepfocus="mqr" rows="3" aria-label="Schnell antworten" placeholder="Schnell antworten an '+esc(m.fromName||m.from)+' …">'+esc(qrVal)+'</textarea><div class="qbar"><span class="qh"><span class="kbd">⌘</span><span class="kbd">↵</span> senden · Signatur und Zitat werden angehängt</span>'+(F.diktatKnopf?F.diktatKnopf("mqr"):'')+'<button type="button" class="btn" data-act="mx:reply">Erweitert</button><button type="button" class="btn primary" data-act="mx:qrsend">Senden</button></div></div>':'';
-  if(m.lite&&!m._loading){ m._loading=true;   // Suchtreffer aus dem Postfach: Inhalt jetzt nachladen
-    F.api("/admin/api/mail-message?account="+encodeURIComponent(accOf(m))+"&folder="+encodeURIComponent(m.folder||"INBOX")+"&uid="+encodeURIComponent(m.uid)).then(function(j){ if(j&&j.ok&&j.message){ var keep={read:m.read,starred:m.starred}; Object.assign(m,j.message,keep); m.lite=false; } else m._err=(j&&j.error)||"Inhalt konnte nicht geladen werden"; m._loading=false; F.render(); }); }
-  var body=m.lite?'<div class="mbody mu">'+(m._err?esc(m._err):"Inhalt wird geladen …")+'</div>':m.bodyHtml?frame(quoteHtml(m.body||"",m),m.subject):'<div class="mbody">'+quoteText(m.body||m.preview||"",m)+'</div>';
+  if(m.lite&&!m._loading&&!m._err) holInhalt(m);   // Suchtreffer aus dem Postfach: Inhalt jetzt nachladen
+  var body=m.lite?'<div class="mbody mu">'+inhaltInfo(m)+'</div>':m.bodyHtml?frame(quoteHtml(m.body||"",m),m.subject):'<div class="mbody">'+quoteText(m.body||m.preview||"",m)+'</div>';
   var conv=threadOf(m).filter(function(x){ return x.id!==m.id; });
   var convHtml=conv.length?'<div class="rconv"><div class="sec-t">Unterhaltung · '+(conv.length+1)+' Mails</div>'+conv.map(function(x){ var op=!!UI.mthShow[x.id], xs=isSent(x);
-    if(op&&x.lite&&!x._loading){ x._loading=true; F.api("/admin/api/mail-message?account="+encodeURIComponent(accOf(x))+"&folder="+encodeURIComponent(x.folder||"INBOX")+"&uid="+encodeURIComponent(x.uid)).then(function(j){ if(j&&j.ok&&j.message){ var keep={read:x.read,starred:x.starred}; Object.assign(x,j.message,keep); x.lite=false; } else x._err=(j&&j.error)||"Inhalt konnte nicht geladen werden"; x._loading=false; F.render(); }); }
+    if(op&&x.lite&&!x._loading&&!x._err) holInhalt(x);
     return '<div class="rc'+(op?" open":"")+'"><button type="button" class="rch" data-act="mthshow:'+esc(x.id)+'" aria-expanded="'+op+'">'+av(xs?x.toName:x.fromName,xs?x.to:x.from)+'<span class="rcw"><b>'+(xs?"Du → "+esc(x.toName||x.to||""):esc(x.fromName||x.from||"—"))+'</b><small>'+esc(op?(x.subject||""):(x.preview||x.subject||""))+'</small></span><span class="rcd">'+esc(fmtMailDate(x.date))+ic("chev")+'</span></button>'+
-      (op?'<div class="rcb">'+(x.lite?'<div class="mbody mu">'+(x._err?esc(x._err):"Inhalt wird geladen …")+'</div>':x.bodyHtml?frame(quoteHtml(x.body||"",x),x.subject):'<div class="mbody">'+quoteText(x.body||x.preview||"",x)+'</div>')+attachmentsHtml(x)+'<div class="rca"><button type="button" class="btn sm" data-act="mrel:'+esc(x.id)+'">Diese Mail öffnen</button></div></div>':'')+'</div>'; }).join("")+'</div>':'';
+      (op?'<div class="rcb">'+(x.lite?'<div class="mbody mu">'+inhaltInfo(x)+'</div>':x.bodyHtml?frame(quoteHtml(x.body||"",x),x.subject):'<div class="mbody">'+quoteText(x.body||x.preview||"",x)+'</div>')+attachmentsHtml(x)+'<div class="rca"><button type="button" class="btn sm" data-act="mrel:'+esc(x.id)+'">Diese Mail öffnen</button></div></div>':'')+'</div>'; }).join("")+'</div>':'';
   /* Mail-Hero (Simon 15.12.2026, Entwurf A + KI-Kurzfassung): zverlauf.js baut den Kopf, sonst der klassische Kopf */
   var hero=M.mailHero?M.mailHero(m,{tags:tags,who:who,addr:addr,toLine:toLine,sent:sent,cust:!(trashed||dbox),custRow:trashed||dbox?"":custRow(m),
     date:m.date?new Date(m.date).toLocaleString("de-AT",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"",
     tools:attachmentsHtml(m)+(M.kiBar?M.kiBar(m):'')}):"";   /* Anhänge, KI, Reklamation kompakt im Hero (Simon 15.12.2026: „nehmen viel Platz weg“) */
+  tb=grossKnopf()+tb;
   if(hero) return '<div class="rtool" role="toolbar" aria-label="Aktionen">'+tb+'</div><div class="rin" id="mreadS">'+hero+
     inviteHtml(m)+bounceHtml(m)+body+convHtml+
     (m.body||m.preview?'':'<div class="notice"><span>Kein Textinhalt im Abruf. Die vollständige Nachricht findest du im Webmail.</span><button type="button" class="btn" data-act="mwebmail">In Webmail öffnen</button></div>')+
@@ -1909,6 +1927,7 @@ F.css([
 ".qreply{border:1px solid transparent;border-radius:18px;padding:12px 14px;display:grid;gap:8px;background:var(--sunk);transition:background .15s,box-shadow .15s,border-color .15s}",
 ".qreply:focus-within{background:var(--panel-solid,var(--panel));border-color:var(--glow);box-shadow:0 0 0 3px var(--glow-soft)}",
 ".qreply textarea{border:0;background:none;resize:vertical;min-height:64px;width:100%;font:inherit;color:inherit;outline:none}",
+".rtool .mgr{display:none}.mgr-z,html.m-gross .mgr-a{display:none}html.m-gross .mgr-z{display:inline}",
 ".qreply textarea::placeholder{color:var(--ink-3)}",
 ".qbar{display:flex;gap:6px;justify-content:flex-end;align-items:center}.qbar .qh{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbar .btn{flex:none}",
 ".qh{margin-right:auto;font-size:12px;color:var(--ink-3)}",

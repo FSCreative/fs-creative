@@ -45,7 +45,7 @@ F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) an
   P+" .head-r{grid-row:2;grid-column:2;display:flex;flex-wrap:nowrap;gap:6px;align-items:center}"+P+" .head-r .btn{height:38px;min-height:38px;white-space:nowrap}"+P+" .head-r [data-act=mkeys],"+P+" .head-r [data-act=mwebmail],"+P+" .mempty .hide-m{display:none}"+
   P+" .head-r [data-act=mailrules]{width:38px;padding:0;font-size:0;gap:0;justify-content:center}"+
   P+" .mfstrip{grid-row:2;grid-column:1;min-width:0;align-self:center;margin:0;padding:0}"+
-  P+">.mbox{grid-column:1/-1;margin:0;gap:8px;min-height:0;grid-template-columns:minmax(0,min(var(--mlist-w,390px),46%)) minmax(0,1fr)}"+
+  P+">.mbox{grid-column:1/-1;margin:0;gap:8px;min-height:0;grid-template-columns:minmax(0,min(var(--mlist-w,390px),37%)) minmax(0,1fr)}"+
   P+">.mbanner,"+P+">.mbulk{grid-column:1/-1}"+
   /* Listenkopf in einer Zeile: Auswahl, Filter, Sortierung (Ordner und Anzahl stehen schon im Reiter darüber) */
   P+" .mlistp{display:grid;grid-template:auto minmax(0,1fr) / auto minmax(0,1fr) auto}"+P+" .mlh{display:contents}"+P+" .mlh-t{display:none}"+
@@ -53,6 +53,12 @@ F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) an
   P+" .mlh-so{grid-row:1;grid-column:3;align-self:center;margin:10px 12px 6px 0;width:34px;padding:0;justify-content:center}"+P+" .mlh-so span,"+P+" .mlh-th{display:none}"+
   P+" .mlh .link{grid-row:1;grid-column:3;align-self:center;margin:10px 52px 6px 0}"+P+" .mscroll{grid-row:2;grid-column:1/-1;min-height:0}"+
   P+" .mlistp,"+P+" .mread{min-height:0;border-radius:18px}"+
+  /* Mail lesen: mehr Platz; Knopf ↗ blendet Liste und Kopfzeile aus */
+  P+" .rtool .mgr{display:inline-flex}"+P+" .rin{padding:14px 12px 18px;gap:12px}"+P+" .rin .mframe{min-height:0}"+
+  "html.m-gross .view-post>:is(.mtools,.mfstrip,.head,.mbanner),html.m-gross .view-post .mlistp{display:none!important}html.m-gross .app:has(.view-post) .topbar,html.m-gross .app:has(.view-post) .topbar *{visibility:hidden!important;pointer-events:none!important}html.m-gross:root main>.view.view-post{grid-template:minmax(0,1fr) / minmax(0,1fr)}html.m-gross"+P+">.mbox{grid-row:1;grid-column:1;grid-template-columns:minmax(0,1fr)}"+
+  /* Eigene App: Felder in den Bildschirmecken folgen der Rundung des Geräts (55 pt laut Apple-Geräteprofil = 58 px hier, minus Abstand 10 px) */
+  "html.app-bar:root main:has(>.view-post){padding-bottom:10px}html.app-bar"+P+" .mlistp{border-bottom-left-radius:48px;overflow:hidden}html.app-bar"+P+" .mscroll{padding-bottom:26px}html.app-bar"+P+" .mtools.mtools-h{margin-left:22px}html.app-bar:root .topbar{padding-left:26px}"+
+  "html.app-bar"+P+" .mfstrip{margin-left:4px}html.app-bar.m-gross"+P+" .mread{border-radius:48px 26px 26px 48px;overflow:hidden}html.app-bar.m-gross"+P+" .rtool{padding-left:26px}html.app-bar:root #mcDlg{border-radius:40px}html.app-bar:root #mcDlg .mchead{padding-left:28px}html.app-bar:root #mcDlg .foot{padding-left:26px}"+
   /* Kalender: die Woche füllt den Bildschirm, Kennzahlen und „Braucht dich“ stehen darunter (Seite scrollt) */
   ":root main:has(>.view-kal .kd){height:auto;display:block}:root main>.view-kal:has(.kd){gap:10px}:root .view-kal>.head{flex-wrap:nowrap}:root .view-kal>.head p{display:none}"+
   ":root .view-kal>*{order:2;margin-bottom:0}:root .view-kal>.head{order:0}:root .view-kal>.kd{order:1;flex:none;display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}"+
@@ -66,7 +72,7 @@ F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) an
 "}@keyframes duospin{to{transform:rotate(360deg)}}#duoNav[hidden]{display:none!important}");
 /* Platz der Knöpfe rechts oben messen, damit die Mailsuche genau daneben endet */
 var Q=window.matchMedia&&matchMedia("(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse)");
-function fit(){ if(!Q||!Q.matches||F.current!=="post") return; var x=innerWidth; document.querySelectorAll(".topbar>*").forEach(function(e){ var b=e.getBoundingClientRect(); if(b.width) x=Math.min(x,b.left); });
+function fit(){ if(F.M&&F.M.gross&&(!Q||!Q.matches||F.current!=="post"||!document.querySelector(".mread .rtool"))) F.M.gross(false); if(!Q||!Q.matches||F.current!=="post") return; var x=innerWidth; document.querySelectorAll(".topbar>*").forEach(function(e){ var b=e.getBoundingClientRect(); if(b.width) x=Math.min(x,b.left); });
   var m=document.getElementById("main"); if(!m||x>=innerWidth) return; var r=m.getBoundingClientRect(), w=Math.max(0,Math.round(r.right-parseFloat(getComputedStyle(m).paddingRight)-x+8))+"px";
   if(document.documentElement.style.getPropertyValue("--duo-tb")!==w) document.documentElement.style.setProperty("--duo-tb",w); }
 var p=0; function soon(){ if(!p) p=requestAnimationFrame(function(){ p=0; fit(); }); }
