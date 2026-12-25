@@ -691,6 +691,7 @@ function fitFrame(f){
   var w=d.documentElement.scrollWidth, cw=d.documentElement.clientWidth||f.clientWidth, z=gross?1.25:1;
   if(w>cw+4||gross) z=Math.max(.4,Math.min(z,cw/w)); if(z===1&&gross) z=1.25; if(z!==1) b.style.zoom=String(z);
   if(gross&&d.documentElement.scrollWidth>cw+4) b.style.zoom=String(Math.max(.4,z*cw/d.documentElement.scrollWidth));
+  d.documentElement.style.overflowX=d.documentElement.scrollWidth<=cw+12?"hidden":"";   /* passt hinein → nicht mehr seitlich verschiebbar */
   if(!voll) return;   /* Mac: Rahmen behält seine Höhe, nur zu breite Mails werden eingepasst */
   f.style.height="160px"; f.style.height=Math.max(160,Math.ceil(d.documentElement.scrollHeight))+"px";
   if(!f._fit){ f._fit=1; try{ d.addEventListener("toggle",function(){ fitFrame(f); },true); }catch(x){} }

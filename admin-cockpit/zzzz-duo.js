@@ -54,7 +54,7 @@ F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) an
   P+" .mlh .link{grid-row:1;grid-column:3;align-self:center;margin:10px 52px 6px 0}"+P+" .mscroll{grid-row:2;grid-column:1/-1;min-height:0}"+
   P+" .mlistp,"+P+" .mread{min-height:0;border-radius:18px}"+
   /* Mail lesen: mehr Platz; Knopf ↗ blendet Liste und Kopfzeile aus */
-  P+" .rtool .mgr{display:inline-flex}"+P+" .rin{padding:14px 12px 18px;gap:12px}"+P+" .rin .mframe{min-height:0}"+
+  P+" .rtool .mgr{display:inline-flex}"+P+" .rin{padding:14px 12px 18px;gap:12px;overflow-x:hidden;touch-action:pan-y}"+P+" .rin>.mhero:first-child{margin:-14px -12px 2px}"+P+" .rin .mframe{min-height:0}"+
   "html.m-gross .view-post>:is(.mtools,.mfstrip,.head,.mbanner),html.m-gross .view-post .mlistp{display:none!important}html.m-gross .app:has(.view-post) .topbar,html.m-gross .app:has(.view-post) .topbar *{visibility:hidden!important;pointer-events:none!important}html.m-gross:root main>.view.view-post{grid-template:minmax(0,1fr) / minmax(0,1fr)}html.m-gross"+P+">.mbox{grid-row:1;grid-column:1;grid-template-columns:minmax(0,1fr)}"+
   /* Eigene App: Felder in den Bildschirmecken folgen der Rundung des Geräts (55 pt laut Apple-Geräteprofil = 58 px hier, minus Abstand 10 px) */
   "html.app-bar:root main:has(>.view-post){padding-bottom:10px}html.app-bar"+P+" .mlistp{border-bottom-left-radius:48px;overflow:hidden}html.app-bar"+P+" .mscroll{padding-bottom:26px}html.app-bar"+P+" .mtools.mtools-h{margin-left:22px}html.app-bar:root .topbar{padding-left:26px}"+
