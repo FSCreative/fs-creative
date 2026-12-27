@@ -626,10 +626,13 @@ function afaByMonth(raw,st,year){
   return {months:mon,assets:list,total:r2(Object.keys(mon).reduce(function(s,k){ return s+mon[k]; },0))};
 }
 // Anlagegut: AfA-Plan (Halbjahresregel, linear oder degressiv mit Wechsel auf linear, Pkw mind. 8 Jahre, Luxustangente)
-function assetSplit(v,ls){ ls=ls||lines(v); var a=ls.filter(function(l){ return l.isAsset; }); return a.length&&a.length<ls.length?{asset:a,rest:ls.filter(function(l){ return !l.isAsset; })}:{asset:ls,rest:[]}; }
+// Belege aus dem Cockpit haben keine Anlagen-Markierung je Position: dann ist es die eine Position, deren Netto genau dem eingetragenen Anschaffungswert entspricht
+function assetSplit(v,ls,ahk){ ls=ls||lines(v); var a=ls.filter(function(l){ return l.isAsset; });
+  if(!a.length&&num(ahk)>0){ var m=ls.filter(function(l){ return Math.abs(Math.abs(l.net)-num(ahk))<0.006; }); if(m.length===1) a=m; }
+  return a.length&&a.length<ls.length?{asset:a,rest:ls.filter(function(l){ return a.indexOf(l)<0; })}:{asset:ls,rest:[]}; }
 function assetInfo(v,st){
   var c=docCfg(st,v); if(!c.asset) return null;
-  var ls=assetSplit(v).asset, ahk=0; ls.forEach(function(l){ var cl=inClass(v,l,st); ahk+=l.net+((cl==="none"||cl==="fx"||cl==="rcnv")?l.tax:0)+(cl==="rcnv"?l.net*0.2:0); });
+  var ls=assetSplit(v,null,c.ahk).asset, ahk=0; ls.forEach(function(l){ var cl=inClass(v,l,st); ahk+=l.net+((cl==="none"||cl==="fx"||cl==="rcnv")?l.tax:0)+(cl==="rcnv"?l.net*0.2:0); });
   ahk=r2(Math.abs(ahk)); if(num(c.ahk)>0) ahk=r2(num(c.ahk));   // eigener Anlagenwert (z. B. nur ein Teil des Belegs ist die Anlage)
   // Pkw: mind. 8 Jahre (§ 8 Abs. 6 Z 1 EStG); gebrauchter Pkw: Restnutzungsdauer = 8 Jahre minus Zeit seit Erstzulassung (EStR Rz 3240)
   var pkw=!!c.pkw, epkw=!!c.epkw, nd=Math.max(1,parseInt(c.nd,10)||3); if(pkw&&!c.used&&nd<C.pkwMinNd) nd=C.pkwMinNd;
@@ -693,7 +696,7 @@ function computeJab(raw,st,year){
     if(v.cd!=="C") return;
     if(cfg.asset){ var a=assetInfo(v,st); if(a){ var pl=a.plan.find(function(x){ return x.year===+y; }); if(pl){ addE(pl.kz,pl.afa); if(pl.afaLux) other.lux=(other.lux||0)+pl.afaLux; if(pl.abgang) addE("9210",pl.abgang); } assets.push({a:a,cur:pl||null}); }
       // nur die Anlagen-Positionen laufen über die AfA – übrige Positionen im selben Beleg (z. B. Zinsen, Versand) bleiben Ausgaben
-      ls=assetSplit(v,ls).rest; if(!ls.length) return; }
+      ls=assetSplit(v,ls,cfg.ahk).rest; if(!ls.length) return; }
     payments(v).forEach(function(pm){ if(zuYear(v,pm.date,reg)!==y||!g) return; var sh=payShare(pm.amount,g,cv); if(String(pm.date).slice(0,4)!==y) notes.push({doc:v,why:"§ 19 EStG 15-Tage-Regel: Zahlung "+pm.date+" zählt wirtschaftlich zu "+y});
       ls.forEach(function(l){ var cat=l.cat||"(ohne Kategorie)", kz=catKz(st,l), cl=inClass(v,l,st), n=l.net*sh;
         if(cl==="none"||cl==="fx") n+=l.tax*sh;                 // nicht abziehbare Vorsteuer (Pkw, ausländische USt) ist Aufwand

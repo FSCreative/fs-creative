@@ -176,6 +176,11 @@ t("AfA-Plan linear Halbjahresregel (Anschaffung August)", () => assert.deepStric
 t("AfA: Anschaffung 01.07. → halbe AfA, 30.06. → volle AfA (§ 7 Abs 2: mehr als 6 Monate)", () => {
   const a = vou({ net: 3000, date: "2026-07-01" }), b = vou({ net: 3000, date: "2026-06-30" }), s = st0(); s.docs[a.id] = { asset: true, nd: 3 }; s.docs[b.id] = { asset: true, nd: 3 };
   near(S.assetInfo(a, s).plan[0].afa, 500); near(S.assetInfo(b, s).plan[0].afa, 1000); });
+t("Beleg mit Handy, Hülle und Versicherung: nur das Handy ist Anlage, der Rest bleibt Ausgabe", () => {
+  const v = vou({ net: 2300, date: "2026-12-24", status: 1000, payDate: "2026-12-24" }); const L = (net, rate, cat) => ({ rate, net, tax: Math.round(net * rate) / 100, cat, catId: "1", catType: "IC", catNo: "", isAsset: false });
+  v.lines = [L(300, 0, "Firmenversicherung"), L(80, 20, "Geräte inkl. Zubehör"), L(1920, 20, "Betriebs- und Geschäftsausstattung")]; v.net = 2300; v.tax = 400; v.gross = 2700; v.paid = 2700;
+  const s = st0(); s.docs[v.id] = { asset: true, nd: 3, ahk: 1920 }; const a = S.assetInfo(v, s), r = S.computeJab({ invoices: [], vouchers: [v] }, s, 2026);
+  near(a.ahk, 1920); assert.deepStrictEqual(a.plan.map(x => x.afa), [320, 640, 640, 320]); near(r.E["9130"], 320); near(r.E["9230"], 380); });
 t("IFB-Fenster: 31.10.2025 → 10 % (9276), 01.11.2025 → 20 % (9344), Öko 22 % (9345), 01.01.2027 → 10 %", () => {
   const mk = (d, b) => { const v = vou({ net: 10000, date: d, status: 1000, paid: 12000, payDate: d }); const s = st0(); s.docs[v.id] = { asset: true, nd: 5, benefit: b }; return S.computeJab({ invoices: [inv({ net: 100000, status: 1000, paid: 120000, payDate: d, date: d })], vouchers: [v] }, s, +d.slice(0, 4)).K5; };
   near(mk("2025-10-31", "ifb10")["9276"], -1000); near(mk("2025-11-01", "ifb10")["9344"], -2000); near(mk("2026-12-31", "ifb15")["9345"], -2200); near(mk("2027-01-01", "ifb10")["9276"], -1000); });
