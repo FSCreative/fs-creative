@@ -42,17 +42,32 @@ function enable(topics,perm){
     return r.pushManager.getSubscription().then(function(s){ return s||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(j.publicKey)}); }); })
   .then(function(sub){ return F.api("/admin/api/push",{body:{op:"subscribe",subscription:sub.toJSON(),device:device(),topics:topics}}); });
 }
+/* Eigene iPhone-App (ios-cockpit): Web Push gibt es dort nicht, die App liefert die Gerätekennung und der Server sendet direkt über Apple */
+var app=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.mitteilung, inApp=!!(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.leiste), appWait=[];
+F.appPush=function(m){ var l=appWait; appWait=[]; l.forEach(function(f){ f(m||{}); }); };
+function appAsk(op){ return new Promise(function(res,rej){ var t=op==="an"?0:setTimeout(function(){ rej(new Error("Die App antwortet nicht")); },15000);
+  appWait.push(function(m){ clearTimeout(t); res(m); }); app.postMessage({op:op}); }); }
+function appEnd(m){ return m.t?"https://api.sandbox.push.apple.com/3/device/"+m.t:""; }
+function appMine(m){ return m&&m.t?F.api("/admin/api/push?endpoint="+encodeURIComponent(appEnd(m))).then(function(j){ return j&&j.mine?j:F.api("/admin/api/push?endpoint="+encodeURIComponent(appEnd(m).replace(".sandbox",""))); }):F.api("/admin/api/push"); }
+function appSave(topics,m){ if(!m.t) return Promise.reject(new Error(m.s==="fehler"?"Apple-Anmeldung fehlgeschlagen: "+(m.e||""):"Mitteilungen sind für das Cockpit abgelehnt. Bitte unter Einstellungen → Apps → Cockpit → Mitteilungen erlauben."));
+  return appMine(m).then(function(j){ if(j&&j.mine&&JSON.stringify(j.mine.topics)===JSON.stringify(topics)) return {ok:true};
+    return F.api("/admin/api/push",{body:{op:"subscribe",subscription:{endpoint:appEnd(m),keys:{}},device:"iPhone (Cockpit-App)",topics:topics}}); })
+  .then(function(j){ if(!j||j.ok===false) throw new Error((j&&j.error)||"Fehler"); appLs(topics.join(",")); return j; }); }
+function appLs(v){ try{ if(v===undefined) return localStorage.getItem("fsc_app_push"); localStorage.setItem("fsc_app_push",v); }catch(e){ return null; } }
 function sheet(){
+  if(app){ appAsk("stand").then(function(m){ return appMine(m).then(function(j){ form(j||{},!!(j&&j.mine)); }); }).catch(function(e){ F.toast(e.message||String(e),true); }); return; }
+  if(inApp){ F.modal('<div class="stackf"><div class="row-between"><h2 style="font-size:19px">Mitteilungen</h2>'+F.btnClose()+'</div><p class="muted">Diese App-Version kann noch keine Mitteilungen. Bitte die neue Version per USB installieren.</p></div>',"narrow"); return; }
   if(!ok){ F.modal('<div class="stackf"><div class="row-between"><h2 style="font-size:19px">Mitteilungen</h2>'+F.btnClose()+'</div><p class="muted">Dieser Browser kann keine Mitteilungen empfangen.'+(/iPhone|iPad/.test(navigator.userAgent)?' Am iPhone: in Safari auf <b>Teilen → Zum Home-Bildschirm</b> tippen und das Cockpit von dort öffnen (ab iOS 16.4).':'')+'</p></div>',"narrow"); return; }
-  current().then(function(sub){ return F.api("/admin/api/push"+(sub?"?endpoint="+encodeURIComponent(sub.endpoint):"")).then(function(j){ return {sub:sub,j:j||{}}; }); }).then(function(o){
-    var mine=o.sub&&o.j.mine, tp=mine?mine.topics:["mail","lead","fin"], on=!!mine&&Notification.permission==="granted";
+  current().then(function(sub){ return F.api("/admin/api/push"+(sub?"?endpoint="+encodeURIComponent(sub.endpoint):"")).then(function(j){ form(j||{},!!(sub&&j&&j.mine)&&Notification.permission==="granted"); }); });
+}
+function form(j,on){
+    var o={j:j}, tp=j.mine?j.mine.topics:["mail","lead","fin"], standalone_=standalone||!!app;
     F.modal('<form data-form="pushcfg" class="stackf nt-form"><div class="row-between"><h2 class="nt-h">Mitteilungen (Push)</h2>'+F.btnClose()+'</div>'+
-      '<div class="nt-pills"><span class="nk-pill dot '+(on?"ok":"")+'">'+(on?"Auf diesem Gerät aktiv":"Auf diesem Gerät aus")+'</span><span class="nk-pill">'+esc(device())+'</span></div>'+
-      '<p class="muted" style="margin:0">'+(on?'Auf diesem Gerät aktiv.':'Auf diesem Gerät noch aus.')+(!mobile?' Push meldet sich auch, wenn das Cockpit geschlossen ist'+(standalone?' (App und Browser zählen als eigene Geräte).':' – in der installierten App bitte dort extra einschalten.'):'')+(/iPhone|iPad/.test(navigator.userAgent)&&!standalone?' Am iPhone gehen Mitteilungen nur, wenn das Cockpit vom Home-Bildschirm geöffnet ist.':'')+'</p>'+
+      '<div class="nt-pills"><span class="nk-pill dot '+(on?"ok":"")+'">'+(on?"Auf diesem Gerät aktiv":"Auf diesem Gerät aus")+'</span><span class="nk-pill">'+esc(app?"iPhone (Cockpit-App)":device())+'</span></div>'+
+      '<p class="muted" style="margin:0">'+(on?'Auf diesem Gerät aktiv.':'Auf diesem Gerät noch aus.')+(!mobile?' Push meldet sich auch, wenn das Cockpit geschlossen ist'+(standalone?' (App und Browser zählen als eigene Geräte).':' – in der installierten App bitte dort extra einschalten.'):'')+(/iPhone|iPad/.test(navigator.userAgent)&&!standalone_?' Am iPhone gehen Mitteilungen nur, wenn das Cockpit vom Home-Bildschirm geöffnet ist.':'')+'</p>'+
       '<div class="nt-list">'+TOP.map(function(t){ return '<label class="nt-row"><span class="nk-ic sm glow" aria-hidden="true">'+F.svg(TIC[t[0]]||"bell")+'</span><span class="nt-t"><b>'+esc(t[1])+'</b></span><input type="checkbox" class="nt-sw" name="t_'+t[0]+'"'+(tp.indexOf(t[0])>-1?" checked":"")+'></label>'; }).join("")+'</div>'+
       ((o.j.devices||[]).length?'<div class="nt-devs"><span class="muted small">Aktive Geräte:</span>'+o.j.devices.map(function(d){ return '<span class="nk-pill">'+esc(d.device)+'</span>'; }).join("")+'</div>':'')+
       '<div class="fsd-btns" style="justify-content:flex-end;flex-wrap:wrap">'+(on?'<button type="button" class="btn" data-act="pushtest">Test senden</button><button type="button" class="btn" data-act="pushoff">Ausschalten</button>':'')+'<button type="submit" class="btn primary">'+(on?"Speichern":"Mitteilungen einschalten")+'</button></div><div class="err" id="pushErr"></div></form>',"narrow");
-  });
 }
 F.action("pushcfg",sheet);
 F.pushEnable=function(topics){ return ok?enable(topics,Promise.resolve(Notification.permission)):Promise.reject(new Error("Push nicht verfügbar")); };
@@ -64,12 +79,19 @@ if("serviceWorker" in navigator){ navigator.serviceWorker.addEventListener("mess
   if(F.views&&F.views.some(function(v){ return v.id===h; })&&F.current!==h) F.go(h); });
   try{ navigator.serviceWorker.startMessages(); }catch(e){} }
 F.form("pushcfg",function(f){ var tp=TOP.map(function(t){ return t[0]; }).filter(function(k){ return f["t_"+k].checked; }), err=document.getElementById("pushErr");
+  if(app){ appAsk("an").then(function(m){ return appSave(tp,m); }).then(function(){ F.closeModal(); F.toast("Mitteilungen gespeichert"); }).catch(function(e){ if(err) err.textContent=e.message||String(e); }); return; }
   var perm=Notification.permission==="granted"?null:ask();   // sofort im Antippen fragen – sonst lehnt das iPhone ohne Nachfrage ab
   current().then(function(sub){ if(sub&&!perm) return F.api("/admin/api/push",{body:{op:"topics",endpoint:sub.endpoint,topics:tp}}); return enable(tp,perm); })
   .then(function(j){ if(!j||j.ok===false) throw new Error((j&&j.error)||"Fehler"); F.closeModal(); F.toast("Mitteilungen gespeichert"); try{ localStorage.setItem("fsc_push_ask","done"); }catch(e){} })
   .catch(function(e){ if(err) err.textContent=e.message||String(e); }); });
 F.action("pushtest",function(){ F.api("/admin/api/push",{body:{op:"test"}}).then(function(j){ F.toast(j&&j.sent?"Test gesendet":"Kein Gerät erreicht",!(j&&j.sent)); }); });
-F.action("pushoff",function(){ current().then(function(sub){ if(!sub) return; return F.api("/admin/api/push",{body:{op:"unsubscribe",endpoint:sub.endpoint}}).then(function(){ return sub.unsubscribe(); }); }).then(function(){ F.closeModal(); F.toast("Mitteilungen aus"); }); });
+F.action("pushoff",function(){ if(app){ appAsk("stand").then(function(m){ return Promise.resolve().then(function(){ var e=appEnd(m); return Promise.all([e,e.replace(".sandbox","")].filter(Boolean).map(function(x){ return F.api("/admin/api/push",{body:{op:"unsubscribe",endpoint:x}}); })); }); }).then(function(){ appLs("off"); F.closeModal(); F.toast("Mitteilungen aus"); }).catch(function(e){ F.toast(e.message||String(e),true); }); return; }
+  current().then(function(sub){ if(!sub) return; return F.api("/admin/api/push",{body:{op:"unsubscribe",endpoint:sub.endpoint}}).then(function(){ return sub.unsubscribe(); }); }).then(function(){ F.closeModal(); F.toast("Mitteilungen aus"); }); });
+/* App-Start: Kennung auffrischen (Apple kann sie wechseln); beim ersten Mal fragen, nach „Ausschalten“ nie von selbst wieder an */
+if(app) setTimeout(function(){ var v=appLs(); if(v==="off"||v==="spaeter") return;
+  if(v) return appAsk("stand").then(function(m){ if(m.t) return appSave(v.split(","),m); }).catch(function(){});
+  if(F.modalOpen&&F.modalOpen()) return; appLs("spaeter");
+  F.confirm("Mitteilungen in der Cockpit-App einschalten? Du bekommst eine Meldung bei neuen Mails, Anfragen und Finanzen.","Einschalten",function(){ appAsk("an").then(function(m){ return appSave(["mail","lead","fin"],m); }).then(function(){ F.toast("Mitteilungen aktiv"); }).catch(function(e){ F.toast(e.message||String(e),true); }); }); },4000);
 /* Einmal nachfragen: in der Home-Bildschirm-App am Handy, wenn noch nicht entschieden (App am PC: fragt znotify.js) */
 if(ok&&standalone&&mobile&&Notification.permission==="default"){ var asked=null; try{ asked=localStorage.getItem("fsc_push_ask"); }catch(e){}
   if(!asked) setTimeout(function(){ try{ localStorage.setItem("fsc_push_ask","1"); }catch(e){} F.toast&&F.confirm&&F.confirm("Mitteilungen aufs Handy einschalten? Du bekommst eine Meldung bei neuen Mails, Anfragen und Chats.","Einschalten",function(){ enable(["mail","lead","fin"],ask()).then(function(){ F.toast("Mitteilungen aktiv"); }).catch(function(e){ F.toast(e.message||String(e),true); }); }); },4000); }

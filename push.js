@@ -2,6 +2,7 @@
 // Push-Benachrichtigungen fürs Handy (Web Push; iPhone ab iOS 16.4 nur als „Zum Home-Bildschirm“-App).
 // VAPID-Schlüssel werden einmalig am Server erzeugt und in der Datenbank gehalten (nie im Browser sichtbar außer dem öffentlichen Teil).
 // Abos je Gerät; Themen: mail (neue Mail im Posteingang), lead (neue Anfrage), fin (Mahnungen/Zahllast/Belege), chat (Website-Chat). Abgelaufene Abos (404/410) fliegen raus.
+const apns = require("./push-apns.js");   // eigene iPhone-App
 let webpush = null;   // erst bei Bedarf laden
 module.exports = function (D) {
   const { getMeta, setMeta } = D;
@@ -19,9 +20,10 @@ module.exports = function (D) {
   const save = () => setMeta("push", ST);
   async function publicKey() { return (await load()).vapid.publicKey; }
   async function subscribe(sub, device, topics) {
-    await load(); if (!sub || !sub.endpoint || !sub.keys || !/^https:\/\//.test(sub.endpoint)) throw new Error("Ungültiges Abo");
+    await load(); const nat = !!(sub && apns.parse(sub.endpoint));
+    if (!sub || !sub.endpoint || (!sub.keys && !nat) || !/^https:\/\//.test(sub.endpoint)) throw new Error("Ungültiges Abo");
     ST.subs = ST.subs.filter(s => s.endpoint !== sub.endpoint);
-    ST.subs.push({ endpoint: sub.endpoint, keys: { p256dh: String(sub.keys.p256dh || ""), auth: String(sub.keys.auth || "") }, device: String(device || "Gerät").slice(0, 80), topics: topics && topics.length ? topics : ["mail", "lead", "fin", "chat"], at: new Date().toISOString() });
+    ST.subs.push({ endpoint: sub.endpoint, keys: nat ? {} : { p256dh: String(sub.keys.p256dh || ""), auth: String(sub.keys.auth || "") }, device: String(device || "Gerät").slice(0, 80), topics: topics && topics.length ? topics : ["mail", "lead", "fin", "chat"], at: new Date().toISOString() });
     await save(); return { ok: true, count: ST.subs.length };
   }
   async function unsubscribe(endpoint) { await load(); ST.subs = ST.subs.filter(s => s.endpoint !== endpoint); await save(); return { ok: true }; }
@@ -29,16 +31,23 @@ module.exports = function (D) {
   // an alle Geräte mit dem Thema; tag fasst gleichartige Meldungen zusammen
   async function send(topic, msg) {
     await load(); if (!ST.subs.length) return 0;
-    const body = JSON.stringify({ title: String(msg.title || "FS Cockpit").slice(0, 80), body: String(msg.body || "").slice(0, 240), url: msg.url || "/admin", tag: msg.tag || topic });
-    let n = 0, dead = [];
+    const M = { title: String(msg.title || "FS Cockpit").slice(0, 80), body: String(msg.body || "").slice(0, 240), url: msg.url || "/admin", tag: msg.tag || topic }, body = JSON.stringify(M);
+    let n = 0, dead = [], moved = false;
     for (const s of ST.subs.filter(x => topic === "*" || (x.topics || []).indexOf(topic) > -1)) {   // "*" = Sicherheitswarnung an alle Geräte
+      if (apns.parse(s.endpoint)) {
+        const r = await apns.send(s.endpoint, topic, M).catch(e => ({ error: String(e.message || e).slice(0, 100) }));
+        if (r.ok) { n++; LAST.sentAt = new Date().toISOString(); if (r.endpoint) { s.endpoint = r.endpoint; moved = true; } }
+        else if (r.dead) { dead.push(s.endpoint); LAST.dead++; }
+        else { console.error("Push App:", r.error); LAST.error = (s.device || "Gerät") + ": " + r.error; LAST.errorAt = new Date().toISOString(); }
+        continue;
+      }
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, body, { TTL: 3600, urgency: "normal" }); n++; LAST.sentAt = new Date().toISOString(); }
       catch (e) {
         if (e.statusCode === 404 || e.statusCode === 410) { dead.push(s.endpoint); LAST.dead++; }
         else { console.error("Push:", e.statusCode || "", String(e.body || e.message || e).slice(0, 120)); LAST.error = (s.device || "Gerät") + ": " + (e.statusCode ? "Push-Dienst meldet " + e.statusCode : "nicht zustellbar"); LAST.errorAt = new Date().toISOString(); }
       }
     }
-    if (dead.length) { ST.subs = ST.subs.filter(s => dead.indexOf(s.endpoint) < 0); await save(); }
+    if (dead.length) { ST.subs = ST.subs.filter(s => dead.indexOf(s.endpoint) < 0); await save(); } else if (moved) await save();
     return n;
   }
   async function status(endpoint) { await load(); const s = endpoint && ST.subs.find(x => x.endpoint === endpoint); return { devices: ST.subs.map(x => ({ device: x.device, at: x.at, topics: x.topics })), mine: s ? { topics: s.topics } : null }; }

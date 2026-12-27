@@ -1,11 +1,23 @@
 import AVFoundation
 import Speech
 import SwiftUI
+import UserNotifications
 import WebKit
 import WidgetKit
 
 /// Langer Druck auf das App-Symbol: Neue Mail, Termin, Rechnung, Beleg (Einträge stehen in Cockpit-Info.plist)
-final class AppHelfer: NSObject, UIApplicationDelegate {
+final class AppHelfer: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { UNUserNotificationCenter.current().delegate = self; return true }
+    func application(_ a: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken t: Data) { Mitteilung.aktiv?.melden(["s": "ja", "t": t.map { String(format: "%02x", $0) }.joined()]) }
+    func application(_ a: UIApplication, didFailToRegisterForRemoteNotificationsWithError e: Error) { Mitteilung.aktiv?.melden(["s": "fehler", "e": e.localizedDescription]) }
+    /// Auch zeigen, wenn das Cockpit gerade offen ist
+    func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list, .sound] }
+    /// Angetippt: gleiche Ziele wie in der Web-App („/admin#post“, „/admin#kunden/lead:…“)
+    func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
+        guard let u = r.notification.request.content.userInfo["url"] as? String, let i = u.firstIndex(of: "#") else { return }
+        let ziel = String(u[u.index(after: i)...])
+        await MainActor.run { Steuerung.oeffne(ziel) }
+    }
     func application(_ a: UIApplication, configurationForConnecting s: UISceneSession, options o: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if let i = o.shortcutItem { Steuerung.sprung(i.type) }
         let k = UISceneConfiguration(name: nil, sessionRole: s.role); k.delegateClass = SzenenHelfer.self; return k
@@ -13,6 +25,24 @@ final class AppHelfer: NSObject, UIApplicationDelegate {
 }
 final class SzenenHelfer: NSObject, UIWindowSceneDelegate {
     func windowScene(_ s: UIWindowScene, performActionFor i: UIApplicationShortcutItem) async -> Bool { Steuerung.sprung(i.type) }
+}
+/// Mitteilungen: die Seite fragt nach („stand“) oder schaltet ein („an“), die Gerätekennung geht an FSC.appPush zurück; gespeichert wird sie über die Seite am Server
+final class Mitteilung: NSObject, WKScriptMessageHandler {
+    weak var steuer: Steuerung?
+    static weak var aktiv: Mitteilung?
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == Kern.basis.host(), let op = (m.body as? [String: Any])?["op"] as? String else { return }
+        Task { @MainActor in
+            let z = UNUserNotificationCenter.current()
+            if op == "an" { _ = try? await z.requestAuthorization(options: [.alert, .sound]) }
+            switch await z.notificationSettings().authorizationStatus {
+            case .authorized, .provisional, .ephemeral: UIApplication.shared.registerForRemoteNotifications()
+            case .notDetermined: self.melden(["s": "offen"])
+            default: self.melden(["s": "nein"])
+            }
+        }
+    }
+    @MainActor func melden(_ m: [String: Any]) { steuer?.ansicht.callAsyncJavaScript("window.FSC&&FSC.appPush&&FSC.appPush(m)", arguments: ["m": m], in: nil, in: .page) }
 }
 /// Die Seite ruft navigator.vibrate auf – das gibt es am iPhone nur über die App
 final class Tastgefuehl: NSObject, WKScriptMessageHandler {
@@ -195,14 +225,16 @@ struct Netz: UIViewRepresentable {
     }
     func neu(_ aktion: String) { ansicht.evaluateJavaScript(aktion == "beleg" ? Ziel.beleg.skript + ";0" : "FSC.actions.\(aktion)&&FSC.actions.\(aktion)('');0") }
     @ObservationIgnored private(set) var ansicht: WKWebView!
-    @ObservationIgnored private var wartet: Ziel?
+    @ObservationIgnored private var wartet: String?
     @ObservationIgnored private var laden: [ObjectIdentifier: URL] = [:]
     private var speicher: WKHTTPCookieStore { ansicht.configuration.websiteDataStore.httpCookieStore }
 
     /// Sprungziel vom App-Symbol; beim Kaltstart gibt es die Ansicht noch nicht
     private static weak var aktiv: Steuerung?
-    private static var vorab: Ziel?
-    @discardableResult static func sprung(_ name: String) -> Bool { guard let z = Ziel(rawValue: name) else { return false }; if let a = aktiv { a.gehe(z) } else { vorab = z }; return true }
+    private static var vorab: String?
+    @discardableResult static func sprung(_ name: String) -> Bool { guard let z = Ziel(rawValue: name) else { return false }; lauf(z.skript); return true }
+    static func oeffne(_ ziel: String) { if let d = try? JSONEncoder().encode(ziel), let s = String(data: d, encoding: .utf8) { lauf("FSC.openHash(\(s))") } }
+    private static func lauf(_ skript: String) { if let a = aktiv { a.starte(skript) } else { vorab = skript } }
 
     override init() {
         super.init()
@@ -211,6 +243,7 @@ struct Netz: UIViewRepresentable {
         c.userContentController.addUserScript(WKUserScript(source: Tastgefuehl.skript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let post = Leistenpost(); post.steuer = self; c.userContentController.add(post, name: "leiste")
         let diktat = Diktat(); diktat.steuer = self; c.userContentController.add(diktat, name: "diktat")
+        let mitteilung = Mitteilung(); mitteilung.steuer = self; Mitteilung.aktiv = mitteilung; c.userContentController.add(mitteilung, name: "mitteilung")
         c.allowsInlineMediaPlayback = true
         ansicht = WKWebView(frame: .zero, configuration: c)
         ansicht.navigationDelegate = self; ansicht.uiDelegate = self
@@ -222,16 +255,17 @@ struct Netz: UIViewRepresentable {
         #endif
         speicher.add(self)
         start()
-        Self.aktiv = self; if let z = Self.vorab { Self.vorab = nil; gehe(z) }
+        Self.aktiv = self; if let z = Self.vorab { Self.vorab = nil; starte(z) }
     }
     func start() { fehler = nil; ansicht.load(URLRequest(url: Kern.basis.appending(path: "admin"), timeoutInterval: 30)) }
 
     // MARK: Sprungziele aus den Widgets
-    func gehe(_ z: Ziel) { wartet = z; springen(noch: 60) }
+    func gehe(_ z: Ziel) { starte(z.skript) }
+    private func starte(_ skript: String) { wartet = skript; springen(noch: 60) }
     private func springen(noch: Int) {
         guard let z = wartet else { return }
         ansicht.evaluateJavaScript("!!(window.FSC&&FSC.D&&FSC.go&&FSC.actions)") { r, _ in
-            if r as? Bool == true { if self.wartet != nil { self.wartet = nil; self.ansicht.evaluateJavaScript("try{\(z.skript)}catch(e){console.error(e)};0") } }
+            if r as? Bool == true { if self.wartet != nil { self.wartet = nil; self.ansicht.evaluateJavaScript("try{\(z)}catch(e){console.error(e)};0") } }
             else if noch > 0 { Task { try? await Task.sleep(for: .milliseconds(500)); self.springen(noch: noch - 1) } }
             else { self.wartet = nil }
         }
