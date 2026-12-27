@@ -344,14 +344,14 @@ function initSet(data){
     pickupTime:String(shop?Math.round(+pt/1440):pt), deliveryTime:String(shop?Math.round(+dt/1440):dt),
     pickupFeePct:String(data.pickupFeePct!=null?data.pickupFeePct:6), serviceFeeMaxEur:String(data.serviceFeeMaxEur!=null?data.serviceFeeMaxEur:0),
     deliveryFeePct:String(data.deliveryFeePct!=null?data.deliveryFeePct:8), minOrderValue:String(st.minOrderValue!=null?st.minOrderValue:15),
-    minOrderDeliveryOnly:data.minOrderDeliveryOnly===true, maxOpenOrders:String(data.maxOpenOrders||0),
+    minOrderDeliveryOnly:data.minOrderDeliveryOnly===true, preorderEnabled:data.preorderEnabled===true, maxOpenOrders:String(data.maxOpenOrders||0),
     phoneOrderOnly:data.phoneOrderOnly===true, orderPhone:String(data.orderPhone||""),
     tags:tags, tiers:(Array.isArray(data.deliveryTiers)?data.deliveryTiers:[]).map(function(t){ return {upToKm:String(t.upToKm),minOrder:String(t.minOrder),fee:String(t.fee)}; }),
     gew:(parseJSON(data.weightStepsDefault,[])||[]).map(function(g){ return {g:String(g.g||""),sur:String(g.sur||"")}; }),
     ship:(parseJSON(data.shippingOptions,[])||[]).map(function(x){ return {label:String(x.label||""),kind:String(x.kind||"PICKUP"),leadDays:String(x.leadDays||0),price:String(x.price||0)}; }),
     gewRaw:data.weightStepsDefault||"", shipRaw:data.shippingOptions||"", gewT:false, shipT:false, businessType:String(data.businessType||"FOOD"), err:"" };
 }
-var FELD={orderMode:"Bestellmodus",isOnline:"Online-Status",deliveryPaused:"Lieferung pausiert",productSort:"Reihenfolge der Artikel",orderEmail:"Bestell-Mail",pickupFeePct:"Servicegebühr (%)",deliveryFeePct:"Liefergebühr",maxOpenOrders:"Max. offene Bestellungen",openingHours:"Öffnungszeiten",closedDays:"Sperrtage",businessType:"Betriebsart",deliveryTiers:"Liefergebühr nach Entfernung"};
+var FELD={preorderEnabled:"Vorbestellung",orderMode:"Bestellmodus",isOnline:"Online-Status",deliveryPaused:"Lieferung pausiert",productSort:"Reihenfolge der Artikel",orderEmail:"Bestell-Mail",pickupFeePct:"Servicegebühr (%)",deliveryFeePct:"Liefergebühr",maxOpenOrders:"Max. offene Bestellungen",openingHours:"Öffnungszeiten",closedDays:"Sperrtage",businessType:"Betriebsart",deliveryTiers:"Liefergebühr nach Entfernung"};
 function kurz(x){ var s=String(x==null?"":x); if(!s) return "(leer)";
   if(s.indexOf('[{"upToKm"')===0){ var t=parseJSON(s,null); if(t) return t.map(function(y){ return "bis "+y.upToKm+" km: ab € "+y.minOrder+" · € "+y.fee; }).join(" | "); }
   var m={PICKUP:"Nur Abholung",DELIVERY:"Nur Lieferung",BOTH:"Abholung & Lieferung","true":"an","false":"aus",price:"Nach Preis",name:"Alphabetisch",SHOP:"Laden",FOOD:"Restaurant"};
@@ -389,6 +389,8 @@ function vEinst(ctx){
       '<p class="muted kdf-p">Liefergebühr und Mindestbestellwert hängen von der Entfernung (Luftlinie) ab. Es gilt die erste Zeile, deren „bis km“ passt; weiter als die letzte Zeile wird nicht geliefert. Liefergebiet/PLZ-Zonen gelten zusätzlich. <b>Keine Zeilen = aus</b> (dann gelten die Werte oben).</p>'+tr+
       '<button type="button" class="btn" data-act="kdfTierAdd:'+S1+'"'+(d.tiers.length>=MAX_TIERS?' disabled':'')+'>'+F.svg("plus")+'Stufe hinzufügen</button>');
   }
+  /* Vorbestellung */
+  if(!shop) out+=ui.card("Vorbestellung",d.preorderEnabled?F.nk.pill("an","ok"):F.nk.pill("aus",""),'<p class="muted kdf-p">Gäste können für heute, morgen und übermorgen eine Uhrzeit innerhalb der Öffnungszeiten wählen – auch wenn der Betrieb gerade geschlossen ist.</p><label class="kdx-check"><input type="checkbox" name="preorderEnabled"'+(d.preorderEnabled?' checked':'')+' data-kdfrr><span>Vorbestellung auf Uhrzeit erlauben</span></label>');
   /* Limit */
   out+=ui.card("Maximal gleichzeitige Bestellungen","",'<p class="muted kdf-p">Sind so viele Bestellungen offen (noch nicht abgeschlossen), nimmt der Betrieb vorübergehend keine neuen an – der Gast sieht einen Hinweis. <b>0 = unbegrenzt.</b></p><div class="kdf-narrow">'+fld(fk,"Limit","maxOpenOrders",{type:"number",min:0,step:"1"})+'</div>');
   /* Kategorien */
@@ -426,7 +428,7 @@ F.action("kdfSetSave",function(slug){ var d=sd(slug); if(!d) return; d.err="";
   var tv=validTiers(rows); if(tv.error){ d.err=tv.error; F.render(); return; }
   var shop=String(d.businessType).toUpperCase()==="SHOP";
   var body={ pickupTimeMinutes:shop?Math.max(0,n(d.pickupTime))*1440:n(d.pickupTime), deliveryTimeMinutes:shop?Math.max(0,n(d.deliveryTime))*1440:n(d.deliveryTime),
-    minOrderValue:n(d.minOrderValue), minOrderDeliveryOnly:!!d.minOrderDeliveryOnly, pickupFeePct:n(d.pickupFeePct), deliveryFeePct:n(d.deliveryFeePct), serviceFeeMaxEur:n(d.serviceFeeMaxEur),
+    minOrderValue:n(d.minOrderValue), minOrderDeliveryOnly:!!d.minOrderDeliveryOnly, preorderEnabled:!!d.preorderEnabled, pickupFeePct:n(d.pickupFeePct), deliveryFeePct:n(d.deliveryFeePct), serviceFeeMaxEur:n(d.serviceFeeMaxEur),
     orderMode:d.orderMode, maxOpenOrders:Math.max(0,Math.floor(n(d.maxOpenOrders))), businessType:d.businessType, orderEmail:d.orderEmail, productSort:d.productSort,
     phoneOrderOnly:!!d.phoneOrderOnly, orderPhone:d.orderPhone, foodTags:d.tags.join(","), deliveryTiers:tv.tiers,
     weightStepsDefault:d.gewT?JSON.stringify(d.gew.map(function(g){ return {g:n(g.g),sur:n(g.sur)}; })):d.gewRaw,
