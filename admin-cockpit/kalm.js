@@ -186,8 +186,8 @@ F.kalMobile=function(){
       return '<button type="button" class="mapp-i" data-go="auftraege" aria-label="Aufgaben (Aufträge)" style="position:relative">'+F.svg("todo")+(n?'<span class="kmbadge">'+n+'</span>':'')+'</button></div>'; })();
   var seg='<div class="kmseg" role="group" aria-label="Ansicht">'+[["agenda","Liste"],["day","Tag"],["month","Monat"]].map(function(o){ return '<button type="button" data-act="kmset:'+o[0]+'" aria-pressed="'+(v===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div>';
   var body;
-  if(v==="month") body='<div class="kmhead">'+bar+'</div>'+seg+'<div class="kmonthwrap">'+a.vCal()+'</div>';
-  else body='<div class="kmhead" id="kmhead">'+bar+'<div class="kmstrip" id="kmstrip">'+stripHtml(map)+'</div></div>'+seg+(v==="day"?dayHtml(map):agendaHtml(map));
+  if(v==="month") body='<div class="kmhead">'+bar+'</div>'+a.newsHtml()+seg+'<div class="kmonthwrap">'+a.vCal()+'</div>';
+  else body='<div class="kmhead" id="kmhead">'+bar+'<div class="kmstrip" id="kmstrip">'+stripHtml(map)+'</div></div>'+a.newsHtml()+seg+(v==="day"?dayHtml(map):agendaHtml(map));
   return body+'<button type="button" class="mfab" data-act="newevent:'+s+'" aria-label="Neuer Termin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>';
 };
 /* Nach dem Aufbau: Agenda/Tag an die richtige Stelle scrollen, Wochenleiste beim Scrollen mitführen */

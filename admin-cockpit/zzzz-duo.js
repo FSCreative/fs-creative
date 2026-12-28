@@ -61,7 +61,7 @@ F.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) an
   "html.app-bar"+P+" .mfstrip{margin-left:4px}html.app-bar.m-gross"+P+" .mread{border-radius:48px 26px 26px 48px;overflow:hidden}html.app-bar.m-gross"+P+" .rtool{padding-left:26px}html.app-bar:root #mcDlg{border-radius:40px}html.app-bar:root #mcDlg .mchead{padding-left:28px}html.app-bar:root #mcDlg .foot{padding-left:26px}"+
   /* Kalender: die Woche füllt den Bildschirm, Kennzahlen und „Braucht dich“ stehen darunter (Seite scrollt) */
   ":root main:has(>.view-kal .kd){height:auto;display:block}:root main>.view-kal:has(.kd){gap:10px}:root .view-kal>.head{flex-wrap:nowrap}:root .view-kal>.head p{display:none}"+
-  ":root .view-kal>*{order:2;margin-bottom:0}:root .view-kal>.head{order:0}:root .view-kal>.kd{order:1;flex:none;display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}"+
+  ":root .view-kal>*{order:2;margin-bottom:0}:root .view-kal>.head,:root .view-kal>.kn{order:0}:root .view-kal>.kd{order:1;flex:none;display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}"+
   ":root .view-kal .kd-main{order:-1;height:calc(100vh - var(--top-h) - 60px);height:calc(100dvh - var(--top-h) - 60px)}:root .view-kal .kd-side{overflow:visible;height:auto;max-height:none}:root .view-kal .kd-bar{flex-wrap:nowrap}:root .view-kal .kd-bar .t{font-size:16px;white-space:nowrap}"+
   /* Heute: Dorf kleiner, Wetter rechts daneben untereinander (Wunsch Simon 24.12.2026) */
   H+"{--fw:264px;--ph:232px}"+H+">.ag-alp{right:var(--fw)}"+H+" .hx-now{left:18px;top:14px;right:calc(var(--fw) + 16px)}"+H+" .hx-clock{font-size:42px}"+

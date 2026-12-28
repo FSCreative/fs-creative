@@ -109,7 +109,15 @@ F.css(
 '.view-kal .kx-ni.bad{background:var(--bad-soft);color:var(--bad)}.view-kal .kx-ni.warn{background:var(--warn-soft);color:var(--warn)}.view-kal .kx-ni.glow{background:var(--glow-soft);color:var(--glow)}.view-kal .kx-ni.ok{background:var(--ok-soft);color:var(--ok)}'+
 '.view-kal .kx-nt{flex:1;min-width:0;display:grid}.view-kal .kx-nt b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.view-kal .kx-nt span{font-size:13px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
 '.view-kal .kx-ok{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:13.5px}.view-kal .kx-ok svg{width:18px;height:18px;flex:none}'+
+/* „Neu im Kalender“ ganz oben */
+'.kn{border-radius:20px;background:var(--panel);box-shadow:var(--card-sh);overflow:hidden;margin:0 0 16px}'+
+'.kn-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 10px 18px}.kn-h h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0}.kn-h h2 span{color:var(--ink-3);font-weight:700;margin-left:4px}'+
+'.kn-r{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:9px 14px 9px 18px;border:0;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:background .15s}.kn-r:hover{background:var(--sunk)}'+
+'.kn-r .tag{flex:none;min-width:86px;justify-content:center;text-align:center}.kn-r>small{color:var(--ink-3);font-size:12.5px;flex:none}.kn-r>svg{width:18px;height:18px;color:var(--ink-3);flex:none}'+
+'.kn-t{flex:1;min-width:0;display:grid}.kn-t>b{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kn-t>span{font-size:13px;color:var(--ink-2);overflow-wrap:anywhere}.kn-t s{color:var(--ink-3)}'+
+'.kn-more{width:100%;min-height:44px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:14px;font-weight:700;color:var(--glow);cursor:pointer}.kn-more:hover{background:var(--sunk)}'+
 '@media (max-width:900px){'+
+  '.kn{margin:0 0 14px}.kn-r>small{display:none}.kn-r{padding-left:14px;gap:10px}.kn-h{padding-left:14px}'+
   '.kcal-h{padding:10px 12px}.kmonth{min-width:0;font-size:18px}'+
   '.kdows{gap:2px;padding:0 6px}.kdows div{padding:6px 0;text-align:center;font-size:10.5px}'+
   '.kgrid{gap:2px;padding:0 6px 8px}'+
@@ -160,7 +168,7 @@ function applyAll(d){
   if(d.privateCal) applyPriv(d.privateCal);
   if(Array.isArray(d.manualEvents)) CAL.manualRaw=d.manualEvents;
   CAL.ready=true; CAL.at=Date.now(); CAL.err="";
-  syncD();
+  syncD(); newsRun();
 }
 function loadCal(force){
   if(CAL.loading) return CAL.p;
@@ -186,28 +194,108 @@ function allEvents(){
 }
 function findEvent(id){ return allEvents().find(function(e){ return String(e.id)===String(id); }); }
 F.calEvents=allEvents;
-/* Zahl beim Kalender (Wunsch Simon 29.10.2026): nur neue künftige Termine, die er im Cockpit noch nicht gesehen hat – aus iCloud und dem Mail-Kalender.
-   Eigene Cockpit-Termine zählen nie; eine Terminserie zählt einmal. Gesehen = Kalender geöffnet (je Gerät, F.ls). Schlüssel über den Inhalt,
-   weil Mail-Kalender-Termine ohne feste ID kommen; ein geänderter Termin gilt damit wieder als neu. */
-var SEENK="fsc_kal_seen";
-function seenKey(e){ var src=e.source==="icloud"?"icloud":"outlook"; return e.recurring?"r|"+src+"|"+(e.title||"")+"|"+(e.time||""):src+"|"+(e.title||"")+"|"+e.date+"|"+(e.time||""); }
-function futureForeign(){ var t=today(); return allEvents().filter(function(e){ return e.source!=="manual"&&isoOk(e.date)&&e.date>=t; }); }
-function kalSeen(){ var s=F.ls(SEENK); return s&&s.k?s:null; }
-function markSeen(list){ var s=kalSeen()||{k:{}}, t=today(), ch=false;
-  list.forEach(function(e){ var k=seenKey(e), d=e.recurring?"9999-12-31":e.date; if(s.k[k]!==d){ s.k[k]=d; ch=true; } });
-  Object.keys(s.k).forEach(function(k){ if(s.k[k]<t){ delete s.k[k]; ch=true; } });
-  if(ch||!kalSeen()) F.ls(SEENK,s); return ch; }
-function newEventCount(){ if(!CAL.ready) return 0; var s=kalSeen(), l=futureForeign(); if(!s){ markSeen(l); return 0; }
-  var seen={}; return l.filter(function(e){ var k=seenKey(e); if(s.k[k]||seen[k]) return false; seen[k]=1; return true; }).length; }
-/* selbst angelegte private Termine (Cockpit → iCloud) gleich als gesehen merken */
-F.kalMarkSeen=function(ev){ if(ev&&isoOk(ev.date)) markSeen([{source:"icloud",title:ev.title||"Termin",date:ev.date,time:ev.time||""}]); };
+/* „Neu im Kalender“ (Simon 28.12.2026): ganz oben steht, was sich geändert hat – neue, verschobene, geänderte und entfallene Termine aus iCloud,
+   Mail-Kalender und Blitzdings. Verglichen wird mit dem zuletzt gemerkten Stand (je Gerät, F.ls). Eigene Änderungen im Cockpit zählen nicht,
+   eine Serie oder ein mehrtägiger Termin zählt einmal. Einträge bleiben bis „Gesehen“ oder bis der Termin vorbei ist.
+   Die Zahl im Menü (Wunsch 29.10.2026) zählt nur, was seit dem letzten Öffnen des Kalenders dazukam. */
+var NEWSK="fsc_kal_news", OLDSEEN="fsc_kal_seen", HORIZ=395, BDMAX=10;   /* iCloud liefert rund 400 Tage voraus, Blitzdings die nächsten 10 Buchungen */
+var NEWS=null;
+function news(){ if(!NEWS){ var s=F.ls(NEWSK); NEWS=s&&s.snap&&Array.isArray(s.list)?s:{snap:{},list:[],own:[]}; if(!Array.isArray(NEWS.own)) NEWS.own=[]; } return NEWS; }
+function newsSave(){ F.ls(NEWSK,NEWS); }
+/* Stand je Termin: t Titel, a erster Tag, b letzter Tag, z Beginn, e Ende, l Ort, r Serie (Tage der nächsten 60 Tage), s Status */
+function newsState(src){
+  var out={}, t=today(), lim=addDays(t,60);
+  if(src==="bd") return ((F.D.platforms&&F.D.platforms.blitzdings&&F.D.platforms.blitzdings.upcoming)||[]).reduce(function(o,b){ var d=String(b.eventDate||"").slice(0,10); if(b.id!=null&&isoOk(d)){ var e=String(b.eventEndDate||"").slice(0,10); o[b.id]={t:(b.package||"Buchung")+(b.customerName?" · "+b.customerName:""),a:d,b:isoOk(e)&&e>d?e:d,z:"",e:"",l:String(b.location||""),s:String(b.status||"")}; } return o; },{});
+  (src==="ic"?CAL.privEvents:CAL.outlook).forEach(function(e){ if(!isoOk(e.date)) return;
+    var k=src==="ic"?String(e.uid||e.id):(e.title||"")+"|"+e.date+"|"+(e.time||""), x=out[k];
+    if(!x) x=out[k]={t:e.title||"Termin",a:e.date,b:e.date,z:e.time||"",e:e.endTime||"",l:e.location||""};
+    if(e.recurring){ x.r=x.r||[]; if(e.date>=t&&e.date<=lim) x.r.push(e.date+" "+(e.time||"")); }
+    if(e.date<x.a){ x.a=e.date; if(!e.recurring){ x.z=e.time||""; } } if(e.date>x.b){ x.b=e.date; if(!e.recurring) x.e=e.endTime||""; } });
+  Object.keys(out).forEach(function(k){ if(out[k].r) out[k].r.sort(); });
+  return out;
+}
+/* Was ist anders? "" = nichts, "wann" = Tag/Uhrzeit, "was" = Titel/Ort/Status */
+function newsDiff(o,n,day){
+  if(!!o.r!==!!n.r) return "wann";
+  if(o.r){ var t=today(), lim=addDays(day,60), f=function(l){ return l.filter(function(x){ var d=x.slice(0,10); return d>=t&&d<=lim; }).join(); }; if(f(o.r)!==f(n.r)) return "wann"; }
+  else if(o.a!==n.a||o.b!==n.b||o.z!==n.z||o.e!==n.e) return "wann";
+  return o.t!==n.t||o.l!==n.l||(o.s||"")!==(n.s||"")?"was":"";
+}
+function newsOwn(title,date,uid){ var N=news(); N.own.push({t:title||"",d:date||"",u:uid||"",at:Date.now()}); newsSave(); }
+function newsIsOwn(k,x){ return news().own.some(function(o){ return o.u?o.u===k:!!x&&o.t===x.t&&o.d===x.a; }); }
+function newsDrop(src,k){ var N=news(); N.list=N.list.filter(function(x){ return !(x.src===src&&x.k===k); }); }   /* selbst geändert = erledigt */
+function newsPut(src,k,kind,o,n){
+  var N=news(), i=N.list.findIndex(function(x){ return x.src===src&&x.k===k; }), old=i>-1?N.list[i]:null; if(i>-1) N.list.splice(i,1);
+  if(old&&old.kind==="neu"){ if(kind==="weg") return; kind="neu"; o=null; }   /* neu und gleich wieder weg: nichts zu melden */
+  else if(old&&old.o&&kind!=="neu"){ o=old.o; if(kind!=="weg"){ kind=newsDiff(o,n,N.snap[src].day); if(!kind) return; } }   /* wieder wie vorher */
+  N.list.unshift({src:src,k:k,kind:kind,o:o||null,n:n||null,at:Date.now()});
+}
+function newsCheck(src){
+  var N=news(), cur=newsState(src), P=N.snap[src], t=today(), ck=Object.keys(cur), ch=false;
+  if(!P){   /* erster Lauf: Stand merken; was das alte „Gesehen“ noch nicht kennt, gilt als neu */
+    N.snap[src]={day:t,ev:cur};
+    var os=src==="ic"&&F.ls(OLDSEEN); if(os&&os.k) ck.forEach(function(k){ var x=cur[k]; if(x.b<t||x.a<t) return; if(!os.k[x.r?"r|icloud|"+x.t+"|"+x.z:"icloud|"+x.t+"|"+x.a+"|"+x.z]) newsPut(src,k,"neu",null,x); });
+    return true;
+  }
+  var pk=Object.keys(P.ev); if(!ck.length&&pk.length>1) return false;   /* leere Antwort = Störung, keine Absagen */
+  var last=function(ev,ks){ return ks.reduce(function(m,k){ return ev[k].a>m?ev[k].a:m; },""); };
+  var pLim=src==="bd"?(pk.length>=BDMAX?last(P.ev,pk):"9999"):addDays(P.day,HORIZ), cLim=src==="bd"&&ck.length>=BDMAX?last(cur,ck):"9999";
+  var add=ck.filter(function(k){ return !P.ev[k]&&cur[k].b>=t; }), gone=pk.filter(function(k){ return !cur[k]&&P.ev[k].b>=t&&P.ev[k].a<cLim; });
+  if(gone.length>5&&gone.length>pk.length/2){ N.snap[src]={day:t,ev:cur}; return true; }   /* anderer Kalender verbunden */
+  /* gelöscht und mit gleichem Titel neu angelegt = verschoben */
+  gone=gone.filter(function(g){
+    var i=add.findIndex(function(k){ return cur[k].t===P.ev[g].t; }); if(i<0) return true;
+    var k=add.splice(i,1)[0], e=N.list.find(function(x){ return x.src===src&&x.k===g; }), d=newsDiff(P.ev[g],cur[k],P.day); if(e) e.k=k; ch=true;
+    if(newsIsOwn(g,P.ev[g])||newsIsOwn(k,cur[k])) newsDrop(src,k); else if(d) newsPut(src,k,d,P.ev[g],cur[k]); return false; });
+  add.forEach(function(k){ if(cur[k].a>=pLim||newsIsOwn(k,cur[k])) return; newsPut(src,k,"neu",null,cur[k]); ch=true; });
+  gone.forEach(function(k){ if(newsIsOwn(k,P.ev[k])) return newsDrop(src,k); newsPut(src,k,"weg",P.ev[k],null); ch=true; });
+  ck.forEach(function(k){ if(!P.ev[k]||cur[k].b<t||add.indexOf(k)>-1) return; var d=newsDiff(P.ev[k],cur[k],P.day); if(!d) return; if(newsIsOwn(k,cur[k])) return newsDrop(src,k); newsPut(src,k,d,P.ev[k],cur[k]); ch=true; });
+  if(!ch&&P.day===t&&JSON.stringify(P.ev)===JSON.stringify(cur)) return false;
+  N.snap[src]={day:t,ev:cur}; return true;
+}
+function newsRun(){ try{
+  if(!F.D) return; var N=news(), ch=false, bz=F.D.platforms&&F.D.platforms.blitzdings;
+  if(CAL.ready&&CAL.priv&&CAL.priv.configured&&!CAL.priv.error) ch=newsCheck("ic")||ch;
+  if(CAL.ready&&CAL.outlookOk) ch=newsCheck("ol")||ch;
+  if(bz&&Array.isArray(bz.upcoming)) ch=newsCheck("bd")||ch;
+  var own=N.own.filter(function(o){ return Date.now()-o.at<6e5; }); if(own.length!==N.own.length){ N.own=own; ch=true; }   /* eigene Änderungen: 10 Minuten Schonzeit */
+  if(ch) newsSave();
+}catch(e){ if(window.console) console.warn("Neu im Kalender",e); } }
+function newsList(){ var t=today(); return news().list.filter(function(x){ var y=x.n||x.o; return y&&((x.o&&x.o.b>=t)||y.b>=t); }); }
+function newEventCount(){ return newsList().filter(function(x){ return !x.v; }).length; }
+function newsViewed(){ var ch=false; newsList().forEach(function(x){ if(!x.v){ x.v=1; ch=true; } }); if(ch) newsSave(); return ch; }
+/* selbst angelegte private Termine (Cockpit → iCloud) nicht als neu melden */
+F.kalMarkSeen=function(ev){ if(ev&&isoOk(ev.date)) newsOwn(ev.title||"Termin",ev.date); };
+function newsWhen(x){
+  var d=function(iso){ return new Date(iso+"T12:00:00").toLocaleDateString("de-AT",{weekday:"short",day:"numeric",month:"short",year:Math.abs(diffDays(iso,today()))<300?undefined:"numeric"}); };   /* Jahr nur, wenn es weit weg ist */
+  if(x.r){ var nx=x.r.find(function(s){ return s.slice(0,10)>=today(); }), dd=nx?nx.slice(0,10):x.a>=today()?x.a:""; return "Serie"+(dd?", nächster "+d(dd):"")+(x.z?", "+x.z+(x.e?"–"+x.e:""):""); }
+  return d(x.a)+(x.b>x.a?" bis "+d(x.b):"")+(x.z?", "+x.z+(x.e?"–"+x.e:""):"");
+}
+var NKIND={neu:["ok","Neu"],wann:["warn","Verschoben"],was:["glow","Geändert"],weg:["bad","Entfällt"]}, NST={CONFIRMED:"bestätigt",PENDING:"offen",CANCELLED:"storniert"};
+function newsRow(x){
+  var y=x.n||x.o, k=NKIND[x.kind]||NKIND.was, sub, act, t=today();
+  if(x.kind==="wann"){ var a=newsWhen(x.o), b=newsWhen(x.n); sub=a===b?esc(b)+" · Serie geändert":'<s>'+esc(a)+'</s> → <b>'+esc(b)+'</b>'; }
+  else if(x.kind==="was"){ var c=[]; if(x.o.t!==x.n.t) c.push("vorher „"+x.o.t+"“"); if(x.o.l!==x.n.l) c.push(x.n.l?"Ort: "+x.n.l:"ohne Ort"); if((x.o.s||"")!==(x.n.s||"")) c.push("jetzt "+(NST[x.n.s]||x.n.s)); sub=esc([newsWhen(x.n)].concat(c).join(" · ")); }
+  else sub=esc(newsWhen(y)+(x.kind==="neu"&&y.l?" · "+y.l:""));
+  if(x.src==="bd") act=x.n?"bzopen:"+x.k:"dayview:"+y.a;
+  else { var l=x.n?allEvents().filter(function(e){ return x.src==="ic"?String(e.uid||e.id)===x.k:e.source==="outlook"&&e.title===y.t&&e.date===y.a; }):[], ev=l.filter(function(e){ return e.date>=t; }).sort(function(p,q){ return p.date<q.date?-1:1; })[0]||l[0]; act=ev?"eventview:"+ev.id:"dayview:"+(y.a>=t?y.a:t); }
+  return '<button type="button" class="kn-r" data-act="'+esc(act)+'"><span class="tag '+k[0]+'">'+k[1]+'</span><span class="kn-t"><b>'+esc(y.t)+'</b><span>'+sub+'</span></span><small>'+(x.src==="bd"?"Blitzdings":x.src==="ic"?"iCloud":"Mail-Kalender")+'</small>'+F.svg("chevR")+'</button>';
+}
+function newsHtml(){
+  var l=newsList(); if(!l.length) return "";
+  var all=UI.kalNewsAll||l.length<=4, sh=all?l:l.slice(0,3);
+  return '<section class="kn" aria-label="Neu im Kalender"><div class="kn-h"><h2>Neu im Kalender <span>'+l.length+'</span></h2><button type="button" class="btn" data-act="kalnewsok">'+F.svg("check")+' Gesehen</button></div><div class="kn-l">'+sh.map(newsRow).join("")+
+    (all?"":'<button type="button" class="kn-more" data-act="kalnewsall">'+(l.length-3)+' weitere anzeigen</button>')+'</div></section>';
+}
+F.action("kalnewsall",function(){ UI.kalNewsAll=true; F._forceRender=true; F.render(); });
+F.action("kalnewsok",function(){ var shown=newsList(); news().list=NEWS.list.filter(function(x){ return shown.indexOf(x)<0; }); UI.kalNewsAll=false; newsSave(); F._forceRender=true; F.render(); F.renderNav(); });
 function icloudOn(){ return !!(CAL.priv&&CAL.priv.configured); }
 function calName(){ return (CAL.priv&&CAL.priv.calName)||"privat"; }
 function readOnly(e){ return e.source==="outlook"||(e.source==="icloud"&&e.recurring); }
 
 /* Daten laden: einmal kurz nach dem Start (für Suche/Heute), danach beim Öffnen und bei jedem Neuladen, wenn veraltet */
 var first=true;
-F.onData(function(){ if(first){ first=false; if(F.current==="kal"||F.current==="heute") setTimeout(function(){ loadCal(false); },1500); else F.whenIdle(function(){ loadCal(false); },15000); return; } if(CAL.ready) syncD(); if(F.current==="kal"&&Date.now()-CAL.at>180000) loadCal(false); });   /* höchstens alle 3 min (vorher 20 s, Simon 16.11.2026) */
+F.onData(function(){ if(first){ first=false; if(F.current==="kal"||F.current==="heute") setTimeout(function(){ loadCal(false); },1500); else F.whenIdle(function(){ loadCal(false); },15000); return; } if(CAL.ready){ syncD(); newsRun(); } if(F.current==="kal"&&Date.now()-CAL.at>180000) loadCal(false); });   /* höchstens alle 3 min (vorher 20 s, Simon 16.11.2026) */
 
 /* ---------- Einträge je Tag (Termine, Blitzdings, To-Dos, fällige Rechnungen) ---------- */
 function calItems(){
@@ -421,8 +509,10 @@ function postManual(next,baseIn){
 }
 function privErr(e){ e=String(e||""); return /recurring/.test(e)?"Serientermine bitte direkt am iPhone ändern.":/changed_elsewhere/.test(e)?"Der Termin wurde inzwischen am iPhone geändert – bitte neu laden und erneut versuchen.":/not_configured/.test(e)?"Privater Kalender ist nicht verbunden (Einstellungen).":/403|forbidden/i.test(e)?"Keine Schreibrechte für diesen geteilten Kalender.":"Speichern im iCloud-Kalender fehlgeschlagen ("+(e||"unbekannt")+")"; }
 function privOp(op,payload,okMsg){
+  var pe=payload.href?CAL.privEvents.find(function(x){ return x.href===payload.href; }):null, ou=payload.uid||(pe&&pe.uid)||"";
+  if(ou) newsOwn("","",ou); else if(payload.event) F.kalMarkSeen(payload.event);   /* eigene Änderung – nicht als „Neu im Kalender“ melden */
   return F.api("/admin/api/private-cal",{body:Object.assign({op:op},payload)}).then(function(j){
-    if(j&&j.ok){ if(j.privateCal) applyPriv(j.privateCal); syncD(); F.render(); if(okMsg) F.toast(okMsg); return {ok:true}; }
+    if(j&&j.ok){ if(j.privateCal) applyPriv(j.privateCal); syncD(); newsRun(); F.render(); if(okMsg) F.toast(okMsg); return {ok:true}; }
     var e=(j&&j.error)||""; if(/changed_elsewhere/.test(e)) loadCal(true);
     return {ok:false,msg:privErr(e)};
   }).catch(function(){ return {ok:false,msg:"iCloud nicht erreichbar – bitte später erneut versuchen."}; });
@@ -446,7 +536,7 @@ F.form("kalevent",function(f){
       if(wasPriv&&old.recurring){ err.textContent="Serientermine bitte direkt am iPhone ändern."; return; }
       busy(true);
       if(obj.sparte==="privat"&&wasPriv){ privOp("update",{href:old.href,etag:old.etag,uid:old.uid,event:obj},"Privater Termin aktualisiert – auch am iPhone").then(function(r){ if(r.ok) F.closeModal(); else fail(r.msg); }); return; }
-      if(obj.sparte==="privat"){ privOp("create",{event:obj},"Privater Termin angelegt – erscheint auch am iPhone").then(function(r){ if(!r.ok) return fail(r.msg); F.kalMarkSeen(obj); F.closeModal(); if(old&&old.source==="manual") postManual(CAL.manualRaw.filter(function(x){ return x.id!==old.id; })); }); return; }
+      if(obj.sparte==="privat"){ privOp("create",{event:obj},"Privater Termin angelegt – erscheint auch am iPhone").then(function(r){ if(!r.ok) return fail(r.msg); F.closeModal(); if(old&&old.source==="manual") postManual(CAL.manualRaw.filter(function(x){ return x.id!==old.id; })); }); return; }
       // privat → geschäftlich: aus iCloud entfernen und im Cockpit anlegen
       privOp("delete",{href:old.href,etag:old.etag,recurring:!!old.recurring},"").then(function(r){ if(!r.ok) return fail(r.msg); obj.id=newId(); postManual(CAL.manualRaw.concat([obj])).then(function(ok){ F.closeModal(); if(ok) F.toast("Termin aus dem privaten Kalender in „"+spName(obj.sparte)+"“ verschoben"); }); });
       return;
@@ -580,16 +670,16 @@ F.action("newtodo",function(){ F.actions.tknew&&F.actions.tknew("offen"); });
 F.action("todoedit",function(){ F.go("auftraege"); });
 F.action("todoview",function(){ F.go("auftraege"); });
 F.view({id:"kal",label:"Kalender",short:"Kalender",icon:"kal",order:50,mobile:true,
-  count:function(){ try{ return newEventCount(); }catch(e){ return 0; } },   /* nur neue, noch nicht gesehene Termine (früher: alle Termine von heute) */
+  count:function(){ try{ return newEventCount(); }catch(e){ return 0; } },   /* nur Neues seit dem letzten Öffnen */
   render:function(){
     if(isMobile()&&F.kalMobile) return F.kalMobile();
     var t=today();
     var evToday=allEvents().filter(function(e){ return e.date===t; }).length;
     var sub="Dashboard-Termine, privater iCloud-Kalender, Mail-Kalender, Fristen aus den Aufträgen und fällige Rechnungen. "+(evToday?evToday+(evToday===1?" Termin":" Termine")+" heute.":"Heute keine Termine.");
     return F.head("Kalender",esc(sub),'<button class="btn" data-act="tknew:offen">+ Aufgabe</button><button class="btn primary" data-act="newevent:">+ Termin</button>')+
-      (F.kalDesk?F.kalDesk():vCal());
+      newsHtml()+(F.kalDesk?F.kalDesk():vCal());
   },
-  after:function(){ if(UI.kalTab!=="todo") loadCal(false).then(function(){ if(F.current==="kal"&&CAL.ready&&markSeen(futureForeign())) F.renderNav(); }); if(CAL.ready&&markSeen(futureForeign())) setTimeout(F.renderNav,0); if(isMobile()&&F.kalMobileAfter) F.kalMobileAfter(); }
+  after:function(){ if(UI.kalTab!=="todo") loadCal(false).then(function(){ if(F.current==="kal"&&newsViewed()) F.renderNav(); }); if(newsViewed()) setTimeout(F.renderNav,0); if(isMobile()&&F.kalMobileAfter) F.kalMobileAfter(); }
 });
 /* Für die Handy-Ansicht (kalm.js) */
 /* Termin verschieben/verlängern (Ziehen im Kalender, kaldrag.js): sofort anzeigen, dann speichern (Cockpit bzw. iCloud); bei Fehler zurück */
@@ -609,7 +699,7 @@ function moveEvent(id,patch){
 }
 F.kalApi={moveEvent:moveEvent,findEvent:findEvent,calItems:calItems,allEvents:allEvents,today:today,addDays:addDays,diffDays:diffDays,longDate:longDate,isoOk:isoOk,isMobile:isMobile,openEventEdit:openEventEdit,openDayView:openDayView,
   todoStats:todoStats,todos:todos,findTodo:findTodo,patchTodo:patchTodo,okJ:okJ,grp:grp,dueMeta:dueMeta,loadCal:loadCal,CAL:CAL,statusLine:statusLine,vCal:vCal,SPARTEN:SPARTEN,spName:spName,delTodo:delTodo,curMonth:curMonth,selDay:selDay,
-  kpisHtml:kpisHtml,needsHtml:needsHtml,dvItem:dvItem};
+  kpisHtml:kpisHtml,needsHtml:needsHtml,newsHtml:newsHtml,dvItem:dvItem};
 F.kalVTodo=vTodo;
 
 /* ---------- Heute: Hinweis bei iCloud-Problemen (Termine und fällige To-Dos zeigt heute.js selbst) ---------- */
