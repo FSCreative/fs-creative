@@ -236,9 +236,13 @@ var TBI={ul:'<circle cx="4.5" cy="6.5" r="1.3" fill="currentColor" stroke="none"
   dots:'<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
   up2:'<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>'};
 /* Handy: Fenster an den sichtbaren Bereich über der Tastatur anpassen (iOS verkleinert sonst nichts) */
+/* In der eigenen App schrumpft mit der Tastatur die ganze Seite (innerHeight = visualViewport) – darum zählt die größte Höhe, die es bei dieser Breite schon gab (Simon 28.12.2026: Textfeld war beim Tippen weg) */
+var VH={};
+function fullH(){ var w=window.innerWidth; return (VH[w]=Math.max(VH[w]||0,window.innerHeight)); }
+fullH(); window.addEventListener("resize",function(){ fullH(); vvFit(); });
 function vvFit(){ var h=document.getElementById("mcompose"), vv=window.visualViewport; if(!h) return;
-  if(!C.open||C.min||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches)){ h.style.height=""; h.style.top=""; h.classList.remove("kb"); return; }
-  h.style.height=Math.round(vv.height)+"px"; h.style.top=Math.round(vv.offsetTop)+"px"; h.classList.toggle("kb",vv.height<window.innerHeight-140); }
+  if(!C.open||C.min||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches)){ h.style.height=""; h.style.top=""; h.classList.remove("kb","kbs"); return; }
+  h.style.height=Math.round(vv.height)+"px"; h.style.top=Math.round(vv.offsetTop)+"px"; var kb=vv.height<fullH()-140&&(vv.height<window.innerHeight-140||matchMedia("(pointer:coarse)").matches); h.classList.toggle("kb",kb); h.classList.toggle("kbs",kb&&vv.height<440); }
 if(window.visualViewport){ visualViewport.addEventListener("resize",vvFit); visualViewport.addEventListener("scroll",vvFit); }
 /* Formatleiste zeigt an, was am Cursor aktiv ist */
 document.addEventListener("selectionchange",function(){ if(!C.open) return; var b=document.getElementById("mcBody"); if(!b||!b.contains(document.activeElement)&&document.activeElement!==b) return;
@@ -256,7 +260,7 @@ function openCompose(title,to,subj,bodyHtml,opts){
   var sigOn=raw?(opts.sigOn!==false&&/class="fsig"/.test(bodyHtml||"")):sig.on;
   var html=raw?sanitize(bodyHtml||""):('<div><br></div>'+(sigOn?sigBlock(want):'')+(bodyHtml||""));
   if(opts.lead!=null&&!raw) html='<div>'+textToHtml(opts.lead)+'</div>'+(sigOn?sigBlock(want):'')+(bodyHtml||"");
-  var h=host(), showCc=!!(opts.cc||opts.bcc); h.classList.remove("mc-out","bf","kb");
+  var h=host(), showCc=!!(opts.cc||opts.bcc); h.classList.remove("mc-out","bf","kb","kbs");
   /* Empfänger als Chips: fertige Adressen stehen in C.rc, im Eingabefeld steht nur die gerade getippte */
   var rcf=function(id,ph){ return '<span class="mcin" data-rcf="'+id+'"><span class="mcchips" id="'+id+'C"></span><input class="f" id="'+id+'" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="next"'+(ph?' placeholder="'+esc(ph)+'"':'')+'></span>'; };
   h.innerHTML='<div class="dialog mcd" id="mcDlg">'+
@@ -810,6 +814,10 @@ F.css([
 "  #mcompose.kb .mcgrip{height:calc(6px + env(safe-area-inset-top,0px))}#mcompose.kb .mcgrip span{display:none}",
 "  #mcompose.kb.bf .mcfields{display:none}",
 "  #mcompose.kb.bf .mcsum{display:flex;align-items:center;gap:8px;flex:none;width:100%;min-height:40px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--panel-solid,var(--panel));color:var(--ink-3);font:inherit;font-size:14px;text-align:left}",
+/* sehr wenig Höhe (Duo zugeklappt): Empfänger und Betreff stehen statt „Antworten“ in der Kopfzeile, die Zeile darunter entfällt */
+"  #mcompose.kbs.bf .mchead{padding:0 12px 6px}#mcompose.kbs.bf .mctt{visibility:hidden}#mcompose.kbs.bf :is(.mchead .mcx,.mcqt){display:none}",
+"  #mcompose.kbs.bf .mcsum{position:absolute;z-index:2;left:58px;right:140px;top:calc(6px + env(safe-area-inset-top,0px));width:auto;min-height:40px;padding:0;border:0;background:none}",
+"  #mcompose.kbs.bf .mctb{min-height:46px;padding-block:3px}#mcompose.kbs.bf .mced{padding:12px 16px}",
 "  .mcsum-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcsum-t b{color:var(--ink);font-weight:600}.mcsum svg{width:18px;height:18px;flex:none}",
 "}",
 "@media (prefers-reduced-motion:reduce){.mcin,.mctb button,#mcompose,#mcompose .mcd,.mcmini,.mcac,.mcat,.mcchip,#mcSigOn,#mcSigOn:before{transition:none!important}#mcSaved.on,.mcat.ld .mcat-p:after{animation:none}}"
