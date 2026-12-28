@@ -9,7 +9,7 @@
 "use strict";
 var F=window.FSC, esc=F.esc;
 var K=F.KI=F.KI||{};
-var UQ=[], busy=false, seq=0, MODE="upload", CATS=null, TAKEN={}, SUGT={};
+var UQ=[], scanning=false, reading=0, seq=0, MODE="upload", CATS=null, TAKEN={}, SUGT={};
 var MAXB=15*1024*1024, RATES=[20,13,10,0], HIGH=0.85, MATCH=60;   /* Vorauswahl nur ab 60 – setzt seit fin-proposals.js einen passenden Namen im Buchungstext voraus (ohne Namen max. 55) */
 
 function readAsDataURL(file){ return new Promise(function(res,rej){ var r=new FileReader(); r.onload=function(){ res(String(r.result)); }; r.onerror=function(){ rej(new Error("Datei konnte nicht gelesen werden.")); }; r.readAsDataURL(file); }); }
@@ -44,20 +44,82 @@ function addFiles(list,scan){
   if(!document.getElementById("kiUp")) K.openUpload(MODE); else paint();
   next();
 }
+/* Zwei Spuren (28.12.2026): Fotos nacheinander aufbereiten (ein Worker), bis zu 3 Belege gleichzeitig lesen */
 function next(){
-  if(busy) return; var it=UQ.filter(function(x){ return x.status==="warte"; })[0]; if(!it) return;
-  busy=true; it.status=it.scan?"scanne":"lese"; paintItem(it);
-  var p0=it.scan&&F.scanDoc?F.scanDoc(it.file).then(function(r){ it.cropped=r.cropped; return r; }).catch(function(){ return prep(it.file); }):prep(it.file);
-  p0.then(function(p){
-      if(/^image\//.test(p.mime||"")) it.thumb=p.data;
-      it.status="lese"; paintItem(it);
-      return K.api("beleg-upload",{filename:p.name,mime:p.mime,data:p.data,keep:true});
-    })
-    .then(function(j){ it.res=j; it.x=j.beleg||null; it.file=null; initForm(it); it.status="bereit"; it.open=!high(it); loadSug(it);
-      if(!document.getElementById("kiUp")) F.toast("Beleg gelesen"+(it.x&&it.x.supplier?": "+it.x.supplier:""),false,"Prüfen",function(){ K.openUpload(MODE); }); })
-    .catch(function(e){ it.status="fehler"; it.err=(e&&e.message)||"Fehler"; it.file=null; })
-    .then(function(){ busy=false; paintItem(it); paintHead(); K.load(true); if(F.current==="ki") F.render(); next(); });
+  var it;
+  if(!scanning&&(it=UQ.filter(function(x){ return x.status==="warte"&&x.scan; })[0])) scanOne(it);
+  while(reading<3&&(it=UQ.filter(function(x){ return x.status==="warte"&&!x.scan; })[0])) readOne(it);
 }
+function scanOne(it){
+  scanning=true; it.status="scanne"; paintItem(it);
+  (F.scanDoc?F.scanDoc(it.file):Promise.reject(new Error("kein Scanner"))).then(function(p){ it.cropped=p.cropped; it.ready=p; it.clean=true; }).catch(function(){})   /* ohne Scan-Filter das Originalfoto lesen */
+    .then(function(){ scanning=false; it.scan=false; it.status="warte"; next(); });
+}
+function readOne(it){
+  reading++; it.status="lese"; paintItem(it);
+  var old=it.old||[];
+  (it.join?pdfOf(it.pages).then(function(d){ return {name:"beleg-"+it.pages.length+"-seiten.pdf",mime:"application/pdf",data:d}; }):it.ready?Promise.resolve(it.ready):prep(it.file)).then(function(p){
+      if(/^image\//.test(p.mime||"")){ it.thumb=p.data; it.pages=[{d:p.data,ok:!!it.clean}]; paintItem(it); }
+      var b={filename:p.name,mime:p.mime,data:p.data,keep:true}; if(old.length) b.replaces=old;
+      return K.api("beleg-upload",b);
+    })
+    .then(function(j){ it.res=j; it.x=j.beleg||null; it.file=it.ready=it.old=null; initForm(it); it.status="bereit"; it.open=!high(it); it.showAll=it.selManual=false; it.sel=""; loadSug(it);
+      if(!document.getElementById("kiUp")) F.toast("Beleg gelesen"+(it.x&&it.x.supplier?": "+it.x.supplier:""),false,"Prüfen",function(){ K.openUpload(MODE); }); })
+    .catch(function(e){ it.status="fehler"; it.err=(e&&e.message)||"Fehler"; it.file=it.ready=null; })
+    .then(function(){ reading--; paint(); K.load(true); if(F.current==="ki") F.render(); next(); });
+}
+
+/* ---------- Mehrere Seiten = ein Beleg (28.12.2026): Seiten als ein PDF zusammenfassen ---------- */
+/* nicht selbst erzeugte Bilder neu zeichnen: ein PDF beachtet die Drehung aus der Kamera nicht */
+function toJpeg(p){ if(p.ok&&/^data:image\/jpeg/.test(p.d)) return Promise.resolve(p.d);
+  return new Promise(function(res,rej){ var i=new Image(); i.onload=function(){ var s=Math.min(1,2600/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement("canvas"), x=c.getContext("2d"); c.width=Math.round(i.naturalWidth*s); c.height=Math.round(i.naturalHeight*s); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(i,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",0.85)); };
+    i.onerror=function(){ rej(new Error("Seite konnte nicht gelesen werden.")); }; i.src=p.d; }); }
+function bytesOf(d){ var b=atob(d.slice(d.indexOf(",")+1)), u=new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+function jpegInfo(u){ for(var i=2;i+9<u.length;){ if(u[i]!==255){ i++; continue; } var m=u[i+1]; if(m===255){ i++; continue; } if(m>=0xC0&&m<=0xCF&&m!==0xC4&&m!==0xC8&&m!==0xCC) return {h:u[i+5]<<8|u[i+6],w:u[i+7]<<8|u[i+8],n:u[i+9]}; i+=2+(u[i+2]<<8|u[i+3]); } throw new Error("Seite konnte nicht gelesen werden."); }
+function pdfOf(pages){ return Promise.all(pages.map(toJpeg)).then(function(ds){
+  var parts=[], pos=0, off=[], n=ds.length, enc=new TextEncoder();
+  function put(x){ var b=typeof x==="string"?enc.encode(x):x; parts.push(b); pos+=b.length; }
+  function obj(k,x){ off[k]=pos; put(k+" 0 obj\n"+x+"\nendobj\n"); }
+  put("%PDF-1.4\n"); obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+  obj(2,"<</Type/Pages/Count "+n+"/Kids["+ds.map(function(d,i){ return (3+i*3)+" 0 R"; }).join(" ")+"]>>");
+  ds.forEach(function(d,i){ var u=bytesOf(d), j=jpegInfo(u), k=3+i*3, W=j.h/j.w>2?227:j.w>j.h?842:595, H=Math.round(W*j.h/j.w), c="q "+W+" 0 0 "+H+" 0 0 cm /B Do Q";   /* Kassenbon 80 mm, sonst A4-Breite */
+    obj(k,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+W+" "+H+"]/Resources<</XObject<</B "+(k+2)+" 0 R>>>>/Contents "+(k+1)+" 0 R>>");
+    obj(k+1,"<</Length "+c.length+">>\nstream\n"+c+"\nendstream");
+    off[k+2]=pos; put((k+2)+" 0 obj\n<</Type/XObject/Subtype/Image/Width "+j.w+"/Height "+j.h+"/ColorSpace/"+(j.n===1?"DeviceGray":"DeviceRGB")+"/BitsPerComponent 8/Filter/DCTDecode/Length "+u.length+">>\nstream\n"); put(u); put("\nendstream\nendobj\n"); });
+  var x=pos, N=3+n*3; put("xref\n0 "+N+"\n0000000000 65535 f \n"); for(var k=1;k<N;k++) put(("0000000000"+off[k]).slice(-10)+" 00000 n \n");
+  put("trailer\n<</Size "+N+"/Root 1 0 R>>\nstartxref\n"+x+"\n%%EOF");
+  if(pos>MAXB) throw new Error("Zu viele Seiten für einen Beleg (mehr als 15 MB).");
+  return readAsDataURL(new Blob(parts,{type:"application/pdf"}));
+}); }
+function pageItem(d,nr){ return {key:"u"+(++seq),name:"Scan "+nr,size:d.length*0.75,status:"warte",clean:true,ready:{name:"scan-"+nr+".jpg",mime:"image/jpeg",data:d},f:{},cands:null,sel:""}; }
+/* voriger, noch nicht gespeicherter Beleg, an den dieser als weitere Seite passt */
+function prevOf(it){ var i=UQ.indexOf(it), p=UQ[i-1]; return i>0&&p.status==="bereit"&&it.status==="bereit"&&!p.saving&&!it.saving&&p.pages&&it.pages?p:null; }
+F.action("kqjoin",function(k){ var it=find(k), p=it&&prevOf(it); if(!p) return;
+  p.pages=p.pages.concat(it.pages); p.join=true; p.old=[p.res.uploadId,it.res.uploadId]; p.name=p.pages.length+" Seiten"; p.status="warte"; p.msg="";
+  UQ=UQ.filter(function(x){ return x!==it; }); paint(); next(); });
+F.action("kqpg",function(v){ var a=String(v).split("~"), it=find(a[0]); if(!it||it.status!=="seiten") return;
+  if(a[1]==="one"){ it.join=true; it.name=it.pages.length+" Seiten"; it.status="warte"; }
+  else { var i=UQ.indexOf(it); UQ.splice.apply(UQ,[i,1].concat(it.pages.map(function(p,n){ return pageItem(p.d,n+1); }))); }
+  paint(); next(); });
+
+/* ---------- Dokumentenscanner der eigenen iPhone-App (28.12.2026): Rand live erkannt, löst selbst aus, mehrere Seiten.
+   Die App meldet {n} Seitenzahl, je Seite {d} und am Schluss {fertig} – oder {ab} (abgebrochen) bzw. {e} (Fehler). ---------- */
+var AS=null;
+function native(){ try{ return window.FSC_SCAN&&webkit.messageHandlers.scanner||null; }catch(e){ return null; } }
+function pick(){ var i=document.createElement("input"); i.type="file"; i.className="fsd-scan"; i.accept="image/*,application/pdf"; i.multiple=true; i.hidden=true; i.setAttribute("data-pick","1"); document.querySelectorAll("body>.fsd-scan").forEach(function(o){ o.remove(); }); document.body.appendChild(i); i.click(); }
+document.addEventListener("click",function(e){ var i=e.target, n; if(!i||!i.matches||!i.matches("input.fsd-scan,input#kiCam")||i.hasAttribute("data-pick")||!(n=native())) return;
+  e.preventDefault(); e.stopPropagation(); n.postMessage({op:"start"}); },true);
+F.action("kqfile",pick);
+F.appScan=function(m){
+  if(m.ab||m.e){ if(AS){ var a=AS; AS=null; UQ=UQ.filter(function(x){ return x!==a; }); paint(); }
+    F.toast(m.e?"Scannen hat nicht geklappt: "+m.e:"Nichts gescannt",!!m.e,"Datei wählen",pick); return; }
+  if(m.n){ MODE="scan"; AS={key:"u"+(++seq),name:m.n===1?"Scan":m.n+" Seiten",size:0,status:"scanne",pages:[],f:{},cands:null,sel:""}; UQ.push(AS); if(!document.getElementById("kiUp")) K.openUpload("scan"); else paint(); }
+  if(m.d&&AS){ AS.pages.push({d:"data:image/jpeg;base64,"+m.d,ok:true}); AS.size+=m.d.length*0.75; if(!AS.thumb){ AS.thumb=AS.pages[0].d; paintItem(AS); } }
+  if(m.fertig&&AS){ var it=AS; AS=null;
+    if(it.pages.length===1){ UQ[UQ.indexOf(it)]=pageItem(it.pages[0].d,1); paint(); next(); }
+    else if(it.pages.length){ it.status="seiten"; paint(); }
+    else { UQ=UQ.filter(function(x){ return x!==it; }); paint(); } }
+};
 
 /* ---------- Formular-Zustand je Beleg ---------- */
 function lastCat(){ try{ return String(localStorage.getItem("fsc_sev_cat")||"").replace(/^"|"$/g,""); }catch(e){ return ""; } }
@@ -163,9 +225,12 @@ function footHtml(it){
 function itemHtml(it){
   var k=it.key, st=it.status;
   if(st==="warte"||st==="scanne"||st==="lese") return '<div class="kq kq-busy" id="kq-'+k+'">'+thumbHtml(it)+'<div class="kq-hl"><b>'+spin()+' '+(st==="scanne"?"Scanne …":st==="lese"?"Lese Beleg …":"Wartet …")+'</b><span class="muted small">'+esc(it.name)+' · '+Math.max(1,Math.round(it.size/1024))+' KB</span></div></div>';
+  if(st==="seiten") return '<div class="kq" id="kq-'+k+'"><b>'+it.pages.length+' Seiten gescannt – gehören sie zusammen?</b><div class="kq-pgs">'+it.pages.map(function(p,i){ return '<span class="kq-thumb"><img src="'+esc(p.d)+'" alt="Seite '+(i+1)+'"></span>'; }).join("")+'</div>'+
+    '<div class="kq-pgb"><button type="button" class="btn primary" data-act="kqpg:'+k+'~one">Ja, ein Beleg</button><button type="button" class="btn" data-act="kqpg:'+k+'~each">Nein, '+it.pages.length+' Belege</button></div></div>';
   if(st==="fehler") return '<div class="kq kq-busy" id="kq-'+k+'">'+thumbHtml(it)+'<div class="kq-hl"><b>'+esc(it.name)+'</b><span class="bad-t small">'+esc(it.err)+'</span></div><button type="button" class="btn icon" data-act="kiupdrop:'+k+'" title="Entfernen" aria-label="Entfernen">'+F.svg("close")+'</button></div>';
   if(st==="erledigt") return '<div class="kq kq-busy kq-done" id="kq-'+k+'">'+thumbHtml(it)+'<div class="kq-hl"><b><span class="kq-ok">✓</span> '+esc(it.f.supplier||it.name)+' · <span class="money">'+F.eur(num(it.f.gross))+'</span></b><span class="muted small">'+esc(it.doneTxt||"gespeichert")+'</span></div>'+(it.vid?'<button type="button" class="btn" data-act="sdvou:'+esc(it.vid)+'">Ansehen</button>':'')+'</div>';
   return '<div class="kq" id="kq-'+k+'"><div class="kq-top">'+thumbHtml(it)+'<div class="kq-sum" id="kqs-'+k+'">'+sumHtml(it)+'</div></div>'+notesHtml(it)+
+    (prevOf(it)?'<button type="button" class="kq-link kq-more" data-act="kqjoin:'+k+'">Weitere Seite vom Beleg darüber? Zusammenlegen</button>':'')+
     (it.open?fieldsHtml(it):'<button type="button" class="kq-link kq-more" data-act="kqopen:'+k+'">Details ändern</button>')+
     '<div class="kq-match" id="kqm-'+k+'">'+matchHtml(it)+'</div>'+
     '<div class="err small" id="kqe-'+k+'">'+esc(it.msg||"")+'</div><div class="kq-foot" id="kqf-'+k+'">'+footHtml(it)+'</div></div>';
@@ -186,7 +251,7 @@ function bodyHtml(){
     (scan?'':'<p class="muted" style="margin:0">Claude liest Lieferant, Datum, Beträge und Steuer aus und sucht die passende Bankbuchung. Ein Klick speichert den Beleg (mit Datei) und verbindet ihn.</p>'+(K.st&&!K.st.configured?K.notSetHtml():'')+dropHtml())+
     '<div class="kq-head" id="kqHead">'+headHtml()+'</div>'+
     '<div class="kq-list" id="kqList">'+UQ.map(itemHtml).join("")+'</div>'+
-    (scan?'<label class="kq-link kq-addcam">+ Weiteres Foto<input type="file" id="kiCam" accept="image/*,application/pdf" capture="environment" multiple hidden></label>':'')+
+    (scan?'<label class="kq-link kq-addcam">+ Weiterer Beleg<input type="file" id="kiCam" accept="image/*,application/pdf" capture="environment" multiple hidden></label>'+(native()?'<button type="button" class="kq-link kq-addcam" data-act="kqfile">Datei oder Foto wählen</button>':''):'')+
     '<datalist id="mvContacts"></datalist></div>';
 }
 function repl(id,html){ var n=document.getElementById(id); if(n) n.outerHTML=html; return !!n; }
@@ -230,7 +295,7 @@ function save(it,draft){
   }).then(function(j){
     it.saving=false;
     if(!j||!j.ok){ it.msg="Nicht gespeichert: "+((j&&j.error)||"unbekannter Fehler"); paintFoot(it); paintHead(); return false; }
-    it.status="erledigt"; it.vid=j.id;
+    it.status="erledigt"; it.vid=j.id; it.pages=null;
     if(j.booked){ TAKEN[c.id]=1; it.doneTxt="mit Buchung verbunden: "+(c.name||"Umsatz")+" · "+F.de(c.date);
       var S=F.sevState; if(S&&S.bank&&S.bank.transactions) S.bank.transactions=S.bank.transactions.filter(function(t){ return t.id!==c.id; });
       UQ.forEach(function(y){ if(y!==it&&y.status==="bereit"&&y.cands){ y.cands=y.cands.filter(function(z){ return z.id!==c.id; }); if(y.sel===c.id){ y.sel=""; y.selManual=false; } paintMatch(y); } }); }
@@ -246,7 +311,7 @@ function save(it,draft){
 var finT=null;
 function afterSave(){
   clearTimeout(finT); finT=setTimeout(function(){ if(F.finAfterBook) F.finAfterBook(); if(F.finTxReset) F.finTxReset(); F.load(true); },300);
-  if(!pending()&&!UQ.some(function(y){ return y.status==="bereit"||y.status==="fehler"; })) setTimeout(function(){ if(document.getElementById("kiUp")&&!pending()&&!UQ.some(function(y){ return y.status==="bereit"; })){ F.closeModal(); UQ=UQ.filter(function(y){ return y.status!=="erledigt"; }); if(F.current==="ki") F.render(); } },900);
+  if(!pending()&&!UQ.some(function(y){ return y.status==="bereit"||y.status==="fehler"||y.status==="seiten"; })) setTimeout(function(){ if(document.getElementById("kiUp")&&!pending()&&!UQ.some(function(y){ return y.status==="bereit"||y.status==="seiten"; })){ F.closeModal(); UQ=UQ.filter(function(y){ return y.status!=="erledigt"; }); if(F.current==="ki") F.render(); } },900);
 }
 
 /* ---------- Einstieg ---------- */
@@ -261,9 +326,9 @@ K.openUpload=function(mode){
 K.uploadPanelHtml=function(){
   var open=UQ.filter(function(x){ return x.status!=="erledigt"; });
   return K.panel("ki-upload","Beleg hochladen","Ohne Mail: Datei ablegen oder am Handy fotografieren","",dropHtml()+(open.length?'<div class="kilist">'+open.map(function(it){
-    var st={warte:["grey","wartet"],scanne:["info","Scanne …"],lese:["info","Lese Beleg …"],bereit:["ok","bereit"],fehler:["bad","Fehler"]}[it.status]||["grey",it.status];
+    var st={warte:["grey","wartet"],scanne:["info","Scanne …"],lese:["info","Lese Beleg …"],seiten:["info","Seiten prüfen"],bereit:["ok","bereit"],fehler:["bad","Fehler"]}[it.status]||["grey",it.status];
     return '<div class="kirow"><div class="kimain"><b>'+esc(it.f.supplier||it.name)+'</b> <span class="muted">'+esc(it.name)+'</span>'+(it.err?'<div class="bad-t" style="font-size:13px">'+esc(it.err)+'</div>':'')+'</div><div class="kiamt num money">'+(num(it.f.gross)?F.eur(num(it.f.gross)):'')+'</div>'+
-      '<div class="row wrap"><span class="tag '+st[0]+'">'+st[1]+'</span>'+(it.status==="bereit"?'<button type="button" class="btn primary" data-act="kiupload">Prüfen &amp; speichern</button>':'')+'</div></div>'; }).join("")+'</div>':''));
+      '<div class="row wrap"><span class="tag '+st[0]+'">'+st[1]+'</span>'+(it.status==="bereit"||it.status==="seiten"?'<button type="button" class="btn primary" data-act="kiupload">Prüfen &amp; speichern</button>':'')+'</div></div>'; }).join("")+'</div>':''));
 };
 /* Zähler für die KI-Ansicht (Kennzahlen, „Braucht dich“): offene bzw. fertig ausgelesene Uploads */
 K.uploadOpenCount=function(){ return UQ.filter(function(x){ return x.status!=="erledigt"; }).length; };
@@ -303,6 +368,7 @@ F.css([
 ".kq-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.kq-head:empty{display:none}",
 ".kq{border:0;border-radius:20px;padding:14px;display:grid;gap:12px;background:var(--panel-solid,var(--panel));box-shadow:var(--card-sh)}",
 ".dialog .kq{background:var(--sunk);box-shadow:none}",
+".kq-pgs{display:flex;gap:8px;overflow-x:auto;padding:1px}.kq-pgb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kq-pgb .btn{min-height:46px}",
 ".kq-busy{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}",
 ".kq-done,.dialog .kq-done{background:var(--ok-soft);border-color:transparent}",
 ".kq-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}",

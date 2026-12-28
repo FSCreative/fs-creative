@@ -79,6 +79,24 @@ function workerSrc(){ return "var CV_URL="+JSON.stringify(CV_URL)+";\n("+functio
       list.forEach(function(e,idx){ if(idx<max){ var q=quadOf(cv,e.c); out.push({p:q.p,kind:q.kind,area:e.a,src:src}); } e.c.delete(); });
     } finally { cs.delete(); hi.delete(); }
   }
+  // Nichts abschneiden (28.12.2026: Falz oder Schatten galt als Blattende, die MwSt-Zeile fehlte): jede Kante so lange nach außen
+  // schieben, wie dort noch Papier liegt. Läuft es bis zum Bildrand oder weit hinaus, ist der Untergrund selbst hell → Kante bleibt.
+  function grow(o,X){
+    var W=X.cols, H=X.rows, v=X.wv, vals=[], i, j, k;
+    function at(x,y){ x=Math.round(x); y=Math.round(y); return x<0||y<0||x>=W||y>=H?-1:v[y*W+x]; }
+    for(i=1;i<20;i++) for(j=1;j<20;j++){ var a=i/20, b=j/20, z=at((o[0].x*(1-a)+o[1].x*a)*(1-b)+(o[3].x*(1-a)+o[2].x*a)*b,(o[0].y*(1-a)+o[1].y*a)*(1-b)+(o[3].y*(1-a)+o[2].y*a)*b); if(z>=0) vals.push(z); }
+    if(!vals.length) return o; vals.sort(function(p,q){ return p-q; }); var P=vals[Math.floor(vals.length*0.6)]*0.8;
+    o=o.map(function(p){ return {x:p.x,y:p.y}; });
+    for(k=0;k<4;k++){ var A=o[k], B=o[(k+1)%4], C=o[(k+2)%4], D=o[(k+3)%4], la=Math.max(1,dist(D,A)), lb=Math.max(1,dist(C,B)), ua={x:(A.x-D.x)/la,y:(A.y-D.y)/la}, ub={x:(B.x-C.x)/lb,y:(B.y-C.y)/lb};
+      var max=Math.max(la,lb)*0.6, good=0, miss=0, edge=false;
+      for(var d=1;d<=max;d++){ var hit=0, out=0;
+        for(j=0;j<21;j++){ var t=0.1+0.8*j/20, val=at((A.x+ua.x*d)*(1-t)+(B.x+ub.x*d)*t,(A.y+ua.y*d)*(1-t)+(B.y+ub.y*d)*t); if(val<0) out++; else if(val>P) hit++; }
+        if(out>2){ edge=true; break; }
+        if(hit>=11){ good=d; miss=0; } else if(++miss>5) break; }   // Schriftzeilen kurz überspringen
+      if(!good||good>=max-6||(edge&&good>=d-6)) continue;
+      A.x+=ua.x*good; A.y+=ua.y*good; B.x+=ub.x*good; B.y+=ub.y*good; }
+    return o;
+  }
   // Blatt/Beleg finden → Ecken im Originalbild (oder null). Mehrere Verfahren liefern Kandidaten, der beste gewinnt:
   // (a) Canny-Kanten-Konturen, (b) Helligkeits-Segmentierung (Papier = hell und farblos: min(R,G,B), Otsu), (c) minAreaRect-Rückfall
   function detect(cv,src,W,H){
@@ -105,7 +123,7 @@ function workerSrc(){ return "var CV_URL="+JSON.stringify(CV_URL)+";\n("+functio
       var best=null;
       cands.forEach(function(c){ var r=rate(cv,c,X); if(r&&(!best||r.s>best.s)) best=r; });
       if(!best||best.s<0.06) return null;
-      return {p:best.p.map(function(q){ return {x:q.x/sc,y:q.y/sc}; }),info:best};
+      return {p:grow(best.p,X).map(function(q){ return {x:q.x/sc,y:q.y/sc}; }),info:best};
     } finally { mats.forEach(function(m){ m.delete(); }); }
   }
   function cropWarp(cv,W,H,buf){
@@ -114,7 +132,7 @@ function workerSrc(){ return "var CV_URL="+JSON.stringify(CV_URL)+";\n("+functio
       var det=detect(cv,src,W,H); if(!det) return null;
       var q=order(det.p), w=Math.round(Math.max(dist(q[0],q[1]),dist(q[3],q[2]))), h=Math.round(Math.max(dist(q[0],q[3]),dist(q[1],q[2])));
       if(w<20||h<20) return null;
-      var mx=w*0.01, my=h*0.01; // 1 % nach innen: Tischkante/Schattenrand abschneiden
+      var mx=w*0.004, my=h*0.004; // minimal nach innen: Schattenrand abschneiden, aber keine Schrift
       var A=cv.matFromArray(4,1,cv.CV_32FC2,[q[0].x,q[0].y,q[1].x,q[1].y,q[2].x,q[2].y,q[3].x,q[3].y]), B=cv.matFromArray(4,1,cv.CV_32FC2,[-mx,-my,w+mx,-my,w+mx,h+my,-mx,h+my]), M=cv.getPerspectiveTransform(A,B), dst=new cv.Mat();
       try{ cv.warpPerspective(src,dst,M,new cv.Size(w,h),cv.INTER_CUBIC,cv.BORDER_REPLICATE);
         return {w:w,h:h,buf:new Uint8ClampedArray(dst.data).buffer,quad:q,info:det.info}; }

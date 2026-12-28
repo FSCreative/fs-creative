@@ -494,6 +494,7 @@ module.exports = function createKi(deps) {
     UPLOADS.set(id, { buf, fname: att.fname, ctype, at: Date.now(), x: null }); prune();
     // Buchen mit Datei (Bankumsatz → Beleg): Kategorie, Betrag & Co. stehen schon im Dialog – Datei nur ablegen, keine KI-Auslesung (Simon 16.11.2026)
     if (pl.noKi === true) return { uploadId: id, beleg: null, filename: att.fname, dupes: [] };
+    if (Array.isArray(pl.replaces)) pl.replaces.slice(0, 40).forEach(o => UPLOADS.delete(String(o)));   // Seiten zusammengelegt: Einzel-Uploads sind keine Dubletten
     let x;
     try { x = await extractAtt("upload", att, "Hochgeladene Datei „" + att.fname + "“ (ohne Mail), hochgeladen am " + deps.viennaToday() + "."); }
     catch (e) { if (pl.keep !== true) { UPLOADS.delete(id); throw e; } return { uploadId: id, beleg: null, kiError: String(e.message || e).slice(0, 300), kiCode: e.kiCode || "error", filename: att.fname, dupes: [] }; }

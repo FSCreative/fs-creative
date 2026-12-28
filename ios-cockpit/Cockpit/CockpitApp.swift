@@ -2,6 +2,7 @@ import AVFoundation
 import Speech
 import SwiftUI
 import UserNotifications
+import VisionKit
 import WebKit
 import WidgetKit
 
@@ -195,6 +196,32 @@ final class Diktat: NSObject, WKScriptMessageHandler {
     @MainActor private func melden(_ m: [String: Any]) { steuer?.ansicht.callAsyncJavaScript("window.FSC&&FSC.diktat&&FSC.diktat(m)", arguments: ["m": m], in: nil, in: .page) }
 }
 
+/// Beleg-Scanner von Apple: erkennt den Rand live, löst selbst aus, mehrere Seiten. Die Seiten gehen einzeln an FSC.appScan, gespeichert wird hier nichts.
+final class Belegscanner: NSObject, WKScriptMessageHandler, @MainActor VNDocumentCameraViewControllerDelegate {
+    weak var steuer: Steuerung?
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == Kern.basis.host(), VNDocumentCameraViewController.isSupported else { return }
+        let v = VNDocumentCameraViewController(); v.delegate = self; steuer?.zeige(v)
+    }
+    @MainActor func documentCameraViewControllerDidCancel(_ v: VNDocumentCameraViewController) { v.dismiss(animated: true); Task { await self.melden(["ab": true]) } }
+    @MainActor func documentCameraViewController(_ v: VNDocumentCameraViewController, didFailWithError e: Error) { v.dismiss(animated: true); Task { await self.melden(["e": e.localizedDescription]) } }
+    @MainActor func documentCameraViewController(_ v: VNDocumentCameraViewController, didFinishWith s: VNDocumentCameraScan) {
+        v.dismiss(animated: true)
+        Task {
+            await self.melden(["n": s.pageCount])
+            for i in 0..<s.pageCount { if let d = Self.jpeg(s.imageOfPage(at: i)) { await self.melden(["d": d]) } }
+            await self.melden(["fertig": true])
+        }
+    }
+    @MainActor private static func jpeg(_ b: UIImage) -> String? {
+        let px = CGSize(width: b.size.width * b.scale, height: b.size.height * b.scale), f = min(1, 2600 / max(px.width, px.height, 1))
+        let art = UIGraphicsImageRendererFormat(); art.scale = 1; art.opaque = true
+        let ziel = CGSize(width: (px.width * f).rounded(), height: (px.height * f).rounded())
+        return UIGraphicsImageRenderer(size: ziel, format: art).jpegData(withCompressionQuality: 0.75) { _ in b.draw(in: CGRect(origin: .zero, size: ziel)) }.base64EncodedString()
+    }
+    @MainActor private func melden(_ m: [String: Any]) async { _ = try? await steuer?.ansicht.callAsyncJavaScript("window.FSC&&FSC.appScan&&FSC.appScan(m)", arguments: ["m": m], in: nil, contentWorld: .page) }
+}
+
 struct Offline: View {
     let text: String, nochmal: () -> Void
     var body: some View {
@@ -244,6 +271,8 @@ struct Netz: UIViewRepresentable {
         let post = Leistenpost(); post.steuer = self; c.userContentController.add(post, name: "leiste")
         let diktat = Diktat(); diktat.steuer = self; c.userContentController.add(diktat, name: "diktat")
         let mitteilung = Mitteilung(); mitteilung.steuer = self; Mitteilung.aktiv = mitteilung; c.userContentController.add(mitteilung, name: "mitteilung")
+        let scanner = Belegscanner(); scanner.steuer = self; c.userContentController.add(scanner, name: "scanner")
+        if VNDocumentCameraViewController.isSupported { c.userContentController.addUserScript(WKUserScript(source: "window.FSC_SCAN=true", injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         c.allowsInlineMediaPlayback = true
         ansicht = WKWebView(frame: .zero, configuration: c)
         ansicht.navigationDelegate = self; ansicht.uiDelegate = self
@@ -322,6 +351,7 @@ struct Netz: UIViewRepresentable {
         oben?.present(n, animated: true)
         return v
     }
+    func zeige(_ v: UIViewController) { oben?.present(v, animated: true) }
     func webViewDidClose(_ w: WKWebView) { schliessen() }
     private func schliessen() { ansicht.window?.rootViewController?.dismiss(animated: true) }
     private var oben: UIViewController? { var v = ansicht.window?.rootViewController; while let n = v?.presentedViewController { v = n }; return v }
