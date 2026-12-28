@@ -623,4 +623,7 @@ F.css(
   '.kdd-mform{display:grid;gap:12px}.kdd-mrow{display:grid;grid-template-columns:1fr 160px;gap:10px}'+
   '@media (max-width:760px){.kdd-row{flex-wrap:wrap}.kdd-rp{width:100%;justify-content:flex-end}.kdd-2col,.kdd-mrow{grid-template-columns:1fr}.kdd-step{grid-template-columns:1fr 1fr auto}.kdd-step .kdd-sp-price{display:none}.kdd-add{grid-template-columns:1fr 90px}.kdd-add .btn{grid-column:1/-1}.kdd-opt{grid-template-columns:1fr 90px auto}.kdd-sel{flex:1}}'
 );
+/* Klapphandy: neue Kategorie in zwei Zeilen (Name, dann Typ + Anlegen); je Kategorie Typ und Tasten in einer Zeile */
+F.css('@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.modal .kdd-bar[data-form="kddNewCat"]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.kdd-bar[data-form="kddNewCat"]>input{grid-column:1/-1}.modal .kdd-cats .btn.sm,.modal .kdd-th .btn.sm{min-height:42px}.modal .kdd-cats .btn.icon.sm{min-width:42px}}');
+F.duoCss('.modal .kdd-bar[data-form="kddNewCat"]{grid-template-columns:minmax(0,1fr) 170px auto}.kdd-bar[data-form="kddNewCat"]>input{grid-column:auto}:root .modal .kdd-cat{display:grid;grid-template-columns:minmax(0,1fr) auto 150px repeat(4,auto);align-items:center;gap:8px}');
 })();

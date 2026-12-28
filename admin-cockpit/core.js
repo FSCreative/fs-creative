@@ -123,6 +123,8 @@ FSC.btnClose = function(attr){ return '<button type="button" class="btn icon" '+
 
 /* Module können eigene Styles mitbringen */
 FSC.css = function(text){ var s=document.createElement("style"); s.textContent=text; document.head.appendChild(s); };
+/* Regeln nur fürs aufgeklappte iPhone Duo – gleiche Bedingung wie zzzz-duo.js und F.duo(); Mac, iPad und zugeklappt bleiben unberührt */
+FSC.duoCss = function(text){ FSC.css("@media (min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){"+text+"}"); };
 /* Beträge ausblenden (z. B. beim Bildschirm teilen) */
 FSC.priv = function(on){ if(on!==undefined) FSC.ls("fsc_priv",!!on); var v=!!FSC.ls("fsc_priv"); document.body.classList.toggle("priv",v); return v; };
 
@@ -146,9 +148,9 @@ FSC.action("priv",function(){ var v=FSC.priv(!FSC.priv()); FSC.toast(v?"Beträge
 
 /* ---------- Laden ---------- */
 FSC.load = function(force,_stale){
-  if(FSC.busy) return Promise.resolve(); FSC.busy=true;
+  if(FSC.busy) return Promise.resolve(); FSC.busy=true; var at=Date.now();
   return FSC.api("/admin/api/cockpit?year="+FSC.year+(force?"&force=1":"")).then(function(d){
-    FSC.busy=false; if(!d||d.error||d.ok===false){ FSC.loadErr=(d&&d.error)||"Fehler"; } else { FSC.D=d; FSC.loadErr=""; FSC.dataHooks.forEach(function(h){ try{ h(d); }catch(e){ console.error(e); } }); }
+    FSC.busy=false; if(!d||d.error||d.ok===false){ FSC.loadErr=(d&&d.error)||"Fehler"; } else { FSC.D=d; FSC.loadAt=at; FSC.loadErr=""; FSC.dataHooks.forEach(function(h){ try{ h(d); }catch(e){ console.error(e); } }); }
     FSC.render(); runDeep();   // Deep-Link-Aktion (#ansicht/aktion:arg) erst mit Daten
     /* Server hat den letzten Stand sofort geliefert und aktualisiert im Hintergrund → kurz danach still nachladen */
     /* nur einmal je Laden nachfassen – sonst Schleife alle 4 s, solange der Server „stale“ meldet (Simon 16.11.2026) */
@@ -292,6 +294,21 @@ FSC.modal = function(html,cls){ document.getElementById("modalHost").innerHTML='
 FSC.closeModal = function(){ document.getElementById("modalHost").innerHTML=""; };
 FSC.modalOpen = function(){ return !!document.getElementById("modalHost").innerHTML; };
 /* Bestätigung im Dialog (confirm() wird nicht verwendet) */
+/* Auf- und Zuklappen (iPhone Duo): Seiten, die je Breite anders aufgebaut sind, passend neu zeichnen – angefangene Eingaben, Häkchen und Fokus bleiben.
+   Häkchen und Auswahlpunkte werden nach Wert unterschieden, gleiche Felder der Reihe nach gezählt (Festschreiben: vier Häkchen heißen gleich). */
+FSC.keepInputs = function(draw){
+  var CR=/^(checkbox|radio)$/, each=function(fn){ var n={}, m=document.getElementById("main"); if(!m) return; Array.prototype.forEach.call(m.querySelectorAll("input,textarea,select"),function(e){ if(/^(file|hidden|submit|button)$/.test(e.type)) return; var f=e.form,
+    k=[f?f.getAttribute("data-form"):"",f?f.getAttribute("data-id"):"",e.id,e.name,e.type,e.getAttribute("aria-label")||"",CR.test(e.type)?e.value:""].join("|"); n[k]=(n[k]||0)+1; fn(e,k+"|"+n[k]); }); };
+  var old={}, foc=null, sel=null, a=document.activeElement;
+  /* nur was du geändert hast – unberührte Felder dürfen den neuen Stand vom Server zeigen */
+  var mine=function(e){ return CR.test(e.type)?e.checked!==e.defaultChecked:e.tagName==="SELECT"?true:e.value!==e.defaultValue; };
+  each(function(e,k){ if(mine(e)) old[k]=CR.test(e.type)?e.checked:e.value; if(e===a){ foc=k; try{ sel=[e.selectionStart,e.selectionEnd]; }catch(x){} } });
+  draw();
+  each(function(e,k){ if(!(k in old)){} else if(CR.test(e.type)){ if(e.checked!==old[k]) e.checked=old[k]; } else if(e.value!==old[k]){ if(e.tagName!=="SELECT"||Array.prototype.some.call(e.options,function(o){ return o.value===old[k]; })) e.value=old[k]; }
+    if(k===foc&&document.activeElement!==e){ e.focus({preventScroll:true}); try{ if(sel&&sel[0]!=null) e.setSelectionRange(sel[0],sel[1]); }catch(x){} } });
+};
+(function(){ var FOLD={heute:1,kunden:1,auftraege:1,kal:1,geld:1,ki:1,finanzamt:1,conn:1,web:1,plat:1}, now=function(){ return window.innerWidth<=900?"m":FSC.duo&&FSC.duo()?"d":"w"; }, mode=now();   /* Postfach, Chat und Marketing passen sich selbst an */
+  window.addEventListener("resize",function(){ var m=now(); if(m===mode) return; mode=m; if(!FSC.D||!FOLD[FSC.current]) return; FSC.keepInputs(function(){ FSC._forceRender=true; FSC.render(); }); }); })();
 FSC.confirm = function(text,okLabel,fn,danger){
   FSC.modal('<h2 style="font-size:19px">'+FSC.esc(text)+'</h2><div class="foot"><span></span><span class="row"><button type="button" class="btn" data-closemodal>Abbrechen</button><button type="button" class="btn '+(danger?"danger":"primary")+'" id="cfOk">'+FSC.esc(okLabel||"OK")+'</button></span></div>',"narrow");
   document.getElementById("cfOk").onclick=function(){ FSC.closeModal(); fn(); };

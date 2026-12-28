@@ -742,7 +742,7 @@ function attachmentsHtml(m){
     var dv=/^(PDF|Bild)$/.test(attIconTxt(a))?' data-docview data-doctitle="'+esc(a.filename||"Anhang")+'"':'';
     return '<span class="att"><a href="'+esc(href)+'&inline=1" target="_blank" rel="noopener" title="'+esc((a.filename||"Anhang")+" – ansehen")+'"'+dv+'><span class="ak">'+esc(attIconTxt(a))+'</span><span class="nm">'+esc(a.filename||"Anhang")+'</span><span class="sz">'+esc(fmtBytes(a.size))+'</span></a>'+
       '<a href="'+esc(href)+'&dl=1" download="'+esc(a.filename||"anhang")+'" title="Herunterladen" aria-label="'+esc((a.filename||"Anhang")+" herunterladen")+'">'+ic("down")+'</a>'+
-      (canV?'<button type="button" class="'+(vs?"done":"")+'" data-act="mvoucher:'+esc(m.id)+'|'+esc(a.index||0)+'" title="'+(vs?"Bereits als Beleg erfasst – erneut erfassen":"Als Beleg erfassen")+'" aria-label="Als Beleg erfassen">'+(vs?ic("check"):ic("receipt"))+'</button>':'')+(canV&&M.kiVoucherBtn?M.kiVoucherBtn(m,a):'')+(F.viwOn?'<button type="button" data-act="mviw:'+esc(m.id)+'|'+esc(a.index||0)+'" title="In VIW Cloud speichern" aria-label="In VIW Cloud speichern">'+ic("cloud")+'</button>':'')+(canV&&F.payFromMail?'<button type="button" data-act="mpay:'+esc(m.id)+'|'+esc(a.index||0)+'" title="Überweisung anlegen – KI liest Empfänger, IBAN und Betrag aus dieser Rechnung" aria-label="Überweisung anlegen">'+ic("pay")+'</button>':'')+'</span>';
+      (canV?'<button type="button" class="'+(vs?"done":"")+'" data-act="mvoucher:'+esc(m.id)+'|'+esc(a.index||0)+'" title="'+(vs?"Bereits als Beleg erfasst – erneut erfassen":"Als Beleg erfassen")+'" aria-label="Als Beleg erfassen">'+(vs?ic("check"):ic("receipt"))+'</button>':'')+(canV&&M.kiVoucherBtn?M.kiVoucherBtn(m,a):'')+(F.viwOn?'<button type="button" data-act="mviw:'+esc(m.id)+'|'+esc(a.index||0)+'" title="In VIW Cloud speichern" aria-label="In VIW Cloud speichern">'+ic("cloud")+'</button>':'')+(canV&&F.payFromMail?'<button type="button" data-act="mpay:'+esc(m.id)+'|'+esc(a.index||0)+'" title="Überweisung anlegen – KI liest Empfänger, IBAN und Betrag aus dieser Rechnung" aria-label="Überweisung anlegen">'+ic("pay")+'</button>':'')+(canV||F.viwOn?'<button type="button" class="attm" data-act="mattm" aria-haspopup="menu" title="Weitere Aktionen" aria-label="'+esc((a.filename||"Anhang")+": weitere Aktionen")+'">'+F.svg("vdots")+'</button>':'')+'</span>';
   }, good=atts.filter(function(a){ return !junk(a); }), rest=atts.filter(junk);
   if(!good.length){ good=atts; rest=[]; }
   var chips=good.map(chip).join("")+(rest.length?'<details class="attmore"><summary>'+rest.length+(rest.length===1?" kleine Datei":" kleine Dateien")+' <span>Signatur, leere Anlagen</span></summary><div class="attl">'+rest.map(chip).join("")+'</div></details>':'');
@@ -957,7 +957,7 @@ function bulkHtml(){
   var tr=UI.mf==="trash";
   return '<div class="mbulk" role="toolbar" aria-label="Auswahl"><b>'+n+' ausgewählt</b>'+b("read","mailopen","Gelesen")+b("unread","mail","Ungelesen")+b("star","star","Markieren")+
     (tr?b("restore","restore","Wiederherstellen")+b("move","folder","Verschieben …")+b("purge","trash","Endgültig löschen","danger"):b("archive","archive","Archivieren")+b("move","folder","Verschieben …")+b("spam","spam","Spam")+b("trash","trash","Löschen","danger"))+
-    '<span class="sp"></span><button type="button" class="btn" data-act="mbulk:all">Alle auswählen</button><button type="button" class="btn" data-act="mbulk:clear">'+F.svg("close")+'<span>Abwählen</span></button></div>';
+    '<span class="sp"></span><button type="button" class="btn" data-act="mbulk:all">'+ic("check").replace("<svg",'<svg class="mb-ck"')+'<span>Alle auswählen</span></button><button type="button" class="btn" data-act="mbulk:clear">'+F.svg("close")+'<span>Abwählen</span></button></div>';
 }
 /* Hinweis-Balken: Mail-Dienst gestört (F.D.mail.stale/error oder eigener Abruf) bzw. Konto nicht verbunden */
 function mailHealth(){
@@ -1013,7 +1013,7 @@ function vPost(){
   bulkHtml()+mobileBar(c)+connBanner()+folderStrip(c)+
   '<div class="mbox'+(UI.msel?" reading":"")+'"'+(listW()?' style="--mlist-w:'+listW()+'px"':'')+'>'+
     '<nav class="mfold" aria-label="Ordner">'+folderPanel()+'</nav>'+
-    '<section class="mlistp" aria-label="Nachrichten"><div class="mptr" aria-hidden="true">'+ic("down")+'</div>'+listHead(list)+'<div class="mchips" role="group" aria-label="Filter">'+chipsHtml(list)+'</div><div class="mscroll" id="mlistS">'+swipeTip(list)+searchInfo(list)+listHtml(list)+'</div><div class="mlist-rs" role="separator" aria-orientation="vertical" aria-label="Breite der Mailliste" tabindex="0" title="Ziehen: Breite der Mailliste ändern · Doppelklick: Standardbreite"></div></section>'+
+    '<section class="mlistp" aria-label="Nachrichten"><div class="mptr" aria-hidden="true">'+ic("down")+'</div>'+listHead(list)+'<div class="mchips" role="group" aria-label="Filter">'+chipsHtml(list)+'</div><div class="mscroll" id="mlistS">'+swipeTip(list)+(F.duo&&F.duo()&&!M.selectedIds().length?"":searchInfo(list))+listHtml(list)+'</div><div class="mlist-rs" role="separator" aria-orientation="vertical" aria-label="Breite der Mailliste" tabindex="0" title="Ziehen: Breite der Mailliste ändern · Doppelklick: Standardbreite"></div></section>'+
     '<section class="mread" aria-label="Lesebereich">'+readerHtml()+'</section>'+
   '</div>'+(UI.msel||M.selectedIds().length?'':'<button type="button" class="mfab lbl" data-act="compose" aria-label="Neue Mail">'+ic("edit")+'<span>Neue Mail</span></button>');
 }
@@ -1046,7 +1046,8 @@ function mobileBar(c){
 }
 /* Handy: Ordner als wischbare Chips direkt unter dem Kopf (ein Tipp statt Seitenblatt); „Alle Ordner“ öffnet das Blatt mit Konten und eigenen Ordnern */
 function folderStrip(c){
-  if(M.selectedIds().length||UI.mq) return "";
+  if(M.selectedIds().length) return "";
+  if(UI.mq) return F.duo&&F.duo()?'<div class="mfstrip msline">'+searchInfo(mailView())+'</div>':"";   /* aufgeklapptes Duo: Treffer und Suchbereich in die frei gewordene Ordnerzeile – in der schmalen Liste wären sie abgeschnitten */
   var ob=M.outbox?M.outbox():[], cur=UI.mf, it=[["inbox","inbox","Posteingang",c.inboxUnread],["drafts","draft","Entwürfe",c.drafts],["sent","sent","Gesendet",0]];
   if(ob.length) it.push(["outbox","outbox","Postausgang",ob.length]);
   it.push(["spam","spam","Spam",c.spam],["trash","trash","Papierkorb",0]);
@@ -1114,7 +1115,9 @@ F.action("mscope",function(){ UI.mscope=UI.mscope==="here"?"all":"here"; F.ls("f
 F.action("msrall",function(){ mailView().filter(pickable).forEach(function(m){ UI.mpick[m.id]=true; }); F.render(); });
 /* Sortieren (je Ordner gemerkt) */
 F.action("msortm",function(v,el){ var cur=sortMode(), p=menuPos(el);
-  M.ctx(p[0],p[1],SORTS.map(function(x){ return {label:(x[0]===cur?"✓ ":"")+x[1],act:function(){ SORTMAP[sortKey()]=x[0]; if(x[0]==="new") delete SORTMAP[sortKey()]; F.ls("fsc_msort",SORTMAP); UI.mlistTop=0; F._forceRender=true; F.render(); }}; }),"Sortieren"); });
+  M.ctx(p[0],p[1],SORTS.map(function(x){ return {label:(x[0]===cur?"✓ ":"")+x[1],act:function(){ SORTMAP[sortKey()]=x[0]; if(x[0]==="new") delete SORTMAP[sortKey()]; F.ls("fsc_msort",SORTMAP); UI.mlistTop=0; F._forceRender=true; F.render(); }}; })
+    /* aufgeklapptes Duo: Gruppen und Unterhaltungen haben im schmalen Listenkopf keinen eigenen Knopf */
+    .concat(F.duo&&F.duo()&&(grpToggle()||thToggle())?[{sep:true}].concat(grpToggle()?[{label:(grouping()?"✓ ":"")+"Nach Absender gruppieren",act:function(){ F.actions.mgroup("",el); }}]:[],thToggle()?[{label:(UI.mthreads?"✓ ":"")+"Unterhaltungen zusammenfassen",act:function(){ F.actions.mthreads("",el); }}]:[]):[]),"Sortieren"); });
 /* Nach Absender gruppieren (an/aus, gemerkt); Gruppen auf-/zuklappen, ganze Gruppe auswählen */
 F.action("mgroup",function(){ UI.mgroup=UI.mgroup==="sender"?"":"sender"; F.ls("fsc_mgroup",UI.mgroup); UI.mlistTop=0; F._forceRender=true; F.render(); F.toast(UI.mgroup?"Nach Absender gruppiert":"Normale Liste"); });
 F.action("msgx",function(k){ UI.msgOpen[k]=!UI.msgOpen[k]; F._forceRender=true; F.render(); });
@@ -2136,5 +2139,18 @@ F.css([
 "@media (prefers-reduced-motion:reduce){.mrow2,.mfab,.msw-bg svg,.mptr,.mptr svg,.thn svg,.rcd svg,.mread.swback,.mav,.fbtn,.accbtn,.mchips .chip,.mlh-th,.mlh-so,.rb,.mfs,.mqa button,.mrbar button,.mselbar button,.att>a,.qreply{transition:none!important}.mav:active,.fbtn:active,.accbtn:active,.mchips .chip:active,.rb:active,.mfs:active,.mrbar button:active,.mselbar button:active,.mqa button:active{transform:none!important}.dialog.sheetdlg,.mctx,.mempty.busy .ei svg,.mptr.spin svg,.msinfo .spin{animation:none!important}}"
 ].join("\n"));
 
+/* Anhang am Handy und iPhone Duo (Simon 28.12.2026): statt vier kleiner Symbole ein „⋯“ mit beschrifteten Einträgen – löst dieselben Knöpfe aus */
+F.action("mattm",function(v,el){ var w=el.closest(".att"); if(!w||!M.ctx) return; var IC={mvoucher:"receipt",mviw:"cloud",mpay:"pay",mvki:"receipt"};
+  var it=Array.prototype.filter.call(w.querySelectorAll("button[data-act]"),function(b){ return b!==el; }).map(function(b){ return {icon:IC[b.getAttribute("data-act").split(":")[0]],label:(b.title||b.getAttribute("aria-label")||"").split(" – ")[0].replace("(KI liest Betrag, Steuer, Lieferant aus)","– KI füllt aus"),act:function(){ b.click(); }}; });
+  var n=w.querySelector(".nm"), p=menuPos(el); M.ctx(p[0],p[1],it,n?n.textContent:"Anhang"); });
+var PV=":root:root .view-post ", PT=PV+".att>button:not(.attm){display:none}"+PV+".att>.attm{display:flex}"+PV+".att>a[download],"+PV+".att>.attm{min-width:44px;justify-content:center;padding:0}"+PV+".att>*{min-height:44px}"+PV+".atta .link{display:inline-flex;align-items:center;gap:6px;min-height:40px}";
+F.css(".attm,.mb-ck{display:none!important}@media(max-width:900px){"+PT.replace("{display:flex}","{display:flex!important}")+":root .view-post:has(>.mselbar) .mtip{display:none}"+PV+".rcust:has(.rc-new){padding-inline:0;margin-inline:0;gap:6px;flex-wrap:wrap}"+PV+".rcust .tag.rc-new{flex:0 0 auto;max-width:100%;min-width:0;padding-inline:9px;gap:4px;font-size:12.5px}"+PV+".rcust .tag.rc-new *{overflow:visible;max-width:none}}");
+F.duoCss(PT.replace("{display:flex}","{display:flex!important}")+PV+".mb-ck{display:block!important}"+
+  /* Auswahl: eine Leiste in der Ordnerzeile, Symbol über Wort – statt einer zweiten Zeile, die nur „Neue Mail“ trägt */
+  ":root:root main>.view.view-post:has(>.mbulk){grid-template-rows:40px 50px}"+":root:root .view-post>.mbulk{grid-row:2;grid-column:1/-1;position:static;flex-wrap:nowrap;gap:2px;margin:0;padding:0 8px 0 14px;height:50px;border-radius:16px}"+":root:root .view-post:has(>.mbulk) .head-r{display:none}"+
+  PV+".mbulk>b{font-size:14px;white-space:nowrap}"+PV+".mbulk .btn{flex:1 1 auto;flex-direction:column;gap:3px;height:46px;min-height:46px;min-width:52px;padding:4px 3px;border:0;background:none;box-shadow:none;font-size:12px;font-weight:600;line-height:1.1;white-space:nowrap;justify-content:center;color:var(--ink)}"+PV+".mbulk .btn.danger{color:var(--bad)}"+PV+".mbulk .btn svg{width:18px;height:18px}"+PV+".mbulk .sp{flex:0 0 1px;height:28px;background:var(--line);margin:0 4px}"+
+  PV+".msline{-webkit-mask-image:none;mask-image:none}"+PV+".msline .msinfo{border:0;padding:0 4px;font-size:14px;gap:9px;width:100%}"+PV+".msline .msinfo :is(.msc,.link){min-height:38px;display:inline-flex;align-items:center;font-size:14px}"+
+  /* Filter: ohne Zahlen (Ungelesen steht im Ordner-Reiter) passen alle Filter in die schmale Liste */
+  PV+".mchips{gap:4px}"+PV+".mchips .chip{height:38px;min-height:38px;padding:0 9px}"+PV+".mchips .chip:not([data-act='mfilt:open']) .cn{display:none}"+PV+".mchips{padding-right:14px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 16px),transparent)}"+PV+".mchips .cn{padding:0;background:none}"+PV+".mlh-so{height:40px;width:40px;margin-right:8px}");
 F.view({id:"post",label:"Postfach",short:"Post",icon:"post",order:40,mobile:true,count:function(){ return inboxUnread(); },render:vPost,after:after});
 })();

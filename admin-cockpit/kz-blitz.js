@@ -8,9 +8,10 @@
 var F=window.FSC; if(!F) return;
 var esc=F.esc, BASE="/admin/api/blitzdings/admin";
 var BZ=F.BZ={cache:{},pending:{}};
-var S={tab:"start",edit:null,bf:"upcoming",bsort:"date_asc",bq:"",m:"",dmode:"move",vf:"all",upage:1,uq:"",range:"30d",nlSubj:"",nlHtml:""};
+var S={tab:"start",edit:null,bf:"upcoming",bsort:"date_asc",bq:"",m:"",dmode:"move",vf:"all",upage:1,uq:"",range:"30d",nlSubj:"",nlHtml:"",tm:"open",pick:""};
 try{ var sv=F.ls("fsc_bz"); if(sv) ["tab","bf","bsort","m","dmode","vf","range"].forEach(function(k){ if(sv[k]) S[k]=sv[k]; }); }catch(e){}
 function keep(){ F.ls("fsc_bz",{tab:S.tab,bf:S.bf,bsort:S.bsort,m:S.m,dmode:S.dmode,vf:S.vf,range:S.range}); }
+var TOUCH="@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){";   /* zu- oder aufgeklapptes Handy */
 function ui(){ return F.KD&&F.KD.ui; }
 F.icons.camera=F.icons.camera||'<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>';
 F.icons.gift=F.icons.gift||'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-2-4-6-4-6-1.5S10 8 12 8zm0 0c2-4 6-4 6-1.5S14 8 12 8z"/>';
@@ -225,25 +226,36 @@ function vKalender(){
   d.bookings.forEach(function(b){ var s=b.eventDate, e=b.eventEndDate||b.eventDate;
     for(var t=Date.parse(s+"T00:00:00Z");t<=Date.parse(e+"T00:00:00Z");t+=864e5){ var dt=new Date(t); if(dt.getUTCMonth()!==mo) continue; (by[dt.getUTCDate()]=by[dt.getUTCDate()]||[]).push(b); } });
   d.blocked.forEach(function(x){ var n=+x.date.slice(8,10); (bl[n]=bl[n]||[]).push(x); });
-  var t=todayIso(), cells="";
+  var t=todayIso(), cells="", T=touch(), pk=T&&S.pick?d.bookings.filter(function(b){ return b.id===S.pick; })[0]:null; if(!pk) S.pick="";
   for(var i=0;i<first;i++) cells+='<div class="bzx-cd empty"></div>';
   for(var day=1;day<=dim;day++){ var iso=monthKey(y,mo)+"-"+String(day).padStart(2,"0"), wk=((first+day-1)%7)>=5;
-    cells+='<div class="bzx-cd'+(iso===t?" today":"")+(wk?" we":"")+(bl[day]?" blk":"")+'" data-bzday="'+iso+'"><div class="bzx-cdh"><span>'+day+'</span><button type="button" class="bzx-add" data-act="bznew:'+iso+'" title="Neue Buchung am '+day+'.'+(mo+1)+'." aria-label="Neue Buchung">+</button></div>'+
+    cells+='<div class="bzx-cd'+(iso===t?" today":"")+(wk?" we":"")+(bl[day]?" blk":"")+'" data-bzday="'+iso+'"'+(T&&S.pick?' data-act="bzput:'+iso+'" role="button"':T&&!by[day]&&S.tm==="open"?' data-act="bznew:'+iso+'"':'')+'><div class="bzx-cdh"><span>'+day+'</span><button type="button" class="bzx-add" data-act="bznew:'+iso+'" title="Neue Buchung am '+day+'.'+(mo+1)+'." aria-label="Neue Buchung">+</button></div>'+
       (bl[day]||[]).map(function(x){ return '<div class="bzx-blk">'+F.svg("lock")+esc((x.type?TYPE[x.type]+": ":"")+(x.reason||"gesperrt"))+'</div>'; }).join("")+
-      (by[day]||[]).map(function(b){ return '<div class="bzx-chip '+b.status.toLowerCase()+(b.paymentStatus==="PAID"?" paid":"")+'" draggable="true" data-bzdrag="'+esc(b.id)+'" data-act="bzedit:'+esc(b.id)+'" title="'+esc(b.package.name+" · "+b.customerName+" · "+(ST[b.status]||[""])[0]+" · "+eurc(b.totalCents))+'"><i>'+esc(shortPkg(b.package.name))+'</i> '+esc(b.customerName)+'</div>'; }).join("")+'</div>'; }
+      (by[day]||[]).map(function(b){ return '<div class="bzx-chip '+b.status.toLowerCase()+(b.paymentStatus==="PAID"?" paid":"")+(T&&S.pick===b.id?" pick":"")+'" draggable="true" data-bzdrag="'+esc(b.id)+'" data-act="'+(T&&S.tm!=="open"?"bzpick:":"bzedit:")+esc(b.id)+'" title="'+esc(b.package.name+" · "+b.customerName+" · "+(ST[b.status]||[""])[0]+" · "+eurc(b.totalCents))+'"><i>'+esc(shortPkg(b.package.name))+'</i> '+esc(b.customerName)+'</div>'; }).join("")+'</div>'; }
   var modes=[["move","Verschieben"],["copy","Kopieren"],["extend","Bis-Datum ziehen"]];
   var help={move:"Termin auf einen anderen Tag ziehen, um ihn zu verschieben (Dauer bleibt).",copy:"Termin auf einen Tag ziehen legt eine Kopie als neue Buchung an (Zahlung offen).",extend:"Termin auf einen späteren Tag ziehen macht ihn mehrtägig, auf den Starttag zurück wieder eintägig."};
-  return calHead(m)+'<section class="panel kdx-card"><div class="kdx-cb"><div class="kdx-row" style="margin-bottom:10px"><span class="muted">Ziehen:</span>'+U.seg("bzdm",S.dmode,modes)+'<span class="muted" style="flex:1;min-width:200px">'+esc(help[S.dmode])+'</span></div>'+
+  /* Am Handy gibt es kein Ziehen mit der Maus: Aktion wählen, Termin antippen, neuen Tag antippen (mit Rückfrage) */
+  var bar=T?'<div class="bzx-tm">'+U.seg("bztm",S.tm,[["open","Öffnen"],["move","Verschieben"],["copy","Kopieren"],["extend","Verlängern"]])+(S.tm==="open"?'':'<p class="bzx-th'+(pk?' on':'')+'"><span>'+(pk?'<b>'+esc(pk.customerName)+'</b>, '+esc(dRange(pk))+' – jetzt den '+(S.tm==="extend"?"letzten":"neuen")+' Tag antippen':'Zuerst den Termin antippen')+'</span>'+(pk?'<button type="button" class="btn" data-act="bzpick:">Abbrechen</button>':'')+'</p>')+'</div>':
+    '<div class="kdx-row" style="margin-bottom:10px"><span class="muted">Ziehen:</span>'+U.seg("bzdm",S.dmode,modes)+'<span class="muted" style="flex:1;min-width:200px">'+esc(help[S.dmode])+'</span></div>';
+  var lst=T?'<div class="bzx-ml">'+d.bookings.slice().sort(function(a,b){ return a.eventDate<b.eventDate?-1:1; }).map(function(b){ return '<button type="button" class="'+b.status.toLowerCase()+(S.pick===b.id?" pick":"")+'" data-act="'+(S.tm!=="open"?"bzpick:":"bzedit:")+esc(b.id)+'"><b>'+esc(String(+b.eventDate.slice(8,10)))+'.</b><span><b>'+esc(b.customerName)+'</b><em>'+esc(b.package.name)+(b.eventEndDate&&b.eventEndDate!==b.eventDate?" · bis "+esc(F.de(b.eventEndDate)):"")+'</em></span>'+F.svg("chevR")+'</button>'; }).join("")+'</div>':'';
+  return calHead(m)+'<section class="panel kdx-card"><div class="kdx-cb">'+bar+
     '<div class="bzx-cal"><div class="bzx-wd">'+WD.map(function(x){ return '<span>'+x+'</span>'; }).join("")+'</div><div class="bzx-grid">'+cells+'</div></div>'+
-    '<div class="bzx-leg"><span class="bzx-chip confirmed">Bestätigt</span><span class="bzx-chip pending">Offen</span><span class="bzx-chip completed">Abgeschlossen</span><span class="bzx-chip confirmed paid">bezahlt</span><span class="muted">Stornierte werden nicht angezeigt · Klick öffnet die Buchung · „+“ legt eine neue an</span></div></div></section>'+
+    '<div class="bzx-leg"><span class="bzx-chip confirmed">Bestätigt</span><span class="bzx-chip pending">Offen</span><span class="bzx-chip completed">Abgeschlossen</span><span class="bzx-chip confirmed paid">bezahlt</span><span class="muted">Stornierte werden nicht angezeigt · '+(T?"Freien Tag antippen legt eine neue an":"Klick öffnet die Buchung · „+“ legt eine neue an")+'</span></div>'+lst+'</div></section>'+
     (d.subUrl?U.card("Kalender-Abo","",'<p class="muted" style="margin:0 0 8px">In Google/Apple Kalender per URL abonnieren – neue Buchungen erscheinen automatisch.</p><div class="kdx-row"><code class="bzx-code">'+esc(d.subUrl)+'</code><button class="btn" data-act="bzcopy:'+esc(d.subUrl)+'">'+F.svg("copy")+'Kopieren</button></div><p class="kdx-hint">Privater Schlüssel – nicht weitergeben.</p>'):'');
 }
 function calHead(m){ var y=+m.slice(0,4), mo=+m.slice(5,7)-1, p=new Date(y,mo-1,1), n=new Date(y,mo+1,1);
-  return '<div class="bzx-ch"><button class="btn icon" data-act="bzm:'+monthKey(p.getFullYear(),p.getMonth())+'" aria-label="Voriger Monat">'+F.svg("chevL")+'</button><h2>'+MON[mo]+' '+y+'</h2><button class="btn icon" data-act="bzm:'+monthKey(n.getFullYear(),n.getMonth())+'" aria-label="Nächster Monat">'+F.svg("chevR")+'</button>'+
+  return '<div class="bzx-ch"><button class="btn icon" data-act="bzm:'+monthKey(p.getFullYear(),p.getMonth())+'" aria-label="Voriger Monat">'+F.svg("chevL")+'</button><h2>'+MON[mo]+' <i>'+y+'</i></h2><button class="btn icon" data-act="bzm:'+monthKey(n.getFullYear(),n.getMonth())+'" aria-label="Nächster Monat">'+F.svg("chevR")+'</button>'+
     '<button class="btn" data-act="bzm:">Heute</button><span style="flex:1"></span><button class="btn primary" data-act="bznew:">'+F.svg("plus")+'Termin</button></div>'; }
-F.action("bzm",function(m){ S.m=m; keep(); F.render(); });
+F.action("bzm",function(m){ S.m=m; S.pick=""; keep(); F.render(); });
 F.action("bzdm",function(m){ S.dmode=m; keep(); F.render(); });
 F.action("bzcopy",function(v){ if(navigator.clipboard) navigator.clipboard.writeText(v).then(function(){ F.toast("Kopiert"); }); });
+/* Antippen statt Ziehen (Klapphandy) */
+function touch(){ return !!(window.matchMedia&&matchMedia(TOUCH.slice(7,-1)).matches); }
+F.action("bztm",function(m){ S.tm=m; S.pick=""; F.render(); });
+F.action("bzpick",function(id){ S.pick=S.pick===id?"":id; F.render(); });
+F.action("bzput",function(iso){ var c=BZ.cache["view=calendar&m="+(S.m||todayIso().slice(0,7))], b=c&&c.data&&c.data.bookings&&c.data.bookings.filter(function(x){ return x.id===S.pick; })[0], m=S.tm; if(!b||m==="open") return;
+  var q={move:"Termin von „"+b.customerName+"“ auf "+F.de(iso)+" verschieben? Die Dauer bleibt.",copy:"Buchung von „"+b.customerName+"“ am "+F.de(iso)+" als neue Buchung anlegen? Die Zahlung ist dann offen.",extend:"Termin von „"+b.customerName+"“ bis "+F.de(iso)+" verlängern?"}[m];
+  F.confirm(q,{move:"Verschieben",copy:"Kopieren",extend:"Verlängern"}[m],function(){ S.pick=""; S.tm="open"; BZ.run("booking."+m,{id:b.id,date:iso},{move:"Verschoben auf ",copy:"Kopie angelegt am ",extend:"Bis-Datum gesetzt: "}[m]+F.de(iso)); }); });
 /* Ziehen & Ablegen */
 var DRAG=null;
 document.addEventListener("dragstart",function(e){ var el=e.target.closest&&e.target.closest("[data-bzdrag]"); if(!el) return; DRAG=el.getAttribute("data-bzdrag"); el.classList.add("drag"); try{ e.dataTransfer.setData("text/plain",DRAG); e.dataTransfer.effectAllowed="copyMove"; }catch(x){} });
@@ -258,14 +270,14 @@ function vVerf(){
   var U=ui(), w=wait(BZ.get("view=availability&days=60",30000),"view=availability"); if(!w[1]) return w[0]; var d=w[1];
   var form=U.card("Tage sperren","",'<form data-form="bzblock" class="bzx-g4">'+U.fld("Von","from",todayIso(),{type:"date"})+U.fld("Bis (optional)","to","",{type:"date"})+
     '<label class="fl">Box<select class="f" name="type"><option value="">Alle Boxen</option><option value="MINI">Mini</option><option value="BUSINESS">Business</option><option value="VIDEO360">360°</option></select></label>'+
-    U.fld("Grund","reason","",{ph:"z. B. Urlaub, Wartung"})+'<div class="kdx-wide"><button class="btn primary">'+F.svg("lock")+'Sperren</button></div></form>');
+    U.fld("Grund","reason","",{ph:"z. B. Urlaub"})+'<div class="kdx-wide"><button class="btn primary">'+F.svg("lock")+'Sperren</button></div></form>');
   var bl=d.blocked.length?d.blocked.map(function(x){ return '<div class="bzx-li"><span>'+F.svg("lock")+'<b>'+esc(dIso(x.date))+'</b> · '+esc(x.type?TYPE[x.type]:"Alle Boxen")+(x.reason?' · '+esc(x.reason):'')+'</span><button class="btn sm" data-act="bzunblock:'+esc(x.id)+'">Freigeben</button></div>'; }).join(""):'<p class="muted">Keine gesperrten Tage.</p>';
   var rows="", start=Date.parse(d.from+"T00:00:00Z");
   for(var i=0;i<d.days;i++){ var dt=new Date(start+i*864e5), iso=dt.toISOString().slice(0,10), o=d.occ[iso]||{}, we=dt.getUTCDay()===0||dt.getUTCDay()===6;
     rows+='<div class="bzx-or'+(we?" we":"")+'"><span>'+esc(dIso(iso))+'</span>'+d.types.map(function(t){ var x=o[t];
       return x?(x.kind==="booking"?'<button class="bzx-oc bk" data-act="bzedit:'+esc(x.id)+'" title="'+esc(x.label)+'">'+esc(x.label)+'</button>':'<span class="bzx-oc bl" title="'+esc(x.label)+'">'+esc(x.label)+'</span>'):'<span class="bzx-oc fr">frei</span>'; }).join("")+'</div>'; }
   return '<div class="bzx-two">'+form+U.card("Gesperrte Tage",'<span class="muted">'+d.blocked.length+'</span>','<div class="bzx-list">'+bl+'</div>')+'</div>'+
-    U.card("Belegung · nächste "+d.days+" Tage",'','<div class="bzx-occ"><div class="bzx-or head"><span>Datum</span>'+d.types.map(function(t){ return '<span>'+esc(TYPE[t])+'</span>'; }).join("")+'</div>'+rows+'</div>');
+    U.card("Belegung · nächste "+(d.days?d.days+" Tage":"Tage"),'','<div class="bzx-occ"><div class="bzx-or head"><span>Datum</span>'+d.types.map(function(t){ return '<span>'+esc(TYPE[t])+'</span>'; }).join("")+'</div>'+rows+'</div>');
 }
 F.form("bzblock",function(f){ var U=ui(), a=U.fv(f,"from"), b=U.fv(f,"to")||a, dates=[];
   if(!a){ F.toast("Bitte ein Datum wählen",true); return; }
@@ -289,7 +301,7 @@ F.action("bzpkact",function(a){ var x=a.split("~"); BZ.run("package.toggle",{id:
 F.action("bzexact",function(a){ var x=a.split("~"); BZ.run("extra.toggle",{id:x[0],active:x[1]==="1"},x[1]==="1"?"Extra aktiv":"Extra ausgeblendet"); });
 F.action("bzpkedit",function(id){ var U=ui(), d=BZ.cache["view=packages"]&&BZ.cache["view=packages"].data; if(!d) return;
   var p=id==="new"?{id:"",name:"",tagline:"",description:"",priceCents:0,loyaltyPoints:0,sortOrder:100,active:true,features:[],notes:[],resourceTypes:["MINI"],extras:[]}:d.packages.filter(function(x){ return x.id===id; })[0]; if(!p) return;
-  var ex={}; p.extras.forEach(function(s){ ex[s]=1; }), rt={}; p.resourceTypes.forEach(function(t){ rt[t]=1; });
+  var ex={}, rt={}; p.extras.forEach(function(s){ ex[s]=1; }); p.resourceTypes.forEach(function(t){ rt[t]=1; });
   U.formModal(id==="new"?"Neues Paket":"Paket bearbeiten",'<input type="hidden" name="id" value="'+esc(p.id)+'"><div class="grid2">'+U.fld("Name","name",p.name)+U.fld("Untertitel","tagline",p.tagline)+'</div>'+
     U.fld("Beschreibung","description",p.description,{type:"textarea",rows:2})+
     '<div class="bzx-g3">'+U.fld("Preis (€)","priceEuro",(p.priceCents/100).toFixed(2))+U.fld("Treuepunkte","loyaltyPoints",p.loyaltyPoints,{type:"number"})+U.fld("Reihenfolge","sortOrder",p.sortOrder,{type:"number"})+'</div>'+
@@ -318,7 +330,7 @@ function vGutscheine(){
   if(!w[1]) return form+w[0]; var d=w[1], c=d.counts;
   var list=d.vouchers.length?d.vouchers.map(function(v){ var val=v.percent!=null?v.percent+" %":eurc(v.valueCents);
     return '<div class="bzx-li'+(v.used?" off":"")+'"><span class="bzx-vc"><button class="bzx-code" data-act="bzcopy:'+esc(v.code)+'" title="Code kopieren">'+esc(v.code)+'</button><b>'+esc(val)+'</b><em class="muted">'+
-      esc([v.source==="loyalty"?"aus "+v.pointsSpent+" Treuepunkten":v.source==="gewinnspiel"?"Gewinnspiel":"Admin",v.user?v.user.email:"",v.expiresAt?"bis "+new Date(v.expiresAt).toLocaleDateString("de-AT"):"unbegrenzt gültig",v.maxUses!=null?v.usesCount+"/"+v.maxUses+" genutzt":"unbegrenzt nutzbar",v.note||""].filter(Boolean).join(" · "))+'</em></span>'+
+      esc([v.source==="loyalty"?"aus "+(v.pointsSpent?v.pointsSpent+" ":"")+"Treuepunkten":v.source==="gewinnspiel"?"Gewinnspiel":"Admin",v.user?v.user.email:"",v.expiresAt?"bis "+new Date(v.expiresAt).toLocaleDateString("de-AT"):"unbegrenzt gültig",v.maxUses!=null?v.usesCount+"/"+v.maxUses+" genutzt":"unbegrenzt nutzbar",v.note||""].filter(Boolean).join(" · "))+'</em></span>'+
       '<span class="kdx-row"><span class="bzx-p '+(v.used?"grey":"ok")+'">'+(v.used?"eingelöst":"offen")+'</span><button class="btn sm icon" data-act="bzvdel:'+esc(v.id)+'" title="Löschen" aria-label="Gutschein löschen">'+F.svg("trash")+'</button></span></div>'; }).join(""):'<p class="muted">Keine Gutscheine.</p>';
   return form+U.card("Gutscheine",U.seg("bzvf",S.vf,[["all","Alle",c.total],["open","Offen",c.open],["used","Eingelöst",c.used]]),'<div class="bzx-list">'+list+'</div>');
 }
@@ -382,7 +394,7 @@ function vGalerie(){
   return U.card("Galerie",'<span class="muted">Ein Foto oder Video je Motto · max. 25 MB · JPG, PNG, WEBP, GIF, MP4, WEBM</span>','<div class="bzx-gal">'+d.categories.map(function(c,i){
     var vid=c.kind==="video", src=c.hasImage?d.base+"/api/gallery/"+encodeURIComponent(c.slug)+"?v="+c.version:"";
     var media=c.hasImage?(vid||/^video/.test(c.contentType||"")?'<video src="'+esc(src)+'" muted loop playsinline autoplay></video>':'<img src="'+esc(src)+'" alt="'+esc(c.title)+'" loading="lazy">'):'<span class="bzx-ph" style="background:linear-gradient(160deg,hsl('+(40+i*8)+' 42% 88%),#e7e0d2)">'+(vid?"Noch kein Video":"Noch kein Foto")+'</span>';
-    return '<div class="bzx-gi"><label class="bzx-gm" title="Datei hierher ziehen oder klicken">'+media+'<input type="file" hidden accept="'+(vid?"video/mp4,video/webm":"image/jpeg,image/png,image/webp,image/gif")+'" data-bzup="'+esc(c.slug)+'"><span class="bzx-gu">'+F.svg("upload")+(vid?"Video":"Foto")+' austauschen</span></label>'+
+    return '<div class="bzx-gi"><label class="bzx-gm" title="Datei hierher ziehen oder klicken">'+media+'<input type="file" hidden accept="'+(vid?"video/mp4,video/webm":"image/jpeg,image/png,image/webp,image/gif")+'" data-bzup="'+esc(c.slug)+'"><span class="bzx-gu">'+F.svg("upload")+(vid?"Video":"Foto")+(c.hasImage?' austauschen':' hochladen')+'</span></label>'+
       '<div class="bzx-gt"><b>'+esc(c.title)+'</b><span class="muted">'+esc(c.subtitle||"")+'</span></div>'+(c.hasImage?'<button class="btn sm" data-act="bzgaldel:'+esc(c.slug)+'">Entfernen</button>':'')+'</div>'; }).join("")+'</div>');
 }
 function upload(slug,file){ if(!file) return; if(file.size>25*1024*1024){ F.toast("Datei zu groß (max. 25 MB)",true); return; }
@@ -442,12 +454,12 @@ function vBlitz(){
   var t=tabOf(S.tab), body;
   try{ body=S.edit?vEdit():VIEWS[t[0]](); }catch(e){ console.error(e); body=ui().error("Fehler beim Anzeigen: "+e.message); }
   var ov=BZ.cache["view=overview"]&&BZ.cache["view=overview"].data, cnt={buchungen:ov&&!ov.__err?ov.stats.unpaid:0};
-  var nav='<nav class="kdx-nav" aria-label="Blitzdings"><div class="kdx-ng"><p>Blitzdings</p>'+TABS.map(function(x){ return '<button type="button" class="kdx-nb'+(S.tab===x[0]&&!S.edit?' on':'')+'" data-act="bztab:'+x[0]+'" title="'+esc(x[3])+'">'+F.svg(x[2])+'<span>'+esc(x[1])+'</span>'+(cnt[x[0]]?'<b>'+cnt[x[0]]+'</b>':'')+'</button>'; }).join("")+'</div></nav>';
+  var nav='<nav class="kdx-nav" aria-label="Blitzdings">'+F.KD.jump("bztab",S.edit?"":S.tab,[["",(S.edit?[["","Buchung bearbeiten"]]:[]).concat(TABS)]])+'<div class="kdx-ng"><p>Blitzdings</p>'+TABS.map(function(x){ return '<button type="button" class="kdx-nb'+(S.tab===x[0]&&!S.edit?' on':'')+'" data-act="bztab:'+x[0]+'" title="'+esc(x[3])+'">'+F.svg(x[2])+'<span>'+esc(x[1])+'</span>'+(cnt[x[0]]?'<b>'+cnt[x[0]]+'</b>':'')+'</button>'; }).join("")+'</div></nav>';
   var right='<button type="button" class="btn" data-act="pltab:blitz" title="Abrechnung, Rechnungen, Abgleich mit der Buchhaltung">'+F.svg("euro")+'Abrechnung</button><a class="btn" href="https://www.blitzdings.co.at" target="_blank" rel="noopener">'+F.svg("external")+'Website</a><button type="button" class="btn icon" data-act="bzreload" title="Alles neu laden" aria-label="Neu laden">'+F.svg("refresh")+'</button>';
-  return F.head("Blitzdings"+(S.edit?' <span class="kdx-ht">· Buchung</span>':' <span class="kdx-ht">· '+esc(t[1])+'</span>'),esc(S.edit?"Buchung anlegen oder bearbeiten":t[3]),right)+(F.plSeg?F.plSeg("blitz","verwalten"):"")+'<div class="kdx-wrap">'+nav+'<div class="kdx-main">'+body+'</div></div>';
+  return F.head("Blitzdings"+(S.edit?' <span class="kdx-ht">· Buchung</span>':' <span class="kdx-ht">· '+esc(t[1])+'</span>'),esc(S.edit?"Buchung anlegen oder bearbeiten":t[0]==="kalender"&&touch()?"Monatsansicht aller Termine":t[3]),right)+(F.plSeg?F.plSeg("blitz","verwalten"):"")+'<div class="kdx-wrap">'+nav+'<div class="kdx-main">'+body+'</div></div>';
 }
 F.action("bzreload",function(){ BZ.drop(); F.toast("Lädt neu …"); F.render(); });
-F.view({id:"blitzdings",label:"Blitzdings",short:"Blitzdings",icon:"zap",order:72,render:vBlitz,count:function(){ var o=BZ.cache["view=overview"]&&BZ.cache["view=overview"].data; return o&&!o.__err?o.stats.offers||0:0; }});
+F.view({id:"blitzdings",label:"Blitzdings",short:"Blitzdings",icon:"zap",order:72,render:vBlitz,after:function(){ if(F.KD.navFit) F.KD.navFit(); },count:function(){ var o=BZ.cache["view=overview"]&&BZ.cache["view=overview"].data; return o&&!o.__err?o.stats.offers||0:0; }});
 /* Schnellsuche */
 F.searcher&&F.searcher(function(q){ q=String(q||"").toLowerCase(); var d=BZ.lastB; if(!q||!d||!d.bookings) return [];
   return d.bookings.filter(function(b){ return (b.customerName+" "+b.customerEmail+" "+b.reference).toLowerCase().indexOf(q)>-1; }).slice(0,5).map(function(b){ return {group:"Blitzdings",label:b.customerName+" · "+b.package.name,sub:dRange(b),act:"bzedit:"+b.id}; }); });
@@ -502,4 +514,22 @@ F.css(
   '.bzx-pr{display:grid;grid-template-columns:minmax(0,1fr) 30% 40px;gap:8px;align-items:center;font-size:12.5px}.bzx-pr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bzx-pr i{height:8px;border-radius:4px;background:var(--glow);opacity:.8}.bzx-pr b{text-align:right}'+
   '@media (max-width:900px){.bzx-g3,.bzx-g2,.bzx-nl{grid-template-columns:minmax(0,1fr)}.bzx-bm{grid-template-columns:44px minmax(0,1fr)}.bzx-br{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center}.bzx-cd{min-height:64px}.bzx-chip{font-size:10px;padding:2px 4px}.bzx-or{grid-template-columns:110px repeat(3,minmax(0,1fr))}}'
 );
+/* ---------- Klapphandy ---------- */
+F.css('.bzx-ch h2 i{font-style:normal}.bzx-tm,.bzx-ml{display:none}'+TOUCH+'.bzx-tm{display:grid;gap:8px;margin-bottom:10px}.bzx-th{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin:0;padding:4px 6px 4px 14px;border-radius:12px;background:var(--sunk);font-size:14px;color:var(--ink-2)}.bzx-th.on{background:var(--glow-soft);color:var(--ink)}'+
+  '.bzx-cd[data-act]{cursor:pointer}.bzx-cd[data-act]:active{background:var(--glow-soft)}:root .bzx-chip.pick{background:var(--glow);color:var(--on-glow)}.bzx-chip i{display:block;overflow:hidden;text-overflow:ellipsis;font-size:12px}.bzx-blk{font-size:12px}'+
+  /* Formulare: Felder einer Zeile stehen auf gleicher Höhe, „Speichern“ bleibt über der Tastatur */
+  '.bzx-g3,.bzx-g2,.bzx-g4{align-items:start}.bzx-chk{min-height:42px;box-sizing:border-box}.bzx-chk input{width:20px;height:20px}.bzx-fa{position:sticky;bottom:0;z-index:4;margin:0 -16px -16px;padding:10px 16px 12px;background:var(--panel-solid,var(--panel));border-radius:0 0 18px 18px}'+
+  '.bzx-p{font-size:12px;padding:3px 9px}.bzx-ba .btn.sm,.bzx-li .btn.sm{min-height:40px;font-size:13.5px}.bzx-tg{min-width:42px;min-height:40px}.bzx-code{min-height:40px;font-size:13.5px}.bzx-oc{min-height:34px;box-sizing:border-box;display:flex;align-items:center;font-size:12.5px}button.bzx-oc{min-height:40px}.bzx-or.head{font-size:12px}'+
+  '.bzx-ph{align-items:flex-start}.bzx-fa{flex-wrap:nowrap;gap:6px}.bzx-fa>*{flex-wrap:nowrap}:root .bzx-fa .btn{padding-inline:12px}.bzx-bars:has(>:nth-child(13))>:nth-child(even) span,.bzx-bars:has(>:nth-child(24))>:not(:nth-child(4n+1)) span,.bzx-bars:has(>:nth-child(24))>:nth-child(even) em{visibility:hidden}.bzx-gu{opacity:1}.bzx-kpi{padding:10px 14px}.bzx-bars em,.bzx-bars span{font-size:11px}.bzx-wd span{font-size:12px}.bzx-nlp iframe{height:340px}.bzx-two{gap:12px}}'+
+  /* zugeklappt: Monatsblatt mit Farbbalken, darunter die Termine als lesbare Liste */
+  '@media (max-width:900px){.bzx-grid,.bzx-wd{gap:3px}.bzx-cd{min-height:48px;padding:4px;gap:2px;border-radius:10px}.bzx-cd .bzx-chip{font-size:0;min-height:12px;padding:0;border-left:0;border-radius:4px;background:var(--glow);cursor:pointer}.bzx-cd .bzx-chip i{display:none}.bzx-cd .bzx-chip.pending{background:var(--warn)}.bzx-cd .bzx-chip.completed{background:var(--ink-3)}.bzx-cd .bzx-chip.pick{outline:2px solid var(--ink)}.bzx-cd .bzx-blk{font-size:0}.bzx-cd .bzx-add{display:none}.bzx-leg .bzx-chip{font-size:12px;padding:4px 8px}'+
+    '.bzx-ml{display:grid;margin:10px -14px -14px;border-top:1px solid var(--line)}.bzx-ml button{display:grid;grid-template-columns:32px minmax(0,1fr) 18px;gap:10px;align-items:center;min-height:56px;padding:6px 14px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left}.bzx-ml button:last-child{border-bottom:0}.bzx-ml span{display:grid;min-width:0}.bzx-ml em{font-style:normal;font-size:13px;color:var(--ink-3)}.bzx-ml svg{width:16px;height:16px;color:var(--ink-3)}.bzx-ml button>b{font-size:18px;color:var(--glow)}.bzx-ml .pending>b{color:var(--warn)}.bzx-ml .completed>b{color:var(--ink-3)}.bzx-ml .pick{background:var(--glow-soft)}'+
+    '.bzx-ch{gap:6px}.bzx-ch h2{min-width:0;flex:1;font-size:17px}.bzx-ch>span{display:none}.bzx-gal{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.bzx-tm .kdx-seg{display:grid;grid-template-columns:repeat(4,auto);gap:0}:root .bzx-tm .kdx-seg button{padding:0 2px;font-size:13px}.bzx-ch h2 i{display:block;font:500 12.5px var(--f-body);color:var(--ink-3)}.bzx-ch .btn:not(.icon){padding-inline:11px}.bzx-or{grid-template-columns:92px repeat(3,minmax(0,1fr))}}');
+F.duoCss('.bzx-two:has(.bzx-bars){grid-template-columns:minmax(0,1fr)!important}.bzx-bars.tall{height:150px}.bzx-two .bzx-g4{grid-template-columns:repeat(2,minmax(0,1fr))!important}:root .bzx-ba .btn{padding-inline:10px}.view-blitzdings .kdx-seg{flex-wrap:nowrap;max-width:100%;overflow-x:auto;scrollbar-width:none}:root .view-blitzdings .kdx-seg button{padding:0 9px;white-space:nowrap}.bzx-ch{margin-bottom:0}.bzx-ch h2{min-width:0;font-size:19px}.bzx-cd{min-height:78px}.bzx-cd .bzx-chip{min-height:36px;box-sizing:border-box}.bzx-cd .bzx-add{opacity:1;min-width:32px;min-height:28px;margin:-4px -4px -2px 0;font-size:18px}'+
+  '.bzx-gal{grid-template-columns:repeat(3,minmax(0,1fr))}.bzx-gm{aspect-ratio:1}.bzx-two{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}.bzx-kpis{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}.bzx-pks{grid-template-columns:repeat(2,minmax(0,1fr))}.bzx-g4{grid-template-columns:repeat(4,minmax(0,1fr))}');
+/* Zeilen: Text links, Stand und Aktion immer rechts daneben. Kennzahlen: nie eine einzelne Zahl allein in der zweiten Reihe. */
+F.css(TOUCH+':root .bzx-li{flex-wrap:nowrap}.bzx-li>span:first-child{flex:1}.bzx-li>:last-child{flex:none;flex-wrap:nowrap}.bzx-nlt{display:grid;grid-template-columns:repeat(5,auto);gap:4px}:root .bzx-nlt .btn.sm{padding:0 4px;font-size:12.5px;justify-content:center}.bzx-kpis{gap:8px}.bzx-kpi b{margin-top:auto}}'+
+  '@media (max-width:900px){.bzx-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.bzx-kpis:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.bzx-kpis:has(>:nth-child(5):last-child)>:first-child{grid-column:1/-1}.bzx-kpis:has(>:nth-child(3):last-child) .bzx-kpi{padding:10px 11px}'+
+    ':root .bzx-vc{gap:4px 8px}.bzx-vc em{flex-basis:100%}.bzx-vc .bzx-code{margin-left:-2px}.bzx-li>span:first-child:has(.bzx-rank){display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px 8px}.bzx-li>span:first-child>.bzx-rank~.bzx-p{grid-column:2;justify-self:start}html:not(.app-bar) .bzx-fa{bottom:calc(60px + env(safe-area-inset-bottom,0px))}}');
+F.duoCss('.bzx-kpis:has(>:nth-child(5):last-child){grid-template-columns:repeat(2,minmax(0,1.4fr)) repeat(3,minmax(0,1fr))}.bzx-kpis:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}');
 })();

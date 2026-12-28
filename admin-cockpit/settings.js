@@ -24,8 +24,8 @@ F.css(
 '.acard .an b{font-size:15px;font-weight:700}'+
 '.acard .an span{color:var(--ink-3);font-size:13px;overflow-wrap:anywhere}'+
 '.acard .af{display:flex;gap:8px;flex-wrap:wrap;align-items:center}'+
-'.acard .pw{display:flex;gap:6px;flex:1 1 240px;min-width:0}'+
-'.acard .pw .f{background:var(--panel-solid,var(--panel))}'+
+'.acard .pw{display:flex;gap:6px;flex:1 1 240px;min-width:0;margin:0;border-radius:0;background:none;overflow:visible}'+   /* .pw heißt auch die Liste in plat.js: Rand und Fläche davon verschoben die Zeile */
+'.acard .f{background:var(--panel-solid,var(--panel))}'+
 '.acard .hint{font-size:12.5px;color:var(--ink-3);line-height:1.45}'+
 '.acard .hint a{color:var(--info)}'+
 '#setRoot .tag{border:0;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700}'+

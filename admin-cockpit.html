@@ -259,7 +259,7 @@ tr.grp td{background:var(--sunk);font-weight:700;font-size:13px;padding:8px 14px
   .mlist{max-height:none}
   .irow{grid-template-columns:64px minmax(0,1fr) 86px 40px;padding:10px;border:1px solid var(--line);border-radius:12px}
   .irow [data-i=name]{grid-column:1/-1} .irow .del{grid-column:4;height:100%;min-height:40px;border:0;background:var(--sunk)}
-  .dialog .foot>.row,.dialog .foot>.btns{display:flex;gap:8px;flex:1 1 100%;margin:0}.dialog .foot>.row .btn,.dialog .foot>.btns .btn{flex:1;justify-content:center;min-height:46px}
+  .dialog .foot>.row,.dialog .foot>.btns{display:flex;gap:8px;flex:1 1 auto;margin:0}.dialog .foot>span:empty{display:none}.dialog .foot>.btn,.dialog .foot>span:not(.row)>.btn{min-height:46px}.dialog .foot>.row .btn,.dialog .foot>.btns .btn{flex:1;justify-content:center;min-height:46px}
   .hide-m{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -273,6 +273,7 @@ tr.grp td{background:var(--sunk);font-weight:700;font-size:13px;padding:8px 14px
 .head-r{display:flex;gap:8px;flex-wrap:wrap}
 .btn.icon{padding:6px 8px}
 .btn.danger{background:var(--bad);border-color:var(--bad);color:#fff}
+@media (pointer:coarse){.modal .foot .btn.danger{color:var(--panel-solid,#fff)}}
 .stackf{display:grid;gap:12px}
 .dialog.narrow{width:min(480px,100%)}
 .dialog.wide{width:min(760px,100%)}
@@ -295,7 +296,8 @@ button.kpi:hover{border-color:var(--ink-3)}
 .tx:last-child{border-bottom:0}
 .tx-m{display:grid;min-width:0}.tx-m b,.tx-m span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .toast.act{pointer-events:auto}
-.toast .ta{margin-left:12px;border:0;background:none;color:var(--glow);font-weight:700;cursor:pointer}
+.toast .ta{margin:-6px -10px -6px 12px;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;font-weight:700;white-space:nowrap;cursor:pointer}
+.toast.act{display:flex;align-items:center}@media (pointer:coarse){.toast .ta{min-height:40px}}
 .subnav{display:flex;gap:6px;flex-wrap:wrap}
 .subnav button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:6px 14px;font-weight:600;font-size:13.5px;color:var(--ink-2)}
 .subnav button[aria-current="true"]{background:var(--ink);color:var(--ground);border-color:var(--ink)}
@@ -501,7 +503,8 @@ button,.btn,.nav-btn,.chip,.tag,.count,.link,th,kbd,code,pre,input,select,textar
 <body>
 <!-- Splashscreen beim Öffnen des Cockpits (Wunsch Simon 24.10.2026): animiert, mit wechselndem derben Spruch.
      Wird vom Server direkt hinter <body> eingesetzt, damit er vor den Modulen erscheint. Antippen überspringt.
-     Bleibt mind. 2,8 s (Spruch lesen), verschwindet sobald die Daten da sind, spätestens nach 7,5 s. -->
+     Am Mac mind. 2,8 s (Spruch lesen), verschwindet sobald die Daten da sind, spätestens nach 7,5 s.
+     Am Handy und Duo nur, bis der Inhalt da ist, höchstens 2,5 s (Simon 28.12.2026) – danach zeigt die Seite selbst „Lade …“. -->
 <div id="fsSplash" aria-hidden="true">
   <div class="sp-blob a"></div><div class="sp-blob b"></div><div class="sp-blob c"></div>
   <div class="sp-core">
@@ -515,6 +518,7 @@ button,.btn,.nav-btn,.chip,.tag,.count,.link,th,kbd,code,pre,input,select,textar
 #fsSplash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;background:#0d1721;color:#fff;font-family:inherit;cursor:pointer;-webkit-user-select:none;user-select:none;
   transition:opacity .55s ease,transform .55s cubic-bezier(.6,0,.2,1),filter .55s ease}
 #fsSplash.out{opacity:0;transform:scale(1.08);filter:blur(6px);pointer-events:none}
+#fsSplash.kurz{transition-duration:.18s}#fsSplash.kurz.out{transform:none;filter:none}
 html[data-theme="light"] #fsSplash{background:#f4f5fb;color:#11131a}
 .sp-blob{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(70px);opacity:.55;mix-blend-mode:screen;animation:spBlob 7s ease-in-out infinite alternate}
 html[data-theme="light"] .sp-blob{mix-blend-mode:multiply;opacity:.35}
@@ -548,16 +552,18 @@ html[data-theme="light"] .sp-bar{background:rgba(0,0,0,.08)}
 <script>
 (function(){
   var S=document.getElementById("fsSplash"); if(!S) return;
+  var TCH=false; try{ TCH=matchMedia("(max-width:1000px) and (pointer:coarse)").matches; }catch(e){}   /* Handy und Duo */
+  if(TCH) S.classList.add("kurz");
   var Q=["Kaffee rein, Mist raus, Rechnungen schreiben.","Die Rechnungen schreiben sich leider nicht von selbst.","Montag ist auch nur ein Sonntag mit Arschkarte.","Wer kann, der kann. Wer nicht kann, braucht ein Cockpit.","Der Kunde ist König. Aber der König zahlt pünktlich.","Nicht geschimpft ist genug gelobt.","Heute ist ein guter Tag, um säumige Kunden zu nerven.","Gut ist gut genug – den Rest regelt der liebe Gott.","Chef, Buchhalter und Putzkraft in einer Person. Respekt.","Wer früh aufsteht, hat mehr Zeit zum Fluchen.","Das Finanzamt schläft nie. Du schon. Also ran an die Arbeit.","Deadline? Klingt nach einem Problem für Zukunfts-Simon.","Erst die Arbeit, dann das Bier. Oder umgekehrt, wir sind flexibel.","Fehler sind Features, die noch keiner bezahlt hat.","Wer nichts tut, dem passiert nichts. Wer was tut, verdient was.","Lächeln. Der Kunde will eh wieder alles anders.","Mach es richtig oder lass es bleiben.","Heute wird nicht gejammert, heute wird abgerechnet.","Gesund bleiben, Rechnung schreiben.","Logo größer machen kostet extra. Merk dir das.","„Kannst du nicht schnell noch eine Website machen?“ – Nein. Rechnung.","Nicht jeder Held trägt Umhang. Manche tragen Jogginghose im Homeoffice.","Wenn du nicht weiterweißt, mach eine Liste. Dann ignorier sie.","Wer bremst, verliert. Wer zahlt, gewinnt.","So ein Krampf – aber ein guter Krampf.","Die UVA wartet. Die UVA wartet immer.","Steuern zahlen ist wie Zahnarzt: tut weh, muss aber sein.","Alles easy, alles super, alles abgerechnet.","Wenn es leicht wäre, würde es jeder Depp machen.","Kaffee ist mein Betriebsmittel.","Arbeit adelt. Wir bleiben trotzdem bürgerlich.","Noch eine Mail und ich raufe mir die Haare. Gut, dass keine mehr da sind.","Nur die Harten kommen in den Garten – die Weichen in die Buchhaltung.","Das Cockpit ist fertig. Du noch nicht.","Profis machen es für Geld. Amateure für „Sichtbarkeit“.","Kostet nichts? Dann ist es auch nichts wert.","Pass auf, gleich kommt wieder jemand mit „Kannst du mal kurz …“.","Schnell, billig, gut – such dir zwei aus.","Du bist nicht müde, du bist unterkoffeiniert.","Heute schon was abgerechnet oder nur Mails gelesen?","Los geht's, das Geld kommt nicht von allein.","Ich bin nicht faul, ich bin im Energiesparmodus.","Berge, Kaffee, Rechnungen. Die heilige Dreifaltigkeit.","Ausreden kosten extra.","Wir sind wir, und die Mahnung geht heute raus.","Der frühe Vogel kann mich mal.","Wenn es brennt, brennt es eben. Hauptsache nicht die Festplatte.","Lieber reich und gesund als arm und krank.","Kunde will es bis gestern? Dann hätte er vorgestern anrufen sollen.","Zahlungsziel 14 Tage heißt nicht 14 Wochen, Schätzchen.","Heute wird geschafft, nicht geschlafen.","Das Leben ist zu kurz für schlechte Schriftarten.","Comic Sans? Nicht in meinem Haus.","Wer anderen eine Grube gräbt, bekommt eine Baggerrechnung.","Augen auf, Hirn an, Rechnung raus.","Es ist, wie es ist, und es wird schon.","Wer nichts wagt, gewinnt nichts – außer Ruhe.","Pfusch am Bau ist Tradition. Pfusch im Code nicht.","Ich habe kein Problem, ich habe eine Lösung, die noch nicht bezahlt ist.","Kreativität ist, wenn man trotzdem lacht.","Jeder Euro zählt. Außer der fürs Parken.","Das Postfach ist voll. Der Kopf auch. Weiter geht's.","Nur wer arbeitet, macht Fehler. Ich mache viele, also bin ich fleißig.","Sieht gut aus, Chef. Also du. Du bist der Chef.","Gestern Website, heute Rechnung, morgen Skifahren.","Nicht lang schnacken, Kopf in den Nacken.","Mehr Umsatz, weniger Theater.","Kein Stress, nur verdammt viel zu tun.","Wer schreibt, der bleibt. Wer abrechnet, der lebt.","Mach eine Pause. Aber nicht zu lang, klar?","Lieber eine ordentliche Rechnung als eine hässliche Website.","Verdammt, schon wieder so spät.","Pixel schieben ist auch Sport.","Dein Konto will heute gefüttert werden.","Was nicht passt, wird passend gemacht. Oder neu berechnet.","Die beste Mail ist die, auf die man nicht antworten muss.","Heute ist Zahltag. Hoffentlich nicht nur für die anderen.","Umsonst ist nur der Tod, und der kostet das Leben.","Kunden kommen und gehen. Rechnungen bleiben – bis sie bezahlt sind.","Erfolg ist, wenn es trotz Montag läuft.","Mund abwischen, weitermachen.","Wer nichts weiß, muss alles glauben. Wer alles weiß, hat ein Cockpit.","Fertig ist es, wenn es abgerechnet ist.","Gibt dir das Leben Zitronen: Rechnung für die Zitronen schreiben.","Schau nicht so, das ist ein Dashboard und kein Spiegel.","Ein bisschen was geht immer.","Neue Woche, neues Glück, alte Mails.","Das wird kein Meeting, das wird eine Mail. Und die ignorieren wir.","Ruhe bewahren und Backup machen.","Wo gehobelt wird, da fallen Rechnungen.","Ich mag Kunden. Vor allem die, die zahlen.","Sprüche klopfen, Umsatz machen.","Nimm es leicht – das Schwere trägt der Steuerberater.","Keine Zeit zum Jammern, zu viel zu tun.","Hirn an, Handy lautlos, los geht's.","Das wird großartig. Irgendwann. Ganz bestimmt.","Heute schon gerechnet? Nein? Dann wird's Zeit.","Wenn das Geld nicht kommt, kommt die Mahnung.","Wer zahlt, schafft an. Wer nicht zahlt, bekommt Post.","Bergluft, Bildschirm, Buchhaltung.","Ohne Fleiß kein Preis, ohne Preis kein Fleiß.","Meine Güte, ist das ein Tag heute.","Gönn dir. Aber erst nach der UVA.","Die Konkurrenz schläft nicht. Sie baut nur schlechtere Websites.","Wenn du denkst, es geht nicht mehr, kommt irgendwo eine Rechnung her.","Alles gut, solange der Server läuft.","Deine To-do-Liste hat Angst vor dir. Hoffentlich.","Kunde: „Nur eine Kleinigkeit.“ Spoiler: Es ist keine Kleinigkeit.","Weniger Meetings, mehr Moneten.","Durchatmen, Kaffee, Weltherrschaft.","Erst denken, dann klicken. Meistens.","Das Leben ist kein Ponyhof, aber wir haben ein Cockpit.","Aufstehen, Krone richten, Rechnung schicken."];
   var k="fsc_splash_q2", seen=[]; try{ seen=JSON.parse(localStorage.getItem(k)||"[]"); }catch(e){}
   var pool=[]; for(var i=0;i<Q.length;i++) if(seen.indexOf(i)<0) pool.push(i); if(!pool.length){ pool=Q.map(function(_,i){return i;}); seen=[]; }
   var pick=pool[Math.floor(Math.random()*pool.length)]; seen.push(pick); try{ localStorage.setItem(k,JSON.stringify(seen)); }catch(e){}
-  var el=document.getElementById("fsSplashQ"); Q[pick].split(" ").forEach(function(w,n){ var i=document.createElement("i"); i.textContent=w; i.style.animationDelay=(0.9+n*0.075)+"s"; el.appendChild(i); });
+  var el=document.getElementById("fsSplashQ"); Q[pick].split(" ").forEach(function(w,n){ var i=document.createElement("i"); i.textContent=w; i.style.animationDelay=(TCH?0.1+n*0.03:0.9+n*0.075)+"s"; el.appendChild(i); });
   var t0=Date.now(), done=false;
-  function hide(){ if(done) return; done=true; S.classList.add("out"); setTimeout(function(){ if(S.parentNode) S.parentNode.removeChild(S); },600); }
+  function hide(){ if(done) return; done=true; S.classList.add("out"); setTimeout(function(){ if(S.parentNode) S.parentNode.removeChild(S); },TCH?200:600); }
   function ready(){ var m=document.getElementById("main"); return m&&!m.querySelector(".loading"); }
-  var minMs=2800+Q[pick].split(" ").length*75;
-  (function tick(){ if(done) return; var t=Date.now()-t0; if((t>minMs&&ready())||t>7500) hide(); else setTimeout(tick,120); })();
+  var minMs=TCH?0:2800+Q[pick].split(" ").length*75, maxMs=TCH?2500:7500;
+  (function tick(){ if(done) return; var t=Date.now()-t0; if((t>minMs&&ready())||t>maxMs) hide(); else setTimeout(tick,TCH?50:120); })();
   S.addEventListener("click",hide);
 })();
 </script>

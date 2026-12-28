@@ -430,7 +430,7 @@ F.form("mkloc",function(form){ var k=form.getAttribute("data-key"), list=Array.p
 /* Reiter: {id,label,icon,order,sub,render,right,count} – Planer/Kanäle kommen aus zmkplan.js, Posteingang aus zmkinbox.js */
 var TABS=F.mktTabs=F.mktTabs||[];
 F.mktTab=function(t){ TABS.push(t); TABS.sort(function(a,b){ return a.order-b.order; }); };
-F.mktTab({id:"gewinnspiel",label:"Gewinnspiel",icon:"mgift",order:2,sub:"Fair auslosen und ein Video für Reel, Story und TikTok bekommen",render:function(){ return gwHtml(); }});
+F.mktTab({id:"gewinnspiel",label:"Gewinnspiel",icon:"mgift",order:2,kurz:"Fair auslosen, mit Video",sub:"Fair auslosen und ein Video für Reel, Story und TikTok bekommen",render:function(){ return gwHtml(); }});
 F.mktTab({id:"marken",label:"Marken",icon:"tag",order:4,sub:"Profile deiner Apps",render:function(){ return brandsHtml(); }});
 function tabCount(t){ try{ return t.count?(+t.count()||0):0; }catch(e){ return 0; } }
 function tabBtn(t,on){ var n=tabCount(t); return '<button type="button" data-act="mktab:'+t.id+'" aria-current="'+on+'">'+(t.icon?F.svg(t.icon):'')+'<span>'+t.label+'</span>'+(n?'<b'+(t.countTitle?' title="'+esc(t.countTitle(n))+'"':'')+'>'+n+'</b>':'')+'</button>'; }
@@ -443,9 +443,18 @@ function render(){
   if(!ST.ok) return F.head("Marketing","")+'<div class="notice"><span>'+esc(ST.error||"Fehler")+'</span><button type="button" class="btn sm" data-act="mkreload">Erneut versuchen</button></div>';
   var tab=TABS.find(function(t){ return t.id===UI.mktTab; })||TABS[0];
   var warn=ST.render&&!ST.render.video?'<div class="notice" style="margin-bottom:12px"><span>Die Video-Erzeugung ist am Server noch nicht bereit (ffmpeg fehlt).</span></div>':'';
-  return F.head("Marketing",tab.sub||"",tab.right?tab.right():"")+'<nav class="subnav mk-tabs" aria-label="Marketing" style="margin-bottom:14px">'+TABS.map(function(t){ return tabBtn(t,t.id===tab.id); }).join("")+'</nav>'+warn+tab.render();
+  return F.head("Marketing",(innerWidth<=700||F.duo&&F.duo())&&tab.kurz||tab.sub||"",tab.right?tab.right():"")+'<nav class="subnav mk-tabs" aria-label="Marketing" style="margin-bottom:14px">'+TABS.map(function(t){ return tabBtn(t,t.id===tab.id); }).join("")+'</nav>'+warn+tab.render();
 }
 F.action("mktab",function(t){ UI.mktTab=t; F.ls("fsc_mkt_tab",t); if(t==="gewinnspiel"||t==="marken") load(); if((t==="planer"||t==="kanaele")&&F.mktPlanReload) F.mktPlanReload(); F.render(); });
 F.action("mkreload",function(){ ST=null; F.render(); });
-F.view({id:"mkt",label:"Marketing",short:"Marketing",icon:"mkt",order:18,render:render,after:function(){ if((GW.text.trim()||isKd())&&!PARSE&&!KD_ERR) reparse(); TABS.forEach(function(t){ if(t.id===UI.mktTab&&t.after) t.after(); }); }});
+F.view({id:"mkt",label:"Marketing",short:"Marketing",icon:"mkt",order:18,render:render,after:function(){ if((GW.text.trim()||isKd())&&!PARSE&&!KD_ERR) reparse(); TABS.forEach(function(t){ if(t.id===UI.mktTab&&t.after) t.after(); }); requestAnimationFrame(mitte); }});
+/* Gewählter Reiter immer im Blick, auch wenn die Leiste zugeklappt über den Rand läuft (Simon 28.12.2026) */
+function mitte(){ var n=document.querySelector(".view-mkt .mk-tabs"), b=n&&n.querySelector('[aria-current="true"]'); if(b&&n.scrollWidth>n.clientWidth) n.scrollLeft+=b.getBoundingClientRect().left-n.getBoundingClientRect().left-(n.clientWidth-b.offsetWidth)/2; }
+F.css('@media (max-width:700px){:root .view-mkt .mk-tabs button{height:40px;min-height:40px}:root .view-mkt .mk-tabs{margin-bottom:12px!important}'+
+  '.view-mkt .mk-form .mk-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.view-mkt .mk-form .mk-row>:nth-child(3){grid-column:1/-1}'+
+  '.view-mkt .mk-b .btn{min-height:42px;flex:1 1 auto;justify-content:center}}'+
+  /* Tippflächen nur Handy und iPhone Duo, das iPad bleibt wie es ist */
+  '@media (max-width:700px) and (hover:none),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.dialog [data-act="mkweb"],.dialog [data-act="mklocadd"]{min-height:42px}.mk-li .btn{min-width:40px;min-height:40px}.view-mkt .mk-form input[type=checkbox],.dialog .mk-rules input[type=checkbox]{width:22px;height:22px}}');
+F.duoCss('.view-mkt .mk-tabs{margin-bottom:8px!important;padding-top:4px}.view-mkt .mk-intro{margin:0 0 10px}.view-mkt .mk-ta{min-height:150px!important}'+
+  '.view-mkt .mk-b .btn{padding-inline:10px}');
 })();

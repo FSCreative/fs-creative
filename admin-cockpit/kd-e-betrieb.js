@@ -205,7 +205,7 @@ function months(){ var out=[], d=new Date(); d.setDate(1); for(var i=0;i<13;i++)
 function vUmsatz(ctx){
   var sl=ctx.r.slug, s=S.stat, ms=months(); if(!s.month) s.month=ms[1][0];
   var exp=function(fmt){ return "/admin/api/kochdu/admin/export?slug="+enc(sl)+"&month="+s.month+"&format="+fmt; };
-  var bh=ui.card("Monatsbericht für die Buchhaltung","",'<p class="muted">Alle Bestellungen mit Zahlungsart, USt 10 %/20 %, Gebühren, Rückerstattungen und kochdu-Provision – zum Weitergeben an den Steuerberater.</p>'+
+  var bh=ui.card("Monatsbericht für die Buchhaltung","",'<p class="muted">Alle Bestellungen mit Zahlungsart, USt 10 %/20 %, Gebühren, Rückerstattungen und kochdu-Provision – für die Buchhaltung des Lokals.</p>'+
     '<div class="kdx-tools"><select class="f" id="kdeMon" aria-label="Monat">'+ms.map(function(m){ return '<option value="'+m[0]+'"'+(m[0]===s.month?" selected":"")+'>'+esc(m[1])+'</option>'; }).join("")+'</select>'+
     '<a class="btn primary" href="'+exp("pdf")+'" target="_blank" rel="noopener">'+F.svg("download")+'PDF</a><a class="btn" href="'+exp("csv")+'">'+F.svg("download")+'CSV</a></div>');
   var ctl=ui.card("Zeitraum","",'<div class="kdx-tools">'+ui.seg("kdepr",String(s.preset),PRE.map(function(p,i){ return [String(i),p[0]]; }))+'</div>'+

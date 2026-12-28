@@ -23,11 +23,11 @@ F.css(
   '.kmtoday svg{width:22px;height:22px}.kmtoday b{position:absolute;top:17px;left:0;right:0;font:800 10px/1 var(--f-body);font-variant-numeric:tabular-nums;text-align:center}'+
   '.kmbadge{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:99px;background:var(--bad);color:#fff;font:800 10.5px/18px var(--f-body);padding:0 5px;text-align:center}'+
   /* Kopfleiste (klebend) mit Wochenleiste */
-  '.kmhead{position:sticky;top:0;z-index:20;margin-inline:calc(-1*var(--kx-g,16px));background:color-mix(in srgb,var(--ground) 90%,transparent);backdrop-filter:saturate(1.6) blur(14px);-webkit-backdrop-filter:saturate(1.6) blur(14px);border-bottom:1px solid var(--line)}'+
+  '.kmhead{position:sticky;top:0;z-index:20;margin-inline:calc(-1*var(--kx-g,16px));background:var(--ground);border-bottom:1px solid var(--line)}'+   /* voll deckend: sonst schimmern Termine beim Scrollen durch */
   '.kmhead .mapp{position:static;margin:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}'+
   '.kmstrip{display:block;touch-action:pan-y}'+
   /* Ansicht-Umschalter (Segment) */
-  '.kmseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:12px 0 4px;border-radius:14px;background:var(--sunk)}'+
+  '.kmseg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;margin:0;border-radius:14px;background:var(--sunk)}'+
   '.kmseg button{height:44px;border:0;border-radius:10px;background:none;font:inherit;font-size:14px;font-weight:700;color:var(--ink-3);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}'+
   '.kmseg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.06)}'+
   '.kmdows,.kmweek,.kmgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:0 6px}'+
@@ -40,7 +40,7 @@ F.css(
   '.kmd.sel .n,.kmd.today.sel .n{background:var(--glow);color:var(--on-glow);font-weight:800}'+
   '.kmd .dots{display:flex;gap:2px;height:5px}.kmd .dots i{width:5px;height:5px;border-radius:50%;background:var(--c)}'+
   '.kmgrid{padding-bottom:6px}.kmgrid .kmd .n{width:36px;height:36px;font-size:15px}'+
-  '.kmgrab{display:block;width:40px;height:5px;border-radius:99px;background:var(--line-2);margin:2px auto 6px;border:0;cursor:pointer}'+
+  '.kmgrab{position:relative;display:block;width:40px;height:5px;border-radius:99px;background:var(--line-2);margin:2px auto 6px;border:0;cursor:pointer}.kmgrab:after{content:"";position:absolute;inset:-9px -60px -8px}'+
   /* Liste (Agenda): Kennzahlen oben, dann eine Karte je Tag */
   '.kagd{display:block;margin-inline:calc(-1*var(--kx-g,16px));padding-bottom:8px}'+
   '.kx-top{padding:6px var(--kx-g,16px) 4px}.kx-top .kx-needs{margin:0 0 6px}'+
@@ -132,14 +132,16 @@ function itemHtml(e){
 /* ---------- Agenda ---------- */
 function agendaHtml(map){
   var a=A(), t=a.today(), s=sel(), start=s<t?s:t, span=60+(UI.kmMore||0), out="";
+  /* zuerst der heutige Tag, dann Kennzahlen und „Braucht dich“ – vorher musste man für den ersten Termin scrollen */
+  var top=a.kpisHtml?'<div class="kx-top">'+a.kpisHtml("kmtoday")+(a.needsHtml?a.needsHtml():'')+'</div>':'';
   for(var i=0;i<span;i++){
     var k=a.addDays(start,i), list=map[k]||[];
+    if(k>t&&top){ out+=top; top=""; }
     if(!list.length&&k!==t&&k!==s) continue;
     out+='<div class="kagd-d'+(k===t?" today":"")+'" data-kmagd="'+k+'"><div class="kagd-h'+(k===t?" today":"")+'">'+esc(dayLabel(k))+(list.length>1?'<small>'+list.length+' Einträge</small>':'')+'</div>'+
       '<div class="kagd-c">'+(list.length?list.map(itemHtml).join(""):'<div class="kai-none">Keine Termine</div>')+'</div></div>';
   }
-  var top=a.kpisHtml?'<div class="kx-top">'+a.kpisHtml("kmtoday")+(a.needsHtml?a.needsHtml():'')+'</div>':'';
-  return '<div class="kagd" id="kagd">'+top+out+'<button type="button" class="kagd-more" data-act="kmmore">Weitere Wochen laden</button></div>';
+  return '<div class="kagd" id="kagd">'+out+top+'<button type="button" class="kagd-more" data-act="kmmore">Weitere Wochen laden</button></div>';
 }
 
 /* ---------- Tag (Stundenraster) ---------- */
@@ -181,7 +183,7 @@ F.kalMobile=function(){
   var td=new Date().getDate();
   var bar='<div class="mapp kmapp"><button type="button" class="mapp-t" data-act="kmexpand"><b>'+esc(title)+' '+F.svg("m_chev")+'</b><span>'+(a.CAL.ready?(a.CAL.loading?"aktualisiert …":({agenda:"Liste",day:"Tag",month:"Monat"}[v])):"lädt …")+'</span></button>'+
     '<button type="button" class="kmtoday" data-act="kmtoday" aria-label="Heute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4.5" width="18" height="16.5" rx="3"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg><b>'+td+'</b></button>'+
-    '<button type="button" class="mapp-i" data-act="kmview" aria-label="Ansicht wechseln"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>'+
+    '<button type="button" class="mapp-i" data-act="search" aria-label="Suchen">'+F.svg("search")+'</button>'+   /* Liste/Tag/Monat wechselt der Umschalter darunter */
     (function(){ var T=(F.D&&F.D.auftraege&&F.D.auftraege.tasks)||[], d=a.today(), n=T.filter(function(x){ return x.status!=="erledigt"&&x.due&&x.due<=d; }).length;
       return '<button type="button" class="mapp-i" data-go="auftraege" aria-label="Aufgaben (Aufträge)" style="position:relative">'+F.svg("todo")+(n?'<span class="kmbadge">'+n+'</span>':'')+'</button></div>'; })();
   var seg='<div class="kmseg" role="group" aria-label="Ansicht">'+[["agenda","Liste"],["day","Tag"],["month","Monat"]].map(function(o){ return '<button type="button" data-act="kmset:'+o[0]+'" aria-pressed="'+(v===o[0])+'">'+o[1]+'</button>'; }).join("")+'</div>';
@@ -231,8 +233,6 @@ F.action("kmview",function(){
   if(F.M&&F.M.ctx) F.M.ctx(0,0,[{label:(UI.kmView==="agenda"?"✓ ":"")+"Liste",act:set("agenda")},{label:(UI.kmView==="day"?"✓ ":"")+"Tag",act:set("day")},{label:(UI.kmView==="month"?"✓ ":"")+"Monat",act:set("month")}],"Ansicht");
   else set(UI.kmView==="agenda"?"day":UI.kmView==="day"?"month":"agenda")();
 });
-/* Neu zeichnen, wenn die Breite die Handy-Grenze überschreitet */
-var wasM=null; window.addEventListener("resize",function(){ var m=A()&&A().isMobile(); if(wasM!==null&&m!==wasM&&F.current==="kal"){ F._forceRender=true; F.render(); } wasM=m; });
 
 /* ---------- Gesten: Wochenleiste/Tag wischen; To-Dos wischen (rechts erledigt, links löschen) ---------- */
 var G=null;

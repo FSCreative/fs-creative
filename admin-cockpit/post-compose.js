@@ -207,9 +207,12 @@ function uniq(a){ var seen={}; return a.filter(function(x){ var k=String(x).toLo
 M.reply=function(m,kind,lead,subjPre,toOverride){   /* lead: vorbefüllter Text (z. B. Antwortvorschlag mit Shop-Link), subjPre: „AW: “ statt „Re: “ */
   if(!m) return;
   if(kind==="fwd"){ openCompose("Weiterleiten","","Fwd: "+stripRe(m.subject),quoteHtml(m,"fwd"),{account:M.accOf(m),source:srcOf(m,"fwd"),fwdFrom:m}); return; }
+  /* angefangener Text aus „Schnell antworten“ zieht ins Antwort-Fenster um (zugeklappt ist das Feld nicht zu sehen, Simon 28.12.2026) – er steht danach nur noch dort. Nur am Handy/Duo, am Mac bleibt es wie gehabt */
+  var qt=!lead&&UI.mqrFor===m.id&&(window.innerWidth<=900||F.duo&&F.duo())&&matchMedia("(pointer:coarse)").matches?String(UI.mqr||"").trim():"";
+  if(qt){ UI.mqr=""; var qf=document.getElementById("mqr"); if(qf) qf.value=""; }
   var mine=M.myAddrs(), to=toOverride||(M.isSent(m)?(m.to||""):(m.replyTo||m.from||"")), cc="";
   if(kind==="all"){ cc=uniq([].concat(m.toList||[],m.ccList||[]).map(function(a){ return a.address; }).filter(function(a){ return a&&!mine[a.toLowerCase()]&&a.toLowerCase()!==to.toLowerCase(); })).join(", "); }
-  openCompose(kind==="all"?"Allen antworten":"Antworten",to,(subjPre||"Re: ")+stripRe(m.subject),quoteHtml(m,"reply"),{cc:cc,inReplyTo:m.messageId||"",account:M.accOf(m),source:srcOf(m,"reply"),lead:lead||null});
+  openCompose(kind==="all"?"Allen antworten":"Antworten",to,(subjPre||"Re: ")+stripRe(m.subject),quoteHtml(m,"reply"),{cc:cc,inReplyTo:m.messageId||"",account:M.accOf(m),source:srcOf(m,"reply"),lead:lead||qt||null,moved:!!qt});
 };
 M.quickReply=function(m){
   var ta=document.getElementById("mqr"); if(!ta||!m) return; var txt=(ta.value||"").trim(); if(!txt){ ta.focus(); return; }
@@ -241,7 +244,7 @@ var VH={};
 function fullH(){ var w=window.innerWidth; return (VH[w]=Math.max(VH[w]||0,window.innerHeight)); }
 fullH(); window.addEventListener("resize",function(){ fullH(); vvFit(); });
 function vvFit(){ var h=document.getElementById("mcompose"), vv=window.visualViewport; if(!h) return;
-  if(!C.open||C.min||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches)){ h.style.height=""; h.style.top=""; h.classList.remove("kb","kbs"); return; }
+  if(!C.open||C.min||!vv||!(window.matchMedia&&matchMedia("(max-width:900px)").matches||F.duo&&F.duo())){ h.style.height=""; h.style.top=""; h.classList.remove("kb","kbs"); return; }
   h.style.height=Math.round(vv.height)+"px"; h.style.top=Math.round(vv.offsetTop)+"px"; var kb=vv.height<fullH()-140&&(vv.height<window.innerHeight-140||matchMedia("(pointer:coarse)").matches); h.classList.toggle("kb",kb); h.classList.toggle("kbs",kb&&vv.height<440); }
 if(window.visualViewport){ visualViewport.addEventListener("resize",vvFit); visualViewport.addEventListener("scroll",vvFit); }
 /* Formatleiste zeigt an, was am Cursor aktiv ist */
@@ -300,8 +303,8 @@ function openCompose(title,to,subj,bodyHtml,opts){
   h.hidden=false; document.body.classList.add("mc-open"); vvFit();
   renderAtts();
   if(opts.fwdFrom) loadFwdAtts(opts.fwdFrom);
-  C.initial=sigNow();
-  setTimeout(function(){ var t=$("mcTo"), b=$("mcBody"); if(!t) return; if(!C.rc.mcTo.length&&!t.value&&!raw){ t.focus(); return; } if(b){ b.focus(); try{ var r=document.createRange(); r.selectNodeContents(b); r.collapse(true); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} } },40);
+  C.initial=opts.moved?"":sigNow();   /* umgezogener Text zählt als geändert: beim Schließen wird er Entwurf statt zu verschwinden */
+  setTimeout(function(){ var t=$("mcTo"), b=$("mcBody"); if(!t) return; if(!C.rc.mcTo.length&&!t.value&&!raw){ t.focus(); return; } if(b){ b.focus(); try{ var r=document.createRange(); r.selectNodeContents(opts.moved&&b.firstChild||b); r.collapse(!opts.moved); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){} } },40);
 }
 M.openCompose=openCompose;
 /* ---------- Empfänger-Chips ---------- */
@@ -812,6 +815,7 @@ F.css([
 "  #mcompose.kb .foot,#mcompose.kb #mcAtts{display:none}",
 /* … und beim Schreiben im Text: Griff weg, Empfänger/Betreff nur als eine Kurzzeile – der Text bekommt den Platz und scrollt für sich */
 "  #mcompose.kb .mcgrip{height:calc(6px + env(safe-area-inset-top,0px))}#mcompose.kb .mcgrip span{display:none}",
+"  #mcompose.kbs .mcfields{flex:0 1 auto;min-height:0;overflow:auto;align-content:start}#mcompose.kbs:not(.bf) .mced-wrap{min-height:96px}",
 "  #mcompose.kb.bf .mcfields{display:none}",
 "  #mcompose.kb.bf .mcsum{display:flex;align-items:center;gap:8px;flex:none;width:100%;min-height:40px;padding:0 16px;border:0;border-bottom:1px solid var(--line);background:var(--panel-solid,var(--panel));color:var(--ink-3);font:inherit;font-size:14px;text-align:left}",
 /* sehr wenig Höhe (Duo zugeklappt): Empfänger und Betreff stehen statt „Antworten“ in der Kopfzeile, die Zeile darunter entfällt */
@@ -822,4 +826,12 @@ F.css([
 "}",
 "@media (prefers-reduced-motion:reduce){.mcin,.mctb button,#mcompose,#mcompose .mcd,.mcmini,.mcac,.mcat,.mcchip,#mcSigOn,#mcSigOn:before{transition:none!important}#mcSaved.on,.mcat.ld .mcat-p:after{animation:none}}"
 ].join("\n"));
+/* iPhone Duo aufgeklappt (Simon 28.12.2026): mit offener Tastatur bleiben Kopf (Empfänger · Betreff, Senden), Formatleiste und Text – vorher waren vom Text nur zwei Zeilen zu sehen */
+var K="#mcompose#mcompose.kb ";
+F.duoCss("#mcompose .kbd,#mcompose .mcac-f{display:none}#mcompose .mctb button{min-width:42px;height:42px}#mcompose .mcat>button{width:40px;height:40px}#mcompose .foot .btn{min-height:42px}#mcompose .foot .link{min-height:40px}"+
+  "#mcompose#mcompose.kb{padding:4px 10px;align-items:stretch;place-items:stretch}"+K+".mcd{display:flex;flex-direction:column;gap:0;height:100%;max-height:none;width:100%;max-width:none;padding:0;overflow:hidden}"+K+".mcd>*{flex:none}"+
+  K+".mchead{padding:5px 12px 5px 16px;margin:0;gap:8px;min-height:50px}"+K+".mchead .btn{min-height:40px;height:40px}"+K+".mcsend-top{display:inline-flex}"+K+":is(.foot,#mcAtts,.mcsig,.mcgrip){display:none}"+
+  K+".mcfields{flex:0 1 auto;align-content:start;overflow:auto;min-height:0;gap:4px;padding:0 18px 6px}"+K+".mcf{min-height:0}"+K+".mced-wrap{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;border-radius:0;margin:0}"+K+".mced{flex:1 1 auto;min-height:60px;max-height:none;padding:10px 18px}"+K+".mctb{flex:none;padding:3px 10px}"+
+  "#mcompose#mcompose.kb:not(.bf) .mced-wrap{flex:1 1 120px;min-height:120px}#mcompose#mcompose.kb.bf :is(.mcfields,.mcqt){display:none}#mcompose#mcompose.kb.bf .mctt{visibility:hidden}#mcompose#mcompose.kb.bf .mcsum{display:flex;align-items:center;gap:8px;position:absolute;z-index:2;left:76px;right:220px;top:9px;min-height:40px;padding:0;border:0;background:none;color:var(--ink-3);font:inherit;font-size:14px;text-align:left}"+
+  "#mcompose .mcsum-t{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mcompose .mcsum-t b{color:var(--ink)}#mcompose .mcsum svg{width:18px;height:18px;flex:none}");
 })();

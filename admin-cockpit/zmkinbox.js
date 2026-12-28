@@ -607,11 +607,15 @@ function after(){ fit(); vv(); Array.prototype.forEach.call(document.querySelect
     var row=UI.mkInSel&&document.querySelector('.mi-row[data-miit="'+CSS.escape(UI.mkInSel)+'"]'); if(row&&!mob()&&row.scrollIntoView) row.scrollIntoView({block:"nearest"}); } }
 /* PC: Box füllt das Fenster bis unten, Liste und Verlauf scrollen getrennt */
 function fit(){ var b=document.querySelector("#miRoot .mi-box"); if(!b) return; if(mob()){ b.style.removeProperty("--mi-h"); return; }
-  var top=b.getBoundingClientRect().top+window.scrollY; b.style.setProperty("--mi-h",Math.max(480,Math.round(window.innerHeight-top-24))+"px"); }
+  var top=b.getBoundingClientRect().top+window.scrollY; var duo=F.duo&&F.duo(), vh=window.visualViewport?Math.min(innerHeight,visualViewport.height):innerHeight, tipp=duo&&vh<520;
+  /* iPhone Duo: Bildschirmtastatur lässt rund 400 px – Filterzeilen weichen, das Antwortfeld steht über der Tastatur */
+  var w=b.closest(".mi-win"); if(w) w.classList.toggle("tipp",!!tipp); if(duo) top=b.getBoundingClientRect().top+window.scrollY;
+  if(tipp){ var th=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--top-h"))||50; b.style.setProperty("--mi-h",Math.max(240,Math.round(vh-th-10))+"px"); window.scrollTo(0,Math.max(0,top-th-2)); return; }
+  b.style.setProperty("--mi-h",Math.max(duo?320:480,Math.round(window.innerHeight-top-(duo?12:24)))+"px"); }
 function vv(){ var v=window.visualViewport, rp=document.querySelector("#miRoot .mi-box.reading>.mi-rp"); if(!rp) return;
   if(!v||!mob()){ rp.style.removeProperty("top"); rp.style.removeProperty("height"); rp.style.removeProperty("bottom"); return; }
   rp.style.top=Math.round(v.offsetTop)+"px"; rp.style.height=Math.round(v.height)+"px"; rp.style.bottom="auto"; }
-if(window.visualViewport){ visualViewport.addEventListener("resize",vv); visualViewport.addEventListener("scroll",vv); }
+if(window.visualViewport){ visualViewport.addEventListener("resize",function(){ if(F.duo&&F.duo()) fit(); }); visualViewport.addEventListener("resize",vv); visualViewport.addEventListener("scroll",vv); }
 function grow(t){ if(!t) return; t.style.height="auto"; t.style.height=Math.min(t.scrollHeight+2,mob()?160:200)+"px"; }
 window.addEventListener("resize",function(){ if(document.getElementById("miRoot")) fit(); });
 /* „Stand vor … Min.“ nachziehen und alle 3 Minuten still nachfragen, solange der Posteingang offen ist (der Server frischt Veraltetes auf) */
@@ -732,8 +736,16 @@ document.addEventListener("keydown",function(e){ if(e.key!=="Escape"||!document.
   if(MENU){ MENU=false; paint(); var b=document.querySelector(".mi-bsel"); if(b) b.focus(); return; }
   if(mob()&&(UI.mkInSel||UI.mkInPane)&&!(e.target.closest&&e.target.closest("textarea"))){ if(PUSHED) history.back(); else closeSel(); } });
 
-F.mktTab({id:"posteingang",label:"Posteingang",icon:"inbox",order:1.5,sub:"Kommentare und Nachrichten aller Marken – lesen, beantworten, erledigen",
+F.mktTab({id:"posteingang",label:"Posteingang",icon:"inbox",order:1.5,kurz:"Kommentare und Nachrichten",sub:"Kommentare und Nachrichten aller Marken – lesen, beantworten, erledigen",
   count:function(){ if(!CNT&&!CNTREQ) loadCounts(); return unreadTotal(); }, countTitle:function(n){ return n+" ungelesen"; },
   render:function(){ ensure(); if(!CNT&&!CNTREQ&&!PULL) loadCounts(); if(F.mktPlan&&!F.mktPlan()&&F.mktPlanReload) F.mktPlanReload(); var h=body(); return '<div id="miRoot">'+h+'</div>'; },
   after:function(){ after(); }});
+/* erste Kennzahl gleich wie die anderen (stand ohne Kachel da); am Handy Filterzeile in zwei statt drei Reihen */
+F.css(':root #miRoot .mi-kpi{background:var(--sunk)!important}:root #miRoot .mi-kpi.hero>b{font-size:24px}@media (max-width:700px) and (hover:none),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.mi-hint{display:none}#miRoot .mi-ki{min-height:40px}}@media (max-width:700px){.mi-meta{gap:0 14px;padding-block:2px}.mi-meta>*{white-space:nowrap}.mi-meta .mi-lnk.likes{flex:0 1 auto}.mi-meta .mi-sp{display:none}.mi-meta .mi-rf{order:1;margin-left:auto}.mi-meta .mi-lnk:not(.likes,.mi-rf){order:2;margin-right:auto}.mi-ban{padding-block:6px}}');
+F.duoCss('.mi-box{min-height:240px}.mi-top{padding:8px 10px 0}.mi-meta{min-height:0;padding:0 10px 2px 14px;gap:0 14px}.mi-meta button,.mi-meta .mi-lnk{min-height:40px}.mi-ban,.mi-bans .mi-ban{padding:3px 10px 3px 16px}'+
+  '.mi-win.tipp>:not(.mi-box){display:none}.mi-win.tipp .mi-box{border-top:0;border-radius:var(--mi-r)}');
+/* Zugeklappt (Simon 28.12.2026): offene Unterhaltung füllt den Bildschirm – die Menüleiste weicht wie im Postfach und Chat, sonst liegt sie über „Senden“;
+   unter dem Namen stehen Plattform und Marke ganz, der Benutzername steht nur noch am großen Bildschirm */
+F.css('@media (max-width:900px){:root body:has(#miRoot .mi-box.reading) :is(.tabbar,.mfab,.mfabx){display:none!important}.mi-tw>span>.mi-bn:first-child,.mi-tw>span>.mi-bn:first-child+span{display:none}}');
+F.duoCss('#miRoot .mi-send,#miRoot .mi-cmp .btn{min-height:42px}');
 })();

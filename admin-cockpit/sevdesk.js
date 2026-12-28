@@ -244,10 +244,14 @@ function dunPreview(maId,maNr,invNr){
     F.docEmbed(url,(maNr||"Mahnung"),'<div class="fsd-pdf" style="height:min(68vh,760px)"><iframe title="Mahnung" src="'+url+'#view=FitH" style="width:100%;height:100%;border:0;border-radius:10px"></iframe></div>',"Mahnung ansehen")+
     '<div class="foot" style="margin-top:12px"><span></span><span class="row"><button type="button" class="btn" data-closemodal>Später</button><button type="button" class="btn primary" data-act="sdsendma:'+esc(maId)+'|'+esc(invNr||"")+'">'+'Senden</button></span></div>',"wide");
 }
-F.action("sdremq",function(id){
+F.action("sdremq",function(id){ sdRemQ(id,false); });
+function sdRemQ(id,ok){
   var ma=((F.D.sev&&F.D.sev.reminderDrafts)||[]).filter(function(m){ return String(m.invoiceId)===String(id); })[0];
   var i0=F.D.sev&&F.D.sev.invoices.find(function(x){return x.id===id;})||{};
   if(ma){ dunPreview(ma.id,ma.nr,i0.nr||ma.invoiceNr); return; }
+  /* Handy und iPhone Duo: „Mahnen“ sitzt dort als Tippfläche in der Liste – vor dem Anlegen kurz fragen, am Mac bleibt es ein Klick */
+  if(!ok&&window.matchMedia&&matchMedia("(pointer:coarse)").matches&&(window.innerWidth<=900||F.duo&&F.duo())){ var lv=Math.min(3,i0.dunning||0);
+    F.confirm((DUN_T[lv]||"Mahnung")+(i0.nr?" zu "+i0.nr:"")+(i0.contact?" an "+i0.contact:"")+" anlegen?"+(i0.open>0?" Offen: "+eur(i0.open)+".":"")+" Gesendet wird erst nach der Vorschau.","Anlegen",function(){ sdRemQ(id,true); }); return; }
   F.toast("Mahnung wird erstellt …");
   dunDefaults(id,function(st,b2b,det){
     var i=i0.id?i0:(det||{}), lvl=Math.min(3,(i.dunning||i.dunningLevel||0)), saved=F.ls("fsc_dunfee")||DUN_FEE, k=Math.min(2,lvl);
@@ -255,7 +259,7 @@ F.action("sdremq",function(id){
     post("/admin/api/sev/invoice-op",{op:"reminder",id:id,fee:fee.toFixed(2),days:days}).then(function(j){ if(!j||!j.ok) return fail(j);
       F.toast((DUN_T[lvl]||"Mahnung")+" "+(j.reminder.nr||"")+" erstellt"); F.load(true); dunPreview(j.reminder.id,j.reminder.nr,i.nr); }).catch(function(){ fail(); });
   });
-});
+}
 F.form("sdremind",function(f){
   var id=f.getAttribute("data-id"), nr=f.getAttribute("data-nr"), err=document.getElementById("sdRemErr"), btn=f.querySelector("[type=submit]");
   var i=F.D.sev&&F.D.sev.invoices.find(function(x){return x.id===id;})||{}, lvl=Math.min(3,(i.dunning||0)), saved=(F.ls("fsc_dunfee")||DUN_FEE).slice(); saved[lvl]=+f.fee.value||0; F.ls("fsc_dunfee",saved);
@@ -669,7 +673,7 @@ function renderContacts(){
   });
   if(!q&&f==="all") list=list.slice().sort(function(a,b){ return String(b.lastInvoice).localeCompare(String(a.lastInvoice))||a.name.localeCompare(b.name,"de"); });
   return '<section class="panel"><div class="sd-tools"><div class="chips">'+chip("sdctf","all",f,"Alle",S.ct.contacts.length)+chip("sdctf","kunde",f,"Kunden")+chip("sdctf","lief",f,"Lieferanten")+chip("sdctf","open",f,"Mit offenen Rechnungen")+'</div>'+
-    '<div class="row" style="gap:8px"><input class="f" placeholder="Suchen: Name, Ort, E-Mail, UID …" data-ctq data-keepfocus="ctq" value="'+esc(F.UI.ctQ)+'"><button class="btn primary" data-act="sdct:new">'+F.svg("plus")+'Kontakt</button></div></div>'+
+    '<div class="row" style="gap:8px"><input class="f" placeholder="Name, Ort, UID …" data-ctq data-keepfocus="ctq" value="'+esc(F.UI.ctQ)+'"><button class="btn primary" data-act="sdct:new">'+F.svg("plus")+'Kontakt</button></div></div>'+
     '<div class="sd-list">'+(list.slice(0,150).map(function(c){
       var meta=[c.nr?"Nr. "+c.nr:"",c.email&&c.email.value,c.address&&[c.address.zip,c.address.city].filter(Boolean).join(" "),c.vat].filter(Boolean).join(" · ");
       return '<div class="sd-row sd-ava" role="button" tabindex="0" data-act="sdct:'+esc(c.id)+'">'+sdAv(c.name)+'<div style="min-width:0"><div class="t" title="'+esc(c.name)+'">'+esc(c.name)+(c.catLabel?' <span class="tag grey" style="font-size:11px">'+esc(c.catLabel)+'</span>':'')+'</div><div class="s" title="'+esc(meta)+'">'+esc(meta||"—")+'</div></div>'+
@@ -779,4 +783,7 @@ F.listen("change","[data-vattach]",function(t){ var id=t.getAttribute("data-vatt
   r.onload=function(){ F.api("/admin/api/sev/voucher-doc",{body:{id:id,filename:f.name,data:String(r.result||""),confirm:true}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Hochladen fehlgeschlagen",true); return; } F.toast("Beleg angehängt"); if(S.det) delete S.det[id]; try{ openVou(id); }catch(x){ F.render(); } }).catch(function(){ F.toast("Keine Verbindung",true); }); };
   r.readAsDataURL(f); });
 
+/* iPhone (auf- und zugeklappt): Speichern bei Kontakt und Beleg bleibt unten sichtbar, auch über der Tastatur */
+(function(){ var c=":root #drawer form:is([data-form=sdct],[data-form=sdvou])>.foot{position:sticky;bottom:calc(-28px - env(safe-area-inset-bottom,0px));z-index:4;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 -22px;padding:10px 22px calc(12px + env(safe-area-inset-bottom,0px));background:var(--panel-solid,var(--panel));border-top:1px solid var(--line)}:root #drawer form>.foot .btn.primary{min-height:44px}";
+  if(F.duoCss) F.duoCss(c); F.css("@media (max-width:900px){"+c+"}"); })();
 })();

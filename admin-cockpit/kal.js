@@ -89,7 +89,7 @@ F.css(
 '.kgrp.bad-t{color:var(--bad)}.kgrp .num{font-size:11.5px}'+
 '.kfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;padding:12px 18px;border-top:1px solid var(--line)}'+
 /* Kennzahlen + „Braucht dich“ (Desktop über dem Kalender, Handy über der Liste) */
-'.view-kal{--kx-g:clamp(16px,4vw,44px)}'+
+'.view-kal{--kx-g:clamp(16px,4vw,44px)}@media (max-width:900px){.view-kal{--kx-g:clamp(16px,2.6vw,36px)}}'+
 '.view-kal .kx-kpis{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}'+
 '.view-kal .kx-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;border:0;border-radius:22px;padding:16px 18px;background:var(--panel);box-shadow:var(--card-sh);font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:transform .12s,box-shadow .15s}'+
 '.view-kal .kx-kpi:hover{box-shadow:var(--card-sh-hi)}.view-kal .kx-kpi:active{transform:scale(.97)}'+
@@ -136,8 +136,19 @@ F.css(
   '.view-kal .kx-kpis::-webkit-scrollbar{display:none}'+
   '.view-kal .kx-kpi{flex:0 0 58%;scroll-snap-align:start}.view-kal .kx-kpi.hero{flex-basis:80%}'+
 '}'+
+'.kmv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kmv .btn{justify-content:center;min-height:42px;background:var(--sunk)}.kmv-no{margin:0;font-size:13.5px}'+
+'@media (max-width:900px){.kst .link{min-height:42px}.kmonthwrap .kag-h .btn{display:none}}'+   /* der runde „+“-Knopf legt den Termin schon am gewählten Tag an */
 '@media (prefers-reduced-motion:reduce){.kc,.kcell,.kdn,.kdv,.sppick label,.view-kal .kx-kpi,.view-kal .kx-need{transition:none}.kc:active,.sppick label:active,.view-kal .kx-kpi:active,.view-kal .kx-need:active{transform:none}}'
 );
+/* iPhone Duo aufgeklappt: „Neu im Kalender“ als eine Zeile zum Wischen, damit die Woche sichtbar bleibt; Termin-Formular breiter, Datum und Zeit gleich unter dem Titel */
+F.duoCss(
+':root .view-kal>.kn{display:flex;align-items:stretch;height:68px;margin:0;border-radius:18px}:root .kn-h{flex:none;flex-direction:row-reverse;gap:10px;padding:0 10px 0 12px}:root .kn-h h2{font-size:14px;line-height:1.2;max-width:84px}:root .kn-h .btn{padding-inline:10px}'+
+':root .kn-l{display:flex;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}:root .kn-l::-webkit-scrollbar{display:none}:root .kn-r{flex:0 0 268px;border-top:0;border-left:1px solid var(--line);padding:6px 12px;gap:10px}:root .kn-r .tag{min-width:0}:root .kn-r>small,:root .kn-r>svg{display:none}:root .kn-t>b{font-size:14px}:root .kn-t>span{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root .kn-more{flex:0 0 120px;width:auto;border-top:0;border-left:1px solid var(--line);font-size:13px}'+
+':root .dialog:has(>form[data-form=kalevent]){width:min(680px,100%);max-width:680px}:root .dialog>form[data-form=kalevent]{gap:12px}:root .sppick label{min-height:40px}'+
+':root .kmv{grid-template-columns:repeat(4,minmax(0,1fr))}:root .kmv .btn{padding-inline:4px}'
+);
+/* Reihenfolge am Falt-Handy auf- und zugeklappt: mit offener Tastatur sind Titel, Datum und Zeit ohne Scrollen da */
+F.css('@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){form[data-form=kalevent]{display:flex;flex-direction:column}form[data-form=kalevent]>*{order:2}form[data-form=kalevent]>.row-between,form[data-form=kalevent]>.row-between+.fl{order:0}form[data-form=kalevent]>.grid2{order:1}form[data-form=kalevent]>.foot{order:3}.kdv-t small{white-space:nowrap}}@media (max-width:900px){.kdv{grid-template-columns:58px 4px minmax(0,1fr) auto}form[data-form=kalevent]>.grid2{grid-template-columns:138px minmax(0,1fr);gap:8px}form[data-form=kalevent]>.grid2 .grid2{gap:8px}form[data-form=kalevent] .grid2 input.f{padding-inline:9px 6px;min-width:0}}');
 
 /* ---------- Datum-Hilfen ---------- */
 function today(){ return (F.D&&F.D.today)||F.ymd(); }
@@ -330,13 +341,13 @@ function shiftMonth(n){ if(n===0){ UI.kalMonth=today().slice(0,7); UI.kalSel=tod
 function selDay(){ var m=curMonth(); if(!UI.kalSel||UI.kalSel.slice(0,7)!==m) UI.kalSel=today().slice(0,7)===m?today():m+"-01"; return UI.kalSel; }
 function vCal(){
   var map=calItems(), m=curMonth().split("-"), y=+m[0], mo=+m[1]-1, t=today(), sel=selDay();
-  var first=new Date(y,mo,1), start=new Date(y,mo,1-((first.getDay()+6)%7)), cells="";
+  var first=new Date(y,mo,1), start=new Date(y,mo,1-((first.getDay()+6)%7)), cells="", mx=F.duo&&F.duo()?2:3;   /* aufgeklapptes iPhone Duo: flachere Zellen */
   for(var i=0;i<42;i++){
     var d=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i), k=F.ymd(d), list=map[k]||[], out=d.getMonth()!==mo;
     cells+='<div class="kcell'+(out?" out":"")+(k===t?" today":"")+(k===sel?" sel":"")+'" data-calday="'+k+'" aria-label="'+esc(longDate(k))+(list.length?", "+list.length+(list.length===1?" Eintrag":" Einträge"):"")+'">'+
       '<button type="button" class="kdn" data-act="dayview:'+k+'" title="Tagesansicht">'+d.getDate()+'</button>'+
       '<div class="kdots">'+list.slice(0,4).map(function(e){ return '<i style="--c:var(--sp-'+e.c+')"></i>'; }).join("")+'</div>'+
-      list.slice(0,3).map(chip).join("")+(list.length>3?'<button type="button" class="kmore" data-act="dayview:'+k+'">+'+(list.length-3)+' mehr</button>':'')+'</div>';
+      list.slice(0,mx).map(chip).join("")+(list.length>mx?'<button type="button" class="kmore" data-act="dayview:'+k+'">+'+(list.length-mx)+' mehr</button>':'')+'</div>';
   }
   var agList=map[sel]||[];
   var title=first.toLocaleDateString("de-AT",{month:"long",year:"numeric"});
@@ -412,6 +423,7 @@ function needsHtml(){
 F.listen("click",".kcell",function(el){
   var k=el.getAttribute("data-calday"); if(!k) return;
   if(isMobile()){ UI.kalSel=k; if(k.slice(0,7)!==curMonth()) UI.kalMonth=k.slice(0,7); F.render(); return; }
+  if(F.duo&&F.duo()&&(calItems()[k]||[]).length){ openDayView(k); return; }   /* mit dem Finger: Tag groß zeigen, dort ist auch „+ Termin“ */
   openEventEdit(null,k);
 });
 /* Wischen am Handy: Monat wechseln */
@@ -465,9 +477,33 @@ function openEventView(id){
     '<dl class="kv"><dt>Datum</dt><dd>'+esc(longDate(e.date))+'</dd><dt>Zeit</dt><dd>'+esc(time)+'</dd>'+
     '<dt>Bereich</dt><dd><span class="tag grey" style="background:color-mix(in srgb,var(--sp-'+sp+') 20%,transparent);color:var(--ink)">'+esc(spName(sp))+'</span></dd>'+
     (e.location?'<dt>Ort</dt><dd>'+(/^https?:\/\//.test(e.location)?'<a href="'+esc(e.location)+'" target="_blank" rel="noopener">'+esc(e.location)+'</a>':'<a href="https://maps.apple.com/?q='+encodeURIComponent(e.location)+'" target="_blank" rel="noopener">'+esc(e.location)+'</a>')+'</dd>':'')+(e.notes?'<dt>Notizen</dt><dd class="pre">'+esc(e.notes)+'</dd>':'')+
-    '<dt>Kalender</dt><dd>'+src+'</dd></dl>'+
+    '<dt>Kalender</dt><dd>'+src+'</dd></dl>'+(ro?'':moveBtns(e))+
     '<div class="foot"><span>'+(ro?'':'<button type="button" class="btn danger" data-act="eventdel:'+esc(e.id)+'">Löschen</button>')+'</span><span class="row"><button type="button" class="btn" data-closemodal>Schließen</button>'+(ro?'':'<button type="button" class="btn primary" data-act="eventedit:'+esc(e.id)+'">Bearbeiten</button>')+'</span></div>',"narrow ksheet");
 }
+/* Am Falt-Handy gibt es kein Ziehen mit der Maus (kaldrag.js): die gleichen Schritte als Knöpfe, ebenfalls mit „Rückgängig“ */
+function hmTxt(n){ return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0"); }
+/* Mehrtägig = mehrere Einträge mit gleicher uid/href (so liefert iCloud sie, siehe newsState). moveEvent schickt nur EINEN Tag ohne Endtag und keine Zeit über Mitternacht –
+   deshalb dort nichts anbieten. Serien und Mail-Kalender sind wie in moveEvent gesperrt (readOnly). */
+function moveStop(e){
+  if(e.pending||readOnly(e)) return "fest";
+  if((isoOk(e.endDate)&&e.endDate>e.date)||(e.source==="icloud"&&CAL.privEvents.some(function(x){ return String(x.id)!==String(e.id)&&((e.uid&&x.uid===e.uid)||(e.href&&x.href===e.href)); }))) return "Mehrtägiger Termin – bitte am iPhone verschieben.";
+  var st=hm(e.time), en=hm(e.endTime); return st!=null&&en!=null&&en<=st?"Geht über Mitternacht – bitte am iPhone verschieben.":"";
+}
+function moveBtns(e){
+  if(!(isMobile()||(F.duo&&F.duo()))) return "";
+  var stop=moveStop(e); if(stop) return stop==="fest"?"":'<p class="muted kmv-no">'+stop+'</p>';
+  var st=hm(e.time), en=hm(e.endTime), b=function(k,l,off){ return '<button type="button" class="btn" data-act="evmove:'+k+','+esc(e.id)+'"'+(off?" disabled":"")+'>'+l+'</button>'; };
+  return '<div class="kmv" role="group" aria-label="Termin verschieben">'+b("d-1","1 Tag früher")+b("d1","1 Tag später")+(st==null?"":b("h-1","1 Std. früher",st<60)+b("h1","1 Std. später",(en==null?st:en)+60>1439))+'</div>';
+}
+F.action("evmove",function(v,el){
+  var m=String(v).match(/^([dh])(-?1),([\s\S]+)$/), e=m&&findEvent(m[3]); if(!e||moveStop(e)||(el&&el.disabled)) return; if(el) el.disabled=true;
+  var o={date:e.date,time:e.time||"",endTime:e.endTime||""}, p={date:o.date,time:o.time,endTime:o.endTime}, n=+m[2];
+  if(m[1]==="d") p.date=addDays(o.date,n); else { var st=hm(o.time), en=hm(o.endTime); if(st==null||st+60*n<0||(en==null?st:en)+60*n>1439) return; p.time=hmTxt(st+60*n); if(en!=null) p.endTime=hmTxt(en+60*n); }
+  /* Fenster bleibt bis zur Antwort offen, alle Verschiebe-Knöpfe gesperrt: ein Doppeltipp trifft so nicht den Termin dahinter */
+  var box=el&&el.closest&&el.closest(".kmv"); if(box) box.querySelectorAll("button").forEach(function(b){ b.disabled=true; });
+  var t0=Date.now();
+  moveEvent(m[3],p).then(function(ok){ return new Promise(function(r){ setTimeout(function(){ r(ok); },Math.max(0,400-(Date.now()-t0))); }); }).then(function(ok){ if(!box||box.isConnected) F.closeModal(); if(ok) F.toast("Termin verschoben: "+longDate(p.date,true)+(p.time?", "+p.time:""),false,"Rückgängig",function(){ moveEvent(m[3],o).then(function(k){ if(k) F.toast("Rückgängig gemacht"); }); }); });
+});
 F.openEventView=openEventView;
 F.action("eventview",openEventView);
 F.action("event",openEventView);

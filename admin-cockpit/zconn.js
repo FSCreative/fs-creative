@@ -126,7 +126,8 @@ function sum(){
 function headHtml(){
   var s=sum(), act=s.total-s.off;
   var btn='<button type="button" class="btn primary cn-all" data-act="connall"'+(S.all?" disabled":"")+' aria-label="Alle Verbindungen jetzt prüfen">'+(S.all?'<i class="cn-spin" aria-hidden="true"></i>':icon("refresh"))+'<span>'+(S.all?"Prüfe …":"Alle prüfen")+'</span></button>';
-  var top='<header class="cn-top" aria-label="Zusammenfassung"><div class="cn-tt"><h1>Verbindungen</h1>'+btn+'</div><p class="cn-lead">Alle Schnittstellen auf einen Blick – Zustand, was davon abhängt und der Weg zur Behebung.</p></header>';
+  /* Klapphandy: derselbe Kopf wie auf allen Seiten statt einer eigenen großen Überschrift */
+  var top=KLEIN()&&F.head?"":'<header class="cn-top" aria-label="Zusammenfassung"><div class="cn-tt"><h1>Verbindungen</h1>'+btn+'</div><p class="cn-lead">Alle Schnittstellen auf einen Blick – Zustand, was davon abhängt und der Weg zur Behebung.</p></header>';
   if(!S.items) return top+'<div class="cn-meta">'+(S.err?"":"Lade …")+'</div>';
   var meta=(s.checkedAt?"zuletzt geprüft "+esc(F.ago(s.checkedAt)):"noch nicht geprüft")+(s.pending?" · "+s.pending+" werden geprüft":"");
   var big=act?s.ok+" von "+act:"–";
@@ -177,8 +178,11 @@ function rowHtml(x){
       (kv.length?'<div class="cn-kv">'+kv.join("")+'</div>':'')+
     '</div></div>';
 }
+function KLEIN(){ return !!(window.matchMedia&&matchMedia("(max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse)").matches); }
 function render(){
-  var out='<div class="cn">'+headHtml();
+  /* aufgeklappt sitzt „Alle prüfen“ im Kopf, zugeklappt voll breit unter den Zahlen – der runde Knopf unten hätte ein Plus */
+  var kl=KLEIN()&&F.head, auf=!!(F.duo&&F.duo()), btn='<button type="button" class="btn primary'+(auf?'':' cn-weit')+'" data-act="connall"'+(S.all?" disabled":"")+' aria-label="Alle Verbindungen jetzt prüfen">'+(S.all?'<i class="cn-spin" aria-hidden="true"></i>Prüfe …':icon("refresh")+"Alle prüfen")+'</button>';
+  var out=(kl?F.head("Verbindungen","Zustand aller Schnittstellen",auf?btn:""):"")+'<div class="cn">'+headHtml()+(kl&&!auf?btn:"");
   if(S.err&&!S.items) return out+'<div class="cn-err" role="alert">'+esc(S.err)+' <button type="button" class="btn" data-act="connreload">Erneut versuchen</button></div></div>';
   if(!S.items) return out+(F.nk?F.nk.empty("plug","Lade Verbindungen …","Der Zustand kommt aus dem Zwischenspeicher am Server.","glow"):'<div class="cn-empty">Lade Verbindungen …</div>')+'</div>';
   var items=S.items, prob=items.filter(isProblem).sort(function(a,b){ return (a.state==="error"?0:1)-(b.state==="error"?0:1); });
@@ -289,4 +293,8 @@ F.searcher(function(q){
   });
   return out.slice(0,6);
 });
+/* Klapphandy: Gruppen aufgeklappt in zwei Spalten, zugeklappt nichts breiter als der Bildschirm */
+F.css('.view-conn .cn{grid-template-columns:minmax(0,1fr)}@media (max-width:900px){.view-conn .cn>.nk-kpis,.view-conn .cn>[role=status]>.nk-kpis{margin:0}.cn-weit{width:100%;min-height:46px;justify-content:center}}');
+F.duoCss('.view-conn .cn{max-width:none;margin:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:start}.view-conn .cn>*{grid-column:1/-1}.view-conn .cn>.cn-sec:not([aria-label="Braucht dich"]){grid-column:auto}.view-conn .cn .nk-kpis{margin:0}.cn-sec{margin:0}.view-conn .cn-sec .nk-h2{margin:6px 0 8px}'+
+  '.cn-sec[aria-label="Braucht dich"] .cn-grp{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.cn-hd{min-height:58px;padding:8px 14px}.cn-b{padding:0 14px 14px}');
 })();

@@ -434,4 +434,7 @@ F.form("bkbook",function(f){
 });
 
 F.blitzKalState=S;   /* für Tests */
+/* Falt-Handy auf- und zugeklappt: Pfeile und Links daumengroß; aufgeklappt öffnet Tippen auf den Tag dessen Buchungen (die kleinen Zeilen wären kaum zu treffen) */
+F.css('@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){:root .bk-nav .btn.icon{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;justify-content:center}.bk-dl a{display:inline-block;padding:10px 0;margin:-10px 0}.bk-form .chk{min-height:44px}.bk-form .chk input{width:22px;height:22px}}');
+F.duoCss(':root .bk-grid{gap:4px;margin-top:8px}:root .bk-day{min-height:68px;padding:4px 5px;gap:3px}:root .bk-chip{pointer-events:none;font-size:12px}:root .bk-ex{grid-template-columns:repeat(2,minmax(0,1fr))}:root .bk-ex .chk{white-space:nowrap}');
 })();

@@ -102,7 +102,10 @@ function zeitListe(l){ var t=today(), we=weekEnd(), open=l.filter(function(x){ r
   var row=function(x){ var p=proj(x.projectId), ci=checkInfo(x), dn=x.status==="erledigt", c=COLS.find(function(k){ return k[0]===x.status; })||COLS[0], ld=!p&&x.leadId?leads().find(function(y){ return y.id===x.leadId; }):null;
     return '<li class="tz-r'+(dn?" done":"")+'"><input type="checkbox" data-tkdone="'+esc(x.id)+'"'+(dn?" checked disabled":"")+' aria-label="'+esc(x.title)+' erledigt"><button type="button" data-act="tkopen:'+esc(x.id)+'"><b>'+esc(x.title)+'</b>'+
       '<span>'+(p?projTag(p):ld?'<i>'+esc(ld.company||ld.name)+'</i>':'')+prioTag(x)+(x.status==="arbeit"||x.status==="pruefung"?'<i style="color:'+c[2]+'">'+c[1]+'</i>':'')+(ci?'<i>'+ci.d+' von '+ci.n+' Punkten</i>':'')+'</span></button>'+(x.due&&!dn?'<em class="tk-due '+dueCls(x)+'">'+esc(dueLabel(x.due))+'</em>':'')+'</li>'; };
-  var h=G.map(function(g){ var r=sortCol("offen",open.filter(g[2])); return r.length?'<section class="tz '+g[0]+'"><h2>'+g[1]+'<span class="num">'+r.length+'</span></h2><ul>'+r.map(row).join("")+'</ul></section>':''; }).join("");
+  /* zwei Hälften: am aufgeklappten iPhone Duo stehen sie nebeneinander (sonst ohne Wirkung) */
+  var grp=function(a){ var x=a.map(sec).join(""); return x?'<div class="tz-c">'+x+'</div>':""; };
+  var sec=function(g){ var r=sortCol("offen",open.filter(g[2])); return r.length?'<section class="tz '+g[0]+'"><h2>'+g[1]+'<span class="num">'+r.length+'</span></h2><ul>'+r.map(row).join("")+'</ul></section>':''; };
+  var h=grp(G.slice(0,2))+grp(G.slice(2));
   if(!open.length) h='<div class="tk-needs-ok">'+F.svg("checkCircle")+'<span>'+(UI.tkQ||UI.tkProj||UI.tkPrio?"Kein Treffer mit diesem Filter":"Nichts offen – alles erledigt")+'</span></div>';
   if(done.length) h+='<section class="tz fin"><button type="button" class="tz-dh" data-act="tkdonetog" aria-expanded="'+!!UI.tkDone+'"><h2>Erledigt<span class="num">'+done.length+'</span></h2>'+F.svg("chevD")+'</button>'+(UI.tkDone?'<ul>'+done.slice(0,UI.tkDoneAll?999:15).map(row).join("")+'</ul>'+(done.length>15&&!UI.tkDoneAll?'<button type="button" class="tk-lmore" data-act="tkdoneall">Alle '+done.length+' anzeigen</button>':''):'')+'</section>';
   return '<div class="tz-w">'+h+'</div>'; }
@@ -150,7 +153,7 @@ var DR=null, OFB=false;
 /* Druckanfrage (Kontaktformular/Druckshop) → Antwortvorschlag mit Shop-Link, vom Server beim Eingang erstellt (t.offer) – Klick öffnet die Antwort-Mail, nichts wird gesendet (Simon 26.11.2026) */
 function th(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,"."); }
 function offerBlock(t){
-  var o=t.offer, re='<button type="button" class="btn sm" data-act="tkoffer:'+esc(t.id)+'"'+(OFB?' disabled':'')+'>'+(OFB?"Erstelle …":o?"Neu erstellen":"Vorschlag erstellen")+'</button>';
+  var o=t.offer, re='<button type="button" class="btn sm" data-act="tkofgen:'+esc(t.id)+'"'+(OFB?' disabled':'')+'>'+(OFB?"Erstelle …":o?"Neu erstellen":"Vorschlag erstellen")+'</button>';
   if(!o) return '<div class="tk-of"><div class="tk-ofh"><b>Antwort mit Shop-Link</b>'+re+'</div><span class="mu">'+(OFB?"Die KI stellt die Ausführung ein …":"Noch kein Vorschlag erstellt.")+'</span></div>';
   if(!o.ok) return '<div class="tk-of bad"><div class="tk-ofh"><b>Kein Shop-Angebot möglich</b>'+re+'</div><span>'+esc((o.reasons||[]).join(" ")||"Keine Druckanfrage für den Shop erkannt.")+'</span></div>';
   return '<div class="tk-of"><div class="tk-ofh"><b>Antwort mit Shop-Link</b><span class="mu">'+(o.company?"Firma · netto + 20 % USt":"Privat · inkl. 20 % USt")+'</span></div>'+
@@ -158,7 +161,7 @@ function offerBlock(t){
     ((o.reasons||[]).length?'<small class="mu">'+o.reasons.map(esc).join(" ")+'</small>':'')+
     '<div class="tk-ofh"><button type="button" class="btn primary sm" data-act="tkofferuse:'+esc(t.id)+'">Antwort mit Link</button>'+re+'</div></div>';
 }
-F.action("tkoffer",function(id){ OFB=true; var el=document.getElementById("tkOffer"), t0=A().tasks.find(function(x){ return x.id===id; }); if(el&&t0) el.innerHTML=offerBlock(t0);
+F.action("tkofgen",function(id){ OFB=true; var el=document.getElementById("tkOffer"), t0=A().tasks.find(function(x){ return x.id===id; }); if(el&&t0) el.innerHTML=offerBlock(t0);
   F.api("/admin/api/auftraege/offer",{body:{id:id}}).then(function(j){ OFB=false; var t=A().tasks.find(function(x){ return x.id===id; }); if(j&&j.ok&&t){ t.offer=j.offer; if(DR&&DR.id===id) DR.offer=j.offer; } else F.toast((j&&j.error)||"Vorschlag fehlgeschlagen",true); var e2=document.getElementById("tkOffer"); if(e2&&t) e2.innerHTML=offerBlock(t); }).catch(function(e){ OFB=false; F.toast(e.message,true); }); });
 /* Vorbereitete Antwort zu einer Anfrage: fertiger Shop-Vorschlag des Servers oder der letzte Kommentar „Antwortvorschlag: …“ (schreibt die geplante Claude-Aufgabe) */
 var DRAFT_RX=/^Antwortvorschlag:\s*/;
@@ -187,7 +190,7 @@ function openTask(id,status,pre){
     '<div class="fl">Status<div class="tk-seg" role="radiogroup" aria-label="Status">'+COLS.map(function(c){ return '<label><input type="radio" name="status" value="'+c[0]+'"'+(DR.status===c[0]?" checked":"")+'><span><i style="background:'+c[2]+'"></i>'+c[1]+'</span></label>'; }).join("")+'</div></div>')+
     '<div class="fl">Priorität<div class="tk-seg" role="radiogroup" aria-label="Priorität">'+Object.keys(PRIO).map(function(k){ return '<label class="'+PRIO[k][1]+'"><input type="radio" name="prio" value="'+k+'"'+(DR.prio===k?" checked":"")+'><span>'+PRIO[k][0]+'</span></label>'; }).join("")+'</div></div></div>'+
     '<div class="tk-g3"><label class="fl">Frist<input class="f" type="date" name="due" value="'+esc(DR.due||"")+'"></label><div class="fl tk-quick"><span>Schnell</span><div><button type="button" class="btn sm" data-act="tkdue:0">Heute</button><button type="button" class="btn sm" data-act="tkdue:1">Morgen</button><button type="button" class="btn sm" data-act="tkdue:7">+1 Woche</button><button type="button" class="btn sm" data-act="tkdue:x">Keine</button></div></div></div>'+
-    '<div class="fl">Checkliste<div id="tkCl">'+clHtml()+'</div><div class="tk-cladd"><input class="f" id="tkClNew" placeholder="Punkt hinzufügen und Enter drücken" maxlength="200"><button type="button" class="btn" data-act="tkcladd">Hinzufügen</button></div></div>'+
+    '<div class="fl">Checkliste<div id="tkCl">'+clHtml()+'</div><div class="tk-cladd"><input class="f" id="tkClNew" placeholder="Punkt hinzufügen …" maxlength="200"><button type="button" class="btn" data-act="tkcladd">Hinzufügen</button></div></div>'+
     '<label class="fl">Notizen<textarea class="f" name="notes" rows="3" maxlength="4000" placeholder="Details, Links, Zugangsinfos …">'+esc(DR.notes||"")+'</textarea></label>'+
     (DR.mailRef||lead0||t?'<div class="tk-links">'+(DR.mailRef?'<button type="button" class="btn sm tk-lk" data-act="tkmail" title="'+esc(DR.mailRef.subject||"Mail öffnen")+'">'+F.svg("post")+'<span>Mail: '+esc(String(DR.mailRef.subject||"öffnen").slice(0,60))+'</span></button>':'')+(lead0?'<button type="button" class="btn sm tk-lk" data-act="tklead:'+esc(lead0.id)+'">'+F.svg("user")+'<span>Kundenakte: '+esc(lead0.company||lead0.name)+'</span></button>':'')+(t?'<button type="button" class="btn sm tk-lk" data-act="tktermin">'+F.svg("kal")+'<span>Als Termin eintragen</span></button>':'')+
       (t&&!t.print?'<button type="button" class="btn sm tk-lk" data-act="tktaskbill:offer">'+F.svg("offer")+'<span>Angebot schreiben</span></button><button type="button" class="btn sm tk-lk" data-act="tktaskbill:invoice">'+F.svg("euro")+'<span>Rechnung schreiben</span></button>':'')+'</div>':'')+
@@ -404,7 +407,7 @@ F.css(
 /* leer */
 '.tk-empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:30px 22px;margin:0 0 20px;border-radius:22px;background:var(--panel);box-shadow:var(--card-sh)}.tk-empty>svg{width:46px;height:46px;padding:11px;border-radius:50%;background:var(--glow-soft);color:var(--glow)}.tk-empty b{font-size:16px}.tk-empty p{color:var(--ink-2);max-width:520px;margin:0;font-size:14px}.tk-empty .btns,.tk-dlg .btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}'+
 /* Dialoge */
-'.tk-dlg{display:grid;gap:14px}.tk-dh{display:flex;justify-content:space-between;align-items:center}.tk-dh h2{font-weight:800;letter-spacing:-.015em}.tk-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tk-dlg .btns{justify-content:flex-end}'+
+'.tk-dlg{display:grid;gap:14px}.tk-dh{display:flex;justify-content:space-between;align-items:center}.tk-dh h2{font-weight:800;letter-spacing:-.015em}.tk-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.tk-g3:has(.tk-cols){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.tk-g3>.fl:has(.tk-cols){grid-column:1/-1}.tk-dlg .btns{justify-content:flex-end}'+
 '.tk-quick span{font-size:13px;color:var(--ink-2)}.tk-quick div{display:flex;flex-wrap:wrap;gap:6px}.btn.sm{padding:3px 10px;font-size:12px;min-height:28px}'+
 '#tkCl{display:grid;gap:4px}.tk-cli{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:12px;background:var(--sunk)}.tk-cli input{accent-color:var(--glow)}.tk-cli span{flex:1;font-size:14px;color:var(--ink)}.tk-cli.on span{text-decoration:line-through;color:var(--ink-3)}.tk-cli .x{border:0;background:none;color:var(--ink-3);font-size:18px;line-height:1;cursor:pointer}'+
 '.tk-cladd{display:flex;gap:8px;margin-top:6px}.tk-none2{font-size:12.5px}'+
@@ -445,4 +448,20 @@ F.tkDueCount=function(){ var t=today(); return TV().filter(function(x){ return x
 F.tkOpenCount=function(){ return TV().filter(function(x){ return x.status!=="erledigt"; }).length; };
 F.view({id:"auftraege",label:"Aufgaben",short:"Aufgaben",icon:"board",order:22,mobile:false,hidden:true,parent:"kunden",count:F.tkDueCount,
   render:vAuftraege});
+F.css('.tz-c{display:contents}'+
+  /* Falt-Handy auf- und zugeklappt: Abhaken mit dem Daumen (44 px Tippfläche) */
+  '@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.tz-r{gap:4px;padding-left:4px}.tz-r>input[type=checkbox]{appearance:none;-webkit-appearance:none;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;box-shadow:none}.tz-r>input[type=checkbox]:before{content:"";width:24px;height:24px;box-sizing:border-box;border:2px solid var(--ink-3);border-radius:50%}.tk-cli input[type=checkbox]{appearance:none;-webkit-appearance:none;border:2px solid var(--ink-3);border-radius:50%;background:none}.tk-cli input[type=checkbox]:checked{border-color:var(--ok);background:var(--ok)}.tz-r>input[type=checkbox]:checked:before{border-color:var(--ok);background:var(--ok)}'+
+  '.tk-cli{padding:0 0 0 12px;min-height:44px}.tk-cli input{width:24px;height:24px;flex:none}.tk-cli .x{width:44px;height:44px;font-size:22px}.tk-quick .btn.sm{min-height:42px}}'+
+  '@media (max-width:900px){.tk-g3:has(.tk-cols){grid-template-columns:repeat(2,minmax(0,1fr))}.tk-cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}.tk-cols label{display:grid;place-items:center;min-height:42px}.tk-cols span{width:32px;height:32px}.tk-quick div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}.tk-quick .btn.sm{padding-inline:4px;justify-content:center}}');
+/* iPhone Duo aufgeklappt: Filter neben den Reitern, Zeitgruppen nebeneinander, Board ohne seitliches Schieben */
+F.duoCss(
+':root .view-auftraege .seg button{min-height:38px}:root .view-auftraege .tk-wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-top:-56px}:root .view-auftraege .tk-wrap>*{flex:1 1 100%;min-width:0;margin:0;max-width:none}'+
+':root .view-auftraege .tk-wrap>.tk-bar2{order:-1;flex:0 0 calc(100% - 204px);margin-left:204px;flex-wrap:nowrap;gap:8px}:root .tk-new .todo-add{gap:6px}:root .tk-new .todo-add input[type=date]{width:150px}:root .tk-new .todo-add .btn{width:42px;padding:0;justify-content:center}'+
+':root .tk-bar2 select.f{min-width:0;flex:0 1 170px;width:auto}:root .tk-bar2 .tk-q{flex:1 1 150px;min-width:0}:root .tk-bar2 .f,:root .tk-new .f{height:42px;min-height:42px}'+
+':root .tz-w{gap:14px}:root .tz-w:has(>.tz-c+.tz-c){grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}:root .tz-w:has(>.tz-c+.tz-c)>.tz-c{display:grid;gap:14px;min-width:0}:root .tz-w>.fin{grid-column:1/-1}:root .tz-r>button{padding:10px 0;min-height:48px;align-content:center}:root .tz-dh{min-height:42px}'+
+':root .tk-board{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}:root .tk-col{padding:8px}:root .tk-ch{padding:0 0 6px 4px}:root .tk-ch b{font-size:13.5px}:root .tk-add{width:42px;height:42px;font-size:20px}:root .tk-card{padding:11px 11px 10px;gap:7px}'+
+/* Aufgabe: breiter, Status und Priorität in einer Zeile */
+':root .dialog:has(>.tk-dlg[data-form=tksave]){width:min(760px,100%);max-width:760px}:root .tk-dlg[data-form=tksave]{gap:10px}:root .tk-dlg[data-form=tksave] .tk-g3:has(.tk-seg){display:flex;flex-wrap:wrap;gap:10px 16px}:root .tk-dlg[data-form=tksave] .tk-g3:has(.tk-seg)>label{flex:1 1 100%}:root .tk-seg span{min-height:40px;padding:0 12px;font-size:13.5px}'+
+':root .tk-dlg .tk-g3:has(.tk-quick){grid-template-columns:200px minmax(0,1fr);align-items:end}:root .tk-quick div{flex-wrap:nowrap}:root .tk-dlg #tkCl{display:grid;gap:6px}:root .tk-cols{gap:4px}:root .tk-cols label{display:grid;place-items:center;min-width:42px;min-height:40px}:root .tk-cols span{width:30px;height:30px}:root .dialog:has(>.tk-dlg[data-form=tkprojsave]){width:min(620px,100%);max-width:620px}:root .tk-dlg[data-form=tkprojsave]{gap:10px}'
+);
 })();

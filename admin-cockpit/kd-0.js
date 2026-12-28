@@ -112,10 +112,25 @@ function picker(r){
   var grp=function(shop){ return rs.filter(function(x){ return KD.isShop(x)===shop; }).map(function(x){ return '<option value="'+esc(x.slug)+'"'+(x.slug===S.slug?' selected':'')+'>'+esc(x.name)+(x.isOnline===false?" · offline":"")+'</option>'; }).join(""); };
   return '<label class="kdx-pick">'+F.svg("building")+'<select id="kdPick" aria-label="Betrieb wählen"><optgroup label="Restaurants">'+grp(false)+'</optgroup>'+(rs.some(function(x){ return KD.isShop(x); })?'<optgroup label="Läden">'+grp(true)+'</optgroup>':'')+'</select>'+F.svg("chevD")+'</label>';
 }
+/* Klapphandy (Simon 28.12.2026): zugeklappt ein Menü statt 27 Chips zum Wischen, aufgeklappt „Plattform | Restaurant“ statt einer Liste über drei Bildschirme.
+   Gemeinsam für kochdu und Blitzdings; am Mac unsichtbar. groups = [[Überschrift, [[id, Name], …]], …] */
+KD.jump=function(act,cur,groups){
+  var grp=function(g){ return g[1].map(function(x){ return '<option value="'+esc(x[0])+'"'+(x[0]===cur?' selected':'')+'>'+esc(x[1])+'</option>'; }).join(""); };
+  return '<label class="kdx-pick kdx-jump">'+F.svg("list")+'<select data-kdjump="'+esc(act)+'" aria-label="Unterseite wählen">'+(groups.length>1?groups.map(function(g){ return '<optgroup label="'+esc(g[0])+'">'+grp(g)+'</optgroup>'; }).join(""):grp(groups[0]))+'</select>'+F.svg("chevD")+'</label>'; };
+F.listen("change","[data-kdjump]",function(el){ var a=F.actions[el.getAttribute("data-kdjump")]; if(a&&el.value) a(el.value); });
+/* aktive Seite in der eigenen Bildlaufleiste sichtbar halten */
+/* erst nach dem Neuzeichnen: core.js stellt die alte Rollposition der Liste danach wieder her */
+KD.navFit=function(){ setTimeout(navFit,0); };
+function navFit(){ var n=document.querySelector("#main .kdx-nav"), a=n&&n.querySelector(".kdx-nb.on"); if(!a||n.scrollHeight<=n.clientHeight+2) return; var x=a.getBoundingClientRect(), y=n.getBoundingClientRect(); if(x.top<y.top+56||x.bottom>y.bottom-8) n.scrollTop+=x.top-y.top-n.clientHeight/2; }
+var LAST={};
+F.action("kdscope",function(sc){ var t=KD.tabs.find(function(x){ return x.id===LAST[sc]&&ok(x); }); KD.go(t?t.id:sc==="betrieb"?KD.firstBetrieb():"k-start"); });
 function nav(r){
   var plat=KD.tabs.filter(function(t){ return t.scope==="plattform"; }), bet=KD.tabs.filter(function(t){ return t.scope==="betrieb"&&ok(t); });
   var b=function(t){ return '<button type="button" class="kdx-nb'+(S.tab===t.id?' on':'')+'" data-act="kdtab:'+t.id+'" title="'+esc(t.hint||"")+'">'+F.svg(t.icon||"box")+'<span>'+esc(t.label)+'</span>'+(t.count&&t.count()?'<b>'+t.count()+'</b>':'')+'</button>'; };
-  return '<nav class="kdx-nav" aria-label="kochdu">'+
+  var sc=(KD.tabs.find(function(x){ return x.id===S.tab; })||{}).scope||"plattform", nm=KD.isShop()?"Laden":"Restaurant", o=function(t){ return [t.id,t.label]; }; LAST[sc]=S.tab;
+  return '<nav class="kdx-nav" aria-label="kochdu" data-sc="'+sc+'">'+
+    '<div class="kdx-sc" role="group" aria-label="Bereich">'+[["plattform","Plattform"],["betrieb",nm]].map(function(x){ return '<button type="button" data-act="kdscope:'+x[0]+'" aria-pressed="'+(x[0]===sc)+'">'+x[1]+'</button>'; }).join("")+'</div>'+
+    KD.jump("kdtab",S.tab,[["Plattform",plat.map(o)],[nm+(r?" · "+r.name:""),bet.map(o)]])+
     '<div class="kdx-ng"><p>Plattform</p>'+plat.map(b).join("")+'</div>'+
     '<div class="kdx-ng kdx-ng-b"><p>'+(KD.isShop()?"Laden":"Restaurant")+'</p>'+picker(r)+bet.map(b).join("")+'</div></nav>';
 }
@@ -138,7 +153,7 @@ F.action("kdgo",function(arg){ var x=String(arg).split("~"); KD.go(x[0],x[1]); }
 F.listen("change","#kdPick",function(el){ KD.pick(el.value); });
 
 F.view({id:"kochdu",label:"kochdu",short:"kochdu",icon:"truck",order:71,render:vKochdu,
-  after:function(){ var t=KD.tabs.find(function(x){ return x.id===S.tab; }); if(t&&t.after) try{ t.after({r:KD.cur(),shop:KD.isShop()}); }catch(e){ console.error(e); } }});
+  after:function(){ var t=KD.tabs.find(function(x){ return x.id===S.tab; }); if(t&&t.after) try{ t.after({r:KD.cur(),shop:KD.isShop()}); }catch(e){ console.error(e); } KD.navFit(); }});
 
 /* Schnellsuche: Betriebe direkt öffnen */
 F.searcher(function(q){ q=String(q||"").toLowerCase(); if(!q||!KD.rests) return [];
@@ -170,4 +185,51 @@ F.css(
   '.kdx-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'+
   '@media (max-width:900px){.kdx-wrap{grid-template-columns:1fr}.kdx-nav{position:static;max-height:none;display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.kdx-ng{display:flex;gap:4px;align-items:center}.kdx-ng p{display:none}.kdx-nb{width:auto;white-space:nowrap;padding:7px 11px;border:1px solid var(--line)}.kdx-pick{margin:0;min-width:170px}.kdx-mb .grid2{grid-template-columns:1fr}}'
 );
+/* ---------- Klapphandy ---------- */
+F.css('.kdx-sc,.kdx-jump{display:none}'+
+  /* zugeklappt: eine Zeile „Seite wählen“, beim Betrieb links daneben das Lokal */
+  '@media (max-width:900px){:root .kdx-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0;overflow:visible}:root .kdx-nav[data-sc=betrieb]{grid-template-columns:repeat(2,minmax(0,1fr))}:root .kdx-nav .kdx-jump{display:flex}:root .kdx-nav .kdx-ng{display:none}:root .kdx-nav[data-sc=betrieb] .kdx-ng-b{display:block;order:-1;min-width:0}.kdx-nav .kdx-ng-b>.kdx-nb{display:none}'+
+    ':root .kdx-pick{margin:0;min-width:0;padding:0 12px;height:46px;box-sizing:border-box;border-radius:14px}.kdx-pick select{height:44px;font-size:16px;text-overflow:ellipsis}'+
+    ':is(.view-kochdu,.view-blitzdings) .oa-seg{margin-bottom:0}:is(.view-kochdu,.view-blitzdings).view{gap:12px}.kdx-wrap{gap:12px}.kdx-main{gap:12px}.kdx-cb{padding:12px 14px 14px}}');
+/* aufgeklappt: Menü schmal links ab ganz oben, Inhalt beginnt gleich unter der Kopfzeile */
+F.duoCss(':root .view:is(.view-kochdu,.view-blitzdings){grid-template-columns:184px minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:8px 14px;align-items:start}:is(.view-kochdu,.view-blitzdings)>*{grid-column:1/-1}'+
+  ':is(.view-kochdu,.view-blitzdings)>.oa-seg{grid-column:1;grid-row:2;margin:0;gap:0;padding:4px;border:0;border-radius:14px;background:var(--sunk);position:sticky;top:calc(var(--top-h) + 4px);z-index:2}'+
+  ':is(.view-kochdu,.view-blitzdings)>.oa-seg button,.kdx-sc button{flex:1;justify-content:center;min-height:38px;margin:0;padding:0 4px;border:0;border-radius:10px;font:700 13.5px/1 var(--f-body)}:is(.view-kochdu,.view-blitzdings)>.oa-seg button[aria-selected=true],.kdx-sc button[aria-pressed=true]{background:var(--panel-solid,var(--panel));color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}'+
+  ':is(.view-kochdu,.view-blitzdings)>.kdx-wrap{display:contents}:is(.view-kochdu,.view-blitzdings) .kdx-main{grid-column:2;grid-row:2/span 2;gap:12px}'+
+  ':root .kdx-nav{grid-column:1;grid-row:3;top:calc(var(--top-h) + 58px);max-height:calc(100dvh - var(--top-h) - 66px);gap:8px;padding:0 0 8px;scrollbar-width:none}'+
+  '.kdx-sc{display:flex;position:sticky;top:0;z-index:2;padding:4px;border-radius:14px;background:color-mix(in srgb,var(--ink) 7%,var(--ground))}.kdx-sc button{background:none;color:var(--ink-3);cursor:pointer}'+
+  '.kdx-nav[data-sc=plattform] .kdx-ng-b,.kdx-nav[data-sc=betrieb] .kdx-ng:not(.kdx-ng-b),.kdx-ng>p{display:none}:root .kdx-nb{min-height:42px;padding:0 10px;font-size:14px;border-radius:12px}:root .kdx-pick{min-height:44px;padding:0 10px;box-sizing:border-box}'+
+  /* „Abrechnung“ oben führt zum selben Ort wie „Zahlen“ */
+  ':is(.view-kochdu,.view-blitzdings)>.head [data-act^="pltab:"]{display:none}.kdx-cb{padding:12px 16px 16px}');
+/* beide Haltungen: Tippflächen mindestens 40 px, nichts nur beim Darüberfahren, Beschriftung über statt neben dem Feld verzerrt nichts mehr */
+var TOUCH="@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){";
+F.css(TOUCH+':root .kdx-main .btn,:root .view-kochdu .kdx-main .btn.sm{min-height:42px}:root .kdx-main .btn.icon,:root .kdx-main .btn.icon.sm{min-width:42px;min-height:42px;justify-content:center}'+
+  ':root .kdx-seg{gap:4px}:root .kdx-seg button{min-height:40px;padding:0 13px;font-size:13.5px}.kdx-check{min-height:40px;align-items:center;margin:0}.kdx-check input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--glow)}'+
+  ':root .kdx-main .nk-kpis,:root .kdx-main .nk-needs{margin-bottom:0}.kdx-hint{font-size:12.5px}.kdx-main .panel-h a{min-height:40px}'+
+  '.kdx-main form .fl{align-content:start}.kdx-main :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select).f{height:44px;min-height:44px}}');
+/* Tabellen: 7–9 Spalten passen aufgeklappt nicht nebeneinander → Name links, Werte beschriftet daneben (alles sichtbar, nichts seitlich zu schieben) */
+F.duoCss('.kdx-main .kdx-tbl,.kdx-main .kdx-tbl tbody,.kdx-main .kdx-tbl tfoot{display:block}.kdx-main .kdx-tbl thead{display:none}'+
+  ':root .kdx-main .kdx-tbl tr{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:8px 14px;align-items:start;padding:12px 2px;border-bottom:1px solid var(--line)}:root .kdx-main .kdx-tbl tbody tr:last-child{border-bottom:0}'+
+  ':root .kdx-main .kdx-tbl td{display:block;border:0;padding:0;text-align:left;min-width:0;hyphens:manual;overflow-wrap:anywhere}:root .kdx-main .kdx-tbl td:first-child{grid-row:1/span 3;font-size:15px}'+
+  '.kdx-main .kdx-tbl td[data-l]:not(:first-child)::before{content:attr(data-l);display:block;font:500 12px/1.4 var(--f-body);color:var(--ink-3);letter-spacing:0;text-transform:none}.kdx-main .kdx-tbl td[data-l=""]::before,.kdx-main .kdx-tbl td:empty{display:none!important}');
+/* einzelne Seiten */
+F.duoCss(':root .kdx-nav{grid-template-columns:minmax(0,1fr)}:root .kdx-nb{padding:0 8px;gap:8px}'+
+  /* Auswahlfelder in Werkzeugzeilen nehmen nicht mehr die ganze Zeile, damit alles daneben passt */
+  ':root .kdx-main :is(.kdx-tools,.kdd-bar) :is(select.f,input[type=date].f){width:auto;flex:0 1 auto;min-width:0;max-width:300px}'+
+  ':root .kdx-main .kdx-tbl tr{grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:8px 12px}:root .kdx-main .kdx-tbl td:is([data-l="E-Mail"],[data-l="Verschickt"],[data-l="Ginge jetzt an"]){grid-column:span 2}:root .kdx-main .kdx-tbl td:has(.kdb-acts){grid-column:2/-1}.kdx-main .kdb-acts{justify-content:flex-start}'+
+  ':root .kdx-main .kdc-u{grid-template-columns:minmax(0,1fr)}.kdc-u-a{justify-content:flex-start}.kdc-u-a>.btn.danger{margin-left:auto}'+
+  '.kdc-nl-prev{height:calc(100dvh - var(--top-h) - 90px);min-height:280px}.kdc-nl>:last-child{position:sticky;top:calc(var(--top-h) + 4px)}.kdc-map{height:calc(100dvh - var(--top-h) - 40px);min-height:260px}.kdb-prev{top:calc(var(--top-h) + 4px)}');
+F.css(TOUCH+':root .kdx-main .kdf-role{min-height:40px;min-width:58px;font-size:13px}.kdf-roles>span{font-size:12px}:root .kdx-main .kdd-tg{min-height:40px;font-size:12.5px}:root .kdx-main .kdd-xrow .kdd-avail{min-height:42px;font-size:13px}:root .kdx-main .kdb-chip{min-height:40px;padding:0 14px}:root .kdx-main .kdd-pill,.dialog .kdd-pill{min-height:38px;font-size:13px;padding:0 12px}.dialog .kdd-chip button{min-width:36px;min-height:36px}:is(.dialog,.kdx-main) .kde-chip span{padding:9px 14px}.kdx-main .kdd-price input{height:42px;font-size:16px}'+
+  '.kdd-alg,.kdd-cnt,.kdd-type,.kdd-off,.kdd-stk,.kde-bar,.kde-plat em,.kda-sc,.kdd-pi em{font-size:12px}.kde-bars{gap:4px}.kde-bar{min-width:0}.kde-fbtop,.kde-fbl{min-width:0}.kde-disc>.row,.kde-disc>.kdx-row{flex-wrap:nowrap}.kdx-tbl .btn{min-height:42px}}'+
+  '@media (max-width:640px){.kde-fbtop{grid-template-columns:minmax(0,1fr)}.kde-fbl{grid-template-columns:minmax(0,1fr)}}');
+/* Beide klebenden Umschalter bleiben am Seitenende stehen: die Spalte darf in den unteren Seitenrand ragen, statt hochgeschoben zu werden */
+F.duoCss(':root .kdx-nav{margin-bottom:-120px}:root .kdx-nav .kdx-ng{grid-template-columns:minmax(0,1fr)}:root .kdx-nb{font-size:13.5px;gap:7px}'+
+  /* Rabattcodes: eine kompakte Zeile, Aktionen rechts. Rangliste: ein Spieler je Zeile */
+  ':root .kdx-main .kdx-tbl tr:has(.kdb-acts){grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr) auto;gap:4px 12px;align-items:center;padding:10px 2px}'+
+  ':root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(1){grid-area:1/1}:root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(2){grid-area:1/2}:root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(4){grid-area:1/3}:root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(5){grid-area:1/4}:root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(6){grid-area:2/1}:root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(3){grid-area:2/2/auto/5;font-size:13px}:root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:nth-child(7){grid-area:1/5/3/6}'+
+  ':root .kdx-main .kdx-tbl tr:has(.kdb-acts)>td:is(:nth-child(3),:nth-child(6))::before{display:none}.kdx-main .kdx-tbl tr:has(.kdb-acts) td:nth-child(3) .sub{display:inline;margin-left:6px}.kdx-main .kdb-acts{gap:6px}:root .kdx-main .kdb-acts [data-act^="kdbcact:edit"]{width:42px;padding:0;gap:0;font-size:0;justify-content:center}'+
+  ':root .kdx-main .kdx-tbl tr:has([data-act^="kdcgm:del"]){grid-template-columns:22px minmax(0,1fr) 46px 58px 38px 38px 56px 42px;gap:0 10px;align-items:center;padding:8px 2px}:root .kdx-main .kdx-tbl tr:has([data-act^="kdcgm:del"])>td{grid-row:1/3}:root .kdx-main .kdx-tbl tr:has([data-act^="kdcgm:del"])>td:nth-child(2){grid-area:1/2;align-self:end}:root .kdx-main .kdx-tbl tr:has([data-act^="kdcgm:del"])>td:nth-child(3){grid-area:2/2;align-self:start;font-size:13px}:root .kdx-main .kdx-tbl tr:has([data-act^="kdcgm:del"])>td:is(:nth-child(2),:nth-child(3))::before{display:none}');
+/* zugeklappt dieselben Zeilen in drei kurzen Reihen */
+F.css('@media (max-width:900px){:root .kdx-tbl.mcards tr:has(.kdb-acts){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}.kdx-tbl.mcards tr:has(.kdb-acts)>td:nth-child(1){grid-area:1/1/auto/3}.kdx-tbl.mcards tr:has(.kdb-acts)>td:nth-child(6){grid-area:1/3;justify-self:end;width:auto}.kdx-tbl.mcards tr:has(.kdb-acts)>td:nth-child(3){grid-area:3/1/auto/4;font-size:13px}.kdx-tbl.mcards tr:has(.kdb-acts)>td:is(:nth-child(3),:nth-child(6))::before{display:none!important}.kdx-tbl.mcards tr:has(.kdb-acts)>td:nth-child(3) .sub{display:inline;margin-left:6px}'+
+  ':root .kdx-tbl.mcards tr:has([data-act^="kdcgm:del"]){grid-template-columns:20px minmax(0,1fr) minmax(0,1.3fr) minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.4fr) 42px;gap:0 8px;align-items:center;padding:10px 0}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(1){grid-area:1/1/3/2}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(2){grid-area:1/2/auto/7}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(3){grid-area:2/2/auto/7;font-size:13px}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:is(:nth-child(2),:nth-child(3))::before{display:none!important}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(n+4){grid-row:3;margin-top:6px;white-space:nowrap}:root .kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:last-child{grid-area:1/7/4/8;margin:0}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(4){grid-column:2}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(5){grid-column:3}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(6){grid-column:4}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(7){grid-column:5}.kdx-tbl.mcards tr:has([data-act^="kdcgm:del"])>td:nth-child(8){grid-column:6}}');
 })();

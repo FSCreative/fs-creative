@@ -587,8 +587,31 @@ F.view({id:"kunden",label:"Aufträge",short:"Aufträge",icon:"board",order:20,mo
   render:function(){
     var D=F.D, st=F.leadsIdle().length;
     var head=F.head("Aufträge",st?st+(st===1?" Angebot wartet":" Angebote warten")+" seit über "+STILL+" Tagen – nachfassen":"Von der Anfrage bis zur Rechnung",'<button class="btn" data-act="newoffer">Neues Angebot</button><button class="btn primary" data-act="newlead">Neuer Kunde</button>');
-    return head+'<div class="ku">'+F.oaSeg("kunden")+'<div class="ka-top"><input class="f" type="search" data-leadq data-keepfocus="leadq" placeholder="Kunde oder Thema suchen …" aria-label="Kunden durchsuchen" value="'+esc(F.UI.leadQ||"")+'"></div>'+
+    return head+'<div class="ku">'+F.oaSeg("kunden")+'<div class="ka-top"><input class="f" type="search" data-leadq data-keepfocus="leadq" placeholder="'+(window.innerWidth<=1000?"Suchen …":"Kunde oder Thema suchen …")+'" aria-label="Kunden durchsuchen" value="'+esc(F.UI.leadQ||"")+'">'+(D.sevConfigured===false?'':'<button type="button" class="btn ka-ang" data-act="kaoffers">Angebote'+(offN()?' <span class="num">'+offN()+'</span>':'')+'</button>')+'</div>'+
       kaBoard()+needs()+kaDone("erledigt","Erledigt")+kaDone("verloren","Verloren")+(D.sevConfigured===false?'':offersPanel())+srcCard()+'</div>';
   }
 });
+/* Falt-Handy: die Angebote stehen unter allen Karten – ein Knopf springt hin */
+function offN(){ return (OFF.list||[]).filter(offOpen).length; }
+F.action("kaoffers",function(){ var s=document.getElementById("offers"); if(!s) return; var y=s.getBoundingClientRect().top+window.scrollY-(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--top-h"))||64)-8; window.scrollTo({top:Math.max(0,y),behavior:"smooth"}); });
+/* Angebotskarte (auch in Finanzen): am Falt-Handy Name und Nummer mit 40 px Tippfläche – der Name wächst nach oben, die Nummer nach unten, damit sie sich nicht überdecken */
+var OFT='.ku-off button.ku-oc{padding:13px 0 5px;margin:-13px 0 -5px}.ku-off .ku-om a{display:inline-block;padding:4px 6px 19px 0;margin:-4px -6px -19px 0}';
+F.duoCss(OFT);
+F.css('@media (max-width:900px){'+OFT+'.ku-offers>.ku-chips{margin:0 calc(-1*var(--ku-g)) 8px}.ku-off{padding:14px}.ku-oa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ku-oa .btn{min-width:0;justify-content:center;min-height:44px}.ku-oa:has(>:last-child:nth-child(odd))>:first-child{grid-column:1/-1}.kua .btn.sm{min-height:42px}}');
+F.css('.ka-ang{display:none}.ka-ang .num{color:var(--ink-3)}@media (max-width:900px){.ka-ang{display:inline-flex;min-height:46px}.oa-seg{margin-bottom:12px}.ka-top{margin-bottom:12px}}');
+/* iPhone Duo aufgeklappt: Reiter, Suche und Sprung zu den Angeboten stehen in EINER Zeile, darunter beginnen sofort die Karten */
+F.duoCss(
+':root .view:is(.view-kunden,.view-auftraege) .oa-seg{gap:18px;width:max-content;margin:0;border:0;position:relative;z-index:1}:root .view:is(.view-kunden,.view-auftraege) .oa-seg button{min-height:44px;margin:0;gap:6px}'+
+':root .view-kunden .ku{gap:10px;grid-template-columns:minmax(0,1fr)}:root .view-kunden .ka-top{align-items:center;margin:-54px 0 0 204px;gap:8px;position:relative;z-index:1}:root .view-kunden .ka-top .f{min-width:0;max-width:none;height:42px;min-height:42px}:root .view-kunden .ka-ang{display:inline-flex;flex:none;padding-inline:12px}'+
+/* „Braucht dich“ als Zeile über den Karten statt ganz unten */
+':root .view-kunden .ku-needs{order:1;margin:0}:root .view-kunden .ku-needs>.ku-h2{display:none}:root .view-kunden .ku-nl{display:flex;overflow-x:auto;scrollbar-width:none}:root .view-kunden .ku-need{flex:1 0 300px;min-height:50px;padding:5px 12px;border-top:0;border-left:1px solid var(--line)}:root .view-kunden .ku-need:first-child{border-left:0}:root .view-kunden .ku-need .ku-ic{width:34px;height:34px}:root .view-kunden .ku>:is(.ka-board,.ka-done,.ku-offers,.ku-src){order:2}'+
+':root .view-kunden .ka-board{gap:10px;margin:0}:root .view-kunden .ka-col{gap:8px}:root .view-kunden .ka-col>header{padding-bottom:6px}:root .view-kunden .ka-card{padding:11px 12px;gap:8px}:root .view-kunden .ka-n{-webkit-line-clamp:1}'+
+':root .view-kunden .ka-b{gap:5px}:root .view-kunden .ka-b .btn{flex:0 1 auto;padding-inline:9px;font-size:13px;white-space:nowrap}:root .view-kunden .ka-b .btn.primary{flex:1 1 auto}:root .view-kunden .ka-b:has(>:nth-child(3))>.btn{flex:1 1 auto}:root .view-kunden .ka-b:has(>:nth-child(3))>.btn.primary:is([data-act^="tkofferuse:"],[data-act^="tkdraftuse:"],[data-act^="leadoffer:"]){flex-basis:100%}'+
+':root .view-kunden .ka-done{margin:0}:root .view-kunden .ku-offers{margin:4px 0 0}'+
+/* Angebote: Knöpfe rechts neben dem Text, halbe Höhe */
+'html:not(.app-bar):root .view-kunden .ka-b .btn{padding-inline:7px;font-size:12.5px}:root .dialog:has([data-act^="offsetstat:"]){width:min(660px,100%);max-width:660px}:root .ku-off{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 12px;gap:10px 12px}:root .ku-oa{padding:0;justify-content:flex-end;flex-wrap:nowrap}:root .ku-oa .btn{padding-inline:10px;white-space:nowrap}:root .ku-oa:has(>:nth-child(5)){gap:4px}:root .ku-oa:has(>:nth-child(5)) .btn{padding-inline:8px;font-size:12.5px}:root .ku-od{-webkit-line-clamp:1}:root .ku-chips>button{height:42px}'+
+/* Kundenakte: breiter und zweispaltig, Hauptaktionen in einer Zeile */
+':root .drawer:has(.kua){width:min(820px,100%)}:root .kua{display:block;columns:2;column-gap:12px}:root .kua>*{margin:0 0 12px;break-inside:avoid}:root .kua>:is(.kua-h,.kua-pills,.kua-cta,.kua-next){column-span:all}:root .kua-pills{margin-top:-4px}'+
+':root .kua-cta{grid-template-columns:minmax(0,1fr) minmax(0,2.2fr)}:root .kua-pri{height:auto}:root .kua-a{min-height:56px}:root .kua-x{width:44px;height:44px}:root .kua-stages button{min-height:42px;font-size:12px}:root .kua :is(.link,.kua-lost){min-height:40px}:root .kua-pdf{width:44px;height:44px}:root .kua-k{flex-basis:96px}'
+);
 })();

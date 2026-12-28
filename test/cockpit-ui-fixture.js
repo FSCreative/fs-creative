@@ -32,7 +32,9 @@ const cockpit = () => ({ ok: true, etag: "t", fetchedAt: iso(0), year: Y, today:
   events: EV, todos: [], auftraege: { projects: PROJ, tasks: TASKS, rev: 1, printSkip: [], trash: [] }, connections: { ok: 5, warn: 0, error: 0, off: 0, pending: 0, total: 5, checkedAt: iso(0), problems: [] } });
 const VOU = [{ id: "v1", status: 50, statusLabel: "Entwurf", date: ymd(-4), dueDate: "", supplier: "Papier Fiktiv", desc: "Papier", category: "Material", gross: 80, net: 66.67, tax: 13.33, open: 80, paid: 0, cd: "C", hasDoc: true, enshrined: false, positions: [] }, { id: "v2", status: 1000, statusLabel: "Bezahlt", date: ymd(-14), dueDate: "", supplier: "Strom Fiktiv", desc: "Strom", category: "Energie", gross: 120, net: 100, tax: 20, open: 0, paid: 120, cd: "C", hasDoc: false, enshrined: true, positions: [] }];
 let UPN = 0;
-exports.api = (p, q, method) => {
+/* Viele weitere erfundene Daten je Bereich: für cockpit-duo.js, bei cockpit-ui.test.js nur mit DUO_DATA=1 */
+const DUO = require("path").join(__dirname, "duo"), EXTRA = (/cockpit-duo\.js$/.test(process.argv[1] || "") || process.env.DUO_DATA) && require("fs").existsSync(DUO) ? require("fs").readdirSync(DUO).filter((f) => /^fix-.*\.js$/.test(f)).sort().map((f) => require(require("path").join(DUO, f))) : [];
+exports.api = (p, q, method, body) => {
   if (p === "/admin/api/cockpit") return cockpit();
   if (p === "/admin/api/version") return { ok: true, build: "test", deploy: "test" };
   if (p === "/admin/api/sev/invoice") { const i = INV.find((x) => x.id === q.get("id")) || INV[0]; return Object.assign({ ok: true }, i, { contact: { id: i.contactId, name: i.contact, emails: ["rechnung@kunde.test"] }, statusLabel: "", positions: [{ name: "Leistung", text: "", qty: 1, net: i.net, gross: i.gross, taxRate: 20 }], payments: [], reminderHistory: [], sendDate: i.sent ? i.date : "", sendType: i.sent ? "VM" : "" }); }
@@ -52,6 +54,7 @@ exports.api = (p, q, method) => {
   if (p === "/admin/api/kantineur-admin") return { ok: true, gutscheine: [], kantinen: ["ACTIVE", "TRIAL"].map((st, i) => ({ id: "k" + i, name: "Kantine Probe " + i, slug: "probe-" + i, plan: "MAGAZINEUR", status: st, preisCents: i ? 0 : 969, mollieAbo: !i, mitglieder: 30, buchungen30: 50, umsatz30Cents: 12000, createdAt: iso(-90), letzteBuchung: iso(-1), trialEndsAt: i ? iso(5) : null, paidUntil: iso(12), zugaenge: [] })) };
   if (p === "/admin/api/ki/beleg-upload") return { ok: true, uploadId: "up" + ++UPN, filename: "beleg", dupes: [], beleg: { supplier: "Baustoffe Fiktiv GmbH", invoiceDate: ymd(-1), gross: 120, net: 100, tax: 20, currency: "EUR", lines: [{ rate: 20, net: 100, tax: 20, gross: 120 }], taxRule: "9", description: "Material", confidence: 0.9 } };
   if (p === "/admin/api/fin/suggest") return { ok: true, candidates: [] };
+  for (const x of EXTRA) { const r = x.api(p, q, method, body); if (r !== undefined) return r; }   /* Daten je Bereich: test/duo/fix-*.js */
   return { ok: false, error: "im Test nicht vorhanden" };
 };
 /* Lesende Abfragen, die technisch POST sind */

@@ -118,15 +118,16 @@ function body(q){
     '<div class="hp-sec">Begriffe kurz erklärt</div>'+(gl.map(function(g){ return '<div class="hp-g"><b>'+esc(g[0])+'</b><p>'+esc(g[1])+'</p></div>'; }).join("")||'<p class="muted">Kein Begriff gefunden.</p>');
 }
 F.action("help",function(){
+  if(F.modalOpen()&&!document.querySelector("#modalHost form")) F.closeModal();   /* aus „Finanzen › Mehr“ öffnete sich die Hilfe unsichtbar hinter dem Fenster */
   F.openDrawer('<div class="hp"><div class="row-between"><h2 style="font-size:20px;margin:0">Hilfe</h2>'+F.btnClose("data-close")+'</div>'+
     '<input class="f" id="hpQ" type="search" placeholder="Suchen, z. B. Mahngebühr, Abschreibung, UVA …" autocomplete="off" style="margin:12px 0">'+
-    '<div id="hpB">'+body("")+'</div><p class="muted small" style="margin-top:16px">Tipp: Die Taste „?“ öffnet die Hilfe jederzeit.</p></div>');
+    '<div id="hpB">'+body("")+'</div><p class="muted small hp-key" style="margin-top:16px">Tipp: Die Taste „?“ öffnet die Hilfe jederzeit.</p></div>');
   setTimeout(function(){ var i=document.getElementById("hpQ"); if(i&&window.innerWidth>900) i.focus(); },60);
 });
 F.listen("input","#hpQ",function(el){ var b=document.getElementById("hpB"); if(b) b.innerHTML=body(el.value); });
 document.addEventListener("keydown",function(e){ if(e.key==="?"&&!/input|textarea|select/i.test((e.target&&e.target.tagName)||"")&&!e.target.isContentEditable&&F.current==="geld"){ e.preventDefault(); F.actions.help(); } });
 /* Neues Design (03.12.2026): Themen als ruhige Karten mit Pfeil, Überschriften 15/800, Begriffe als Gruppe mit feinen Trennlinien; Glas-Regel entfernt */
-F.css('.hp #hpQ{border-radius:14px}'+
+F.css('@media (pointer:coarse){.hp .hp-key{display:none}}.hp #hpQ{border-radius:14px}'+
  '.hp-sec{font-size:15px;font-weight:800;letter-spacing:-.01em;color:var(--ink);margin:20px 0 8px}'+
  '.hp-t{border:0;border-radius:16px;margin-bottom:8px;background:var(--sunk);overflow:hidden}'+
  '.hp-t summary{position:relative;cursor:pointer;padding:12px 44px 12px 14px;display:grid;gap:2px;list-style:none;min-height:44px;transition:background .15s}.hp-t summary::-webkit-details-marker{display:none}'+

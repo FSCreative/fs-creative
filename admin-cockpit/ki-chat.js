@@ -42,11 +42,12 @@ function logHtml(){
     (K.st&&!K.st.configured?'<span class="bad-t">'+esc(K.NOT_SET)+'</span>':'<div class="kich-sugg">'+SUGG.map(function(s){ return '<button type="button" class="btn" data-kisugg="'+esc(s)+'">'+esc(s)+'</button>'; }).join("")+'</div>')+'</div>';
   return CH.items.map(itemHtml).join("");
 }
+var TOUCH=!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches);   /* am Handy keine Tastenhinweise, Tastatur erst beim Antippen */
 function host(){
   var h=document.getElementById("kiChat"); if(h) return h;
   h=document.createElement("section"); h.id="kiChat"; h.className="kichat"; h.hidden=true; h.setAttribute("aria-label","KI-Assistent");
   h.innerHTML='<div class="kich-h"><span class="kich-t">'+F.svg("spark")+'<b>KI-Assistent</b><span class="muted">Claude Opus 5.5</span></span><button type="button" class="btn icon" data-act="kichatnew" title="Neues Gespräch" aria-label="Neues Gespräch">↺</button><button type="button" class="btn icon" data-act="kichat" title="Schließen (Esc)" aria-label="Schließen">'+F.svg("close")+'</button></div>'+
-    '<div class="kich-log" id="kiLog" aria-live="polite"></div><form class="kich-in" id="kiForm"><textarea id="kiIn" rows="2" placeholder="Frag etwas … (Enter senden, Umschalt+Enter neue Zeile)" aria-label="Nachricht an den Assistenten"></textarea><button type="submit" class="btn primary" id="kiSend">Senden</button></form>';
+    '<div class="kich-log" id="kiLog" aria-live="polite"></div><form class="kich-in" id="kiForm"><textarea id="kiIn" rows="2" placeholder="'+(TOUCH?"Frag etwas …":"Frag etwas … (Enter senden, Umschalt+Enter neue Zeile)")+'" aria-label="Nachricht an den Assistenten"></textarea><button type="submit" class="btn primary" id="kiSend">Senden</button></form>';
   document.body.appendChild(h);
   h.querySelector("#kiForm").addEventListener("submit",function(e){ e.preventDefault(); send(); });
   h.querySelector("#kiIn").addEventListener("keydown",function(e){ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); send(); } if(e.key==="Escape"){ e.stopPropagation(); toggle(false); } });
@@ -62,7 +63,7 @@ function paint(scroll){
 }
 function toggle(on){
   var h=host(); if(on===undefined) on=h.hidden; h.hidden=!on; document.body.classList.toggle("kichat-on",on);
-  if(on){ K.load(false).then(function(){ paint(true); }); paint(true); setTimeout(function(){ var i=document.getElementById("kiIn"); if(i) i.focus(); },30); }
+  if(on){ K.load(false).then(function(){ paint(true); }); paint(true); setTimeout(function(){ var i=document.getElementById("kiIn"); if(i&&!TOUCH) i.focus(); },30); }
 }
 K.chatSend=function(text){ toggle(true); var i=document.getElementById("kiIn"); if(i&&text){ i.value=text; send(); } };
 K.chatOpen=function(text){ toggle(true); if(text){ var i=document.getElementById("kiIn"); if(i){ i.value=text; i.focus(); } } };

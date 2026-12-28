@@ -63,7 +63,7 @@ function vStart(){
     {lbl:"Gerade bestellbar",val:on.length+" / "+food.length,sub:off.some(function(r){ return /um \d/.test(String(r.closedLabel||"")+String(r.nextOpening||"")); })?"die anderen öffnen später":soon.length?soon.length+" Coming Soon":"Restaurants online",act:"kdtab:k-rest",prog:food.length?on.length/food.length*100:0},
     {lbl:"Bestellungen "+MONTHS[0].label.replace(" (laufend)",""),val:abcd?num(sum(abcd,function(r){ return r.ordersOnline+r.ordersCash; })):"…",sub:abcd?"Umsatz "+F.eur(sum(abcd,function(r){ return r.revenue; })):"",act:"kdtab:k-abr"},
     {lbl:"Provision "+MONTHS[0].label.replace(" (laufend)",""),val:abcd?F.eur(sum(abcd,function(r){ return r.provTotal; })):"…",sub:"brutto, laufender Monat",act:"kdtab:k-abr"},
-    {lbl:"Offen "+(abd?abd.label||MONTHS[1].label:MONTHS[1].label),val:abd?F.eur(sum(abd,function(r){ return r.openBalance; })):"…",sub:"Bar-Provision Vormonat",act:"kdtab:k-abr",tone:abd&&sum(abd,function(r){ return r.openBalance; })>0.005?"warn":""}
+    {lbl:"Offen "+(abd&&abd.label&&!/^\d{4}-\d\d$/.test(abd.label)?abd.label:MONTHS[1].label),val:abd?F.eur(sum(abd,function(r){ return r.openBalance; })):"…",sub:"Bar-Provision Vormonat",act:"kdtab:k-abr",tone:abd&&sum(abd,function(r){ return r.openBalance; })>0.005?"warn":""}
   ]);
   /* Braucht dich */
   var needs=[];

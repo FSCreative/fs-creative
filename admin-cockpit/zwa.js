@@ -80,7 +80,7 @@ function cfgForm(s){
   var env=function(k){ return s.fromEnv&&s.fromEnv[k]?' <span class="muted">(aus Railway)</span>':''; };
   return '<form data-form="wacfg" class="stackf" autocomplete="off"><div class="wa-grid">'+
     '<label class="fl">App-ID'+env("appId")+'<input class="f" name="appId" inputmode="numeric" placeholder="z. B. 1234567890123456" value="'+esc(s.appId)+'"></label>'+
-    '<label class="fl">App-Geheimnis'+env("appSecret")+'<input class="f" name="appSecret" type="password" autocomplete="new-password" placeholder="'+(s.hasSecret?"gespeichert – leer lassen zum Behalten":"32 Zeichen")+'"></label>'+
+    '<label class="fl">App-Geheimnis'+env("appSecret")+'<input class="f" name="appSecret" type="password" autocomplete="new-password" placeholder="'+(s.hasSecret?(finger()?"gespeichert":"gespeichert – leer lassen zum Behalten"):"32 Zeichen")+'"></label>'+
     '<label class="fl">Konfigurations-ID'+env("configId")+'<input class="f" name="configId" inputmode="numeric" value="'+esc(s.configId)+'"></label></div>'+
     '<div class="row-between" style="gap:10px;flex-wrap:wrap"><span class="muted small wa-lk">'+F.svg("walock")+' Das App-Geheimnis wird verschlüsselt am Server gespeichert und nie wieder angezeigt.</span><button class="btn primary" type="submit" id="waCfgBtn">Speichern</button></div><div class="bad-t small" id="waCfgErr" role="alert"></div></form>';
 }
@@ -120,8 +120,9 @@ function setupHtml(){
 }
 
 /* ---------- Chats ---------- */
+function finger(){ return (window.innerWidth<=900||!!(F.duo&&F.duo()))&&!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches); }
 function appHtml(){
-  return '<div class="wa-bar" id="waBar"></div><section class="panel ch-app wa-app" id="waApp"><aside class="ch-list" id="waAside" aria-label="WhatsApp-Chats"><div class="wa-search"><input class="f" id="waQ" type="search" placeholder="Suchen: Name, Nummer oder Text" aria-label="WhatsApp-Chats durchsuchen" autocomplete="off"></div><div id="waList"></div></aside>'+
+  return '<div class="wa-bar" id="waBar"></div><section class="panel ch-app wa-app" id="waApp"><aside class="ch-list" id="waAside" aria-label="WhatsApp-Chats"><div class="wa-search"><input class="f" id="waQ" type="search" placeholder="'+(finger()?"Suchen …":"Suchen: Name, Nummer oder Text")+'" aria-label="WhatsApp-Chats durchsuchen" autocomplete="off"></div><div id="waList"></div></aside>'+
     '<section class="ch-th" id="waThread" aria-label="WhatsApp-Verlauf"></section></section>';
 }
 function paintBar(){
@@ -149,7 +150,7 @@ function paintList(){
 function headHtml(c){
   var num=String(c.id||"").replace(/\D/g,"");
   return '<button type="button" class="btn icon ch-back" data-act="waback" aria-label="Zurück zur Liste">'+(F.icons.chevL?F.svg("chevL"):"←")+'</button><span class="ch-av" aria-hidden="true">'+esc(initials(c))+'</span><div class="t"><b>'+esc(c.name||c.number)+'</b><span>'+esc(c.name?c.number:"WhatsApp")+'</span></div>'+
-    '<div class="acts"><a class="btn primary" href="https://wa.me/'+num+'" target="_blank" rel="noopener noreferrer">In WhatsApp öffnen</a><button type="button" class="btn danger" data-act="wadel" aria-label="Chat aus dem Cockpit löschen">Löschen</button></div>';
+    '<div class="acts"><a class="btn primary" href="https://wa.me/'+num+'" target="_blank" rel="noopener noreferrer" aria-label="In WhatsApp öffnen">'+F.svg("whatsapp")+'<span class="wa-lg">In WhatsApp öffnen</span><span class="wa-kz">Öffnen</span></a><button type="button" class="btn danger" data-act="wadel" aria-label="Chat aus dem Cockpit löschen"><span>Löschen</span>'+F.svg("trash")+'</button></div>';
 }
 var MST={wartet:"wird geladen …",fehlt:"nicht mehr verfügbar (älter als 14 Tage)",abgelaufen:"nicht mehr abrufbar",fehler:"konnte nicht geladen werden","zu groß":"zu groß fürs Cockpit (über 100 MB) – in der App ansehen","gelöscht":"gelöscht"};
 var KIND={image:"Foto",video:"Video",audio:"Audio",document:"Dokument",sticker:"Sticker"};
@@ -273,14 +274,14 @@ setInterval(function(){ ticks++;
 setTimeout(loadStatus,2500);
 
 F.waChat={
-  render:function(seg){ if(!WS) loadStatus(); return '<div id="waRoot" class="stackf"><div class="ch-top"><div><h1>Chat</h1><p>WhatsApp Business · nur lesen – antworten in der WhatsApp-App</p></div><div class="ch-tr">'+seg+'</div></div><div id="waBody"></div></div>'; },
+  render:function(seg){ if(!WS) loadStatus(); return '<div id="waRoot" class="stackf"><div class="ch-top"><div><h1>Chat</h1><p>WhatsApp Business · nur lesen – antworten in der WhatsApp-App</p></div><div class="ch-tr">'+seg+(F.chatSearch?F.chatSearch():'')+'</div></div><div id="waBody"></div></div>'; },
   after:function(){ paint(); if(appView()){ loadList(true); if(SEL) loadThread(); } },
   badge:badge
 };
 /* ── Neues Design WhatsApp (03.12.2026): Anleitung als Karten mit Schritt-Kacheln, Leiste als Pillen, Tagesmarken und Reaktionen als Pillen.
    Liste/Verlauf erben die Karten und Blasen aus zchat.js (.view-chat .ch-…). Glas-Fallbacks entfernt. ── */
 var W='.view-chat ';
-F.css(W+'.wa-p{border:0;border-radius:22px;box-shadow:var(--card-sh);padding:18px 20px;gap:12px}'+W+'.wa-p h2{font-size:20px;font-weight:800;letter-spacing:-.01em}'+W+'.wa-p h3{font-size:17px;font-weight:800;gap:12px}'+
+F.css(W+'[data-act=wadel] svg{display:none}'+W+'.wa-p{border:0;border-radius:22px;box-shadow:var(--card-sh);padding:18px 20px;gap:12px}'+W+'.wa-p h2{font-size:20px;font-weight:800;letter-spacing:-.01em}'+W+'.wa-p h3{font-size:17px;font-weight:800;gap:12px}'+
   W+'.wa-n{width:36px;height:36px;border-radius:12px;background:var(--glow-soft);color:var(--glow);font-size:15px}'+W+'.wa-n.done{background:var(--ok-soft);color:var(--ok)}'+
   W+'.wa-steps{gap:8px}'+W+'.wa-p code{border:0;border-radius:8px;padding:1px 7px}'+W+'.wa-notes{gap:8px}'+
   W+'.wa-ok{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;background:var(--ok-soft);font-weight:700}'+W+'.wa-warn{font-weight:700}'+
@@ -292,4 +293,10 @@ F.css(W+'.wa-p{border:0;border-radius:22px;box-shadow:var(--card-sh);padding:18p
   W+'.wa-img img,'+W+'.wa-m video{border-radius:14px}'+W+'.wa-doc{border-radius:14px}'+W+'.wa-q{border-left-color:var(--glow);border-radius:10px}'+
   W+'.ch-hd .btn.primary{border-radius:99px}'+
   '@media(max-width:900px){'+W+'.wa-p{padding:16px}'+W+'.wa-ro{flex:1 1 100%;justify-content:center}}');
+/* iPhone Duo (Simon 28.12.2026): Hinweis, Nummer und Einstellungen in einer Zeile, Löschen als ruhiges Symbol, der Chat bekommt den Platz */
+var WT=':root .view-chat ', WTT=WT+'.wa-bar{margin:0;flex-wrap:nowrap;gap:10px}'+WT+'.wa-bar:has(.notice){flex-wrap:wrap}'+WT+'.wa-bar .muted{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+WT+'.wa-ro{white-space:nowrap}'+
+  WT+'[data-act=wadel]{width:42px;padding:0;justify-content:center}'+WT+'[data-act=wadel] span{display:none}'+WT+'[data-act=wadel] svg{display:block;width:18px;height:18px}'+
+  WT+'#waBody{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}'+WT+'.wa-sub,'+WT+'.wa-day{font-size:12px}'+WT+'.wa-sub a{display:inline-block;padding:8px 4px}'+WT+'.wa-older{min-height:42px}';
+F.duoCss(WTT+WT+'.wa-app{height:calc(100vh - var(--top-h) - 72px);height:calc(100dvh - var(--top-h) - 72px)}'+WT+'#waBody:has(.wa-bar .notice) .wa-app{height:calc(100dvh - var(--top-h) - 142px)}');
+F.css(W+'.ch-hd .btn.primary svg,'+W+'.wa-kz{display:none}@media(max-width:900px){'+WT+'.wa-app .wa-lg{display:none}'+WT+'.wa-app .wa-kz{display:inline}'+WT+'.wa-app .ch-hd .btn.primary svg{display:block;width:18px;height:18px}'+WT+'.wa-app .ch-hd .t b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.2}'+WTT+WT+'.wa-bar{flex-wrap:wrap}'+WT+'.wa-ro{flex:1 1 100%}'+WT+'.wa-search{position:static}'+WT+'.wa-app .ch-hd .acts{width:auto}'+WT+'.wa-app .ch-hd .btn.primary{padding:0 14px}'+WT+'.wa-app .ch-hd{flex-wrap:nowrap}'+WT+'.wa-app .ch-hd .ch-av{display:none}}');
 })();

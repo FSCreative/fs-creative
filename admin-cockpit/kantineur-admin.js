@@ -218,7 +218,7 @@ F.css(
   '.kaa-sort{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-3)}.kaa-sort select{width:auto}'+
   '.kaa-chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 14px}'+
   '.kaa-chip{border:1px solid var(--line);background:none;color:inherit;font:500 13px var(--f-body,inherit);padding:6px 11px;border-radius:99px;cursor:pointer}'+
-  '.kaa-chip span{opacity:.55;margin-left:3px}.kaa-chip.on{background:var(--glow);border-color:var(--glow);color:#fff}.kaa-chip.on span{opacity:.85}'+
+  '.kaa-chip span{opacity:.55;margin-left:3px}.kaa-chip.on{background:var(--glow);border-color:var(--glow);color:var(--on-glow)}.kaa-chip.on span{opacity:.85}'+
   '.kaa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px}'+
   '.kaa-card{display:grid;gap:10px;align-content:start;padding:14px 14px 12px;border:1px solid var(--line);border-left:4px solid var(--line);border-radius:14px;background:var(--sunk);cursor:pointer;transition:border-color .15s,transform .15s}'+
   '.kaa-card:hover{border-color:var(--glow);transform:translateY(-1px)}.kaa-card:focus-visible{outline:2px solid var(--glow);outline-offset:2px}'+
@@ -359,4 +359,7 @@ F.css('.kaa-fh{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-
 
 /* Schnellsuche im Cockpit: Kantinen finden → direkt verwalten */
 F.searcher(function(q){ q=String(q||"").toLowerCase(); if(!q||!S.data) return []; return (S.data.kantinen||[]).filter(function(k){ return (k.name+" "+k.slug).toLowerCase().indexOf(q)>-1; }).slice(0,6).map(function(k){ return {group:"Kantineur",label:k.name,sub:"/"+k.slug+" · "+status(k).l,act:"kaa:find:"+k.name}; }); });
+/* Klapphandy: Tippflächen, Lesbarkeit; aufgeklappt zwei Kantinen nebeneinander */
+F.css('@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.kaa-tabs button{min-height:40px}.kaa-tabs .kaa-re{min-width:40px;justify-content:center}.kaa-chip{min-height:40px;padding:0 14px;font-size:13.5px}.kaa-body{padding:12px 14px 14px}.kaa-st span{font-size:12px}.kaa-chips{margin:10px 0 12px}.kaa .btn{min-height:42px}.drawer .kaa-quick .btn{min-height:46px}.kaa-check{min-height:40px;align-items:center;margin:0}.kaa-check input{width:22px;height:22px;flex:none}.kaa-search input{font-size:16px}.kaa-body .panel .btn{white-space:normal;min-width:0}}@media (max-width:900px){.kaa-tabs{flex-wrap:nowrap;width:100%;overflow-x:auto;scrollbar-width:none}.kaa .kaa-h{position:relative}.kaa-tabs button{flex:1 0 auto;justify-content:center;padding:7px 3px;gap:4px;font-size:13px}.kaa-tabs .kaa-re{position:absolute;top:8px;right:12px}}');
+F.duoCss('.kaa-body .two{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kaa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kaa .kaa-h{flex-wrap:nowrap}.kaa-tabs{flex-wrap:nowrap}');
 })();

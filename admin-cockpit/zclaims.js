@@ -6,7 +6,7 @@
 "use strict";
 var F=window.FSC, esc=F.esc, M=F.M=F.M||{};
 F.icons.claim='<path d="M12 3 2.8 19a1.2 1.2 0 0 0 1 1.8h16.4a1.2 1.2 0 0 0 1-1.8L12 3z"/><path d="M12 9.5v4.5M12 17.2h.01"/>';
-var ST=null, FILT="offen", Q="", CUR=null, CURD=null, loading=false, loadAt=0;
+var ST=null, FILT="offen", Q="", CUR=null, CURD=null, loading=false, loadAt=0, SGO=false;
 var SM={neu:["Neu","glow"],pruefung:["In Prüfung","warn"],printcom:["Bei Print.com","warn"],loesung:["Lösung vereinbart","ok"],erledigt:["Erledigt","ok"],abgelehnt:["Abgelehnt","grey"]};   /* Name, Ton (Design-Token) */
 var STEPS=["neu","pruefung","printcom","loesung","erledigt"];
 var CAT={druck:"Druckfehler",farbe:"Farbe",format:"Format/Größe",beschaedigt:"Beschädigt",fehlt:"Fehlt/Menge",falsch:"Falsches Produkt",lieferung:"Lieferung",rechnung:"Rechnung",sonstiges:"Sonstiges"};
@@ -15,7 +15,7 @@ var SRC={mail:"Mail",chat:"Chat",manuell:"von Hand"};
 /* Neues Cockpit-Design (Simon 03.12.2026): Kennzahlen mit Haupt-Kachel, „Braucht dich“, Status-Chips, Fälle als Karten, Detail mit Abschnittskarten – nur Design-Tokens */
 F.css(
  '.rk{--rk-g:clamp(16px,2.6vw,36px);display:grid;min-width:0;max-width:1180px}'+
- '.rk-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}'+
+ '.rk-fh{display:contents}.rk-h2{font-size:17px;font-weight:800;letter-spacing:-.01em;margin:0 0 10px;color:var(--ink)}'+
  '.rk svg,.rkd svg,.rk-mb svg{width:18px;height:18px;flex:none}'+
  /* Knöpfe (auch in der Mail-Leiste) */
  '.rk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border:0;border-radius:12px;padding:0 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;background:var(--glow);color:var(--on-glow);box-shadow:0 6px 16px color-mix(in srgb,var(--glow) 28%,transparent);transition:transform .12s,filter .15s,background .15s}'+
@@ -55,7 +55,7 @@ F.css(
  /* Fall-Karte (Gruppe in einer Karte mit feinen Linien) */
  '.rk-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 18px;border:0;border-top:1px solid var(--line);background:none;font:inherit;text-align:left;color:inherit;cursor:pointer;transition:background .15s}.rk-row:first-of-type{border-top:0}.rk-row:hover{background:var(--sunk)}.rk-row.unseen{box-shadow:inset 4px 0 0 var(--glow)}'+
  '.rk-av{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--glow);background:var(--glow-soft);flex:none}.rk .rk-av svg{width:20px;height:20px}.rk-av.t1{color:var(--ok);background:var(--ok-soft)}.rk-av.t2{color:var(--warn);background:var(--warn-soft)}.rk-av.t3{color:var(--ink-2);background:var(--sunk)}'+
- '.rk-row .t{min-width:0;display:grid;gap:2px}.rk-row .t b{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-row .t b small{font-weight:700;color:var(--ink-3);font-size:12px}.rk-row .t>span{font-size:13.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+ '.rk-row .t{min-width:0;display:grid;gap:2px}.rk-row .t b{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk-row .t b .rk-w{min-width:0;overflow:hidden;text-overflow:ellipsis}.rk-row .t b small{flex:none;font-weight:700;color:var(--ink-3);font-size:12px}.rk-row .t>span{font-size:13.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
  '.rk-flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}.rk-flag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--sunk);color:var(--ink-2);white-space:nowrap}'+
  '.rk-row .r{display:grid;justify-items:end;gap:5px;font-size:12px;color:var(--ink-3);text-align:right}.rk-dot{width:8px;height:8px;border-radius:50%;background:var(--glow);display:inline-block;flex:none}'+
  '.rk-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--sunk);color:var(--ink-2)}.rk-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}.rk-pill.lg{padding:6px 14px;font-size:13.5px}'+
@@ -125,31 +125,33 @@ function render(){
     k("rkf:offen","Über der Frist",late,late?"Frist überschritten":"alle im Plan",late?"bad":"")+
     k("rkf:erledigt","Erledigt",c.erledigt||0,(c.abgelehnt||0)+" abgelehnt","ok")+'</div>';
   /* „Braucht dich“: neue (ungesehene) Fälle, Fristen, KI-Vorschläge, Fälle ohne Prüfung */
-  var it=[], seen={}, add=function(act,tone,icn,t,sub){ if(it.length>=7) return; it.push('<button type="button" class="rk-need" data-act="'+act+'"><span class="rk-ni '+tone+'">'+F.svg(icn)+'</span><span class="rk-nt"><b>'+t+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
+  var it=[], sgRow=false, seen={}, add=function(act,tone,icn,t,sub){ if(it.length>=7) return; it.push('<button type="button" class="rk-need" data-act="'+act+'"><span class="rk-ni '+tone+'">'+F.svg(icn)+'</span><span class="rk-nt"><b>'+t+'</b><span>'+sub+'</span></span>'+F.svg("chevR")+'</button>'); };
   lateL.sort(function(a,b){ return String(a.due).localeCompare(String(b.due)); }).forEach(function(x){ seen[x.id]=1; add("rkopen:"+esc(x.id),"bad","alertCircle",esc(who(x))+' <small>'+esc(x.no)+'</small>',"Frist überschritten seit "+esc(fd(x.due+"T12:00:00"))+(x.problem?" · "+esc(x.problem):"")); });
   cs.filter(function(x){ return x.unseen&&!seen[x.id]; }).forEach(function(x){ seen[x.id]=1; add("rkopen:"+esc(x.id),"glow","claim",esc(who(x))+' <small>'+esc(x.no)+'</small>',"Neue Reklamation · "+esc(x.problem||x.title||"")); });
-  if(sg.length) add("rksgjump","warn","spark",sg.length+" mögliche Reklamation"+(sg.length===1?"":"en")+" zum Prüfen","Von der KI in Mails/Chats gefunden – übernehmen oder verwerfen");
+  if(sg.length) { var nIt=it.length; add("rksgjump","warn","spark",sg.length+" mögliche Reklamation"+(sg.length===1?"":"en")+" zum Prüfen","Von der KI in Mails/Chats gefunden – übernehmen oder verwerfen"); sgRow=it.length>nIt; }
   cs.filter(function(x){ return x.status==="neu"&&!seen[x.id]; }).forEach(function(x){ add("rkopen:"+esc(x.id),"warn","clock",esc(who(x))+' <small>'+esc(x.no)+'</small>',"Wartet auf Prüfung · "+esc(x.problem||x.title||"")); });
-  h+=it.length?'<section class="rk-needs"><h2 class="rk-h2">Braucht dich</h2><div class="rk-nl">'+it.join("")+'</div></section>':'<div class="rk-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
-  if(sg.length) h+='<div class="rk-card" id="rkSugg"><h2>'+F.svg("spark")+'Mögliche Reklamationen</h2><p class="sub">Von der KI gefunden, aber nicht sicher genug für automatisches Anlegen. Übernehmen oder verwerfen.</p>'+
+  /* Am Falt-Handy steht der mögliche Fall nur einmal da: erst als Zeile in „Braucht dich“, nach dem Antippen als Karte zum Übernehmen/Verwerfen (Klasse „auf“) */
+  if(!sg.length) SGO=false; var auf=SGO||!sgRow?" auf":"";
+  h+=it.length?'<section class="rk-needs'+auf+'"><h2 class="rk-h2">Braucht dich</h2><div class="rk-nl">'+it.join("")+'</div></section>':'<div class="rk-ok">'+F.svg("checkCircle")+'<span>Nichts offen – alles erledigt</span></div>';
+  if(sg.length) h+='<div class="rk-card'+auf+'" id="rkSugg"><h2>'+F.svg("spark")+'Mögliche Reklamationen</h2><p class="sub">Von der KI gefunden, aber nicht sicher genug für automatisches Anlegen. Übernehmen oder verwerfen.</p>'+
     sg.slice(0,12).map(function(s){ var w=s.mail?(s.mail.fromName||s.mail.from):(s.chat&&s.chat.name)||"Chat";
       return '<div class="rk-sg"><span class="rk-av">'+(s.kind==="chat"?F.svg("chat"):F.svg("post"))+'</span><div class="t"><b>'+esc(w)+(s.orderNr?' · '+esc(s.orderNr):'')+'</b><span>'+esc(s.problem||(s.mail&&s.mail.subject)||"")+'</span><em>'+esc((s.kind==="chat"?"Chat":"Mail")+(s.mail?" · „"+s.mail.subject+"“":"")+" · Sicherheit "+Math.round((s.confidence||0)*100)+" %"+(s.reason?" · "+s.reason:""))+'</em></div>'+
         '<div class="a">'+(s.mail?'<button type="button" class="rk-btn plain sm" data-act="rksgopen:'+esc(s.key)+'">Mail</button>':'<button type="button" class="rk-btn plain sm" data-act="rksgopen:'+esc(s.key)+'">Chat</button>')+'<button type="button" class="rk-btn ghost sm" data-act="rksgno:'+esc(s.key)+'">Verwerfen</button><button type="button" class="rk-btn sm" data-act="rksgok:'+esc(s.key)+'">Übernehmen</button></div></div>'; }).join("")+'</div>';
   /* Fälle: Status-Chips, Suche, Liste */
   var cnt=function(k0){ return k0==="offen"?cs.filter(isOpen).length:k0==="zu"?cs.filter(function(x){ return !isOpen(x); }).length:k0==="alle"?cs.length:(c[k0]||0); };
-  h+='<h2 class="rk-h2">Fälle</h2><div class="rk-chips" role="toolbar" aria-label="Filter">'+CHIPS.map(function(o){ var n=cnt(o[0]), m=SM[o[0]];
+  h+='<div class="rk-fh"><h2 class="rk-h2">Fälle</h2><div class="rk-chips" role="toolbar" aria-label="Filter">'+CHIPS.map(function(o){ var n=cnt(o[0]), m=SM[o[0]];
       return '<button type="button" data-act="rkf:'+o[0]+'" aria-pressed="'+(FILT===o[0])+'">'+(m?'<span class="dot '+m[1]+'"></span>':'')+esc(o[1]||m[0])+(n?'<em>'+n+'</em>':'')+'</button>'; }).join("")+'</div>'+
-    '<input class="rk-q" id="rkQ" type="search" placeholder="Suchen: Kunde, Bestellung, Problem …" value="'+esc(Q)+'" data-keepfocus="1" aria-label="Reklamationen durchsuchen">';
+    '<input class="rk-q" id="rkQ" type="search" placeholder="'+(window.innerWidth<=900?"Suchen …":"Suchen: Kunde, Bestellung, Problem …")+'" value="'+esc(Q)+'" data-keepfocus="1" aria-label="Reklamationen durchsuchen"></div>';
   h+='<div class="rk-card">'+(list.length?list.map(row).join(""):'<div class="rk-empty">'+F.svg("claim")+'<b>'+(cs.length?"Keine Reklamationen in dieser Ansicht.":"Noch keine Reklamationen.")+'</b><span>'+(cs.length?"Filter ändern oder Suche leeren.":"Neue Fälle aus Mails und Chats erscheinen hier automatisch.")+'</span></div>')+'</div>';
   return h+'</div>';
 }
 function row(c){
   var fl=[CAT[c.category]||"",c.orderNr,c.invoiceNr,SRC[c.source]+(c.auto?" (automatisch)":""),c.resolution?RES[c.resolution]+(c.amount?" "+F.eur(c.amount):""):""].filter(Boolean);
-  return '<button type="button" class="rk-row'+(c.unseen?" unseen":"")+'" data-act="rkopen:'+esc(c.id)+'">'+av(c)+'<span class="t"><b>'+(c.unseen?'<span class="rk-dot" aria-label="neu"></span>':'')+esc(who(c))+' <small>'+esc(c.no)+'</small></b><span>'+esc(c.problem||c.title||"")+'</span>'+
+  return '<button type="button" class="rk-row'+(c.unseen?" unseen":"")+'" data-act="rkopen:'+esc(c.id)+'">'+av(c)+'<span class="t"><b>'+(c.unseen?'<span class="rk-dot" aria-label="neu"></span>':'')+'<span class="rk-w">'+esc(who(c))+'</span> <small>'+esc(c.no)+'</small></b><span>'+esc(c.problem||c.title||"")+'</span>'+
     (fl.length?'<span class="rk-flags">'+fl.map(function(x){ return '<span class="rk-flag">'+esc(x)+'</span>'; }).join("")+'</span>':'')+'</span>'+
     '<span class="r">'+pill(c.status)+'<span>'+esc(fd(c.created))+'</span>'+dueHtml(c)+'</span></button>';
 }
-F.action("rksgjump",function(){ var el=document.getElementById("rkSugg"); if(el&&el.scrollIntoView) el.scrollIntoView({behavior:"smooth",block:"start"}); });
+F.action("rksgjump",function(){ if(!SGO){ SGO=true; F._forceRender=true; F.render(); } var el=document.getElementById("rkSugg"); if(el&&el.scrollIntoView) el.scrollIntoView({behavior:"smooth",block:window.innerWidth>1000?"start":"center"}); });
 
 /* ── Detail ── */
 function openClaim(id){ CUR=id; F.api("/admin/api/claims?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } CURD=j; drawer(); var s=ST&&(ST.claims||[]).find(function(x){ return x.id===id; }); if(s&&s.unseen){ s.unseen=false; paint(); } }); }
@@ -298,4 +300,16 @@ F.feed(function(){ if(!ST) return []; var out=[];
   if((ST.sugg||[]).length) out.push({id:"rk-sugg-"+ST.sugg.length,rank:3,sev:"info",icon:"claim",tag:["info","Reklamation"],t:ST.sugg.length+" mögliche Reklamation"+(ST.sugg.length===1?"":"en")+" zum Prüfen",d:"Von der KI in Mails/Chats gefunden.",acts:[["Prüfen","go:reklamationen","primary"]]});
   return out; });
 F.view({id:"reklamationen",label:"Reklamationen",short:"Reklam.",icon:"claim",order:37,count:function(){ return ST?(ST.fresh||0)+((ST.sugg||[]).length||0):0; },render:render,after:function(){ load(false); }});
+/* iPhone Duo aufgeklappt: Kennzahlen in einer Zeile, Fälle ohne langes Scrollen; Detail breiter */
+F.duoCss(
+':root .view-reklamationen .rk-top{margin:0 0 8px}'+
+':root main .view-reklamationen .rk-kpis{grid-template-columns:minmax(0,1.9fr) repeat(3,minmax(0,1fr));margin:0 0 12px}:root main .view-reklamationen .rk-kpi.hero{grid-column:auto}:root main .view-reklamationen .rk-kpi{padding:9px 14px;gap:1px}:root main .view-reklamationen .rk-kpi>b{font-size:22px}:root main .view-reklamationen .rk-kpi>i{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+':root .view-reklamationen .rk-h2{margin:0 0 8px}:root .view-reklamationen .rk-needs{margin:0 0 14px}:root .view-reklamationen .rk-nl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line)}:root .view-reklamationen .rk-need{min-height:54px;padding:7px 12px;border:0;background:var(--panel-solid,var(--panel))}:root .view-reklamationen .rk-need:last-child:nth-child(odd){grid-column:1/-1}:root .view-reklamationen .rk-ni{width:36px;height:36px}:root .view-reklamationen .rk-fh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:center;margin:0 0 10px}:root .view-reklamationen .rk-fh>.rk-h2{margin:0}:root .view-reklamationen .rk-fh>.rk-q{grid-column:2;grid-row:1;margin:0;min-height:42px;padding-block:8px}:root .view-reklamationen .rk-fh>.rk-chips{grid-column:1/-1;flex-wrap:wrap;gap:6px;margin:0;padding:0;overflow:visible}:root .view-reklamationen .rk-card{margin:0 0 14px}:root .view-reklamationen .rk-row{padding:10px 14px}:root .view-reklamationen .rk-chips button{height:40px;padding:0 12px;font-size:13.5px}:root .rk-btn.sm{min-height:42px}'+
+':root .drawer:has(.rkd){width:min(700px,100%)}:root .rkd-grid{grid-template-columns:repeat(3,minmax(0,1fr))}:root .rkd-steps div{font-size:12px}:root .rkd-x{width:44px;height:44px}:root .rkd-grid a{display:inline-block;padding:8px 0;margin:-8px 0}:root .rkd .rk-btn{min-height:42px}'
+);
+var SGC='#rkSugg:not(.auf),.rk-needs.auf [data-act=rksgjump],.rk-needs.auf:not(:has(.rk-need:not([data-act=rksgjump]))){display:none}'; F.css('@media (max-width:900px){'+SGC+
+'.view-reklamationen .rk-top{flex-wrap:nowrap;margin:0 0 12px}.rk-auto{flex:none}.rk-scan{line-height:1.3}.view-reklamationen .rk-kpis{margin-bottom:12px}.view-reklamationen .rk-kpi{padding:11px 16px;gap:2px}.view-reklamationen .rk-kpi>b{font-size:24px}'+
+'.view-reklamationen .rk-needs{margin:0 0 14px}.view-reklamationen .rk-needs>.rk-h2{margin:0 0 8px}.view-reklamationen .rk-need{min-height:54px;padding-block:7px}.rk-ni{width:36px;height:36px}'+
+'.rk-fh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;margin:0 0 6px}.rk-fh>.rk-h2{margin:0}.rk-fh>.rk-q{grid-column:2;grid-row:1;margin:0}.rk-fh>.rk-chips{grid-column:1/-1;margin-bottom:0}}'); F.duoCss(SGC);
+F.css('@media (max-width:900px){.rkd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rkd-grid div:nth-child(2){grid-column:1/-1;order:-1}.rkd-grid div:first-child{grid-column:1/-1;order:-2}.rkd-steps div{font-size:11.5px;hyphens:auto}.rkd-grid a{display:inline-block;padding:9px 0;margin:-9px 0}}');
 })();

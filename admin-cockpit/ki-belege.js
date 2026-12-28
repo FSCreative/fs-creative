@@ -76,12 +76,12 @@ K.uvaHtml=function(){
   var inner, r=U.uva;
   if(s&&!s.configured) inner=K.notSetHtml();
   else if(U.busy.uva) inner='<div class="empty">Claude prüft Kennzahlen und Belege … (kann 1–2 Minuten dauern)</div>';
-  else if(!r) inner='<div class="empty">Schickt die berechneten Kennzahlen und eine Belegübersicht an Claude und meldet Auffälligkeiten (fehlendes Reverse Charge, ausländische USt, ungewöhnliche Beträge). Ändert nichts.</div>';
+  else if(!r) inner='<div class="empty">Schickt die berechneten Kennzahlen und eine Belegübersicht an Claude und meldet Auffälligkeiten (fehlende Steuer auf Auslandsleistungen, ausländische USt, ungewöhnliche Beträge). Ändert nichts.</div>';
   else inner='<div class="row wrap"><span class="tag '+(r.verdict==="ok"?"ok":r.verdict==="kritisch"?"bad":"warn")+'">'+(r.verdict==="ok"?"abgabebereit":r.verdict==="kritisch"?"kritisch":"bitte prüfen")+'</span><b>'+esc(r.label)+'</b><span class="muted">Zahllast <span class="money">'+F.eur(r.zahllast)+'</span>'+(r.cached?" · aus dem Zwischenspeicher":"")+'</span></div>'+
     '<p style="margin:0">'+esc(r.summary)+'</p>'+
     ((r.findings||[]).length?'<div class="kilist">'+r.findings.map(function(f){ return '<div class="kirow"><div class="kimain"><div><span class="tag '+(SEVC[f.severity]||"grey")+'">'+(f.severity==="error"?"Fehler":f.severity==="warn"?"Prüfen":"Info")+'</span> <b>'+esc(f.title)+'</b>'+(f.kz?' <span class="muted">KZ '+esc(f.kz)+'</span>':'')+'</div><div class="kireason">'+esc(f.detail)+'</div>'+((f.docIds||[]).length?'<div class="muted">Belege: '+f.docIds.map(esc).join(", ")+'</div>':'')+'</div></div>'; }).join("")+'</div>':'<div class="muted">Keine Auffälligkeiten.</div>')+
     '<p class="muted kip-sub">Nur eine Plausibilitätsprüfung – keine Steuerberatung. Abgabe weiterhin über die Steuer-Ansicht.</p>';
-  return K.panel("ki-uva","KI-Check vor Abgabe (UVA)","Plausibilität, fehlendes Reverse Charge, ungewöhnliche Beträge – nur lesen",right,inner);
+  return K.panel("ki-uva","KI-Check vor Abgabe (UVA)","Plausibilität, Auslandsleistungen, ungewöhnliche Beträge – nur lesen",right,inner);
 };
 F.listen("change","#kiUvaP",function(el){ K.ui.uvaP=el.value; });
 F.action("kiuva",function(v){

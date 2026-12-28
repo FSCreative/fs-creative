@@ -11,6 +11,7 @@ var K="fsc-dnotify", DEF={on:false,sound:true,mail:true,chat:true};
 function cfg(){ try{ return Object.assign({},DEF,JSON.parse(localStorage.getItem(K)||"{}")); }catch(e){ return Object.assign({},DEF); } }
 function save(c){ try{ localStorage.setItem(K,JSON.stringify(c)); }catch(e){} bell(); }
 var hasN="Notification" in window;
+var TCH=!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches), WO=TCH?"Hinweise auf diesem Gerät":"Hinweise am PC";
 var standalone=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
 /* Ton: kurzer Zweiklang per WebAudio (keine Datei); Browser erlauben Ton erst nach einem Klick im Cockpit → beim ersten Klick freischalten */
 var AC=null; function ac(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==="suspended") AC.resume(); }catch(e){} return AC; }
@@ -64,25 +65,25 @@ setInterval(pollMail,60000); setInterval(pollChat,60000); setTimeout(function(){
 var ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 function bell(){ var host=document.querySelector(".topbar .tb-right"); if(!host) return; var b=document.getElementById("dnotBtn");
   if(!b){ b=document.createElement("button"); b.id="dnotBtn"; b.type="button"; b.className="tb-i"; b.setAttribute("data-act","dnotcfg"); var st=document.getElementById("stamp"); host.insertBefore(b,st?st.nextSibling:host.firstChild); }
-  var on=cfg().on; b.innerHTML=ICON+(on?'<span class="dn-dot" aria-hidden="true"></span>':''); b.title=on?"Hinweise am PC: an":"Hinweise am PC: aus"; b.setAttribute("aria-label",b.title); }
-F.css(".topbar #dnotBtn{position:relative}.topbar #dnotBtn .dn-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok)}");
+  var on=cfg().on; b.innerHTML=ICON+(on?'<span class="dn-dot" aria-hidden="true"></span>':''); b.title=WO+(on?": an":": aus"); b.setAttribute("aria-label",b.title); }
+F.css(".nt-form .nt-push{display:flex;align-items:center;justify-content:space-between;gap:10px}.nt-push .btn{flex:none;min-height:42px}.topbar #dnotBtn{position:relative}.topbar #dnotBtn .dn-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok)}");
 if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bell); else bell();
 F.action("dnotcfg",function(){
   var c=cfg(), perm=hasN?Notification.permission:"unsupported";
   /* Neues Design (03.12.2026): Schalter-Zeilen mit Symbol-Kachel in einer Karte, Status als Pillen (Stil in zpush.js, .nt-…) */
   var row=function(k,t,sub,ic){ return '<label class="nt-row"><span class="nk-ic sm '+(k==="on"?"ok":"glow")+'" aria-hidden="true">'+F.svg(ic)+'</span><span class="nt-t"><b>'+esc(t)+'</b>'+(sub?'<span>'+esc(sub)+'</span>':'')+'</span><input type="checkbox" class="nt-sw" name="'+k+'"'+(c[k]?" checked":"")+'></label>'; };
-  F.modal('<form data-form="dnotcfg" class="stackf nt-form"><div class="row-between"><h2 class="nt-h">Hinweise am PC</h2>'+F.btnClose()+'</div>'+
+  F.modal('<form data-form="dnotcfg" class="stackf nt-form"><div class="row-between"><h2 class="nt-h">'+WO+'</h2>'+F.btnClose()+'</div>'+
     '<div class="nt-pills"><span class="nk-pill dot '+(c.on?"ok":"")+'">'+(c.on?"Eingeschaltet":"Ausgeschaltet")+'</span>'+(perm==="denied"?'<span class="nk-pill bad">Popups blockiert</span>':perm==="granted"?'<span class="nk-pill ok">Popups erlaubt</span>':'')+'<span class="nk-pill">'+(standalone?"Diese App":"Dieser Browser")+'</span></div>'+
-    '<p class="muted" style="margin:0">Popup und Ton, solange das Cockpit offen ist ('+(standalone?'hier in der App':'in diesem Browser')+') – auch wenn du gerade in einem anderen Programm arbeitest. Gilt nur für '+(standalone?'diese App':'diesen Browser')+'; App und Browser haben getrennte Einstellungen.'+
-      (perm==="denied"?' <b>Mitteilungen sind für das Cockpit blockiert</b> – '+(standalone?'in den App-Einstellungen bzw. macOS':'in den Website-Einstellungen (Schloss links neben der Adresse)')+' erlauben; der Ton funktioniert trotzdem.':'')+'</p>'+
-    '<p class="muted small nt-help">Kommt trotzdem nichts? Am Mac: <b>Systemeinstellungen → Mitteilungen</b> → „Cockpit“ bzw. „FS Cockpit“'+(standalone?'':' (oder deinen Browser)')+' → Mitteilungen erlauben. Auch bei geschlossenem Cockpit benachrichtigt werden: <button type="button" class="link" data-act="pushcfg">Push einrichten</button></p>'+
+    '<p class="muted" style="margin:0">Popup und Ton, solange das Cockpit offen ist ('+(standalone?'hier in der App':'in diesem Browser')+')'+(TCH?'':' – auch wenn du gerade in einem anderen Programm arbeitest')+'. Gilt nur für '+(standalone?'diese App':'diesen Browser')+'; App und Browser haben getrennte Einstellungen.'+
+      (perm==="denied"?' <b>Mitteilungen sind für das Cockpit blockiert</b> – '+(standalone?(TCH?'in den Einstellungen des Geräts':'in den App-Einstellungen bzw. macOS'):'in den Website-Einstellungen (Schloss links neben der Adresse)')+' erlauben; der Ton funktioniert trotzdem.':'')+'</p>'+
+    (TCH?'<div class="nt-help nt-push"><span class="muted small">Auch bei geschlossenem Cockpit benachrichtigt werden</span><button type="button" class="btn" data-act="pushcfg">Push einrichten</button></div>':'<p class="muted small nt-help">Kommt trotzdem nichts? Am Mac: <b>Systemeinstellungen → Mitteilungen</b> → „Cockpit“ bzw. „FS Cockpit“'+(standalone?'':' (oder deinen Browser)')+' → Mitteilungen erlauben. Auch bei geschlossenem Cockpit benachrichtigt werden: <button type="button" class="link" data-act="pushcfg">Push einrichten</button></p>')+
     '<div class="nt-list">'+row("on","Hinweise einschalten","Popup und Ton, solange das Cockpit offen ist","bell")+'</div>'+
     '<div class="nt-list">'+row("mail","Neue Mail im Posteingang","","inbox")+row("chat","Neue Nachricht im Website-Chat","nur wenn die KI an dich übergibt","chat")+row("sound","Ton abspielen","kurzer Zweiklang","zap")+'</div>'+
     '<div class="foot"><button type="button" class="btn" data-act="dnottest">Testen</button><span class="row"><button type="button" class="btn" data-closemodal>Abbrechen</button><button class="btn primary" type="submit">Speichern</button></span></div></form>');
 });
 F.form("dnotcfg",function(f){
   var c={on:f.on.checked,mail:f.mail.checked,chat:f.chat.checked,sound:f.sound.checked}; save(c); ac();
-  var done=function(){ F.closeModal(); F.toast(c.on?"Hinweise am PC eingeschaltet":"Hinweise am PC ausgeschaltet"); };
+  var done=function(){ F.closeModal(); F.toast(WO+(c.on?" eingeschaltet":" ausgeschaltet")); };
   if(c.on&&hasN&&Notification.permission==="default"){ try{ var r=Notification.requestPermission(); if(r&&r.then) r.then(done,done); else done(); }catch(e){ done(); } } else done();
 });
 F.action("dnottest",function(){ var c=cfg(); ac(); beep("chat"); if(hasN&&Notification.permission==="default"){ try{ Notification.requestPermission(); }catch(e){} }

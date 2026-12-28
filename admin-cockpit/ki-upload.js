@@ -241,7 +241,7 @@ function headHtml(){
   return (n>1?'<span class="muted small">'+d+' von '+n+' gespeichert</span>':'<span></span>')+(allOk()?'<button type="button" class="btn primary" data-act="kqall"'+(UQ.some(function(x){ return x.saving; })?' disabled':'')+'>Alle '+r+' speichern</button>':'');
 }
 function dropHtml(){
-  return '<div class="kidrop" id="kiDrop" tabindex="0" role="button" aria-label="Dateien hier ablegen oder auswählen">'+F.svg("spark")+'<b>Belege hierher ziehen</b><span class="muted">PDF, JPG, PNG, HEIC oder XML-Rechnung · bis 15 MB · mehrere auf einmal</span>'+
+  return '<div class="kidrop" id="kiDrop" tabindex="0" role="button" aria-label="Dateien hier ablegen oder auswählen">'+F.svg("spark")+'<b>'+(window.matchMedia&&matchMedia("(pointer:coarse)").matches?'Belege fotografieren oder auswählen':'Belege hierher ziehen')+'</b><span class="muted">PDF, JPG, PNG, HEIC oder XML-Rechnung · bis 15 MB · mehrere auf einmal</span>'+
     '<span class="row wrap" style="justify-content:center"><label class="btn primary">'+F.svg("upload")+'Dateien wählen<input type="file" id="kiFiles" multiple accept="application/pdf,image/*,.pdf,.xml,.heic,.heif" hidden></label>'+
     '<label class="btn">'+F.svg("camera")+'Foto aufnehmen<input type="file" id="kiCam" accept="image/*,application/pdf" capture="environment" multiple hidden></label></span></div>';
 }
@@ -403,4 +403,5 @@ F.css([
 "@media (prefers-reduced-motion:reduce){.kq-spin{animation-duration:2.4s}.kq-c,.kidrop{transition:none}.kq-c:active{transform:none}}",
 "@media (max-width:600px){.dialog.kqdlg{padding:14px}.kq-go{max-width:none}.kq-f{grid-template-columns:1fr 1fr}}"
 ].join("\n"));
+if(F.duoCss) F.duoCss(":root .kidrop{padding:14px 16px;gap:6px}:root .kidrop>svg{padding:9px}");
 })();

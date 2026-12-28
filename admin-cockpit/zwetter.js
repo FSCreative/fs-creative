@@ -140,7 +140,7 @@ F.css([
 /* Mini-Bild (Postfach) */
 ".do-mini{inset:0}.do-mini .do-sc{width:auto;height:100%;left:auto;right:0;min-width:100%}",
 ".rm *{animation:none!important}",
-"@media (max-width:900px){.view-heute .hx-strip.has-alp{--ph:240px}.view-heute .has-alp .hx-now{left:16px;top:13px;right:64px}.view-heute .has-alp .hx-clock{font-size:40px}.view-heute .has-alp .hx-wx{font-size:13.5px}",
+"@media (max-width:900px){.view-heute .hx-strip.has-alp{--ph:clamp(170px,27vh,240px)}.view-heute .has-alp .hx-now{left:16px;top:13px;right:64px}.view-heute .has-alp .hx-clock{font-size:40px}.view-heute .has-alp .hx-wx{font-size:13.5px}",
 "  .view-heute .hx-strip.has-alp .hx-fd{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:10px 3px 11px}.view-heute .has-alp .hx-fh{display:grid;justify-items:center;gap:3px}.view-heute .has-alp .hx-fh :is(b,svg){grid-column:1;grid-row:auto}.view-heute .has-alp .hx-fh svg{width:28px;height:28px}.view-heute .has-alp .hx-ft{justify-self:center;font-size:14px}.view-heute .has-alp .hx-fp{flex-direction:column;align-items:center;font-size:11.5px}.view-heute .has-alp .hx-fx{display:none}}",
 "@media (prefers-reduced-motion:reduce){.ag-alp *{animation:none!important}}"
 ].join("\n"));

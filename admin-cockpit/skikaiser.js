@@ -314,4 +314,6 @@ F.css(
 '@media (max-width:900px){.view-plat .sk-todo>li{grid-template-columns:42px minmax(0,1fr)}.view-plat .sk-todo .sk-c,.view-plat .sk-todo .sk-b{grid-column:2}}'+
 '@media (max-width:520px){.view-plat .sk-todo .sk-c,.view-plat .sk-todo .sk-b{grid-column:1/-1}}'
 );
+/* zugeklappt: alle vier Reiter nebeneinander, ohne dass „Einstellungen“ abgeschnitten ist */
+F.css('@media (max-width:900px){.sk-reiter{gap:0;justify-content:space-between}.sk-reiter button{font-size:14px;gap:5px;padding:0 1px;letter-spacing:-.01em}}');
 })();

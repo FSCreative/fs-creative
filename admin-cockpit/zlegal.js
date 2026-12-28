@@ -15,6 +15,7 @@ F.css('.lg-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 
   '.lg-note>span{display:flex;gap:10px;align-items:flex-start}.lg-note svg{width:17px;height:17px;flex:none;margin-top:1px;color:var(--warn)}'+
   '.lg-sum{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:0;font-size:13px;color:var(--ink-3)}.lg-sum b{color:var(--ink);font-variant-numeric:tabular-nums}');
 function load(){ if(busy) return; busy=true; F.api("/admin/api/nda/list").then(function(j){ busy=false; at=Date.now(); ST=j&&j.ok?j:{ok:false,error:(j&&j.error)||"Fehler",items:[]}; if(F.current==="legal") F.render(); }).catch(function(){ busy=false; ST={ok:false,error:"Nicht erreichbar",items:[]}; if(F.current==="legal") F.render(); }); }
+function KLEIN(){ return !!(window.matchMedia&&matchMedia("(max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse)").matches); }   /* Klapphandy: der lange Titel passt nicht auf den Knopf */
 function dt(iso){ return iso?new Date(iso).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""; }
 function item(id){ return ((ST&&ST.items)||[]).find(function(x){ return x.id===id; }); }
 function row(x){
@@ -30,7 +31,7 @@ function row(x){
     '<span class="muted lg-when">'+esc(when)+(x.email?'<br><span class="anyw">'+esc(x.email)+'</span>':'')+'</span><span class="lg-acts">'+a+'</span></div>';
 }
 function render(){
-  var head=F.head("Rechtliches","Vertraulichkeitsvereinbarungen online unterschreiben lassen",'<button class="btn primary" data-act="lgnew">'+F.svg("plus")+' Neue Vertraulichkeitsvereinbarung</button><button class="btn" data-act="lgreload">'+F.svg("refresh")+' Aktualisieren</button>');
+  var head=F.head("Rechtliches","Vertraulichkeitsvereinbarungen online unterschreiben lassen",'<button class="btn primary" data-act="lgnew">'+F.svg("plus")+' Neue '+(KLEIN()?"Vereinbarung":"Vertraulichkeitsvereinbarung")+'</button><button class="btn" data-act="lgreload">'+F.svg("refresh")+' Aktualisieren</button>');
   if(!ST){ load(); return head+'<div class="empty">Lade …</div>'; }
   if(!ST.ok) return head+'<div class="notice">'+esc(ST.error)+' <button class="btn" data-act="lgreload">'+F.svg("refresh")+' Neu laden</button></div>';
   var L=ST.items||[], n={open:0,signed:0,revoked:0}; L.forEach(function(x){ n[x.status]=(n[x.status]||0)+1; });
@@ -42,7 +43,7 @@ function render(){
     {lbl:"Widerrufen",val:String(n.revoked),sub:"deaktiviert oder widerrufen"}]);
   var nd=L.filter(function(x){ return x.status==="open"&&!(x.mails||[]).length; }).slice(0,4).map(function(x){ return {tone:"warn",icon:"send",t:"Link noch nicht gesendet",sub:esc(x.party||x.note||"Gegenpartei noch offen")+(x.project?" · "+esc(x.project):""),act:"lgmail:"+x.id}; });
   var info='<div class="nk-h2 lg-h">Vereinbarungen</div><div class="lg-head"><p class="lg-sum"><span><b>'+n.open+'</b> offen</span><span><b>'+n.signed+'</b> unterschrieben</span><span><b>'+n.revoked+'</b> widerrufen</span><span class="anyw">'+(ST.mail?'Kopien gehen an '+esc(ST.office):'<b>Mailversand nicht eingerichtet</b>')+'</span>'+(ST.db?'':'<span>ohne Datenbank (Dateispeicher)</span>')+'</p></div>';
-  return head+kp+F.nk.needs(nd)+info+(L.length?'<div class="nk-cards lg-list">'+L.map(row).join("")+'</div>':F.nk.empty("legal","Noch keine Vereinbarungen","Leg mit „Neue Vertraulichkeitsvereinbarung“ einen Link an.","glow",'<button class="btn primary" data-act="lgnew">'+F.svg("plus")+' Neue Vertraulichkeitsvereinbarung</button>'))+note;
+  return head+kp+F.nk.needs(nd)+info+(L.length?'<div class="nk-cards lg-list">'+L.map(row).join("")+'</div>':F.nk.empty("legal","Noch keine Vereinbarungen","Leg mit „Neue Vertraulichkeitsvereinbarung“ einen Link an.","glow",'<button class="btn primary" data-act="lgnew">'+F.svg("plus")+' Neue '+(KLEIN()?"Vereinbarung":"Vertraulichkeitsvereinbarung")+'</button>'))+note;
 }
 function copy(text){
   function fb(){ var t=document.createElement("textarea"); t.value=text; t.setAttribute("readonly",""); t.style.position="fixed"; t.style.opacity="0"; document.body.appendChild(t); t.select(); var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} t.remove(); F.toast(ok?"Link kopiert":"Kopieren nicht möglich – bitte manuell markieren",!ok); }
@@ -90,4 +91,7 @@ F.css('.view-legal .lg-head{margin:-4px 0 12px}.view-legal .lg-sum{gap:4px 16px}
   '.view-legal .lg-acts{grid-column:2/-1;justify-content:flex-start;margin-top:6px}.view-legal .lg-acts .btn{border-radius:99px;padding:6px 12px}'+
   '.view-legal .lg-note{margin-top:6px}'+
   '@media(max-width:760px){.view-legal .lg-list .lg-row{grid-template-columns:42px minmax(0,1fr)}.view-legal .lg-when{grid-column:2;text-align:left}.view-legal .lg-acts{grid-column:1/-1}.view-legal .lg-acts .btn{min-height:44px}}');
+/* Klapphandy: kurzer Knopf, die Zahlen stehen schon in den Kennzahlen; aufgeklappt zwei Karten nebeneinander */
+F.css('@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.view-legal .lg-sum>span:nth-child(-n+3){display:none}:root .view-legal .lg-acts .btn{min-height:42px;font-size:13.5px}.view-legal .lg-head{margin:0 0 10px}}');
+F.duoCss('.view-legal :is(.nk-kpis,.nk-needs){margin-bottom:0}.view-legal .nk-h2{margin-bottom:0}.view-legal .nk-needs{grid-template-columns:repeat(auto-fit,minmax(380px,1fr))}.view-legal .lg-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}.view-legal .lg-list .lg-row{grid-template-columns:42px minmax(0,1fr);align-content:start;min-width:0}.view-legal .lg-when{grid-column:2;text-align:left}.view-legal .lg-acts{grid-column:1/-1;gap:6px}');
 })();

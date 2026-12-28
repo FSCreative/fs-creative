@@ -158,10 +158,10 @@ function wxDays(){ var ds=(F.D.weather&&F.D.weather.days)||[]; if(ds.length<2) r
     return '<span class="hx-fd" role="listitem" title="'+esc(t)+'"><span class="hx-fh"><b>'+esc(lbl)+'</b>'+wxIc(d.icon)+'</span>'+
       (ok?'<span class="hx-ft">'+d.max+'°<i>/'+d.min+'°</i></span>':'')+'<span class="hx-fp">'+wxPrec(d)+(rain?'<i class="hx-pop">'+d.pop+' %</i>':'')+'</span></span>'; }).join("")+'</div>'; }
 function chips(){ var out="", nl=F.newLeads().length, cust=(F.D.sites||[]).filter(function(s){ return !s.own&&s.active; }), bad=cust.filter(F.siteBad).length;
-  if(nl) out+='<button type="button" class="hx-chip glow" data-go="kunden">'+nl+(nl===1?" neue Anfrage":" neue Anfragen")+'</button>';
+  if(nl&&!isMob()&&!(F.duo&&F.duo())) out+='<button type="button" class="hx-chip glow" data-go="kunden">'+nl+(nl===1?" neue Anfrage":" neue Anfragen")+'</button>';
   if(bad) out+='<button type="button" class="hx-chip bad" data-go="web">'+bad+(bad===1?" Website mit Problem":" Websites mit Problem")+'</button>';
   return out; }
-function headHtml(f){ var dl=new Date().toLocaleDateString("de-AT",{weekday:"long",day:"numeric",month:"long"});
+function headHtml(f){ var dl=new Date().toLocaleDateString("de-AT",isMob()?{weekday:"short",day:"numeric",month:"short"}:{weekday:"long",day:"numeric",month:"long"});   /* zugeklappt kurz: neben Suche, Assistent und „+“ */
   return F.head(esc(greet())+", Simon",esc(dl)+" · "+esc(openTxt(f.length))); }
 function topHtml(){ var ch=safe(chips);
   /* Simon 03.12.2026: „Die Stadt aber lassen bitte“ – die gezeichnete Montafon-Landschaft mit Dorf (zwetter.js hängt sich an .ag-hero) liegt hinter dieser Karte */
@@ -436,8 +436,6 @@ F.action("leadgo",function(k){ F.go("kunden"); setTimeout(function(){ F.actions.
 F.action("hmincome",function(){ F.UI.incOpen=!F.UI.incOpen; F._forceRender=true; F.render(); });
 F.action("togglefeed",function(){ F.UI.feedAll=!F.UI.feedAll; F.render(); });
 /* Beim Drehen/Größenändern zwischen Handy- und Desktop-Darstellung wechseln */
-var wasMx=window.innerWidth<=900;
-window.addEventListener("resize",function(){ var m=window.innerWidth<=900; if(m!==wasMx){ wasMx=m; if(F.D&&(F.current==="heute"||F.current==="kunden")){ F._forceRender=true; F.render(); } } });
 
 F.action("incomeinfo",function(){
   F.modal('<div class="row-between"><h2 style="font-size:19px">So wird das Monatseinkommen geschätzt</h2>'+F.btnClose()+'</div>'+

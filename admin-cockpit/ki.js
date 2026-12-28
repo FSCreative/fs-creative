@@ -49,6 +49,8 @@ K.sel=sel;
 function costLine(){
   var s=K.st; if(!s) return "Lade KI-Status …";
   if(!s.configured) return esc(K.NOT_SET);
+  /* Duo: kurz – Umrechnung und Monatslimit stehen unter „Kosten & Einstellungen“ */
+  if(F.duo&&F.duo()) return "Kosten "+esc(monthName(s.month))+': <b class="money">'+F.eur(s.cost.eur)+'</b>'+(s.overLimit?' · Limit erreicht':'');
   return "Claude · Kosten "+esc(monthName(s.month))+": <b class=\"money\">"+F.eur(s.cost.eur)+"</b> (≈, umgerechnet mit 1 $ = "+String(s.usdEur).replace(".",",")+" €)"+limitTxt(s);
 }
 /* Monatslimit Cockpit/Hintergrund (Simon 16.11.2026): Website-Chat und Druckshop zählen nicht mit */
@@ -137,7 +139,11 @@ function kiNeeds(){
   }
   return F.nk.needs(it);
 }
+/* Handy und iPhone Duo: Bereiche zuerst – „Braucht dich“ und Kennzahlen stehen unter „Alles“, sonst müsste man bei jedem Bereich daran vorbei */
+function knapp(){ return window.innerWidth<=900||!!(F.duo&&F.duo()); }
+function kiShow(){ var n=document.querySelector(".view-ki .kichips"), a=n&&n.querySelector("[aria-current]"); if(a&&n.scrollWidth>n.clientWidth+1) n.scrollLeft=Math.max(0,a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2); }
 function kiChips(){
+  setTimeout(kiShow,0);
   var s=K.st, cur=K.ui.tab||"all", n={belege:(K.queue?K.queue.length:(s&&s.queue)||0)+(K.uploadOpenCount?K.uploadOpenCount():0),leads:openLeads().length};
   return '<nav class="nk-chips kichips" aria-label="Bereiche">'+KI_TABS.map(function(t){ var c=n[t[0]]||0;
     return '<button type="button" data-act="kitab:'+t[0]+'"'+(t[0]===cur?' aria-current="true"':'')+'>'+esc(t[1])+(c?'<em>'+c+'</em>':'')+'</button>'; }).join("")+'</nav>';
@@ -145,8 +151,10 @@ function kiChips(){
 F.action("kitab",function(v){ K.ui.tab=KI_TABS.some(function(t){ return t[0]===v; })?v:"all"; K.rerender(); var c=document.querySelector(".view-ki .kichips"); if(c&&c.scrollIntoView&&c.getBoundingClientRect().top<0) c.scrollIntoView({block:"start",behavior:"smooth"}); });
 function vKi(){
   var s=K.st, tab=K.ui.tab||"all", on=function(k){ return tab==="all"||tab===k; };
-  return F.head("KI",costLine(),'<button type="button" class="btn" data-act="newinvoice">'+F.svg("edit")+' Rechnung mit KI</button><button type="button" class="btn primary" data-act="kichat">'+F.svg(F.icons.sparkle?"sparkle":"spark")+' Assistent öffnen <kbd class="kbd ki-kbd">⌘J</kbd></button>')+
-    (s&&!s.configured&&!F.nk?K.notSetHtml():'')+kiNeeds()+kiKpis()+kiChips()+
+  var kp=F.head("KI",costLine(),'<button type="button" class="btn" data-act="newinvoice">'+F.svg("edit")+' Rechnung mit KI</button><button type="button" class="btn primary" data-act="kichat">'+F.svg(F.icons.sparkle?"sparkle":"spark")+' Assistent öffnen <kbd class="kbd ki-kbd">⌘J</kbd></button>');
+  kp=kp.replace(/(class="mfabx"[^>]*>)<svg[^]*?<\/svg>/,"$1"+F.svg(F.icons.sparkle?"sparkle":"spark"));   /* Knopf unten rechts: Funken statt Plus – hier wird nichts angelegt */
+  return kp+
+    (s&&!s.configured&&!F.nk?K.notSetHtml():'')+(knapp()?kiChips()+(tab==="all"?kiNeeds()+kiKpis():''):kiNeeds()+kiKpis()+kiChips())+
     '<div class="kistack">'+(on("belege")?(K.uploadPanelHtml?K.uploadPanelHtml():'')+queueHtml()+(K.belegeHtml?K.belegeHtml():''):'')+(on("uva")&&K.uvaHtml?K.uvaHtml():'')+(on("leads")?leadsHtml():'')+(on("set")?settingsHtml():'')+'</div>';
 }
 F.view({id:"ki",label:"KI",short:"KI",icon:"spark",order:80,count:function(){ return K.st&&K.st.configured?(K.st.queue||0):0; },render:vKi,after:function(){ if(!K.st||Date.now()-stAt>60000) K.load(true).then(K.rerender); if(K.queue==null&&!K.ui.busy.q){ K.ui.busy.q=1; K.loadQueue(); } }});
@@ -206,7 +214,7 @@ F.action("kisavesenders",function(){ var t=document.getElementById("kiSenders");
 /* Abschnitt im Einstellungen-Dialog (settings.js ruft F.kiSettingsHtml auf) */
 F.kiSettingsHtml=function(){
   var s=K.st; if(!s){ K.load(true); return '<p class="set-p">Lade …</p>'; }
-  return (s.configured?'<div class="amsg ok">Verbunden · Claude (Opus/Sonnet/Haiku) · '+esc(monthName(s.month))+': <span class="money">'+F.eur(s.cost.eur)+'</span> (≈)'+limitTxt(s)+'</div>':'<div class="amsg wait">'+esc(K.NOT_SET)+'.</div>')+
+  return (s.configured?'<div class="amsg ok">Verbunden · Claude (Opus/Sonnet/Haiku) · '+esc(monthName(s.month))+': <span class="money">'+F.eur(s.cost.eur)+'</span> (≈'+(F.duo&&F.duo()?', 1 $ = '+String(s.usdEur).replace(".",",")+' €':'')+')'+limitTxt(s)+'</div>':'<div class="amsg wait">'+esc(K.NOT_SET)+'.</div>')+
     '<p class="set-p">'+(s.features||[]).filter(function(f){ return f.on; }).length+' von '+(s.features||[]).length+' KI-Funktionen eingeschaltet.</p><button type="button" class="btn" data-go="ki">KI-Einstellungen &amp; Kosten</button>';
 };
 
@@ -243,8 +251,9 @@ F.css([
 ".kitab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.kitab th,.kitab td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}.kitab th{font-size:12px;color:var(--ink-3);font-weight:700;white-space:nowrap}.kitab .num{text-align:right;white-space:nowrap}.kitab tfoot td{border-bottom:0;border-top:1px solid var(--line-2)}",
 ".kitogs{display:grid;gap:2px;border-radius:16px;background:var(--sunk);padding:6px 12px}.kitog{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;padding:8px 0;text-wrap:pretty;cursor:pointer}.kitog+.kitog{border-top:1px solid var(--line)}.kitog input{margin-top:2px;width:18px;height:18px;accent-color:var(--glow);flex:none}",
 ".kiempty .nk-empty{box-shadow:none;background:var(--sunk);margin:0;border-radius:16px;padding:24px 18px}",
-".view-ki .kichips{margin:0 0 14px}",
+".view-ki .kichips{margin:0 0 14px}@media (max-width:700px){.view-ki .kichips{margin:0 -16px 14px;scroll-padding:0 16px}}",
 ".view-ki .kib>.empty{border-radius:16px;background:var(--sunk);padding:22px 18px;text-align:center;color:var(--ink-3);text-wrap:pretty}",
 "@media (max-width:700px){.kirow{grid-template-columns:minmax(0,1fr) auto}.kirow>.row{grid-column:1/-1;justify-content:flex-start}.kirow>.row .btn{min-height:44px}.kib{padding:10px 14px 16px}.kilist{padding:0 12px}.view-ki .kip>.panel-h>.row{width:100%}}"
 ].join("\n"));
+if(F.duoCss) F.duoCss(":root .view-ki .ki-kbd{display:none}:root .view-ki .nk-needs-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}:root .view-ki .nk-needs-l>:nth-child(2){border-top:0}:root .view-ki .nk-needs-l>:last-child:nth-child(odd){grid-column:1/-1}:root .view-ki .kichips{margin-block:0}:root .view-ki .kichips button{min-height:40px}");
 })();

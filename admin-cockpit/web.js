@@ -39,7 +39,8 @@ function loadSites(force){
 }
 function loadBilling(){
   if(bBusy) return; bBusy=true; bTry=Date.now(); bStale=false;
-  F.api("/admin/api/billing").then(function(d){ bBusy=false; if(d&&d.prices) B=d; rerender(); }).catch(function(){ bBusy=false; rerender(); });
+  var at=seq;
+  F.api("/admin/api/billing").then(function(d){ bBusy=false; if(at!==seq&&B) return loadBilling(); if(d&&d.prices){ B=d; applyOpen(); } rerender(); }).catch(function(){ bBusy=false; rerender(); });
 }
 function loadCosts(force){
   if(rBusy) return; if(!force&&R) return; if(!force&&Date.now()-rTry<60000) return;
@@ -47,37 +48,43 @@ function loadCosts(force){
   F.api("/admin/api/railway-costs"+(force?"?force=1":"")).then(function(d){ rBusy=false; if(d&&d.projects) R=d; if(force) F.toast(d&&d.error?"Railway-Kosten: "+d.error:"Kosten neu berechnet",!!(d&&d.error)); rerender(); }).catch(function(){ rBusy=false; rerender(); });
 }
 var ERRTXT={nichts_zum_zuruecknehmen:"Es gibt keine Abrechnung zum Zurücknehmen.",save_failed:"Die Datei konnte am Server nicht gespeichert werden.",bad_op:"Ungültige Anfrage."};
-function billPost(body){
+/* Noch nicht bestätigte Änderungen (OPEN) bleiben sichtbar, auch wenn die Antwort einer früheren Speicherung eintrifft; überholte Antworten (seq) zählen nicht */
+var OPEN=[], seq=0, seen=0, savedAt=0;
+function applyOpen(){ OPEN.forEach(function(o){ B.sites=B.sites||{}; B.sites[o.key]=Object.assign({},B.sites[o.key]||{},o.patch); }); }
+function billPost(body,o){
+  var n=++seq, drop=function(){ OPEN=OPEN.filter(function(x){ return x!==o; }); }; if(o) OPEN.push(o);
   return F.api("/admin/api/billing",{body:body}).then(function(j){
-    if(j&&j.ok&&j.billing){ B=j.billing; reloadCockpit(); loadAuto(); }
+    drop();
+    if(j&&j.ok&&j.billing){ if(n>seen){ seen=n; B=j.billing; applyOpen(); } else loadBilling(); savedAt=Date.now(); reloadCockpit(); loadAuto(); }
     else { F.toast("Speichern fehlgeschlagen"+(j&&j.error?": "+(ERRTXT[j.error]||j.error):""),true); loadBilling(); }
     rerender(); return j||{};
-  }).catch(function(){ F.toast("Speichern fehlgeschlagen – keine Verbindung",true); loadBilling(); return {}; });
+  }).catch(function(){ drop(); F.toast("Speichern fehlgeschlagen – keine Verbindung",true); loadBilling(); return {}; });
 }
-F.onData(function(){ bStale=true; });
+F.onData(function(){ bStale=true; if((F.loadAt||0)>=savedAt) savedAt=0; });   /* nur ein Abruf, der nach dem Speichern begonnen hat, enthält die Änderung sicher */
 /* Automatik am 1.1. (Simon 22.12.2026): Vorschau kommt fertig vom Server, damit Anzeige und Lauf nie auseinandergehen */
-var AU=null, auBusy=false, auTry=0;
-function loadAuto(){ if(auBusy) return; auBusy=true; auTry=Date.now(); F.api("/admin/api/billing/auto").then(function(j){ auBusy=false; if(j&&j.ok) AU=j; rerender(); }).catch(function(){ auBusy=false; }); }
+var AU=null, auBusy=false, auTry=0, auAgain=false;
+function loadAuto(){ if(auBusy){ auAgain=true; return; } auBusy=true; auAgain=false; auTry=Date.now(); var done=function(){ auBusy=false; if(auAgain) loadAuto(); }; F.api("/admin/api/billing/auto").then(function(j){ done(); if(j&&j.ok) AU=j; rerender(); }).catch(done); }
 function autoPost(body,msg){ return F.api("/admin/api/billing/auto",{body:Object.assign({confirm:true},body)}).then(function(j){ if(!j||!j.ok) return F.toast((j&&j.error)||"Speichern fehlgeschlagen",true); AU=j; F.toast(msg); rerender(); }).catch(function(){ F.toast("Keine Verbindung zum Server",true); }); }
 var AUST={ok:["ok","wird gesendet"],kunde:["warn","Kunde fehlt"],mail:["warn","E-Mail fehlt"],aus:["grey","nicht automatisch"],storno:["warn","storniert, von Hand"],versucht:["bad","Fehler"],bezahlt:["grey","schon bezahlt"]};
 function vAuto(){
   if(!AU){ if(!auBusy&&Date.now()-auTry>30000) loadAuto(); return ""; }
   var R=AU.rows||[], day=de(AU.day), ok=R.filter(function(r){ return r.state==="ok"; }), need=R.filter(function(r){ return /^(kunde|mail|versucht|storno)$/.test(r.state); }), sum=ok.reduce(function(a,r){ return a+r.amount; },0);
-  var ord={versucht:0,storno:1,kunde:2,mail:2,ok:3,aus:4,bezahlt:5}, L=R.slice().sort(function(a,b){ return ord[a.state]-ord[b.state]||a.name.localeCompare(b.name,"de"); }), open=U.au!==false;
+  var ord={versucht:0,storno:1,kunde:2,mail:2,ok:3,aus:4,bezahlt:5}, L=R.slice().sort(function(a,b){ return ord[a.state]-ord[b.state]||a.name.localeCompare(b.name,"de"); }), open=U.au==null?!(F.duo&&F.duo()):U.au;   /* aufgeklappt zuerst nur, was dich braucht – die Website-Liste folgt gleich darunter */
+  var LS=open?L:L.filter(function(r){ return need.indexOf(r)>-1; });
   var bad=(AU.log||[]).filter(function(l){ return l.state!=="gesendet"&&l.invoiceId; }), cnt='<b>'+ok.length+(ok.length===1?" Rechnung":" Rechnungen")+'</b> über <b class="money">'+eur(sum)+'</b>';
   return '<section class="panel w-au"><div class="panel-h"><h2>Rechnungen am '+esc(day)+'</h2><button type="button" class="btn'+(AU.on?"":" primary")+'" data-act="wauto:'+(AU.on?"off":"on")+'">'+(AU.on?"Automatik ausschalten":"Automatik einschalten")+'</button></div>'+
     '<p class="w-aup">'+(AU.on?cnt+' '+(ok.length===1?"geht":"gehen")+' an diesem Tag ab 8 Uhr von selbst per E-Mail raus.':'Noch ausgeschaltet, es wird nichts gesendet. Eingeschaltet '+(ok.length===1?"ginge ":"gingen ")+cnt+' raus.')+' Danach jedes Jahr am 1.1., solange die Website aktiv ist.'+(need.length?' <b class="w-aun">'+need.length+(need.length===1?" braucht":" brauchen")+' dich noch.</b>':'')+'</p>'+
     (AU.incomplete?'<p class="w-aup">Die Website-Liste oder die Buchhaltung ist gerade nicht vollständig geladen.</p>':'')+
     (bad.length?'<ul class="w-aul">'+bad.map(function(l){ return '<li><button type="button" data-act="fin:invd:'+esc(l.invoiceId)+'"><span class="w-aut"><b>'+esc(l.name)+'</b><span>Rechnung '+esc(l.nr||"Entwurf")+' angelegt, aber nicht gesendet'+(l.error?": "+esc(l.error):"")+'</span></span><span class="w-auz"></span><b class="num money">'+eur(l.amount)+'</b><span class="tag bad">bitte senden</span></button></li>'; }).join("")+'</ul>':'')+
-    (open?'<ul class="w-aul">'+L.map(function(r){ var st=AUST[r.state]||["grey",r.state], paid=r.state==="bezahlt";
+    (LS.length?'<ul class="w-aul">'+LS.map(function(r){ var st=AUST[r.state]||["grey",r.state], paid=r.state==="bezahlt";
       return '<li><button type="button" data-act="wsite:'+esc(r.key)+'"><span class="w-aut"><b>'+esc(r.name)+'</b><span>'+(r.customer?esc(r.customer)+(r.email?" · "+esc(r.email):""):"noch kein Kunde hinterlegt")+(r.state==="versucht"&&r.done?" · "+esc(r.done.error||"abgebrochen"):"")+'</span></span>'+
         '<span class="w-auz">'+(paid?'bis '+esc(de(r.had))+'<i>nächste Rechnung '+esc(de(r.date))+'</i>':esc(de(r.from))+' – '+esc(de(r.to)))+'</span><b class="num money">'+eur(r.amount)+'</b><span class="tag '+st[0]+'">'+st[1]+'</span></button>'+
         (r.state==="versucht"&&!(r.done&&r.done.invoiceId)?'<button type="button" class="btn sm" data-act="wautoretry:'+esc(r.id)+'">Nochmal versuchen</button>':'')+'</li>'; }).join("")+'</ul>':'')+
-    '<div class="w-auf"><button type="button" class="link" data-act="wautoshow">'+(open?"Liste einklappen":"Liste anzeigen ("+R.length+")")+'</button></div></section>';
+    '<div class="w-auf"><button type="button" class="link" data-act="wautoshow">'+(open?"Liste einklappen":(need.length?"Alle anzeigen (":"Liste anzeigen (")+R.length+")")+'</button></div></section>';
 }
 F.css('.w-st{min-width:0}.w-st .tag{white-space:normal;max-width:100%}.w-aup{margin:0;padding:0 18px 14px;font-size:14.5px;line-height:1.5}.w-aun{color:var(--warn)}.w-aul{list-style:none;margin:0;padding:0}.w-aul li{border-top:1px solid var(--line);display:flex;align-items:center;gap:8px}.w-aul li>button:first-child{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1.2fr) 96px 160px;gap:14px;align-items:center;padding:11px 18px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}.w-aul li>button:first-child:hover{background:var(--sunk)}.w-aul .num{text-align:right}.w-aul .tag{justify-self:start}.w-aut{display:grid;gap:2px;min-width:0}.w-aut>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.w-aut span,.w-auz{font-size:13px;color:var(--ink-3)}.w-auz i{display:block;font-style:normal}.w-auf{padding:12px 18px;border-top:1px solid var(--line)}'+
   '@media (max-width:760px){.w-aul li>button:first-child{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.w-aul .w-auz{grid-column:1;grid-row:2}.w-aul .tag{grid-column:2;grid-row:2;justify-self:end}.w-aut span{white-space:normal;overflow-wrap:anywhere}}');
-F.action("wautoshow",function(){ U.au=U.au===false; F.render(); });
+F.action("wautoshow",function(){ U.au=!(U.au==null?!(F.duo&&F.duo()):U.au); F.render(); });
 F.action("wauto",function(v){ if(v==="off") return autoPost({op:"off"},"Automatik ausgeschaltet, es wird nichts gesendet");
   var ok=(AU&&AU.rows||[]).filter(function(r){ return r.state==="ok"; }), sum=ok.reduce(function(a,r){ return a+r.amount; },0);
   F.confirm("Am "+de(AU.day)+" "+(ok.length===1?"geht 1 Rechnung":"gehen "+ok.length+" Rechnungen")+" über zusammen "+eur(sum)+" automatisch per E-Mail an die Kunden, danach jedes Jahr am 1.1. Bis dahin kannst du alles noch ändern oder ausschalten.","Einschalten",function(){ autoPost({op:"on"},"Automatik eingeschaltet"); }); });
@@ -486,7 +493,7 @@ function techChips(){
 function vWeb(){
   var tab=U.tab, rc=F.D.railwayCosts;
   var sub=S&&S.fetchedAt?"Stand "+new Date(S.fetchedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"})+" · "+relAgo(S.fetchedAt):(sBusy?"Lade Railway &amp; Cloudflare …":"");
-  var right='<button class="btn" data-act="wrefresh"'+(sBusy?" disabled":"")+'>↻ Aktualisieren</button><button class="btn" data-act="wprices">'+F.svg("gear")+' Preise</button>';
+  var right='<button class="btn" data-act="wrefresh"'+(sBusy?" disabled":"")+'>'+F.svg("refresh")+' Aktualisieren</button><button class="btn" data-act="wprices">'+F.svg("gear")+' Preise</button>';
   var tabs=[["bill","Abrechnung"],["rw","Railway"],["cf","Cloudflare"]];
   return F.head("Websites",sub+(rc&&rc.totalEur!=null?' · Railway gesamt <span class="money">'+eur0(rc.totalEur)+'</span> in den letzten 30 Tagen':''),right)+
     (S&&S.railway&&S.railway.stale?'<div class="notice warn"><span>Railway antwortet gerade nicht ('+esc(S.railway.staleError||"")+') – angezeigt wird der Stand vom '+esc(new Date(S.railway.stale).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}))+'. Verrechnungs-Einstellungen sind unverändert.</span></div>':'')+
@@ -530,39 +537,76 @@ function drawerHtml(){
     '<div class="w-sec"><div class="sec-t">Abrechnungen</div>'+(recs.length?'<div class="w-dl">'+recs.map(function(r){ return '<div>'+invInfo(r)+(r.from&&r.to?'<div class="muted">Zeitraum '+de(r.from)+' – '+de(r.to)+'</div>':'')+'</div>'; }).join("")+'</div>':'<span class="muted">Noch keine.</span>')+'</div>'+
     '<div class="row wrap"><button class="btn" data-act="wown:'+K+'|1">Zu „Eigene Projekte“ verschieben</button><button class="btn" data-act="whide:'+K+'|'+(c.hidden?0:1)+'" title="Website gibt es nicht mehr – aus der Liste nehmen (Einstellungen und Rechnungen bleiben)">'+(c.hidden?"Wieder anzeigen":"Ausblenden (gibt es nicht mehr)")+'</button></div>';
 }
-function drawerRender(){
+/* Beim Tippen nie neu zeichnen: Das Fenster wird erst neu aufgebaut, wenn kein Textfeld den Fokus hat und kein Finger/keine Maustaste gerade einen Knopf drückt (sonst gehen Buchstaben oder der Tipp verloren) */
+var TXT='input:not([type=checkbox]):not([type=radio]),textarea,select', dWait=false, dT, ptr=false, ptrAt=0;
+function drw(){ return document.getElementById("drawer"); }
+function drawerOn(){ return F.drawerRefresh===drawerRender&&drw().classList.contains("on"); }
+function typing(){ var a=document.activeElement; return !!a&&drawerOn()&&drw().contains(a)&&a.matches(TXT)?a:null; }
+function drawerLater(){ dWait=true; clearTimeout(dT); dT=setTimeout(function(){ if(!drawerOn()){ dWait=false; return; } if(typing()) return; if(ptr||Date.now()-ptrAt<400) return drawerLater(); if(dWait) drawerRender(); },60); }
+function drawerRender(force){
   if(!drawerKey) return;
-  var d=document.getElementById("drawer"), ae=document.activeElement, f=ae&&d.contains(ae)?ae.getAttribute("data-wf"):null, sel=null, top=d.scrollTop;
-  try{ sel=f?ae.selectionStart:null; }catch(e){}
+  if(force!==true&&(typing()||(drawerOn()&&(ptr||Date.now()-ptrAt<400)))) return drawerLater();
+  dWait=false; clearTimeout(dT);
+  var d=drw(), ae=document.activeElement, f=ae&&d.contains(ae)?ae.getAttribute("data-wf"):null, top=d.scrollTop, old={};
+  if(drawerOn()) wfs(true).forEach(function(e){ old[wfKey(e)+"|"+e.getAttribute("data-wf")]=e.value; });   /* z. B. ungültige E-Mail: stehen lassen statt still verwerfen */
   F.openDrawer(drawerHtml(),drawerRender); d.scrollTop=top;
-  if(f){ var el=d.querySelector('[data-wf="'+f+'"]'); if(el){ el.focus(); try{ if(sel!=null) el.setSelectionRange(sel,sel); }catch(e){} } }
+  wfs().forEach(function(e){ var v=old[wfKey(e)+"|"+e.getAttribute("data-wf")]; if(v!=null) e.value=v; });
+  if(f){ var el=d.querySelector('[data-wf="'+f+'"]'); if(el) el.focus({preventScroll:true}); }
   var dl=document.getElementById("wContacts");
   if(dl&&F.loadMeta) F.loadMeta(function(m){ var x=document.getElementById("wContacts"); if(x&&!x.childNodes.length) x.innerHTML=(m.contacts||[]).map(function(c){ return '<option value="'+esc(c.name)+'"></option>'; }).join(""); });
 }
+document.addEventListener("focusout",function(e){ if(dWait&&drw().contains(e.target)) drawerLater(); });
+document.addEventListener("pointerdown",function(){ ptr=true; },true);
+["pointerup","pointercancel"].forEach(function(t){ document.addEventListener(t,function(){ ptr=false; ptrAt=Date.now(); },true); });
+/* Am iPhone behält das Textfeld beim Tipp auf Knopf oder Häkchen den Fokus: zuerst übernehmen, dann die Aktion */
+document.addEventListener("click",function(e){ ptr=false; ptrAt=0; var a=typing(); if(a&&drw().contains(e.target)&&e.target!==a&&!(e.target.closest("label")&&e.target.closest("label").contains(a))&&!e.target.closest(TXT)) a.blur(); },true);
 function wMail(c){ var m=F.metaCached&&F.metaCached(), h=m&&c.contactId?m.contacts.find(function(x){ return String(x.id)===String(c.contactId); }):null; return h?h.email:""; }
-function openSite(key){ drawerKey=key; if(!B&&!bBusy) loadBilling(); if(!R) loadCosts(false); drawerRender(); }
+function openSite(key){ drawerKey=key; if(!B&&!bBusy) loadBilling(); if(!R) loadCosts(false); flush(); drawerRender(true); }
 
 /* ---------- Speichern ---------- */
 function setSite(key,patch){
   if(!B) return Promise.resolve();
   B.sites=B.sites||{}; B.sites[key]=Object.assign({},B.sites[key]||{},patch);
   setTimeout(rerender,0);
-  return billPost({op:"site",key:key,patch:patch});
+  return billPost({op:"site",key:key,patch:patch},{key:key,patch:patch});
 }
-F.listen("change","[data-wf]",function(el){
-  var box=el.closest("[data-wdkey]"); if(!box) return;
-  var key=box.getAttribute("data-wdkey"), f=el.getAttribute("data-wf"), v=el.type==="checkbox"?el.checked:el.value, patch={};
-  if(f==="extra"){ v=parseFloat(v); if(!isFinite(v)||v<0) v=0; }
+/* Felder im Fenster: gespeichert wird genau einmal je neuem Wert – beim Verlassen, spätestens beim Schließen. Halb getippte Datums- und Zahlenwerte gehen nie an den Server. */
+function wfKey(el){ var b=el.closest("[data-wdkey]"); return b?b.getAttribute("data-wdkey"):""; }
+function wfSaved(el){ return el._sv!=null?el._sv:el.defaultValue; }
+function wfs(changed){ return Array.prototype.filter.call(drw().querySelectorAll("[data-wdkey] [data-wf]"),function(e){ return e.type!=="checkbox"&&(!changed||e.value!==wfSaved(e)); }); }
+function saveField(el){
+  clearTimeout(el._t);
+  var key=wfKey(el); if(!key) return;
+  var f=el.getAttribute("data-wf"), cb=el.type==="checkbox", v=cb?el.checked:el.value, patch={};
+  if(!cb){
+    if(el.validity&&el.validity.badInput) return F.toast(el.type==="date"?"Datum ist nicht vollständig – nicht gespeichert":"Das ist keine gültige Zahl – nicht gespeichert",true);
+    if(v===wfSaved(el)) return;
+    if(el.type==="date"&&v&&!/^20\d\d-/.test(v)) return F.toast("Datum ist nicht vollständig – nicht gespeichert",true);
+  }
+  if(f==="toEmail"&&v.trim()&&!el.checkValidity()) return F.toast("Das ist keine gültige E-Mail-Adresse – nicht gespeichert",true);
+  if(!cb) el._sv=v;
+  if(f==="extra"||f==="fix"){ v=parseFloat(v); if(!isFinite(v)||v<0) v=0; }
   if(f==="mailQty"){ v=parseInt(v,10); if(!(v>0)) v=1; }
   if(typeof v==="string") v=v.trim();
-  if(f==="fix"){ v=parseFloat(v); if(!isFinite(v)||v<0) v=0; }
-  if(f==="toEmail"&&v&&!el.checkValidity()) return F.toast("Das ist keine gültige E-Mail-Adresse",true);
-  if(f==="customer"){ patch.customer=v; return F.loadMeta(function(m){ var h=(m.contacts||[]).filter(function(c){ return F.normName(c.name)===F.normName(v); }); patch.contactId=h.length===1?String(h[0].id):""; setSite(key,patch); }); }   /* Kontakt fest verknüpfen, Adresse und E-Mail kommen von dort */
+  if(f==="customer"){ patch.customer=v; if(B){ B.sites=B.sites||{}; B.sites[key]=Object.assign({},B.sites[key]||{},patch); }
+    return F.loadMeta(function(m){ var h=(m.contacts||[]).filter(function(c){ return F.normName(c.name)===F.normName(v); }); patch.contactId=h.length===1?String(h[0].id):""; setSite(key,patch); }); }   /* Kontakt fest verknüpfen, Adresse und E-Mail kommen von dort */
   patch[f]=v; setSite(key,patch);
+}
+/* Offenes Feld übernehmen (Schließen, Verrechnen, anderes Fenster) – das iPhone meldet die Änderung sonst nicht */
+function flush(){ var a=typing(); if(a) a.blur(); if(F.drawerRefresh===drawerRender) wfs(true).forEach(saveField); }
+F.listen("change","[data-wf]",function(el){
+  if(!drw().contains(el)) return;
+  /* Das Datumsfeld meldet schon jede Ziffer: warten, bis es verlassen wird oder kurz Ruhe ist */
+  if(el.type==="date"&&el===document.activeElement){ clearTimeout(el._t); if(/^20\d\d-/.test(el.value)||(!el.value&&!el.validity.badInput)) el._t=setTimeout(function(){ if(el.isConnected) saveField(el); },1500); return; }
+  saveField(el);
 });
+document.addEventListener("focusout",function(e){ var t=e.target; if(t&&t.type==="date"&&t.isConnected&&t.matches("[data-wdkey] [data-wf]")&&(t.value!==wfSaved(t)||t.validity.badInput)) saveField(t); });
+var _wClose=F.closeDrawer; F.closeDrawer=function(){ flush(); return _wClose.apply(this,arguments); };
+var _wOpen=F.openDrawer; F.openDrawer=function(h,fn){ if(fn!==drawerRender) flush(); return _wOpen.apply(this,arguments); };
 F.listen("keydown","[data-wf]",function(el,e){ if(e.key==="Enter"&&el.tagName==="INPUT"&&el.type!=="checkbox"){ e.preventDefault(); el.blur(); } });
 
 function billSite(key){
+  flush(); if(OPEN.length||Date.now()-savedAt<6000) return F.toast("Deine Änderung wird noch übernommen – gleich noch einmal tippen");   /* sonst ginge der alte Betrag in die Rechnung */
   var s=siteBy(key); if(!s||!B) return;
   var c=cfg(s), P=prices(), n=+P.period||12, lines=siteLines(s,c);
   if(!lines.length){ F.toast("Für diese Website ist nichts zum Verrechnen angehakt",true); return; }
@@ -683,4 +727,8 @@ F.css('.view-web .w-tools{margin:4px 0 18px;gap:10px}.view-web .w-seg{flex:1 1 3
   '.w-opt{border-bottom:1px solid var(--line)}.w-opt input[type=checkbox]{accent-color:var(--glow)}'+
   '@media (max-width:900px){.view-web .w-row{padding:14px 16px}.view-web .w-tools input.f{flex:1 1 100%}.view-web .w-seg{flex:1 1 100%}.view-web .w-acts .btn{min-height:44px}.view-web .w-acts .btn.icon{min-width:44px}.view-web .w-tg{padding:7px 12px}}'+
   '@media (prefers-reduced-motion:reduce){.view-web .w-tg,.view-web .w-row{transition:none}.view-web .w-tg:active{transform:none}}');
+/* Klapphandy: weniger Luft zwischen den Blöcken, Suchfeld so lang wie sein Hinweistext, große Tippflächen */
+F.css('@media (max-width:900px),(min-width:901px) and (max-width:1000px) and (max-height:760px) and (pointer:coarse){.view-web .w-tools{margin:0}.view-web .w-seg>button{height:42px}.view-web .w-tools input.f{height:44px}:root .view-web .w-list .nk-chips>button,:root .view-web .w-fchips>button,:root .view-web .w-tg{min-height:40px}.w-auf .link{min-height:40px}.view-web .w-chip{min-height:36px}.view-web .w-chip .cf{white-space:nowrap;flex:none}.view-web .w-name{min-height:34px}:is(.view-web,.drawer) .w-url{display:inline-flex;align-items:center;min-height:34px}.view-web [data-act^="wexp:"]{min-height:40px}.drawer .w-opt{min-height:46px}.drawer .w-opt input,.drawer .w-line input[type=checkbox],.drawer label.row input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--glow)}.drawer label.w-line{min-height:42px}}');
+F.css('@media (max-width:900px){.view-web .w-url{display:flex;width:fit-content}}');
+F.duoCss('.view-web :is(.nk-kpis,.nk-needs,.w-fchips){margin-bottom:0}:root .view-web .w-tools input.f{flex:1 1 320px;max-width:none}.view-web .nk-kpi{padding:12px 16px}.w-aup{padding-bottom:10px}.w-aul li>button:first-child{min-height:52px;padding-block:7px}');
 })();

@@ -34,6 +34,10 @@ function kind(it){ var n=String(it.name||"").toLowerCase(), t=String(it.type||""
 function extTag(n){ var e=(String(n||"").split(".").pop()||"").toUpperCase(); return e.length>0&&e.length<=4&&String(n).indexOf(".")>0?e:""; }
 function setPath(p){ UI.viwPath=p||"/"; F.ls("fsc_viw_path",UI.viwPath); SEL={}; UI.viwQ=""; }
 F.viwOn=false;
+F.action("viwhm",function(v,el){ var M=F.M; if(!M||!M.ctx) return; var b=el.getBoundingClientRect();
+  M.ctx(b.left,b.bottom+6,[].filter.call(el.parentNode.children,function(x){ return x!==el&&!x.offsetWidth; }).map(function(x){ return {label:(x.getAttribute("aria-label")||x.title||x.textContent||"").trim(),act:function(){ x.click(); }}; }),"VIW Cloud"); });
+function fern(){ return (window.innerWidth<=900||!!(F.duo&&F.duo()))&&!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches); }
+function brk(n){ return !fern()?esc(n):esc(n).replace(/([_-])/g,"$1<wbr>"); }   /* Finger statt Maus: nichts vom Ziehen erzählen */
 
 /* ---------- Laden ---------- */
 function loadStatus(check){
@@ -86,9 +90,9 @@ function crumbs(path){
 }
 function rowHtml(it){
   var k=kind(it), sel=!!SEL[it.path], thumb=it.dir?'<span class="vw-ic d">'+F.svg("vfolder")+'</span>':(it.preview&&it.fileid&&k==="img"?'<span class="vw-ic t"><img loading="lazy" alt="" src="/admin/api/viw/preview?fileid='+encodeURIComponent(it.fileid)+'" onerror="var p=this.parentNode;p.classList.remove(\'t\');p.innerHTML=\'<b>'+esc(extTag(it.name)||"BILD")+'</b>\'"></span>':'<span class="vw-ic">'+(extTag(it.name)?'<b>'+esc(extTag(it.name))+'</b>':F.svg("vfile"))+'</span>');
-  var name=it.dir?'<button type="button" class="vw-n" data-act="viwgo:'+esc(it.path)+'" title="'+esc(it.name)+'">'+esc(it.name)+'</button>'
-    :k?'<a class="vw-n" href="'+esc(fileUrl(it.path,true))+'" target="_blank" rel="noopener" data-docview="'+esc(fileUrl(it.path,true))+'" data-doctitle="'+esc(it.name)+'" title="'+esc(it.name)+'">'+esc(it.name)+'</a>'
-    :'<a class="vw-n" href="'+esc(fileUrl(it.path))+'" download="'+esc(it.name)+'" title="'+esc(it.name)+' – herunterladen">'+esc(it.name)+'</a>';
+  var name=it.dir?'<button type="button" class="vw-n" data-act="viwgo:'+esc(it.path)+'" title="'+esc(it.name)+'">'+brk(it.name)+'</button>'
+    :k?'<a class="vw-n" href="'+esc(fileUrl(it.path,true))+'" target="_blank" rel="noopener" data-docview="'+esc(fileUrl(it.path,true))+'" data-doctitle="'+esc(it.name)+'" title="'+esc(it.name)+'">'+brk(it.name)+'</a>'
+    :'<a class="vw-n" href="'+esc(fileUrl(it.path))+'" download="'+esc(it.name)+'" title="'+esc(it.name)+' – herunterladen">'+brk(it.name)+'</a>';
   return '<div class="vw-row'+(sel?' sel':'')+(it.dir?' dir':'')+'" draggable="true" data-vpath="'+esc(it.path)+'"'+(it.dir?' data-vdrop="'+esc(it.path)+'"':'')+'>'+
     '<label class="vw-ck" data-noact><input type="checkbox" data-vsel="'+esc(it.path)+'"'+(sel?' checked':'')+' aria-label="Auswählen"></label>'+thumb+
     '<span class="vw-nm">'+name+'<span class="vw-sub muted">'+(it.dir?"Ordner":bytes(it.size))+(it.modified?' · '+esc(when(it.modified)):'')+'</span></span>'+
@@ -100,7 +104,7 @@ function listHtml(){
   if(!CUR||CUR.path!==UI.viwPath) return '<div class="vw-empty muted">Lade …</div>';
   if(CUR.error) return '<div class="vw-empty"><b>'+esc(CUR.error)+'</b><button type="button" class="btn" data-act="viwreload">Erneut versuchen</button></div>';
   var q=String(UI.viwQ||"").toLowerCase().trim(), its=CUR.items.filter(function(x){ return !q||x.name.toLowerCase().indexOf(q)>-1; });
-  if(!CUR.items.length) return '<div class="vw-empty">'+F.svg("vup")+'<b>Dieser Ordner ist leer</b><span class="muted">Dateien oder Ordner hierher ziehen oder „Hochladen“ wählen.</span></div>';
+  if(!CUR.items.length) return '<div class="vw-empty">'+F.svg("vup")+'<b>Dieser Ordner ist leer</b><span class="muted">'+(fern()?'Mit „Hochladen“ Dateien hinzufügen.':'Dateien oder Ordner hierher ziehen oder „Hochladen“ wählen.')+'</span></div>';
   if(!its.length) return '<div class="vw-empty muted">Nichts gefunden für „'+esc(UI.viwQ)+'“.</div>';
   var all=its.length&&its.every(function(x){ return SEL[x.path]; });
   return '<div class="vw-head muted"><label class="vw-ck"><input type="checkbox" data-vselall'+(all?' checked':'')+' aria-label="Alle auswählen"></label><span></span><span>Name</span><span class="vw-sz">Größe</span><span class="vw-dt">Geändert</span><span></span><span></span></div>'+its.map(rowHtml).join("");
@@ -133,11 +137,13 @@ function render(){
     (web?'<a class="btn" href="'+esc(web)+'" target="_blank" rel="noopener">'+F.svg("vext")+' In Nextcloud öffnen</a>':'')+
     '<button type="button" class="btn" data-act="viwnewdir">'+F.svg("vnewdir")+' Neuer Ordner</button>'+
     '<button type="button" class="btn primary" data-act="viwup">'+F.svg("vup")+' Hochladen</button>';
-  return F.head("VIW Cloud",sub,right)+
-    '<div class="vw-wrap" id="vwWrap" data-vdropzone><div class="vw-top">'+crumbs(UI.viwPath)+'<input class="f vw-q-in" type="search" placeholder="In diesem Ordner suchen …" value="'+esc(UI.viwQ)+'" data-viwq aria-label="In diesem Ordner suchen"></div>'+
+  var wer=sub; if(fern()&&quotaTxt()&&ST.reachable!==false){ sub=esc(quotaTxt()); wer=wer.replace(" · "+sub,""); }   /* Duo/Handy: oben nur der Speicher (sonst abgeschnitten), das Konto steht unten */
+  /* aufgeklapptes Duo: Seltenes hinter „⋯“ (löst dieselben Knöpfe aus), damit der Kopf eine Zeile bleibt */
+  return F.head("VIW Cloud",sub,right).replace('<div class="head-r">','<div class="head-r"><button type="button" class="btn icon vw-hm" data-act="viwhm" aria-label="Weitere Aktionen">'+F.svg("vdots")+'</button>')+
+    '<div class="vw-wrap" id="vwWrap" data-vdropzone><div class="vw-top">'+crumbs(UI.viwPath)+'<input class="f vw-q-in" type="search" placeholder="'+(fern()?"Im Ordner suchen …":"In diesem Ordner suchen …")+'" value="'+esc(UI.viwQ)+'" data-viwq aria-label="In diesem Ordner suchen"></div>'+
     '<div id="vwSel">'+selBar()+'</div><div class="vw-list" id="vwList">'+listHtml()+'</div>'+
     '<div class="vw-drop" aria-hidden="true"><div>'+F.svg("vup")+'<b>Loslassen zum Hochladen</b><span id="vwDropTo"></span></div></div>'+
-    '<p class="muted small vw-foot">Ganze Ordner hochladen: Ordner hierher ziehen oder <button type="button" class="link" data-act="viwupdir">Ordner auswählen</button>. Gelöschtes landet im Papierkorb der Nextcloud.</p></div>'+
+    '<p class="muted small vw-foot">Ganze Ordner hochladen: '+(fern()?'':'Ordner hierher ziehen oder ')+'<button type="button" class="link" data-act="viwupdir">Ordner auswählen</button>. Gelöschtes landet im Papierkorb der Nextcloud.'+(sub!==wer&&wer?'<br>'+wer.charAt(0).toUpperCase()+wer.slice(1):'')+'</p></div>'+
     '<div id="vwQh">'+queueHtml()+'</div>'+
     '<input type="file" id="vwFiles" multiple hidden><input type="file" id="vwDir" webkitdirectory multiple hidden>';
 }
@@ -360,4 +366,10 @@ F.css([
 "@media (max-width:760px){.vw-wrap{padding:10px 8px 6px;border-radius:20px}.vw-head{display:none}.vw-row{grid-template-columns:24px 42px minmax(0,1fr) 40px 40px;gap:8px;padding:6px}.vw-row .btn.icon{width:40px;height:40px}.vw-sz,.vw-dt{display:none}.vw-sub{display:block}.vw-q-in{flex:1 1 100%;margin-left:0}.vw-row .btn.icon{opacity:1}.vw-row.dir .vw-more{grid-column:5}}",
 "@media (prefers-reduced-motion:reduce){.vw-q{animation:none}.vw-cr,.vw-row{transition:none}.vw-cr:active{transform:none}}"
 ].join("\n"));
+/* iPhone Duo (Simon 28.12.2026): Kopf in einer Zeile, ganze Zeile öffnet Ordner/Datei, Häkchen und Knöpfe fingergroß */
+var VT=":root .view-viw ", VTT=VT+".vw-row{position:relative;min-height:58px}"+VT+".vw-n::after{content:'';position:absolute;inset:0;border-radius:14px}"+VT+".vw-row :is(.vw-ck,.btn.icon){position:relative;z-index:1}"+
+  VT+".vw-ck{align-items:center;min-height:44px;margin:0 -6px;cursor:pointer}"+VT+".vw-ck input{width:20px;height:20px}"+VT+".vw-row .btn.icon{width:42px;height:42px;min-height:42px;padding:0;justify-content:center;opacity:1}"+VT+".vw-cr{min-height:40px}"+VT+".vw-foot .link{display:inline-flex;align-items:center;min-height:40px}"+VT+".vw-selbar .btn{min-height:40px}"+VT+".vw-n{-webkit-touch-callout:none}";
+F.css(".vw-hm{display:none}@media(max-width:900px){"+VTT+VT+".vw-n{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}}body:has(.view-viw .vw-q-in:focus) .mfabx{display:none}");
+F.duoCss(VTT+":root .view-viw .vw-hm{display:inline-flex}:root .view-viw>.head{flex-wrap:nowrap}:root .view-viw>.head>div:first-child{min-width:0;flex:1 1 0}:root .view-viw>.head p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:root .view-viw .head-r{display:flex;flex-wrap:nowrap;gap:6px}:root .view-viw .head-r>:not(.vw-hm,[data-act=viwnewdir],[data-act=viwup]){display:none}"+
+  VT+".vw-head,"+VT+".vw-row{grid-template-columns:32px 42px minmax(0,1fr) 72px 96px 42px 42px}"+VT+".vw-top{margin-bottom:4px;flex-wrap:nowrap}"+VT+".vw-crumbs{flex:1 1 auto}"+VT+".vw-q-in{flex:0 1 240px}"+VT+".vw-wrap{padding:10px 10px 6px}:root .vw-crumbs.sm .vw-cr,:root .vw-pki{min-height:44px}");
 })();

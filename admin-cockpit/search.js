@@ -25,7 +25,11 @@ F.css(
 '.cmdk .foot{display:flex;gap:14px;padding:9px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-3);flex-wrap:wrap}'+
 '.cmdk kbd{font:11px var(--f-mono);border:0;border-radius:6px;padding:1px 6px;margin-right:4px;background:var(--sunk);color:var(--ink-2)}'+
 '.cmdk .none{padding:30px;text-align:center;color:var(--ink-3)}'+
-'@media (max-width:900px){.cmdk{padding:10px}.cmdk .box{max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);border-radius:22px}.cmdk .foot{display:none}.cmdk .it{min-height:48px}.cmdk .it .ss{display:none}}'
+'.cmdk .cx{display:none}@media (pointer:coarse){.cmdk .in{padding-right:4px}.cmdk .cx{display:grid;place-items:center;flex:none;width:42px;height:42px;padding:0;border:0;border-radius:12px;background:none;color:var(--ink-2)}}'+
+'@media (max-width:900px){.cmdk{padding:calc(8px + env(safe-area-inset-top,0px)) 8px 8px}.cmdk .box{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - var(--kb,0px));border-radius:22px}.cmdk .foot{display:none}.cmdk .it{min-height:48px}'+
+  /* ohne Eingabe zweispaltig, damit die Aktionen nicht erst nach 20 Seiten kommen; bei Treffern steht die Unterzeile (Absender, Datum) unter dem Titel */
+  '.cmdk.leer .res{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start}.cmdk.leer .grp{grid-column:1/-1}.cmdk.leer .it .ss{display:none}.cmdk.leer .it{gap:9px;padding:6px}.cmdk.leer .it .tt{white-space:normal;line-height:1.2;font-size:14px}'+
+  '.cmdk:not(.leer) .it{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 12px}.cmdk:not(.leer) .it .ii{grid-row:1/span 2}.cmdk:not(.leer) .it .ss{margin:0;text-align:left}.cmdk:not(.leer) .it .ss:empty{display:none}.cmdk:not(.leer) .it:has(.ss:empty) .tt{grid-row:1/span 2;align-self:center}}'
 );
 
 /* ── Gemeinsame Bausteine „neues Design“ (Präfix nk-, Simon 03.12.2026: „alles in dem Stil wie der Druckshop“) ──
@@ -55,6 +59,7 @@ F.css(
 '.nk-ic.bad{background:var(--bad-soft);color:var(--bad)}.nk-ic.warn{background:var(--warn-soft);color:var(--warn)}.nk-ic.glow{background:var(--glow-soft);color:var(--glow)}.nk-ic.ok{background:var(--ok-soft);color:var(--ok)}'+
 '.nk-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap;background:var(--sunk);color:var(--ink-2)}'+
 '.nk-pill.ok{background:var(--ok-soft);color:var(--ok)}.nk-pill.warn{background:var(--warn-soft);color:var(--warn)}.nk-pill.bad{background:var(--bad-soft);color:var(--bad)}.nk-pill.glow{background:var(--glow-soft);color:var(--glow)}'+
+'.nk-pill.dot{width:auto;height:auto;margin:0;vertical-align:baseline}'+   /* .dot allein ist ein 9-px-Punkt – die Pille schrumpfte sonst darauf zusammen */
 '.nk-pill.dot::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}'+
 '.nk-flags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.nk-flag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--sunk);color:var(--ink-2)}'+
 '.nk-flag.bad{background:var(--bad-soft);color:var(--bad)}.nk-flag.warn{background:var(--warn-soft);color:var(--warn)}.nk-flag.ok{background:var(--ok-soft);color:var(--ok)}.nk-flag.glow{background:var(--glow-soft);color:var(--glow)}'+
@@ -82,6 +87,8 @@ F.css(
 '.nk-empty.flat{box-shadow:none;background:none;margin:0}'+
 '@media (max-width:700px){'+
   '.nk-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px 18px;padding:2px 16px 8px;scroll-padding:16px;scrollbar-width:none}.nk-kpis::-webkit-scrollbar{display:none}'+
+  /* bis zu vier Werte ohne Wischen sichtbar (vorher ab der zweiten Zahl nur ein Anschnitt) */
+  '.nk-kpis:is(.n2,.n3,.n4){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-inline:0;padding:0;overflow:visible}.nk-kpis:is(.n2,.n3,.n4)>.nk-kpi{min-width:0;padding:12px 14px}.nk-kpis.n3>.nk-kpi:first-child{grid-column:1/-1}:root .nk-kpis:is(.n2,.n3,.n4)>.nk-kpi>b{font-size:22px}'+
   '.nk-kpi{flex:0 0 62%;scroll-snap-align:start}.nk-kpi.hero{flex-basis:84%}.nk-kpis.n1 .nk-kpi{flex-basis:100%}'+
   '.nk-chips{margin-left:-16px;margin-right:-16px;padding-left:16px;padding-right:16px}.nk-chips>button,.nk-chips>a{height:40px}'+
   '.nk-seg{max-width:none}.nk-seg>button{height:40px}.nk-card{padding:14px}.nk-need{min-height:60px}'+
@@ -117,12 +124,13 @@ function ensure(){
   if(host) return host;
   host=document.createElement("div"); host.className="cmdk"; host.id="cmdk";
   host.setAttribute("role","dialog"); host.setAttribute("aria-modal","true"); host.setAttribute("aria-label","Schnellsuche");
-  host.innerHTML='<div class="box"><div class="in">'+F.svg("search")+'<input id="cmdkIn" type="text" placeholder="Seite, Aktion, Mail, Kunde, Rechnung … suchen" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkRes" aria-autocomplete="list"></div><div class="res" id="cmdkRes" role="listbox"></div>'+
+  host.innerHTML='<div class="box"><div class="in">'+F.svg("search")+'<input id="cmdkIn" type="text" enterkeyhint="go" placeholder="Seite, Aktion, Mail, Kunde, Rechnung … suchen" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdkRes" aria-autocomplete="list"><button type="button" class="cx" aria-label="Suche schließen">'+F.svg("close")+'</button></div><div class="res" id="cmdkRes" role="listbox"></div>'+
     '<div class="foot"><span><kbd>↑</kbd><kbd>↓</kbd>wählen</span><span><kbd>↵</kbd>öffnen</span><span><kbd>Esc</kbd>schließen</span></div></div>';
   document.body.appendChild(host);
   var inp=host.querySelector("#cmdkIn");
   inp.addEventListener("input",function(){ sel=0; build(); });
   host.addEventListener("mousedown",function(e){ if(e.target===host){ e.preventDefault(); close(); } });
+  host.querySelector(".cx").addEventListener("click",function(){ close(); });
   host.addEventListener("click",function(e){ var it=e.target.closest("[data-ci]"); if(it){ e.preventDefault(); e.stopPropagation(); run(+it.getAttribute("data-ci")); } });
   host.addEventListener("mousemove",function(e){ var it=e.target.closest("[data-ci]"); if(!it) return; var n=+it.getAttribute("data-ci"); if(n!==sel){ sel=n; mark(false); } });
   return host;
@@ -183,7 +191,7 @@ function fallback(q,out){
 /* ---------- Anzeige ---------- */
 function build(){
   var inp=host.querySelector("#cmdkIn"), q=norm(inp.value).trim();
-  items=collect(q);
+  items=collect(q); host.classList.toggle("leer",!q);   /* ohne Eingabe: Seiten und Aktionen als Raster (Duo) */
   if(sel>=items.length) sel=Math.max(0,items.length-1);
   var res=host.querySelector("#cmdkRes");
   if(!items.length){ res.innerHTML='<div class="none">'+(q.length===1?"Weiter tippen …":"Keine Treffer")+'</div>'; inp.removeAttribute("aria-activedescendant"); return; }

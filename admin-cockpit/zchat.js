@@ -22,6 +22,9 @@ var FMAX=15*1024*1024, FTYPES={"image/jpeg":1,"image/png":1,"image/webp":1,"appl
 var MODE=F.ls("fsc_chat_mode")==="wa"?"wa":"web";
 F.chatSel=function(){ return SEL; };   /* Reklamationen (zclaims.js): gewählte Unterhaltung */
 F.chatMode=function(){ return MODE; };
+/* Suche im eigenen Handy-Kopf (die gemeinsame Kopfzeile aus mobile.js gibt es hier nicht) – Website und WhatsApp */
+F.chatSearch=function(){ return '<button type="button" class="ch-such" data-act="search" aria-label="Suchen">'+F.svg("search")+'</button>'; };
+F.css('.ch-such{display:none}');
 F.css('.ch-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.ch-top h1{font-size:26px}.ch-top p{margin:2px 0 0;color:var(--ink-3);font-size:13.5px}'+
   '.ch-st{display:inline-flex;align-items:center;gap:12px;padding:10px 18px 10px 12px;border-radius:99px;border:2px solid var(--line);background:var(--panel);font-weight:700;font-size:16px;color:var(--ink);cursor:pointer;min-height:52px}'+
   '.ch-st .sw{position:relative;width:52px;height:30px;border-radius:99px;background:var(--sunk);border:1px solid var(--line);transition:background .2s}.ch-st .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ink-3);transition:transform .2s,background .2s}'+
@@ -47,6 +50,10 @@ F.css('.ch-top{display:flex;align-items:center;justify-content:space-between;gap
   '@media (prefers-reduced-motion:reduce){.ch-st .sw,.ch-st .sw::after{transition:none}}'+
   '@media(max-width:900px){.ch-app{grid-template-columns:1fr;height:calc(100dvh - 230px)}.ch-app .ch-th{display:none}.ch-app.sel .ch-list{display:none}.ch-app.sel .ch-th{display:flex}.ch-back{display:inline-flex}.ch-m{max-width:88%}.ch-st{font-size:15px}}');
 
+/* Handy und aufgeklapptes Duo: Tastatur nicht von selbst öffnen (deckt den Verlauf zu), Zeilenschalter = neue Zeile, gesendet wird mit dem Knopf */
+function handy(){ return window.innerWidth<=900||!!(F.duo&&F.duo()); }
+/* … aber nur mit dem Finger: ein schmales Fenster am Mac sendet weiter mit Enter */
+function finger(){ return handy()&&!!(window.matchMedia&&matchMedia("(pointer:coarse)").matches); }
 function api(path,body){ return F.api(path,body?{body:body}:undefined); }
 function load(){
   if(busy) return; busy=true;
@@ -153,10 +160,10 @@ function paintThread(){
   var hd=document.getElementById("chHd"), ms=document.getElementById("chMsgs");
   if(compFor!==SEL||!hd||!ms){
     compFor=SEL;
-    th.innerHTML='<div id="chHd"></div><div class="ch-msgs" id="chMsgs" role="log" aria-live="polite" aria-label="Nachrichten"></div><div class="ch-typing" id="chTyping" hidden aria-label="Besucher schreibt"><i></i><i></i><i></i></div><div class="ch-up" id="chUp" role="status" aria-live="polite"></div><form class="ch-comp" data-form="chsend"><button type="button" class="btn icon ch-clip" data-act="chattach" title="Bild oder PDF anhängen (max. 15 MB) – auch per Drag & Drop oder Einfügen" aria-label="Bild oder PDF anhängen">'+F.svg("clip")+'</button><input type="file" id="chFile" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden><textarea class="f" id="chText" rows="1" maxlength="2000" placeholder="Antwort schreiben … (Enter = senden, Umschalt+Enter = neue Zeile)" aria-label="Antwort"></textarea><button type="submit" class="btn primary">Senden</button></form>';
+    th.innerHTML='<div id="chHd"></div><div class="ch-msgs" id="chMsgs" role="log" aria-live="polite" aria-label="Nachrichten"></div><div class="ch-typing" id="chTyping" hidden aria-label="Besucher schreibt"><i></i><i></i><i></i></div><div class="ch-up" id="chUp" role="status" aria-live="polite"></div><form class="ch-comp" data-form="chsend"><button type="button" class="btn icon ch-clip" data-act="chattach" title="Bild oder PDF anhängen (max. 15 MB)'+(finger()?"":" – auch per Drag & Drop oder Einfügen")+'" aria-label="Bild oder PDF anhängen">'+F.svg("clip")+'</button><input type="file" id="chFile" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" hidden><textarea class="f" id="chText" rows="1" maxlength="2000" placeholder="Antwort schreiben …'+(finger()?"":" (Enter = senden, Umschalt+Enter = neue Zeile)")+'" aria-label="Antwort"></textarea><button type="submit" class="btn primary">Senden</button></form>';
     hd=document.getElementById("chHd"); ms=document.getElementById("chMsgs");
     var ta=document.getElementById("chText"); ta.value=DRAFT[SEL]||""; grow(ta);
-    if(window.matchMedia&&!window.matchMedia("(max-width:900px)").matches) setTimeout(function(){ ta.focus({preventScroll:true}); },30);
+    if(!handy()) setTimeout(function(){ ta.focus({preventScroll:true}); },30);
   }
   hd.innerHTML=threadHead(conv);
   if(TH&&TH.id===SEL){ var end=ms.scrollHeight-ms.scrollTop-ms.clientHeight<80||!ms.childNodes.length; ms.innerHTML=msgsHtml(); if(end) ms.scrollTop=ms.scrollHeight; }
@@ -180,7 +187,7 @@ function modeSeg(){ return '<div class="seg ch-mode" role="group" aria-label="Ch
 function render(){
   if(MODE==="wa"&&F.waChat) return F.waChat.render(modeSeg());
   if(!ST) load();
-  return '<div id="chRoot" class="stackf"><div class="ch-top"><div><h1>Chat</h1><p>Website-Chat auf allen Seiten von fs-creative.at · <span id="chNote"></span></p></div><div class="ch-tr">'+modeSeg()+'<div id="chStatus"></div></div></div><div id="chSum" class="ch-sum"></div>'+
+  return '<div id="chRoot" class="stackf"><div class="ch-top"><div><h1>Chat</h1><p>Website-Chat auf allen Seiten von fs-creative.at · <span id="chNote"></span></p></div><div class="ch-tr">'+modeSeg()+'<div id="chStatus"></div>'+F.chatSearch()+'</div></div><div id="chSum" class="ch-sum"></div>'+
     '<section class="panel ch-app" id="chApp"><aside class="ch-list" id="chList" aria-label="Unterhaltungen"></aside><section class="ch-th" id="chThread" aria-label="Verlauf"></section></section></div>';
 }
 function after(){ togN(); if(F.waChat) F.waChat.badge(); if(MODE==="wa"&&F.waChat) return F.waChat.after(); compFor=null; paint(); if(SEL) loadThread(); }
@@ -221,7 +228,7 @@ F.listen("input","#chText",function(el){ if(SEL) DRAFT[SEL]=el.value; grow(el); 
 var TYS=0;
 function tyShow(on){ var t=document.getElementById("chTyping"); if(t) t.hidden=!on; }
 setInterval(function(){ if(!SEL||F.current!=="chat"||document.hidden) return; var id=SEL; api("/admin/api/chat/typing?id="+encodeURIComponent(id)).then(function(j){ if(SEL===id&&j&&j.ok) tyShow(!!j.typing); }); },2000);
-F.listen("keydown","#chText",function(el,e){ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); var f=el.closest("form"); if(f&&F.forms.chsend) F.forms.chsend(f,e); } });
+F.listen("keydown","#chText",function(el,e){ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&!finger()){ e.preventDefault(); var f=el.closest("form"); if(f&&F.forms.chsend) F.forms.chsend(f,e); } });
 
 /* ── Anhänge senden: nacheinander, mit Fortschritt; Fehler verständlich auf Deutsch ── */
 function upMsg(t,bad){ var e=document.getElementById("chUp"); if(e){ e.textContent=t||""; e.classList.toggle("bad",!!bad); } }
@@ -305,4 +312,32 @@ F.css(V+'.ch-top{margin:0 0 16px;align-items:flex-end}'+V+'.ch-top h1{font-size:
   '@media(max-width:900px){'+V+'.ch-top{margin-bottom:12px}'+V+'.ch-tr{width:100%}'+V+'.ch-mode{flex:1 1 100%}'+V+'.ch-st{width:100%;justify-content:flex-start}'+
     V+'.ch-hassel .ch-sum{display:none}'+V+'.ch-c{min-height:64px}'+V+'.ch-m{max-width:86%}'+V+'.ch-hd .acts{width:100%}}'+
   '@media (prefers-reduced-motion:reduce){'+V+'.ch-c,'+V+'.ch-st,'+V+'.ch-mode button{transition:none}'+V+'.ch-c:active,'+V+'.ch-st:active{transform:none}}');
+/* ── iPhone Duo (Simon 28.12.2026): der Chat füllt den Bildschirm – Liste links, rechts Kennzahlen und „Braucht dich“, bis eine Unterhaltung offen ist.
+   Zugeklappt: Liste direkt unter „Braucht dich“, die offene Unterhaltung nimmt den ganzen Bildschirm (auch WhatsApp). ── */
+var R=':root .view-chat ';
+var TOUCH=R+'.ch-top p{display:none}'+R+'.ch-top{margin:0;align-items:center}'+R+'.ch-st small{display:none}'+R+'.ch-st{min-height:44px;font-size:14px}'+
+  R+'.ch-hd .acts>.muted{display:inline;font-size:0}'+R+'.ch-hd .acts>.muted::before{content:"KI";font-size:13px;font-weight:700}'+
+  R+'.ch-hd .seg button{min-height:38px;min-width:42px;font-size:13px}'+R+'.ch-hd .acts .btn{min-height:40px;padding:0 12px}'+R+'.ch-hd .ch-morebtn{display:inline-flex;width:42px;padding:0;justify-content:center;font-size:18px}'+
+  R+'.ch-hd:not(.more) .ch-x>.btn:not([data-act=choffer]){display:none}'+R+'.ch-hd .t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+  R+'.ch-hd .btn.danger{background:var(--bad-soft);color:var(--bad);border-color:transparent;box-shadow:none}'+
+  R+'.ch-c .nk-flags{display:flex;flex-wrap:wrap;gap:4px}'+R+'.ch-c .nk-flag{width:max-content}'+R+'.ch-clip{padding:0;justify-content:center}'+R+'.ch-m small,'+R+'.ch-c em,'+R+'.ch-c .r{font-size:12px}'+
+  R+'.ch-m a{display:inline-block;min-height:24px}'+R+'.ch-pdf a{padding:9px 0;margin-right:18px;font-size:14px}';
+F.duoCss(TOUCH+':root main:has(>.view-chat){padding-bottom:10px}'+R+'.ch-top{flex-wrap:nowrap}'+R+'.ch-top h1{font-size:22px}'+
+  R+'#chRoot,'+R+'#waRoot{gap:10px}'+R+'.ch-app{height:calc(100vh - var(--top-h) - 18px);height:calc(100dvh - var(--top-h) - 18px);min-height:0;grid-template-columns:300px minmax(0,1fr)}'+
+  R+'#chRoot{display:grid;grid-template-columns:300px minmax(0,1fr)}'+R+'#chRoot>.ch-top{grid-column:1/-1}'+R+'#chRoot>.ch-app{grid-area:2/1/3/3}'+
+  R+'#chRoot>.ch-sum{grid-area:2/2;z-index:1;align-self:start;min-width:0;max-height:calc(100dvh - var(--top-h) - 18px);overflow:auto;padding:14px 16px}'+R+'.ch-hassel>.ch-sum{display:none!important}'+
+  R+'#chRoot:not(.ch-hassel):has(.nk-needs) .ch-none{display:none}'+R+'.ch-sum .nk-kpis{background:var(--sunk);box-shadow:none;margin:0 0 16px;grid-template-columns:repeat(4,minmax(0,1fr))}'+R+'.ch-sum .nk-kpi{min-width:0;padding:12px}'+
+  R+'.ch-sum .nk-needs{margin:0}'+R+'.ch-sum .nk-needs-l{background:var(--sunk);box-shadow:none}'+
+  R+'.ch-hd{flex-wrap:nowrap;padding:9px 12px 9px 16px}'+R+'.ch-hd .t{flex:1 1 0}'+R+'.ch-hd .acts{flex-wrap:nowrap}'+R+'.ch-hd.more{flex-wrap:wrap}'+R+'.ch-hd.more .t{flex:1 1 100%}'+R+'.ch-hd.more .acts{width:100%;flex-wrap:wrap}'+R+'.ch-hd.more .ch-morebtn{margin-left:auto}'+R+'.ch-hd.more .ch-x{display:flex;flex-wrap:wrap;gap:6px;width:100%}'+
+  R+'.ch-info{flex-wrap:nowrap;overflow:hidden;padding:6px 12px;cursor:pointer}'+R+'.ch-info>span{flex:none}'+R+'.ch-info:not(.full)>span:nth-child(n+3){flex:0 1 auto;min-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+R+'.ch-info.full{flex-wrap:wrap}'+R+'.ch-info.full>span{flex:0 1 auto}'+
+  'html.app-bar'+R+'.ch-app{border-bottom-left-radius:48px}html.app-bar'+R+'.ch-list{padding-bottom:28px}');
+/* Tastatur offen: nur noch Name, Verlauf und Eingabe */
+F.css('@media (min-width:901px) and (max-width:1000px) and (max-height:480px) and (pointer:coarse){'+R+'#chRoot:has(#chText:focus) .ch-top{display:none}'+R+'#chRoot:has(#chText:focus)>.ch-app{grid-row:1;height:calc(100dvh - 14px)}:root .app:has(#chText:focus) .topbar{display:none}:root:root main:has(>.view-chat #chText:focus){margin-top:0;padding-top:4px}'+R+'#chRoot:has(#chText:focus) .ch-info{display:none}}'+
+  '@media(max-width:900px){'+TOUCH+R+'.ch-top{padding-top:8px}'+
+  R+'.ch-top{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px 10px}'+R+'.ch-such{display:grid;place-items:center;grid-column:3;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--sunk);color:var(--ink)}'+R+'.ch-such svg{width:20px;height:20px}'+R+'.ch-top .ch-tr{display:contents}'+R+'.ch-top .ch-mode{grid-column:1/-1;order:3}'+R+'.ch-top .ch-st{width:auto}'+
+  R+'#chRoot,'+R+'#waRoot{display:flex;flex-direction:column;gap:14px}'+R+'.ch-sum{display:contents}'+R+'.ch-sum>*{margin-bottom:0;order:2;min-width:0;max-width:calc(100% + 32px)}'+R+'.ch-app{order:3}'+R+'.ch-sum .nk-kpis{order:4}'+R+'.ch-hassel .ch-sum>*{display:none}'+
+  R+'.ch-app:not(.sel){height:auto;min-height:0}'+R+'.ch-app:not(.sel) .ch-list{overflow:visible;border:0}'+
+  R+'.ch-app.sel{position:fixed;inset:0 0 calc(62px + env(safe-area-inset-bottom,0px));z-index:28;height:auto;min-height:0;border-radius:0;padding-top:env(safe-area-inset-top,0px);box-shadow:none}html.app-bar'+R+'.ch-app.sel{bottom:0}html.app-bar'+R+'.ch-app.sel .ch-comp{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}'+
+  R+'.ch-hd .t{flex:1 1 0}'+R+'.ch-hd .ch-back{min-width:44px;min-height:44px}'+R+'.ch-hd.more .ch-x{display:flex;flex-wrap:wrap;gap:6px;width:100%}}'+
+  '@media (max-width:900px) and (max-height:480px){'+R+'.ch-app.sel:has(#chText:focus) :is(.acts,.ch-info){display:none}'+R+'.ch-app.sel:has(#chText:focus){bottom:0}:root body:has(.ch-app.sel #chText:focus) .tabbar{display:none}}');
 })();

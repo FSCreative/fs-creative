@@ -69,6 +69,14 @@ function sidebar(){
       (on&&n.sub&&n.sub.length>1&&n.id!=="orders"?'<div class="fsd-sub">'+n.sub.map(function(s){ return '<button type="button" class="'+(cur.split(":")[0]===s[0]?"on":"")+'" data-act="fin:'+s[0]+'">'+esc(s[1])+'</button>'; }).join("")+'</div>':'');
   }).join("")+'<button type="button" class="fsd-i fsd-help" data-act="help">'+ic("help")+'<span>Hilfe</span><kbd>?</kbd></button></nav>';
 }
+/* iPhone Duo aufgeklappt: Finanz-Menü als eine Zeile Reiter statt Spalte (195 px mehr Breite für Listen und Beträge), Unterseiten darunter,
+   Verwalten unter „Mehr“ – gleiche Seiten und Sprungziele wie links am Mac */
+function duo(){ return !!(F.duo&&F.duo()); }
+function duoNav(){
+  var p=UI.fin.split(":")[0]; if(p==="invd") p="inv"; var g=groupOf(p), n=NAV.find(function(x){ return x.id===g; })||{}, sep=0, top=NAV.filter(function(x){ if(x.sep) sep=1; return !sep; }), rest=top.indexOf(n)<0&&n.label;
+  return '<nav class="fsd-dn" aria-label="Finanzen"><div class="fsm-nav">'+top.map(function(x){ return '<button type="button" data-act="fin:'+x.id+'"'+(g===x.id?' aria-current="page"':'')+'>'+esc(x.label)+(x.id==="review"&&F.reviewCount&&F.reviewCount()?' <b>'+F.reviewCount()+'</b>':'')+'</button>'; }).join("")+
+    '<button type="button" data-act="fmore" aria-haspopup="dialog"'+(rest?' aria-current="page"':'')+'>'+esc(rest||"Mehr")+ic("chevD")+'</button></div>'+
+    (UI.fin.split(":")[0]!=="invd"&&n.sub&&n.sub.length>1?'<div class="fsd-ds">'+n.sub.map(function(x){ return '<button type="button" data-act="fin:'+x[0]+'"'+(p===x[0]?' aria-current="true"':'')+'>'+esc(x[1])+'</button>'; }).join("")+'</div>':'')+'</nav>'; }
 /* auch von außerhalb (Heute, Suche, Feed „Ansehen“): erst zu Finanzen wechseln */
 F.action("fin",function(p){ var tx=String(p).split(":")[0]; if(/^(fa|steuer|uva|u1|jab|anlagen|prognose)$/.test(tx)&&F.actions.fatab){ F.actions.fatab(tx==="fa"?"start":tx==="steuer"?"details":tx); return; } if(/^invd/.test(p)&&!p.split(":")[1]) p="inv"; UI.fin=p; if(!/^invd/.test(p)) F.ls("fsc_fin_page",p.split(":")[0]); UI.fpg=0; if(F.current!=="geld"){ F.go("geld"); return; } F._forceRender=true; F.render(); window.scrollTo(0,0); });
 
@@ -111,6 +119,8 @@ F.action("fdl",function(id){ location.href="/admin/api/sevdesk/pdf?id="+encodeUR
 F.action("fpg",function(v){ UI.fpg=Math.max(0,+v||0); F.render(); });
 function tabs(act,cur,list){ return '<div class="fsd-tabs">'+list.map(function(t){ return '<button type="button" data-act="'+act+':'+t[0]+'" aria-pressed="'+(cur===t[0])+'">'+esc(t[1])+(t[2]!=null?' <span class="n">'+t[2]+'</span>':'')+'</button>'; }).join("")+'</div>'; }
 function head(title,sub,btns){ return '<div class="fsd-head"><div><h1>'+title+'</h1>'+(sub?'<p>'+sub+'</p>':'')+'</div><div class="fsd-btns">'+(btns||"")+'</div></div>'; }
+/* lange Erklärung: am aufgeklappten Duo kurze Unterzeile im Kopf, der ganze Satz steht lesbar in der Seite */
+function headL(title,kurz,lang,btns){ return duo()?head(title,kurz,btns)+'<p class="fsd-lead">'+lang+'</p>':head(title,lang,btns); }
 function search(key,ph){ return '<input class="f fsd-q" data-fq="'+key+'" data-keepfocus="fq'+key+'" placeholder="'+esc(ph)+'" value="'+esc(UI["fq_"+key]||"")+'">'; }
 F.listen("input","[data-fq]",function(el){ UI["fq_"+el.getAttribute("data-fq")]=el.value; UI.fpg=0; clearTimeout(el._t); el._t=setTimeout(F.render,220); });
 function sevOk(){ return !!(F.D&&F.D.sev); }
@@ -289,11 +299,12 @@ function pageInv(kind){
     '<div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th class="c-due">Fälligkeit</th><th class="c-nr">Rechnungsnr.</th><th>Kunde</th><th class="c-date">Datum</th><th class="r">Betrag (brutto)</th><th class="r">Offen (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="empty">'+fzEmpty("Keine Rechnungen in dieser Ansicht.","inv")+'</td></tr>')+'</tbody></table></div>'+pager(list.length,per)+'</section>';
 }
 /* Rechnung als eigene Seite */
+function dHead(t,btns){ return '<div class="fsd-head fsd-dhead"><div class="fsd-dt"><button class="fsd-back" data-act="fin:inv" aria-label="Zurück">'+ic("back")+'</button><h1>'+t+'</h1></div><div class="fsd-btns">'+btns+'</div></div>'; }
 var DET={};
 function pageInvDetail(id){
   var d=DET[id];
   if(!d){ if(!C.busy["d"+id]){ C.busy["d"+id]=1; F.api("/admin/api/sev/invoice?id="+encodeURIComponent(id)).then(function(j){ C.busy["d"+id]=0; DET[id]=j||{ok:false}; F.render(); }); } return '<div class="sd-empty">Lade Rechnung …</div>'; }
-  if(!d.ok) return '<div class="fsd-dhead"><button class="fsd-back" data-act="fin:inv" aria-label="Zurück">'+ic("back")+'</button><h1>Rechnung</h1></div><div class="notice">Diese Rechnung wurde nicht gefunden.</div>';
+  if(!d.ok) return (duo()?dHead("Rechnung",""):'<div class="fsd-dhead"><button class="fsd-back" data-act="fin:inv" aria-label="Zurück">'+ic("back")+'</button><h1>Rechnung</h1></div>')+'<div class="notice">Diese Rechnung wurde nicht gefunden.</div>';
   var st=d.status, draft=st===100, open=st===200||st===750, i0=(F.D.sev.invoices||[]).find(function(x){return x.id===id;})||{};
   var kind=d.type==="MA"?"Mahnung":d.type==="SR"?"Stornorechnung":"Rechnung", canc=!!(i0.cancelled||d.cancelled), pr=isPrintDraft(Object.assign({},i0,{status:st}));
   var more=moreActs(id,d,i0);
@@ -302,15 +313,17 @@ function pageInvDetail(id){
   var ids=(F.D.sev.invoices||[]).map(function(x){return x.id;}), ix=ids.indexOf(id), prev=ix>0?ids[ix-1]:"", next=ix>-1&&ix<ids.length-1?ids[ix+1]:"";
   var row=function(k,v){ return '<div><dt>'+k+'</dt><dd>'+v+'</dd></div>'; };
   var amt=String(eur(d.gross)).replace(/€\s?/,"").trim();
-  return '<div class="fsd-dhead"><button class="fsd-back" data-act="fin:inv" aria-label="Zurück">'+ic("back")+'</button><h1>'+kind+(d.nr?' Nr. '+esc(d.nr):' (Entwurf)')+'</h1><span class="sp"></span>'+
-      '<button class="btn" data-act="newinvoice">'+ic("plus")+'Neue Rechnung</button>'+(more.length?'<button class="btn" data-act="finmore:'+esc(id)+'" aria-haspopup="menu">Mehr'+ic("chevD")+'</button>':'')+'<a class="btn" href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(id)+'&dl=1">'+ic("dl")+'Herunterladen</a>'+main+'</div>'+
+  /* Duo: gleiche klebende Kopfzeile wie auf den anderen Seiten; „Mahnen“ steht unter „Mehr“, „Neue Rechnung“ unter dem Plus daneben */
+  var top=duo()?dHead(kind+(d.nr?' '+esc(d.nr):' (Entwurf)'),'<a class="btn icon" href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(id)+'&dl=1" aria-label="Herunterladen" title="Herunterladen">'+ic("dl")+'</a>'+(more.length?'<button class="btn" data-act="finmore:'+esc(id)+'" aria-haspopup="menu">Mehr'+ic("chevD")+'</button>':'')+main.replace(/<button class="btn" data-act="sdremq:[^]*?<\/button>/,"")):'';
+  return (top||'<div class="fsd-dhead"><button class="fsd-back" data-act="fin:inv" aria-label="Zurück">'+ic("back")+'</button><h1>'+kind+(d.nr?' Nr. '+esc(d.nr):' (Entwurf)')+'</h1><span class="sp"></span>'+
+      '<button class="btn" data-act="newinvoice">'+ic("plus")+'Neue Rechnung</button>'+(more.length?'<button class="btn" data-act="finmore:'+esc(id)+'" aria-haspopup="menu">Mehr'+ic("chevD")+'</button>':'')+'<a class="btn" href="/admin/api/sevdesk/pdf?id='+encodeURIComponent(id)+'&dl=1">'+ic("dl")+'Herunterladen</a>'+main+'</div>')+
     '<div class="fsd-detail">'+F.docEmbed("/admin/api/sevdesk/pdf?id="+encodeURIComponent(id),kind+" "+(d.nr||"Entwurf"),'<div class="fsd-pdf"><iframe title="PDF" src="/admin/api/sevdesk/pdf?id='+encodeURIComponent(id)+'#view=FitH"></iframe></div>',"PDF ansehen")+
     '<aside class="fsd-side"><section class="fsd-card fsd-nrbar"><b>'+esc(d.nr||"Entwurf")+'</b><span class="fsd-ic"><button type="button" title="Vorherige"'+(prev?' data-act="fin:invd:'+esc(prev)+'"':' disabled style="opacity:.3"')+'>'+ic("left")+'</button><button type="button" title="Nächste"'+(next?' data-act="fin:invd:'+esc(next)+'"':' disabled style="opacity:.3"')+'>'+ic("right")+'</button></span></section>'+
       '<section class="fsd-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div style="min-width:0"><div class="fsd-cname">'+esc(d.contact.name||"")+'</div><div class="fsd-cdate">'+de(d.date)+'</div></div>'+invPill(Object.assign({},i0,{status:st,cancelled:canc,type:d.type}))+'</div><div class="fsd-amt"><span>Betrag <i>(Brutto)</i></span><b>'+esc(amt)+'<small>EUR</small></b></div>'+(d.open>0.005&&d.paid>0?'<div class="fsd-cdate" style="text-align:right">davon offen '+eur(d.open)+'</div>':'')+
         overHtml(id,d,i0)+
         (pr?'<div class="notice" style="margin-top:12px">Wird beim Bestellen bei Print.com automatisch fertiggestellt und gesendet'+(i0.printNr?' (Druckauftrag '+esc(i0.printNr)+')':'')+'. Von Hand senden nur, wenn der Druckauftrag nicht bestellt wird.</div>':'')+'</section>'+
       '<section class="fsd-card"><div class="fsd-ctitle">Rechnungsdetails</div><dl class="fsd-rows" style="margin:0">'+
-        row("Fälligkeit",relDue(Object.assign({},i0,{status:st,cancelled:canc})))+row("Zahlungsziel",d.due?'<b style="font-weight:600">'+de(d.due)+'</b> ('+d.timeToPay+' Tage)':'—')+
+        row("Fälligkeit",relDue(Object.assign({},i0,{status:st,cancelled:canc})))+row("Zahlungsziel",d.due?'<b style="font-weight:600">'+de(d.due)+'</b>'+(d.timeToPay!=null&&d.timeToPay!==""?' ('+d.timeToPay+' Tage)':''):'—')+
         row("Rechnungsdatum",de(d.date))+row("Leistungsdatum",de(d.delivery)+(d.deliveryUntil?' – '+de(d.deliveryUntil):''))+
         row("Versendet am",d.sent?de(d.sendDate)+(d.sendType?' <span style="color:var(--sd-ink2)">als '+({VM:"E-Mail",VPR:"Druck",VP:"Post",VPDF:"PDF"}[d.sendType]||d.sendType)+'</span>':''):'—')+
         row("Festgeschrieben",d.enshrined?ic("lock")+de(d.sendDate||d.date):'nein')+(d.payDate&&!canc?row("Bezahlt am",de(d.payDate)):'')+(canc?row("Storniert",stornoHtml(id,i0,d)):'')+(d.emails&&d.emails[0]?row("E-Mail",esc(d.emails[0].value)):'')+
@@ -598,8 +611,10 @@ function kStat(a){ var n=kNorm(a.name), hit=null;
   if(!hit||hit.d==null) return ""; if(Math.abs(hit.d)<0.02) return '<span class="k-st ok">✓ Saldo stimmt</span>';
   /* „In Schwebe“ statt „Abweichung“ (Simon 07.11.2026): erklärt sich die Differenz durch vorgemerkte Zahlungen (Mollie „in Bearbeitung“) bzw. bei der Bank durch
      vorgemerkte, noch nicht gebuchte Umsätze, ist sie keine Abweichung. Echte Abweichung nur, wenn Mollie den Rest nicht erklärt. */
-  if(hit.sw!=null&&Math.abs(hit.d-hit.sw)>=0.02) return '<span class="k-st bad" title="'+esc(hit.why||"")+'">Abweichung '+eur(hit.d-hit.sw)+' ⓘ</span>';
-  return '<span class="k-st sw" title="'+esc(hit.why||"")+'">'+eur(Math.abs(hit.d))+' in Schwebe ⓘ</span>'; }
+  if(hit.sw!=null&&Math.abs(hit.d-hit.sw)>=0.02) return '<span class="k-st bad" data-act="kwhy" title="'+esc(hit.why||"")+'">Abweichung '+eur(hit.d-hit.sw)+' ⓘ</span>';
+  return '<span class="k-st sw" data-act="kwhy" title="'+esc(hit.why||"")+'">'+eur(Math.abs(hit.d))+' in Schwebe ⓘ</span>'; }
+/* ⓘ auch ohne Maus lesbar: antippen zeigt die Erklärung */
+F.action("kwhy",function(v,el){ F.modal('<div class="stackf"><div class="row-between"><h2 style="font-size:19px">'+esc(el.textContent.replace("ⓘ","").trim())+'</h2>'+F.btnClose()+'</div><p style="margin:0">'+esc(el.title)+'</p></div>',"narrow"); });
 function kIban(a){ var s=String(a.iban||"").replace(/\s+/g,""); return s?s.replace(/(.{4})/g,"$1 ").trim():""; }
 function txF(){ var f=(F.ls&&F.ls("fsc_txf"))||{}; return {t:f.t||"all",p:f.p||"all",s:f.s||"date"}; }
 F.action("ktxf",function(v){ var k=v.split("|"), f=txF(); f[k[0]]=k[1]; if(F.ls) F.ls("fsc_txf",f); UI.fpg=0; F.render(); });
@@ -682,7 +697,7 @@ F.css('.k-wrap{margin:0 0 14px}.k-head{display:flex;align-items:center;justify-c
   '.k-spg{display:grid;grid-template-columns:1fr 1.3fr 1.3fr;gap:18px;padding:4px 16px 16px}.k-spot.m .k-spg{grid-template-columns:1fr;gap:14px}.k-io{display:flex;flex-direction:column;gap:12px}.k-io span{font-size:12px;color:var(--sd-ink2,var(--ink-2))}.k-io b{display:block;font-size:20px}.k-io i,.k-bar i{display:block;height:8px;border-radius:5px;background:var(--sunk);overflow:hidden;margin-top:4px}.k-io em,.k-bar em{display:block;height:100%;border-radius:5px}em.in{background:#1e9e6a}em.out{background:#e0692b}'+
   '.k-st{font-size:12px;font-weight:600;color:var(--sd-ink2,var(--ink-2));margin:0 0 6px}.k-bar{display:grid;grid-template-columns:minmax(0,1fr) 1.2fr auto;gap:8px;align-items:center;font-size:12.5px;margin:0 0 6px}.k-bar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k-bar i{margin:0}.k-bar b{font-size:12.5px}'+
   '.fsm-body{grid-template-columns:minmax(0,1fr)}.fsm-body>*{min-width:0;max-width:100%}.k-wrap,.k-spot,.k-filt{min-width:0;max-width:100%}'+
-  '.k-wrap.m .k-grid:not(.list){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -12px;padding:2px 12px 8px;scrollbar-width:none}.k-wrap.m .k-grid:not(.list)::-webkit-scrollbar{display:none}.k-wrap.m .k-grid:not(.list) .k-card{flex:0 0 78%;scroll-snap-align:start}.k-wrap.m .k-in{min-height:108px}'+
+  '.k-wrap.m .k-grid:not(.list){display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 12px;margin:0 -12px;padding:4px 12px 8px;scrollbar-width:none}.k-wrap.m .k-grid:not(.list)::-webkit-scrollbar{display:none}.k-wrap.m .k-grid:not(.list) .k-card{flex:0 0 78%;scroll-snap-align:start}.k-wrap.m .k-in{min-height:108px}'+
   '.fsm-txm .k-av{width:36px;height:36px}.fsm-txm .fsm-l{flex:1;min-width:0}.fsm-dh{display:flex;justify-content:space-between;padding:8px 16px 6px;font-size:12px;font-weight:600;color:var(--ink-2);background:var(--sunk);border-bottom:1px solid var(--line)}'+
   '.k-st{display:inline-block;margin-top:6px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.2);color:#fff;width:max-content}.k-st.bad{background:#fff;color:#b3261e}.k-st.sw{background:rgba(255,255,255,.28)}.k-grid.list .k-st.sw{background:var(--warn-soft,rgba(224,105,43,.12));color:var(--warn,#b8860b)}.k-grid.list .k-st{grid-column:1;background:var(--ok-soft,rgba(30,158,106,.12));color:var(--ok,#1e8e3e)}.k-grid.list .k-st.bad{background:var(--bad-soft,rgba(198,40,40,.1));color:var(--bad,#c62828)}'+
   '.k-conn{border:1px solid var(--sd-line,var(--line));border-radius:18px;background:var(--panel);margin:0 0 14px}.k-conn summary{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;cursor:pointer;list-style:none}.k-conn summary::-webkit-details-marker{display:none}.k-conn summary .muted{font-size:12.5px}.k-conn summary .k-st{margin:0}.k-conn summary .k-st.bad{background:var(--bad-soft,rgba(198,40,40,.1));color:var(--bad,#c62828)}.k-conn summary .k-st.sw{background:var(--warn-soft,rgba(224,105,43,.12));color:var(--warn,#b8860b)}.k-connb{padding:0 16px 14px}.k-connb .fsd-card{box-shadow:none}'+
@@ -717,7 +732,7 @@ function pageBank(mode){
     return dh+'<div class="kl-r'+(t.status===100?" open":"")+'">'+txAv(t)+'<div class="kl-m"><b>'+esc(txName(t))+'</b><span title="'+esc(t.purpose)+'">'+esc(txPurpose(t))+'</span>'+txSug(t)+'</div>'+
       '<div class="kl-c">'+(acc==="all"&&accName(t.accountId)?'<span class="kl-acc">'+esc(accName(t.accountId))+'</span>':'')+stp(t)+'</div>'+
       '<div class="kl-a"><b class="num '+(t.amount<0?"":"ok-t")+'">'+(t.amount>0?"+ ":"")+eur(t.amount)+'</b><small>'+deShort(t.date)+'</small></div><div class="kl-x">'+act+'</div></div>'; }).join("");
-  var title=mode==="kasse"?"Kassenbuch":mode==="open"?"Unvollständig":"Alle Konten";
+  var title=mode==="kasse"?"Kassenbuch":mode==="open"?"Nicht zugeordnet":"Alle Konten";
   var accTabs=mode==="kasse"?"":tabs("fin:"+(mode==="open"?"open":"bank"),acc,[["all","Alle"]].concat(accs.map(function(a){ return [a.id,a.name]; })));
   if(!MO&&!C.busy.mo){ C.busy.mo=1; F.api("/admin/api/fin/mollie?year="+F.D.year).then(function(j){ C.busy.mo=0; MO=j||{ok:false}; F.render(); }); }
   var moBox=MO&&MO.ok&&!MO.configured&&mode==="bank"?'<section class="fsd-card"><div class="fsd-ctitle">Mollie verbinden</div><p class="muted" style="font-size:13px;margin:6px 0 0">Damit Mollie-Zahlungen (Blitzdings) und Connect-Provisionen (kochdu) automatisch hereinkommen: in Mollie unter <b>Entwickler → Organisations-Zugangstoken</b> ein Token mit Leserechten (balances, payments, profiles, organizations, settlements) erstellen und in Railway als Variable <b>MOLLIE_ORG_TOKEN</b> eintragen (zweite Organisation: MOLLIE_ORG_TOKEN_2). Danach erscheint hier „Mollie abrufen“.</p></section>':'';
@@ -730,14 +745,18 @@ function pageBank(mode){
     ((MO&&MO.summary)||[]).forEach(function(m){ if(m.diff!=null&&Math.abs(m.diff+(+m.pending||0))>=0.02) nDiff++; });
     var connBtns=(EB&&EB.sessions&&EB.sessions.length?'<button class="btn" data-act="febsync">'+ic("sync")+'George abrufen</button>':'')+(MO&&MO.configured?'<button class="btn" data-act="fmollie">'+ic("sync")+'Mollie abrufen</button>':'')+(PP&&PP.configured?'<button class="btn" data-act="fpaypal">'+ic("sync")+'PayPal abrufen</button>':'')+'<button class="btn" data-act="ftxreload">'+ic("sync")+'Umsätze neu laden</button>'+((EB&&EB.sessions)||[]).map(function(x){ return '<button class="btn" data-act="febdisc:'+esc(x.bank)+'" title="Verbindung zu '+esc(x.bank)+' trennen">'+esc(x.bank)+' trennen</button>'; }).join("");
     var conn='<details class="k-conn"'+(UI.kConn||freeWarn?' open':'')+' data-kconn><summary><b>Abgleich &amp; Verbindungen</b><span class="muted">George, Mollie, PayPal · Saldo-Kontrolle, Freigabe, Mollie-Abgleich</span>'+(nDiff?'<span class="k-st bad">'+nDiff+(nDiff===1?" Abweichung":" Abweichungen")+'</span>':'')+(nSw?'<span class="k-st sw">'+nSw+' in Schwebe</span>':'')+(freeWarn?'<span class="k-st bad">Freigabe läuft ab</span>':'')+'</summary><div class="k-connb"><div class="fsd-btns" style="margin:0 0 12px;flex-wrap:wrap">'+connBtns+'</div>'+moBox+moSum+'</div></details>';
-    return head(title,MO&&MO.at?"Mollie zuletzt abgerufen: "+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):"",allSyncBtn()+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+'Kontoauszug importieren</button>')+
+    return head(title,MO&&MO.at?(duo()?"Mollie: ":"Mollie zuletzt abgerufen: ")+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):"",allSyncBtn()+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+(duo()?'Kontoauszug':'Kontoauszug importieren')+'</button>')+
       kontenCards(accs,acc,"bank",false)+conn+txSpot(spotSrc,false)+
       '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||fzEmpty(mode==="open"?"Alles zugeordnet – nichts offen.":"Keine Umsätze.",mode==="open"?"checkCircle":"bank"))+'</div>'+pager(list.length,per)+'</section>';
   }
-  return head(title,mode==="open"?list.length+" Umsätze ohne Zuordnung":(MO&&MO.at?"Mollie zuletzt abgerufen: "+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):""),(MO&&MO.configured?'<button class="btn" data-act="fmollie">'+ic("sync")+'Mollie abrufen</button>':'')+(EB&&EB.sessions&&EB.sessions.length&&mode==="bank"?'<button class="btn" data-act="febsync">'+ic("sync")+'George abrufen</button>':'')+(PP&&PP.configured&&mode==="bank"?'<button class="btn" data-act="fpaypal">'+ic("sync")+'PayPal abrufen</button>':'')+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+'Kontoauszug importieren</button><button class="btn" data-act="ftxreload">'+ic("sync")+'Aktualisieren</button>'+(EB&&EB.sessions&&EB.sessions.length&&mode==="bank"?EB.sessions.map(function(x){ return '<button class="btn" data-act="febdisc:'+esc(x.bank)+'" title="Verbindung zu '+esc(x.bank)+' trennen">George trennen</button>'; }).join(""):''))+moBox+moSum+
+  /* Duo: Kopfknöpfe in einer Zeile – Kontoauszug und Aktualisieren stehen unter „Mehr“ */
+  if(mode==="open"&&duo()) return head(title,list.length+(list.length===1?" Umsatz":" Umsätze")+" ohne Zuordnung",(MO&&MO.configured?'<button class="btn" data-act="fmollie">'+ic("sync")+'Mollie abrufen</button>':'')+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="ftxmore" aria-haspopup="menu">Mehr'+ic("chevD")+'</button>')+openBody();
+  return head(title,mode==="open"?list.length+" Umsätze ohne Zuordnung":(MO&&MO.at?"Mollie zuletzt abgerufen: "+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):""),(MO&&MO.configured?'<button class="btn" data-act="fmollie">'+ic("sync")+'Mollie abrufen</button>':'')+(EB&&EB.sessions&&EB.sessions.length&&mode==="bank"?'<button class="btn" data-act="febsync">'+ic("sync")+'George abrufen</button>':'')+(PP&&PP.configured&&mode==="bank"?'<button class="btn" data-act="fpaypal">'+ic("sync")+'PayPal abrufen</button>':'')+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+'Kontoauszug importieren</button><button class="btn" data-act="ftxreload">'+ic("sync")+'Aktualisieren</button>'+(EB&&EB.sessions&&EB.sessions.length&&mode==="bank"?EB.sessions.map(function(x){ return '<button class="btn" data-act="febdisc:'+esc(x.bank)+'" title="Verbindung zu '+esc(x.bank)+' trennen">George trennen</button>'; }).join(""):''))+openBody();
+  function openBody(){ return moBox+moSum+
     (mode==="kasse"?'':kontenCards(accs,acc,mode==="open"?"open":"bank",false))+txSpot(spotSrc,false)+
-    '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+(mode==="kasse"?accTabs:'')+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||fzEmpty(mode==="open"?"Alles zugeordnet – nichts offen.":"Keine Umsätze.",mode==="open"?"checkCircle":"bank"))+'</div>'+pager(list.length,per)+'</section>';
+    '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+(mode==="kasse"?accTabs:'')+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||fzEmpty(mode==="open"?"Alles zugeordnet – nichts offen.":"Keine Umsätze.",mode==="open"?"checkCircle":"bank"))+'</div>'+pager(list.length,per)+'</section>'; }
 }
+F.action("ftxmore",function(v,el){ var r=el.getBoundingClientRect(); if(F.M&&F.M.ctx) F.M.ctx(r.left,r.bottom+4,[["Kontoauszug importieren","sdbkimp"],["Umsätze neu laden","ftxreload"]].map(function(a){ return {label:a[0],act:function(){ F.actions[a[1]](""); }}; })); });
 /* Doppelzahlung + Rückzahlung bzw. Guthaben-Rückzahlung wieder lösen (stellt einen entfernten Korrektur-Umsatz wieder her) */
 function txUndo(t,mob){
   if(t.refund) return mob?'<button type="button" data-act="ftxunrefund:'+esc(t.id)+'">Doppelzahlung lösen</button>':' <button class="btn sm" data-act="ftxunrefund:'+esc(t.id)+'" title="'+esc(t.refund)+'">Lösen</button>';
@@ -834,7 +853,7 @@ function pageLock(){
   if(!LK){ lkLoad(); return head("Festschreiben","")+'<div class="sd-empty">Lade …</div>'; }
   if(!LK.ok) return head("Festschreiben","")+'<div class="notice">'+esc(LK.error||"Nicht verfügbar")+'</div>';
   var y=String(F.D.year), T=[["Invoice","Rechnungen"],["Voucher","Belege"],["CreditNote","Gutschriften"],["CheckAccountTransaction","Zahlungen"]];
-  return head("Festschreiben","Festgeschriebene Dokumente können nicht mehr geändert oder gelöscht werden – Korrektur nur per Storno, Gutschrift oder Gegenbuchung. Nicht umkehrbar.")+
+  return headL("Festschreiben","Nicht umkehrbar","Festgeschriebene Dokumente können nicht mehr geändert oder gelöscht werden – Korrektur nur per Storno, Gutschrift oder Gegenbuchung. Nicht umkehrbar.")+
     '<section class="fsd-card"><div class="fsd-ctitle">Automatisch</div><label style="display:flex;gap:10px;align-items:center;font-size:14px;margin-top:8px"><input type="checkbox" data-lkauto="1"'+(LK.autoEnshrine?" checked":"")+'> Rechnungen bei Fertigstellung (Versand, Download, „als versendet“) automatisch festschreiben</label><p class="muted" style="font-size:12.5px;margin:8px 0 0">Empfohlen (GoBD/BAO). Gilt nur für Ausgangsrechnungen – Belege, Gutschriften und Zahlungen schreibst du unten je Zeitraum fest.</p></section>'+
     '<section class="fsd-card"><div class="fsd-ctitle">Noch nicht festgeschrieben</div><dl class="fsd-rows" style="margin:0">'+T.map(function(t){ var o=LK.open[t[0]]||{}; return '<div><dt>'+t[1]+'</dt><dd>'+(o.count||0)+(o.oldest?' <span class="muted">seit '+de(o.oldest)+'</span>':'')+'</dd></div>'; }).join("")+'</dl></section>'+
     '<form class="fsd-card" data-form="finlock"><div class="fsd-ctitle">Zeitraum festschreiben</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0"><label class="fl">Von<input class="f" type="date" name="from" value="'+y+'-01-01"></label><label class="fl">Bis<input class="f" type="date" name="to" value="'+lastMonthEnd()+'"></label></div>'+
@@ -845,19 +864,20 @@ function pageLock(){
 var AR=null;
 function arLoad(){ if(C.busy.ar) return; C.busy.ar=1; F.api("/admin/api/fin/archive").then(function(j){ C.busy.ar=0; AR=j||{ok:false}; F.render(); }); }
 function pageArchiv(){
-  var h=head("Archiv","Aufbewahrungspflicht 7 Jahre (§ 132 BAO): je Jahr ein ZIP mit allen Rechnungen, Gutschriften und Angeboten als PDF, allen Belegdateien, Bankumsätzen und Listen (Excel-tauglich) – lesbar ohne Cockpit und ohne sevDesk.");
+  var h=headL("Archiv","Je Jahr ein ZIP","Aufbewahrungspflicht 7 Jahre (§ 132 BAO): je Jahr ein ZIP mit allen Rechnungen, Gutschriften und Angeboten als PDF, allen Belegdateien, Bankumsätzen und Listen (Excel-tauglich) – lesbar auch ohne Cockpit.");
   if(!AR){ arLoad(); return h+'<div class="sd-empty">Lade …</div>'; }
   if(!AR.ok) return h+'<div class="notice">'+esc(AR.error||"Nicht verfügbar")+'</div>';
-  return h+'<section class="fsd-card"><div class="fsd-ctitle">Jahre</div><dl class="fsd-rows" style="margin:0">'+(AR.years||[]).map(function(y){
+  return h+'<section class="fsd-card"><div class="fsd-ctitle">Jahre</div><dl class="fsd-rows fsd-ar" style="margin:0">'+(AR.years||[]).map(function(y){
     return '<div><dt><b>'+esc(y.year)+'</b> <span class="muted">'+y.invoices+' Rechnungen · '+y.vouchers+' Belege ('+y.withFile+' mit Datei) · '+y.bank+' Bankumsätze'+(y.creditNotes?' · '+y.creditNotes+' Gutschriften':'')+(y.offers?' · '+y.offers+' Angebote':'')+'</span></dt>'+
       '<dd><a class="btn" href="/admin/api/fin/archive?year='+encodeURIComponent(y.year)+'" download>'+ic("dl")+' ZIP</a></dd></div>'; }).join("")+'</dl></section>'+
-    '<p class="muted" style="font-size:12.5px">Empfehlung: nach jedem Jahresabschluss (und einmalig jetzt für alle Jahre aus sevDesk) herunterladen und zusätzlich außerhalb des Cockpits sichern, z. B. iCloud Drive oder externe Festplatte. Große Jahre brauchen ein paar Sekunden.</p>';
+    '<p class="muted" style="font-size:12.5px">Empfehlung: nach jedem Jahresabschluss (und einmalig jetzt für alle früheren Jahre) herunterladen und zusätzlich außerhalb des Cockpits sichern, z. B. iCloud Drive oder externe Festplatte. Große Jahre brauchen ein paar Sekunden.</p>';
 }
 function lastMonthEnd(){ var d=new Date(F.D.today+"T12:00:00"); d.setDate(0); return d.toISOString().slice(0,10); }
 F.listen("change","[data-lkauto]",function(el){ F.api("/admin/api/fin/settings",{body:{confirm:true,autoEnshrine:el.checked}}).then(function(j){ if(j&&j.ok){ F.toast(el.checked?"Automatisches Festschreiben an":"Automatisches Festschreiben aus"); LK=null; F.render(); } else F.toast((j&&j.error)||"Fehler",true); }); });
 F.form("finlock",function(f){
   var types=[].slice.call(f.querySelectorAll('input[name=t]:checked')).map(function(x){return x.value;}); if(!types.length){ F.toast("Bitte Dokumentart wählen",true); return; }
-  F.confirm("Alle fertigen Dokumente vom "+de(f.from.value)+" bis "+de(f.to.value)+" festschreiben? Das lässt sich nicht rückgängig machen.","Festschreiben",function(){
+  var was=types.map(function(x){ return {Invoice:"Rechnungen",Voucher:"Belege",CreditNote:"Gutschriften",CheckAccountTransaction:"Zahlungen"}[x]||x; }).join(", ");
+  F.confirm("Alle fertigen Dokumente ("+was+") vom "+de(f.from.value)+" bis "+de(f.to.value)+" festschreiben? Das lässt sich nicht rückgängig machen.","Festschreiben",function(){
     F.api("/admin/api/fin/enshrine",{body:{confirm:true,from:f.from.value,to:f.to.value,types:types}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"Fehler",true); return; } var r=j.result||{}, n=Object.keys(r).reduce(function(a,k){return a+r[k];},0); F.toast(n+" Dokumente festgeschrieben"); LK=null; F.load(true); });
   },true);
 });
@@ -903,8 +923,8 @@ function pageWkr(){
   if(!WK.ok) return head("Wiederkehrende Rechnungen","")+'<div class="notice">'+esc(WK.error||"Nicht verfügbar")+'</div>';
   var rows=WK.templates.map(function(t){ var r=t.recur; return '<tr><td>'+(r?(r.active?pill("paid","Aktiv"):pill("grey","Pausiert")):pill("draft","übernommen"))+'</td><td><div class="fsd-who">'+esc(t.contact||"—")+'</div><div class="sub" title="'+esc(t.positions.join(", ")||t.header)+'">'+esc(t.positions.join(", ")||t.header)+'</div></td><td class="m">'+(r?esc(ivName(r.interval))+(r.advance===false?" · nachträglich":""):"– – –")+'</td><td class="m">'+(r&&r.active?de(r.next):"–")+(r&&r.end?'<div class="sub">bis '+de(r.end)+'</div>':'')+'</td><td class="m">'+(r&&r.autoSend?"Versand vorschlagen":"Entwurf")+'</td><td class="r nowrap">'+eur(t.gross)+'</td>'+
     '<td class="r"><span class="fsd-btns" style="justify-content:flex-end"><button class="btn sm" data-act="finwkredit:'+esc(t.id)+'">Bearbeiten</button>'+(r?'<button class="btn sm" data-act="finwkrrun:'+esc(t.id)+'">Jetzt erstellen</button>':'')+'<button class="btn sm" data-act="finwkrdel:'+esc(t.id)+'">Löschen</button></span></td></tr>'; }).join("");
-  return head("Wiederkehrende Rechnungen","Anlegen: Rechnung öffnen → Mehr → „Als wiederkehrend anlegen“. Fällige Rechnungen entstehen automatisch (stündliche Prüfung).","")+
-    '<section class="fsd-card flush"><div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th>Kunde</th><th>Intervall</th><th>Nächste</th><th>Versand</th><th class="r">Betrag (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">Noch keine wiederkehrenden Rechnungen.</td></tr>')+'</tbody></table></div></section>';
+  return headL("Wiederkehrende Rechnungen","Entstehen am Termin automatisch","Anlegen: Rechnung öffnen → Mehr → „Als wiederkehrend anlegen“. Fällige Rechnungen entstehen automatisch (stündliche Prüfung).","")+
+    '<section class="fsd-card flush"><div class="scroll"><table class="fsd-t fsd-tv"><thead><tr><th>Status</th><th>Kunde</th><th>Intervall</th><th>Nächste</th><th>Versand</th><th class="r">Betrag (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">Noch keine wiederkehrenden Rechnungen.</td></tr>')+'</tbody></table></div></section>';
 }
 
 /* ---------- Wiederkehrende Belege (Vorlagen, z. B. Versicherung, Abos): automatisch am Fälligkeitstag als Beleg angelegt ---------- */
@@ -919,15 +939,15 @@ function pageRv(){
   var rows=it.map(function(x){ var st=RVST[x.state]||["grey",x.state];
     return '<tr><td class="rv-st">'+pill(st[0],st[1])+'</td><td><b>'+esc(x.supplier)+'</b><div class="sub" title="'+esc((x.description||x.categories.join(", "))+(x.description&&x.categories.length?' · '+x.categories.join(", "):''))+'">'+esc(x.description||x.categories.join(", "))+(x.description&&x.categories.length?' · '+esc(x.categories.join(", ")):'')+'</div></td><td class="m">'+esc(ivName(x.interval)||"–")+'</td><td class="m num">'+(x.state==="active"?de(x.next):'–')+(x.end?'<div class="sub">bis '+de(x.end)+'</div>':'')+'</td><td class="m num">'+(x.last?de(x.last):'–')+(x.made?'<div class="sub">'+x.made+'× im Cockpit</div>':'')+'</td><td class="r num nowrap '+(x.credit?"ok-t":"")+'">'+eur(x.gross)+'</td>'+
       '<td class="r"><span class="fsd-btns" style="justify-content:flex-end"><button class="btn sm" data-act="rvedit:'+esc(x.id)+'">Bearbeiten</button>'+(x.state==="active"?'<button class="btn sm" data-act="rvpause:'+esc(x.id)+'">Pausieren</button>':'<button class="btn sm" data-act="rvresume:'+esc(x.id)+'">Aktivieren</button>')+'<button class="btn sm" data-act="rvdel:'+esc(x.id)+'">Löschen</button></span></td></tr>'; }).join("");
-  return head("Wiederkehrende Belege","Fixkosten wie Versicherungen oder Abos: am Fälligkeitstag entsteht automatisch der Beleg (stündliche Prüfung) – zuordnen zur Abbuchung wie gewohnt.","")+
+  return headL("Wiederkehrende Belege","Fixkosten, automatisch angelegt","Fixkosten wie Versicherungen oder Abos: am Fälligkeitstag entsteht automatisch der Beleg (stündliche Prüfung) – zuordnen zur Abbuchung wie gewohnt.","")+
     '<section class="fsd-card mo"><div class="mo-flow"><div class="mo-k"><span>Aktive Vorlagen</span><b class="num">'+act.length+'</b></div><em>·</em><div class="mo-k"><span>Fixkosten pro Monat (brutto)</span><b class="num">'+eur(perMonth)+'</b></div><em>·</em><div class="mo-k"><span>Nächster Beleg</span><b class="num">'+(act.length?de(act.map(function(x){return x.next;}).sort()[0]):"–")+'</b></div></div></section>'+
-    '<section class="fsd-card flush"><div class="scroll"><table class="fsd-t"><thead><tr><th>Status</th><th>Lieferant / Beschreibung</th><th>Intervall</th><th>Nächster</th><th>Zuletzt</th><th class="r">Betrag (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">Keine wiederkehrenden Belege.</td></tr>')+'</tbody></table></div></section>';
+    '<section class="fsd-card flush"><div class="scroll"><table class="fsd-t fsd-tv"><thead><tr><th>Status</th><th>Lieferant / Beschreibung</th><th>Intervall</th><th>Nächster</th><th>Zuletzt</th><th class="r">Betrag (brutto)</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="7" class="empty">Keine wiederkehrenden Belege.</td></tr>')+'</tbody></table></div></section>';
 }
 F.action("rvedit",function(id){ var x=(RV.items||[]).find(function(i){ return i.id===id; }); if(!x) return;
   F.modal('<form data-form="rvsave" data-id="'+esc(id)+'" class="stackf"><div class="row-between"><h2 style="font-size:19px">'+esc(x.supplier)+'</h2>'+F.btnClose()+'</div><p class="muted" style="margin:0">'+esc(x.description||"")+' · '+eur(x.gross)+' brutto</p>'+
     '<div class="grid2"><label class="fl">Intervall<select class="f" name="interval">'+IVL.map(function(i){ return '<option value="'+i[0]+'"'+(x.interval===i[0]?" selected":"")+'>'+i[1]+'</option>'; }).join("")+'</select></label><label class="fl">Nächster Beleg am<input class="f" type="date" name="next" value="'+esc(x.next||"")+'" required></label></div>'+
     '<label class="fl">Endet am (optional)<input class="f" type="date" name="end" value="'+esc(x.end||"")+'"></label><p class="muted small" style="margin:0">Speichern aktiviert die Vorlage. Liegt der Termin in der Vergangenheit, werden die fehlenden Belege sofort angelegt.</p>'+
-    '<div class="fsd-btns" style="justify-content:flex-end"><button type="submit" class="btn primary">Speichern</button></div></form>',"narrow"); });
+    '<div class="foot"><span></span><button type="submit" class="btn primary">Speichern</button></div></form>',"narrow"); });
 F.form("rvsave",function(f){ rvPost({op:"save",id:f.getAttribute("data-id"),interval:f.interval.value,next:f.next.value,end:f.end.value},"Gespeichert"); });
 F.action("rvpause",function(id){ rvPost({op:"pause",id:id},"Pausiert"); });
 F.action("rvresume",function(id){ F.confirm("Vorlage wieder aktivieren? Der nächste Termin wird auf das nächste Fälligkeitsdatum ab heute gesetzt.","Aktivieren",function(){ rvPost({op:"resume",id:id},"Aktiviert"); }); });
@@ -1006,7 +1026,7 @@ function brBody(){
   var head='<div class="row-between"><h2 style="font-size:19px">'+(BR.edit?(BR.edit.id?"Bankregel bearbeiten":"Neue Bankregel"):"Bankregeln")+'</h2>'+F.btnClose()+'</div>';
   if(BR.list==null) return '<div class="stackf" id="brBox">'+head+'<div class="empty">Lade …</div></div>';
   if(BR.err) return '<div class="stackf" id="brBox">'+head+'<div class="notice">'+esc(BR.err)+'</div></div>';
-  if(!BR.edit) return '<div class="stackf" id="brBox">'+head+'<p class="muted" style="margin:0">Regeln buchen offene Bankumsätze automatisch – nach jedem Kontoauszug-Import und Mollie-Abruf. Die oberste passende Regel gewinnt.</p>'+
+  if(!BR.edit) return '<div class="stackf br-list" id="brBox">'+head+'<p class="muted" style="margin:0">Regeln buchen offene Bankumsätze automatisch – nach jedem Kontoauszug-Import und Mollie-Abruf. Die oberste passende Regel gewinnt.</p>'+
     (BR.list.length?BR.list.map(function(r,i){ return '<div class="mr-row'+(r.active?"":" off")+'"><label class="mr-sw"><input type="checkbox" data-brtog="'+esc(r.id)+'"'+(r.active?" checked":"")+'><span></span></label><div class="mr-main"><b>'+esc(r.name)+(r.act&&brTr(r.act)?' <span class="tag '+(brZero(r.act)?"warn":"grey")+'" title="Steuerliche Regel des Belegs">'+esc(brTr(r.act)==="rc"?"RC":F.taxRuleName(brTr(r.act)))+'</span>':'')+'</b><span>'+esc(brSum(r))+'</span><i>'+(r.hits?r.hits+"× angewendet":"noch nicht angewendet")+'</i></div><div class="mr-btns">'+(i>0?'<button class="btn icon" data-act="brup:'+i+'" aria-label="Nach oben">↑</button>':'')+'<button class="btn" data-act="bredit:'+esc(r.id)+'">Bearbeiten</button><button class="btn" data-act="brapply:'+esc(r.id)+'">Jetzt anwenden</button><button class="btn icon" data-act="brdel:'+esc(r.id)+'" aria-label="Löschen">✕</button></div></div>'; }).join(""):'<div class="empty">Noch keine Regeln. Beispiele: „Kontoführung“ → Beleg Bankspesen 0 %, „SVS“ → Beleg Sozialversicherung 0 %, Überweisung an dein Privatkonto → privat.</div>')+brSugHtml()+
     '<div class="foot"><button class="btn" data-act="brrunall">Alle Regeln jetzt anwenden</button><button class="btn primary" data-act="brnew">Neue Regel</button></div></div>';
   var r=BR.edit, c=r.cond, a=r.act;
@@ -1046,7 +1066,9 @@ F.action("brapply",function(id){ brPost({op:"preview",id:id}).then(function(p){ 
 F.action("brrunall",function(){ F.confirm("Alle aktiven Regeln jetzt auf die offenen Umsätze anwenden?","Anwenden",function(){ brPost({op:"runall"}).then(brDone); }); });
 /* ---------- Ansicht registrieren: ersetzt „Finanzen“ ---------- */
 function pageTab(id){ var t=(F.geldTabs||[]).find(function(x){return x.id===id;}); if(!t) return '<div class="sd-empty">Nicht verfügbar.</div>'; var prev=UI.geldTab; UI.geldTab=id; try{ return head(t.label,t.sub||"","")+t.render(); } finally { UI.geldTab=prev; } }
-function pageAbgl(){ var prev=UI.geldTab; UI.geldTab="uebersicht"; try{ var v=F.views.find(function(x){return x.id==="geld";}); return F._geldOrig?F._geldOrig.call(v):""; } finally { UI.geldTab=prev; } }
+function pageAbgl(){ var prev=UI.geldTab; UI.geldTab="uebersicht"; try{ var v=F.views.find(function(x){return x.id==="geld";}); var h=F._geldOrig?F._geldOrig.call(v):"";
+  /* zugeklappt und am Duo: eigener Titel, offene Posten zuerst, doppelte Reiter weg (stehen schon im Menü) */
+  return window.innerWidth<=900||duo()?'<div class="fsd-abgl">'+h.replace("<h1>Finanzen</h1>","<h1>Plattformen verrechnen</h1>").replace(/<p>Was ansteht[^<]*<\/p>/,"<p>Offene Posten deiner Plattformen – je Posten eine Rechnung.</p>")+'</div>':h; } finally { UI.geldTab=prev; } }
 function content(){
   var p=UI.fin.split(":")[0], id=UI.fin.split(":")[1];
   if(p==="dash") return pageDash();
@@ -1079,12 +1101,16 @@ var MNAV=[["dash","Übersicht"],["review","Zur Prüfung"],["inv","Rechnungen"],[
 var MMORE=[["Rechnungen & Belege",[["wkr","Wiederkehrende Rechnungen"],["rvou","Wiederkehrende Belege"],["dun","Mahnungen"],["cn","Gutschriften"],["orders","Angebote"]]],
   ["Bank",[["pay","Zahlungsaufträge"],["open","Nicht zugeordnet"],["kasse","Kassenbuch"]]],
   ["Verwalten",[["ct","Kontakte"],["prod","Produkte"],["abgl","Plattformen verrechnen"],["mydata","Meine Daten"],["lock","Festschreiben"],["archiv","Archiv"],["umstieg","Firma & Einstellungen"]]]];
-function mNav(){ var g=UI.fin.split(":")[0]; if(g==="invd") g="inv"; 
+/* gewählten Reiter in der wischbaren Leiste zeigen – sonst sieht man rechts nur seinen Rand */
+function navShow(){ var mt=document.querySelector('.fsd-abgl>.mh .mh-t b'); if(mt) mt.textContent='Plattformen verrechnen';
+  var n=document.querySelector(".fsd .fsm-nav"), a=n&&n.querySelector("[aria-current]"); if(!a||n.scrollWidth<=n.clientWidth+1) return; n.scrollLeft=Math.max(0,a.offsetLeft-n.offsetLeft-(n.clientWidth-a.offsetWidth)/2); }
+function mNav(){ setTimeout(navShow,0); var g=UI.fin.split(":")[0]; if(g==="invd") g="inv"; 
   var main=MNAV.some(function(n){ return n[0]===g; }), more=null; MMORE.forEach(function(sec){ sec[1].forEach(function(x){ if(x[0]===g) more=x[1]; }); });
   return '<nav class="fsm-nav" aria-label="Finanzen">'+MNAV.map(function(n){ return '<button type="button" data-act="fin:'+n[0]+'"'+(g===n[0]?' aria-current="page"':'')+'>'+esc(n[1])+(n[0]==="review"&&F.reviewCount&&F.reviewCount()?' ('+F.reviewCount()+')':'')+'</button>'; }).join("")+
     '<button type="button" data-act="fmore" aria-haspopup="dialog"'+(!main&&more?' aria-current="page"':'')+'>'+esc(!main&&more?more:"Mehr")+ic("chevD")+'</button></nav>'; }
-F.action("fmore",function(){ F.modal('<div class="stackf"><div class="row-between"><h2 style="font-size:19px">Finanzen</h2>'+F.btnClose()+'</div>'+MMORE.map(function(sec){ return '<div class="fsm-msec"><div class="sec-t">'+esc(sec[0])+'</div><div class="fsm-mgrid">'+sec[1].map(function(x){ return '<button type="button" class="fsm-mbtn" data-act="fmgo:'+x[0]+'">'+esc(x[1])+'</button>'; }).join("")+'</div></div>'; }).join("")+'</div>',"narrow"); });
+F.action("fmore",function(){ F.modal('<div class="stackf"><div class="row-between"><h2 style="font-size:19px">Finanzen</h2>'+F.btnClose()+'</div>'+(duo()?MMORE.slice(-1):MMORE).map(function(sec){ return '<div class="fsm-msec"><div class="sec-t">'+esc(sec[0])+'</div><div class="fsm-mgrid">'+sec[1].map(function(x){ return '<button type="button" class="fsm-mbtn" data-act="fmgo:'+x[0]+'">'+esc(x[1])+'</button>'; }).join("")+(sec[0]==="Verwalten"?'<button type="button" class="fsm-mbtn" data-act="fmhelp">Hilfe</button>':'')+'</div></div>'; }).join("")+'</div>',"narrow"); });
 F.action("fmgo",function(k){ F.closeModal(); F.actions.fin(k); });
+F.action("fmhelp",function(){ F.closeModal(); F.actions.help(); });   /* sonst öffnet sich die Hilfe hinter dem Fenster */
 function scanInput(cls,label){ return '<label class="'+cls+'">'+ic("cam")+(label?'<span>'+label+'</span>':'')+'<input type="file" class="fsd-scan" accept="image/*,application/pdf" capture="environment" multiple hidden></label>'; }
 F.listen("change",".fsd-scan",function(el){ var fs=el.files; if(fs&&fs.length){ if(F.KI&&F.KI.scan) F.KI.scan(fs); else F.toast("Beleg-Scan ist gerade nicht verfügbar",true); } el.value=""; });
 function mRow(act,title,sub,amt,right,cls){ return '<button type="button" class="fsm-row'+(cls?" "+cls:"")+'" data-act="'+act+'">'+(/^(fin:invd|sdvou|fin:od|sdinv)/.test(act)?kAv(title):'')+'<span class="fsm-l"><b title="'+esc(title||"")+'">'+esc(title||"—")+'</b><span>'+sub+'</span></span><span class="fsm-r"><b>'+amt+'</b>'+(right||"")+'</span></button>'; }
@@ -1154,9 +1180,9 @@ function mInv(kind){
     {label:"Bezahlt",val:String(pd.length),sub:eur0(mSum(pd,function(i){return i.gross;})),act:tg("paid"),on:f==="paid"},
     {label:"Alle",val:String(base.length),sub:"Rechnungen",act:pre+"all",on:f==="all"}]);
   var rows=mGrouped(list,list.slice(pg*per,(pg+1)*per),function(i){return i.date;},function(i){ return i.type==="SR"?-Math.abs(i.gross):i.gross; },mInvRowL);
-  return (kind==="dun"?'<div class="fsm-wide">'+remDraftsCard()+dunCard()+'</div>':'')+chips+mSearch("inv","Rechnung, Kunde, Betrag …")+
-    '<section class="fsm-card flush fsm-list">'+(rows||fzEmpty('Keine Rechnungen'+(f!=="all"||q?" in dieser Ansicht":"")+'.',"inv"))+pager(list.length,per)+'</section>'+
-    '<button type="button" class="fsm-fab" data-act="newinvoice" aria-label="Rechnung schreiben">'+ic("plus")+'</button>';
+  /* „Rechnung schreiben“ steht neben der Suche statt schwebend – der runde Knopf lag auf den Beträgen (Simon 28.12.2026) */
+  return (kind==="dun"?'<div class="fsm-wide">'+remDraftsCard()+dunCard()+'</div>':'')+chips+'<div class="fsm-filt fsm-new">'+mSearch("inv","Rechnung, Kunde, Betrag …")+'<button type="button" class="btn primary icon" data-act="newinvoice" aria-label="Rechnung schreiben">'+ic("plus")+'</button></div>'+
+    '<section class="fsm-card flush fsm-list">'+(rows||fzEmpty('Keine Rechnungen'+(f!=="all"||q?" in dieser Ansicht":"")+'.',"inv"))+pager(list.length,per)+'</section>';
 }
 function mInvDetail(id){
   var d=DET[id]; if(!d){ pageInvDetail(id); return '<p class="fsm-empty">Lade Rechnung …</p>'; }
@@ -1200,7 +1226,7 @@ function mInvDetail(id){
     '<section class="fsm-card"><h3>Positionen</h3>'+((d.positions||[]).map(function(p){ return '<div class="fsm-pos"><span>'+esc(p.name)+(p.qty!==1?' <i>× '+esc(String(p.qty).replace(".",","))+'</i>':'')+(p.text?'<small>'+esc(p.text)+'</small>':'')+'</span><b>'+eur(p.sumGross)+'</b></div>'; }).join("")||'<p class="fsm-empty">Keine Positionen.</p>')+
       '<div class="fsm-pos tot"><span>Gesamt brutto</span><b>'+eur(d.gross)+'</b></div></section>'+
     (hist.length?'<section class="fsm-card"><h3>Zahlungen &amp; Verlauf</h3><ol class="fsm-hist">'+hist.map(function(h){ return '<li><span>'+(h[0]?deShort(h[0]):"")+'</span><b>'+esc(h[1])+'</b>'+(h[2]?'<i>'+h[2]+'</i>':'')+'</li>'; }).join("")+'</ol></section>':'')+
-    '<section class="fsm-card"><h3>Rechnungsdetails</h3><dl class="fsd-rows" style="margin:0">'+row("Zahlungsziel",d.due?de(d.due)+' ('+d.timeToPay+' Tage)':'—')+row("Leistungsdatum",(de(d.delivery)||"—")+(d.deliveryUntil?' – '+de(d.deliveryUntil):''))+row("Versendet am",d.sent?de(d.sendDate):'—')+row("Festgeschrieben",d.enshrined?'ja':'nein')+(d.payDate&&!canc?row("Bezahlt am",de(d.payDate)):'')+(canc?row("Storniert",stornoHtml(id,i0,d)):'')+(d.emails&&d.emails[0]?row("E-Mail",esc(d.emails[0].value)):'')+'</dl></section>'+
+    '<section class="fsm-card"><h3>Rechnungsdetails</h3><dl class="fsd-rows" style="margin:0">'+row("Zahlungsziel",d.due?de(d.due)+(d.timeToPay!=null&&d.timeToPay!==""?' ('+d.timeToPay+' Tage)':''):'—')+row("Leistungsdatum",(de(d.delivery)||"—")+(d.deliveryUntil?' – '+de(d.deliveryUntil):''))+row("Versendet am",d.sent?de(d.sendDate):'—')+row("Festgeschrieben",d.enshrined?'ja':'nein')+(d.payDate&&!canc?row("Bezahlt am",de(d.payDate)):'')+(canc?row("Storniert",stornoHtml(id,i0,d)):'')+(d.emails&&d.emails[0]?row("E-Mail",esc(d.emails[0].value)):'')+'</dl></section>'+
     payCard(id,d,true,canc)+invLinksCard(id,d,i0,true);
 }
 function mVou(){
@@ -1227,8 +1253,7 @@ function mVou(){
   var feeH=feeNote(all);
   return top+feeH+chips+
     '<div class="fsm-filt">'+mSearch("vou","Lieferant, Betrag …")+'<select class="f" data-fvsel="1" aria-label="Kategorie"><option value="">Alle Kategorien</option>'+Object.keys(cats).sort().map(function(k){ return '<option'+(k===cat?" selected":"")+' value="'+esc(k)+'">'+esc(k)+' ('+cats[k]+')</option>'; }).join("")+'</select></div>'+
-    (f==="nodoc"?'<section class="fsm-card">'+mdocPanel(q)+'</section>':'<section class="fsm-card flush fsm-list">'+(mGrouped(list,list.slice(pg*per,(pg+1)*per),function(v){return v.date;},sg,row,function(s){ return (s>0?"+":"")+eur0(s); })||fzEmpty('Keine Belege'+(f!=="all"||q||cat?" in dieser Ansicht":"")+'.',"vou"))+pager(list.length,per)+'</section>')+
-    scanInput("fsm-fab","");
+    (f==="nodoc"?'<section class="fsm-card">'+mdocPanel(q)+'</section>':'<section class="fsm-card flush fsm-list">'+(mGrouped(list,list.slice(pg*per,(pg+1)*per),function(v){return v.date;},sg,row,function(s){ return (s>0?"+":"")+eur0(s); })||fzEmpty('Keine Belege'+(f!=="all"||q||cat?" in dieser Ansicht":"")+'.',"vou"))+pager(list.length,per)+'</section>');   /* Scannen steht oben – der zusätzliche runde Knopf verdeckte Beträge */
 }
 F.action("ffeecat",function(v){ var ids=String(v).split(",").filter(Boolean); if(!ids.length) return; F.toast("Ordne "+ids.length+" Beleg"+(ids.length===1?"":"e")+" zu …");
   var ok=0, bad=0; ids.reduce(function(p,id){ return p.then(function(){ return F.api("/admin/api/sev/voucher-op",{body:{op:"feecat",id:id,confirm:true}}).then(function(j){ if(j&&j.ok) ok++; else bad++; }).catch(function(){ bad++; }); }); },Promise.resolve()).then(function(){ F.toast(ok+" Zahlungsgebühr"+(ok===1?"":"en")+" auf „Kontoführung / Kartengebühren“ gesetzt"+(bad?" · "+bad+" nicht möglich":""),!!bad); C.vou[String(F.D.year)]=null; vouLoad(); F.render(); }); });
@@ -1295,6 +1320,7 @@ if(gv){
     if(UI.geldTab&&/^(uva|u1|jab|prognose|steuer|anlagen)$/.test(UI.geldTab)&&F.actions.fatab){ var gt=UI.geldTab; UI.geldTab="__z"; setTimeout(function(){ F.actions.fatab(gt==="steuer"?"start":gt); },0); }
     if(UI.geldTab&&UI.geldTab!=="__z"){ var m=GT[UI.geldTab]; if(m){ UI.fin=m+(m==="inv"&&UI.rgF&&UI.rgF!=="todo"&&UI.rgF!=="all"?":"+({open:"open",overdue:"due",draft:"draft"}[UI.rgF]||"all"):""); } UI.geldTab="__z"; }
     if(window.innerWidth<=900) return mobile();
+    if(duo()) return '<div class="fsd fsd-duo">'+duoNav()+'<div class="fsd-main">'+content()+'</div></div>';
     return '<div class="fsd">'+sidebar()+'<div class="fsd-main">'+content()+'</div></div>';
   };
 }
@@ -1601,4 +1627,63 @@ F.css(
   '@media (prefers-reduced-motion:reduce){.fz-kpi,.fz-need,.fz-hl,.fsm-q,.fsm-tile,.fsm-mbtn,.fsm-fab,.fsm .fsm-chip,.fsd .fsd-tabs button,.fsd .chips .chip,body .fsd .btn{transition:none}'+
     'button.fz-kpi:active,button.fz-kpi:hover,.fz-need:active,.fz-hl:active,.fsm-q:active,.fsm-tile:active,.fsm-mbtn:active,.fsm-fab:active,.fsm .fsm-chip:active,.fsd .fsd-tabs button:active,.fsd .chips .chip:active,body .fsd .btn:active{transform:none}}'
 );
+/* ---------- iPhone Duo aufgeklappt (Simon 28.12.2026): volle Breite, Kopf und Menü in zwei flachen Zeilen, Listen dichter, Tippflächen ab 40 px ----------
+   .fsd-main löst sich auf (display:contents), damit Titelzeile (klebt oben) und Reiter untereinander stehen */
+if(F.duoCss) F.duoCss(
+  ':root #main .fsd.fsd-duo{display:flex;flex-direction:column;gap:12px;padding:0 calc(14px + env(safe-area-inset-right,0px)) 28px 14px;min-height:0}:root .fsd-duo>.fsd-main{display:contents}:root .fsd-duo>.fsd-main>*{min-width:0;margin-block:0}'+
+  ':root #main .fsd-duo>.fsd-main>:is(.fsd-head,.fsd-dhead,.dhead){order:-3;margin:0 calc(-14px - env(safe-area-inset-right,0px)) -8px -14px;padding-left:14px}html.app-bar:root #main .fsd-duo>.fsd-main>:is(.fsd-head,.fsd-dhead,.dhead){padding-left:26px}'+
+  ':root .fsd-duo>.fsd-dn{order:-2;display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;gap:6px;min-width:0}:root .fsd-duo .fsd-dn .fsm-nav{position:static;margin:0;padding:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border:0;gap:4px}:root .fsd-duo .fsd-dn .fsm-nav>button{height:40px;min-height:40px;padding:0 13px}'+
+  ':root .fsd-duo .fsd-ds{display:flex;gap:4px;border-bottom:1px solid var(--line)}:root .fsd-duo .fsd-ds button{height:40px;padding:0 13px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}:root .fsd-duo .fsd-ds [aria-current]{color:var(--ink);font-weight:800;border-bottom-color:var(--glow)}'+
+  /* Übersicht: „Braucht dich“ zweispaltig, vier Kennzahlen in einer Zeile */
+  ':root .fsd-duo .fz-h2{margin:0 0 6px;font-size:15px}:root .fsd-duo .fz-needs-l{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}:root .fsd-duo .fz-need{min-height:58px;padding:8px 12px}:root .fsd-duo .fz-need:nth-child(2){border-top:0}:root .fsd-duo .fz-need:nth-child(even){border-left:1px solid var(--line)}:root .fsd-duo .fz-need:last-child:nth-child(odd){grid-column:1/-1}'+
+  ':root .fsd-duo .fz-need-i{width:38px;height:38px;border-radius:12px}'+
+  ':root .fsd-duo .fz-kpis{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr));gap:10px}:root .fsd-duo .fz-kpi.hero{grid-column:auto}:root .fsd-duo .fz-kpi{padding:12px 14px;border-radius:18px}:root .fsd-duo .fz-kpi>b{font-size:21px}:root .fsd-duo .fz-kpi>i{font-size:12px;line-height:1.35}'+
+  ':root .fsd-duo .fsd-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}:root .fsd-duo .fsd-grid>.fsd-card{min-height:0}'+
+  /* Listen */
+  ':root .fsd-duo .fsd-bar{padding:10px 12px;flex-wrap:nowrap}:root .fsd-duo .fsd-tabs{gap:5px;min-width:0;padding:0}:root .fsd-duo .fsd-tabs button{height:40px;padding:0 12px}:root .fsd-duo .fsd-q.f{flex:1 1 130px;min-width:110px;height:40px;font-size:16px}'+
+  ':root .fsd-duo .fsd-t td{height:58px;padding:6px 10px}:root .fsd-duo .fsd-t th{padding:9px 10px}:root .fsd-duo .fsd-t.sm td{height:auto;padding:8px 0}'+
+  ':root .fsd-duo .fsd-ic{gap:2px}:root .fsd-duo .fsd-ic :is(button,a){width:40px;height:40px;place-items:center;border-radius:12px;background:var(--sunk)}:root .fsd-duo .fsd-ic svg{width:19px;height:19px}'+
+  ':root .fsd-duo .fsd-pager button{width:44px;height:44px;background:var(--sunk)}:root .fsd-duo .fsd-pager{padding:10px}'+
+  ':root body .fsd-duo .btn.sm{height:40px;min-height:40px;font-size:13.5px}'+
+  /* Vorlagen: Knöpfe in eigener Zeile statt drei übereinander in einer schmalen Spalte */
+  ':root .fsd-duo .fsd-tv,:root .fsd-duo .fsd-tv tbody{display:block}:root .fsd-duo .fsd-tv thead{display:none}:root .fsd-duo .fsd-tv tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto 110px;gap:2px 14px;align-items:center;padding:12px 14px;border-top:1px solid var(--line)}:root .fsd-duo .fsd-tv tr:first-child{border-top:0}'+
+  ':root .fsd-duo .fsd-tv td{height:auto;padding:0;border:0;hyphens:none}:root .fsd-duo .fsd-tv td.m{font-size:13.5px}:root .fsd-duo .fsd-tv td:nth-child(6){font-size:15.5px;font-weight:800}:root .fsd-duo .fsd-tv td:nth-child(7){grid-column:1/-1;padding-top:8px}:root .fsd-duo .fsd-tv td.empty{grid-column:1/-1}'+
+  /* Belege: Kategorien als wischbare Zeile */
+  ':root .fsd-duo .fsd-vou{grid-template-columns:minmax(0,1fr);gap:10px}:root .fsd-duo .fsd-cats{display:flex;gap:6px;padding:0;max-height:none;overflow-x:auto;scrollbar-width:none;background:none;box-shadow:none;border-radius:0}:root .fsd-duo .fsd-cat{flex:none;grid-template-columns:minmax(0,1fr);min-height:52px;max-width:200px;padding:7px 14px;border-radius:14px;background:var(--panel-solid,var(--panel))}:root .fsd-duo .fsd-cat svg{display:none}:root .fsd-duo .fsd-cat b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:root .fsd-duo .fsd-cat.on{background:var(--glow-soft);box-shadow:inset 0 0 0 1.5px var(--glow)}'+
+  /* Rechnung: PDF links, Angaben rechts */
+  ':root #main .fsd-duo .fsd-detail{grid-template-columns:minmax(0,1fr) 330px;gap:12px}:root .fsd-duo .fsd-side{gap:10px}:root .fsd-duo .fsd-side .fsd-card{padding:12px 14px}:root .fsd-duo .fsd-nrbar b{font-size:16px}:root .fsd-duo .fsd-amt{margin-top:14px}:root .fsd-duo .fsd-rows>div{padding:9px 0}:root .fsd-duo .fsd-pdf iframe{height:calc(100vh - 130px);min-height:0}'+
+  /* Bank: Konten in einer wischbaren Zeile */
+  ':root .fsd-duo .k-head{margin:0 0 8px}:root .fsd-duo .k-head h2{font-size:15px}:root .fsd-duo .k-seg button{min-height:40px;padding:0 13px;font-size:13.5px}:root .fsd-duo .k-sort select{height:40px;min-height:40px}'+
+  ':root .fsd-duo .k-grid:not(.list){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(204px,1fr);gap:10px;margin:0 -14px;padding:4px 14px 6px;overflow-x:auto;scrollbar-width:none}:root .fsd-duo .k-grid:not(.list) .k-in{min-height:104px;padding:12px 14px}'+
+  ':root .fsd-duo .k-ed button{min-height:40px;min-width:40px;justify-content:center}:root .fsd-duo .k-sw{flex-wrap:wrap}:root .fsd-duo .k-sw button{width:34px;height:34px}:root .fsd-duo .k-st[data-act]{position:relative}:root .fsd-duo .k-st[data-act]::after{content:"";position:absolute;inset:-10px}'+
+  ':root .fsd-duo .kl-chip{min-height:40px;font-size:13px;padding:4px 13px}:root .fsd-duo .kl-r{padding:10px 12px}'+
+  /* Kassenbuch: Formular in zwei statt drei Zeilen */
+  ':root .fsd-duo .kbgrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}'+
+  /* Plattformen verrechnen: offene Posten zuerst; die Reiter darüber stehen schon im Menü */
+  ':root .fsd-duo #zuVerrechnen{order:-1}:root .fsd-duo .subnav{display:none}'+
+  /* Rechnung: Titel in die obere Leiste, Knöpfe darunter in einer Zeile – der wichtigste zuerst */
+  ':root #main .fsd.fsd-duo>.fsd-main>.fsd-head.fsd-dhead>div.fsd-dt:first-child{display:flex;align-items:center;gap:8px;min-width:0}:root .fsd-duo .fsd-dt .fsd-back{flex:none;width:40px;height:40px}:root #main .fsd-duo .fsd-dt h1{min-width:0;overflow:hidden;text-overflow:ellipsis}'+
+  ':root .fsd-duo .fsd-lead{margin:-2px 0 0;font-size:13.5px;line-height:1.45;color:var(--ink-2)}'+
+  /* Mahnstufe ganz lesbar, „Mahnen“ darunter bündig; Angebote: Aktionen in einer Reihe */
+  ':root .fsd-duo .fsd-t td.c-due .fsd-dunl{max-width:none;width:max-content;overflow:visible;white-space:normal;max-inline-size:170px}:root .fsd-duo .fsd-dunl+.k-mahn{margin:4px 0 0}:root .fsd-duo .fsd-tv .sub{max-width:none;overflow:visible}'+
+  ':root .fsd-duo .ku-oa{max-width:none;flex-wrap:nowrap;gap:5px}:root .fsd-duo .ku-oa .btn{padding-inline:9px;font-size:13px}'+
+  ':root .fsd-duo .fsd-dn .fsm-nav{justify-content:flex-start}:root .fsd-duo .chseg button{min-height:40px;padding:0 13px}:root .fsd-duo :is(.ku-sh .ku-h2,.ku-sh .btn){display:none}'+
+  ':root .fsd-duo .fsd-tc .fsd-bar .fsd-q.f[data-fq="tx"]{flex:1 1 200px;width:auto;max-width:none}:root .fsd-duo .kbgrid .btn{justify-content:center}'+
+  ':root .fsd-duo .fsd-abgl{display:contents}:root .fsd-duo .fsd-abgl>*{min-width:0;margin-block:0}:root #main .fsd-duo .fsd-abgl>.dhead{order:-3;margin:0 calc(-14px - env(safe-area-inset-right,0px)) -8px -14px}'
+);
+/* Zugeklappt: Reiter und Umschalter gut treffbar, Tabellen-Karten ohne leere Zeilen, nichts läuft rechts hinaus */
+F.css('@media (max-width:900px){'+
+  ':root .fsm .fsm-nav>button,:root .fsm :is(.k-seg,.chseg) button{height:40px;min-height:40px}:root .fsm .fsd-tabs button{min-height:40px}'+
+  ':root .fsm .fsm-wide{display:flex;flex-direction:column;gap:14px;overflow-x:clip}:root .fsm .fsm-wide>*{min-width:0;margin-block:0}:root .fsm .fsd-head{gap:8px}'+
+  ':root .fsm :is(.ku-sh .ku-h2,.ku-sh .btn){display:none}'+
+  ':root .fsm table.mcards.fsd-t td{height:auto;min-height:0}:root .fsm table.mcards.fsd-t tr{gap:8px 14px}:root .fsm table.mcards.fsd-t td .sub{white-space:normal;overflow:visible}:root .fsm table.mcards.fsd-t td a{display:inline-block;min-height:28px}'+
+  ':root .fsm .kbgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}:root .fsm .kbgrid :is(.fl:nth-child(4),.fl:nth-child(5),.btn){grid-column:1/-1}:root .fsm .kbgrid .btn{justify-content:center;min-height:48px}:root .fsm .kbgrid .fl:nth-child(3){grid-column:1/-1;order:-1}'+
+  ':root .fsm .fsm-body>.fsm-chips{max-width:none;scroll-padding:0 12px}:root .fsm .dn-acts{display:grid;grid-template-columns:1fr 1fr;flex:1 1 100%}:root .fsm .dn-acts .btn{justify-content:center;min-height:42px}'+
+  ':root .fsm .fsm-new{grid-template-columns:minmax(0,1fr) 48px}:root .fsm .fsm-new>.btn{width:48px;padding:0;justify-content:center}:root .fsm .fsm-new>.btn svg{width:22px;height:22px}'+
+  /* Bankregeln: ↑ und ✕ rechts oben neben dem Namen, darunter die zwei Aktionen */
+  ':root .br-list .mr-row{position:relative}:root .br-list .mr-main{padding-right:44px}:root .br-list .mr-row:has([data-act^="brup:"]) .mr-main{padding-right:88px}:root .br-list .mr-btns>.btn{flex:1 1 0;justify-content:center}:root .br-list .mr-btns>.btn.icon{position:absolute;top:10px;right:10px;flex:none;width:40px;min-width:40px;height:40px;min-height:40px;padding:0;background:none;border-color:transparent}:root .br-list .mr-btns>.btn.icon[data-act^="brup:"]{right:52px}'+
+  ':root .fsm .fsd-abgl{display:flex;flex-direction:column;gap:14px}:root .fsm .fsd-abgl>*{margin-block:0;min-width:0}:root .fsm .fsd-abgl>.subnav{display:none}:root .fsm .fsd-abgl>#zuVerrechnen{order:-1}:root .fsm .fsd-abgl>.mh{order:-2}'+
+'}');
+/* Archiv: langer Text bricht um, „ZIP“ bleibt in jeder Breite sichtbar */
+F.css('.fsd-ar>div{align-items:center;flex-wrap:nowrap}.fsd .fsd-ar dt{flex:1 1 0;min-width:0}.fsd-ar dt b{display:block;color:var(--ink);font-size:16px}.fsd-ar dd{flex:none}');
 })();
