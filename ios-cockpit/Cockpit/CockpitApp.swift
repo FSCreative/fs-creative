@@ -95,7 +95,7 @@ struct Streifen: View {
                 Spacer(minLength: 0)
                 if da, let s = steuer.leiste {
                     VStack(spacing: 2) { ForEach(Self.punkte, id: \.id) { p in knopf(p, s) } }
-                        .padding(.top, breite * (hoch ? 1.95 : 1.3))   // zugeklappt sitzt darüber auch die Kamera
+                        .padding(.top, breite * (hoch ? 1.95 : 1.85))   // zugeklappt sitzt darüber die Kamera, aufgeklappt rücken Uhr und Empfang bei laufender Aktivität (z. B. Hotspot) nach unten
                         .padding(.bottom, 10).padding(.horizontal, 5)
                         .frame(width: breite)
                         .disabled(s.fensterOffen).opacity(s.fensterOffen ? 0.35 : 1)

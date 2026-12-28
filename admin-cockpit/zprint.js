@@ -285,7 +285,7 @@ function invLink(iv,label){ return iv&&iv.id&&!iv.deleted&&F.actions.fin?'<butto
 function prNext(o,j,can){ var id=esc(o.id), docs=j.docs||[], nb=0, nw=0, r=o.redo, pf=o.proof, pc=o.printcom||{}, c=o.customer||{};
   docs.forEach(function(d){ (d.checks||[]).forEach(function(x){ if(x.level==="error") nb++; else if(x.level==="warn") nw++; }); });
   var dt=function(v){ var d=new Date(v); return isNaN(d)?"":d.toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); };
-  var place=function(cls,lab){ if(o.own) return '<button class="btn'+(cls?" "+cls:"")+'" data-act="prown:'+id+'" title="Bestelltext kopieren, beim Lieferanten bestellen und hier bestätigen">'+(lab&&!/^(Erneut bestellen)$/.test(lab)?lab.replace(/bestellen$/,"beim Lieferanten bestellen"):"Beim Lieferanten bestellen")+'</button>';   /* eigenes Produkt (Werbefeuerzeuge): nie Print.com */
+  var place=function(cls,lab){ if(capOpen(o)) return '<button class="btn'+(cls?" "+cls:"")+'" data-act="prown:'+id+'" title="Stickdatei prüfen und an Printful senden">An Printful senden …</button>'; if(o.own) return '<button class="btn'+(cls?" "+cls:"")+'" data-act="prown:'+id+'" title="Bestelltext kopieren, beim Lieferanten bestellen und hier bestätigen">'+(lab&&!/^(Erneut bestellen)$/.test(lab)?lab.replace(/bestellen$/,"beim Lieferanten bestellen"):"Beim Lieferanten bestellen")+'</button>';   /* eigenes Produkt (Werbefeuerzeuge): nie Print.com */
     return '<button class="btn'+(cls?" "+cls:"")+'" data-act="prplace:'+id+'">'+(lab||(o.status==="invoice_requested"?"Freigeben & bestellen":"Bei Print.com bestellen"))+'</button>'; };
   var redo=function(cls,lab){ return '<button class="btn'+(cls?" "+cls:"")+'" data-act="prredo:'+id+'" title="Kunde bekommt eine Mail mit Grund und Link zum neuen Upload">'+(lab||"Neue Datei anfordern")+'</button>'; };
   var proof=function(cls,lab){ return '<button class="btn'+(cls?" "+cls:"")+'" data-act="prproof:'+id+'">'+(lab||"Zur Freigabe senden")+'</button>'; };
@@ -332,7 +332,7 @@ function ownTile(o,j){ var w=o.own||{}, c=w.cost||{}, ex=o.extern||{}; OWNTXT[o.
     '<span>Druck</span><b>'+(w.sides===2?"Vorder- und Rückseite":"Vorderseite")+' · '+esc(String(w.colors||1))+'-farbig · '+esc((w.area||[]).join(" × "))+' mm</b>'+
     '<span>Einkauf (Tabelle)</span><b>'+eur(c.total)+' <span class="muted" style="font-weight:400">(Artikel '+eur(c.goods)+' + Druck '+eur(c.print)+' + Vorkosten '+eur(c.setup)+' + Versand ca. '+eur(c.ship)+')</span></b>')+
     '<span>Lieferzeit</span><b>'+esc(w.lead||"")+' ab Druckfreigabe</b>'+(ex.ref?'<span>Auftrag</span><b>'+esc(ex.ref)+'</b>':'')+'</div>'+bicTile(o)+
-    '<p class="row wrap" style="margin:8px 0 0;gap:6px"><button type="button" class="btn" data-act="prowncopy:'+esc(o.id)+'">Bestelltext kopieren</button>'+(!ex.ordered&&(o.status==="paid"||o.status==="invoice_requested")?'<button type="button" class="btn primary" data-act="prown:'+esc(o.id)+'">Beim Lieferanten bestellt …</button>':'')+'</p></div>'; }
+    '<p class="row wrap" style="margin:8px 0 0;gap:6px"><button type="button" class="btn" data-act="prowncopy:'+esc(o.id)+'">Bestelltext kopieren</button>'+(!ex.ordered&&(o.status==="paid"||o.status==="invoice_requested")?'<button type="button" class="btn primary" data-act="prown:'+esc(o.id)+'">'+(capOpen(o)?"An Printful senden …":"Beim Lieferanten bestellt …")+'</button>':'')+'</p></div>'; }
 /* BIC über die Schnittstelle (Simon 17.12.2026): Positionen/Technik, Stand des Auftrags, Korrekturabzüge (Vorschau + Freigeben/Ablehnen nur auf Klick), Versand, BIC-Rechnungen */
 function bicTile(o){ var w=o.own||{}, b=w.bic, xb=(o.extern||{}).bic; if(!b) return "";
   var lines=(b.lines||[]).map(function(l){ return '<li>'+esc(l.pos)+': '+esc(l.tech)+(l.colours?' · '+l.colours+(l.colours===1?" Druckfarbe":" Druckfarben"):'')+' · '+esc((l.area||[]).join(" × "))+' mm</li>'; }).join("");
@@ -372,7 +372,9 @@ function ownCopy(id,done){ var t=OWNTXT[id]||""; if(!t){ F.toast("Bestelltext fe
 /* Simon 11.12.2026: In der Übersicht ist o.own nur true/false – Cap-Daten (family, pf, Farbe) kommen erst mit dem Auftrag selbst → OWNDET, sonst fehlte „An Printful senden“ */
 var OWNDET={};
 function dord(id){ var a=ord(id), d=OWNDET[id]; return d?Object.assign({},a,d):a; }
-F.prOwn=function(id){ var o=ord(id), t=OWNTXT[id];
+/* Simon 28.12.2026: in der schmalen Ansicht lag „An Printful senden“ unter dem Fußbereich, zu sehen war nur „Bestellt – Rechnung senden“ → Caps öffnen direkt die Printful-Kontrolle */
+function capOpen(o){ return !!(o&&o.own&&o.own.family==="cap"&&!(o.extern&&o.extern.ordered)&&(o.status==="paid"||o.status==="invoice_requested")); }
+F.prOwn=function(id,manual){ var o=ord(id), t=OWNTXT[id];
   var show=function(txt){ OWNTXT[id]=txt||OWNTXT[id]||""; var oo=dord(id);
     F.modal('<h2 style="font-size:19px;margin:0 0 6px">Beim Lieferanten bestellen'+(oo.nr?' · '+esc(oo.nr):'')+'</h2><p class="muted small" style="margin:0 0 10px">1. Bestelltext kopieren und beim Lieferanten bestellen, Logo-PDF mitschicken. 2. Hier bestätigen – der Auftrag geht in Produktion, die Rechnung wird fertiggestellt und an den Kunden gesendet (Warenkorb: Sammelrechnung, sobald alle Positionen bestellt sind).</p>'+
       '<textarea class="f" rows="14" readonly id="prOwnT" style="font-family:ui-monospace,monospace;font-size:12.5px">'+esc(OWNTXT[id])+'</textarea>'+
@@ -380,7 +382,8 @@ F.prOwn=function(id){ var o=ord(id), t=OWNTXT[id];
       '<label class="fl">Auftragsnummer beim Lieferanten (optional)<input class="f" id="prOwnR" autocomplete="off"></label><label class="fl">Einkauf netto laut Lieferant (optional, sonst Kalkulation'+(oo.purchase!=null?' '+eur(oo.purchase):'')+')<input class="f" id="prOwnP" inputmode="decimal" autocomplete="off"></label>'+
       '<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn primary" id="prOwnOk">Bestellt – Rechnung senden</button></span></div>');
     document.getElementById("prOwnOk").onclick=function(){ var r=document.getElementById("prOwnR").value.trim(), pz=document.getElementById("prOwnP").value.trim(); F.closeModal(); op({op:"ownordered",id:id,ref:r,purchase:pz},"Als beim Lieferanten bestellt markiert – Rechnung wird gesendet"); }; };
-  F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok){ if(t) show(t); else F.toast((j&&j.error)||"Fehler",true); return; } if(j.order) OWNDET[id]=j.order; show(j.ownText); }); };
+  F.api("/admin/api/print/order?id="+encodeURIComponent(id)).then(function(j){ if(!j||!j.ok){ if(t) show(t); else F.toast((j&&j.error)||"Fehler",true); return; } if(j.order) OWNDET[id]=j.order; if(!manual&&capOpen(dord(id))){ OWNTXT[id]=j.ownText||OWNTXT[id]||""; F.actions.prpfsend(id); return; } show(j.ownText); }); };
+F.action("prownman",function(id){ F.prOwn(id,true); });
 F.action("prown",function(id){ F.prOwn(id); });
 /* Caps (Printful, Simon 07.12.2026): jede Seite der Logo-PDF = komplette Stickfläche mit der Logo-Lage des Kunden → PNG in exakter Printful-Pixelgröße (transparent, 300 dpi) */
 /* Garnfarben einer PNG: Pixel auf die 15 Printful-Garne, Anteil ≥ 1,5 % (Kantenpixel zählen nicht) */
@@ -402,6 +405,7 @@ F.action("prpfsend",function(id){ var o=dord(id), w=(o&&o.own)||{}, a=o.shipTo||
       '<ul style="margin:10px 0;padding-left:18px">'+rows+'</ul><div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0">'+L.map(function(x){ return '<img src="'+x.cv.toDataURL("image/png")+'" style="height:70px;background:#333;border-radius:8px;padding:4px" alt="">'; }).join("")+'</div>'+
       (bad.length?'<p style="color:#c33;margin:8px 0">'+esc(bad.map(function(x){ return x.f.title; }).join(", "))+': '+(bad[0].threads.length?"mehr als 6 Garnfarben":"keine Garnfarbe erkannt")+' – bitte Logo vereinfachen oder in Printful manuell bestellen.</p>':'')+
       '<label class="row" style="gap:6px;margin:8px 0"><input type="checkbox" id="pfDraft"> nur als Entwurf bei Printful anlegen (dort selbst bestätigen)</label>'+
+      '<p style="margin:0 0 10px"><button type="button" class="btn small" data-act="prownman:'+esc(id)+'">Schon von Hand bestellt …</button></p>'+
       '<div class="foot"><span></span><span class="row"><button class="btn" data-closemodal>Abbrechen</button><button class="btn primary" id="pfGo"'+(bad.length?" disabled":"")+'>An Printful senden</button></span></div>');
     document.getElementById("pfGo").onclick=function(){ var dr=document.getElementById("pfDraft").checked; this.disabled=true; F.toast("Wird an Printful gesendet …");
       F.api("/admin/api/print/op",{body:{confirm:true,op:"pfsend",id:id,draft:dr,files:L.map(function(x){ return { png:x.cv.toDataURL("image/png"), threads:x.threads }; })}}).then(function(j){
@@ -484,7 +488,7 @@ function detail(j){
     (o.pageMap&&o.pageMap.length?'<span>'+(o.motifs&&o.motifs.length?'Motive im PDF':'Logo-PDF')+'</span><b>'+o.pageMap.map(function(q){ return 'Seite '+esc(q.page)+' = '+esc(q.title)+(q.area?' (max. '+q.area[0]+' × '+q.area[1]+' mm)':''); }).join("<br>")+'</b>':'')+
     (o.variants&&o.variants.length?'<span>Varianten</span><b>'+o.variants.map(function(v){ return esc(v.textile_sizes)+(v.color_textile?' / '+esc(v.color_textile):'')+' × '+v.copies; }).join(", ")+'</b>':'')+o.labels.map(function(l){ var off=prKvOff(l[1]); return '<span'+(off?' data-kvoff hidden':'')+'>'+esc(l[0])+'</span><b'+(off?' data-kvoff hidden':'')+'>'+esc(l[1])+'</b>'; }).join("")+
     '<span data-kvoff hidden>SKU</span><b class="muted" style="font-weight:500" data-kvoff hidden>'+esc(o.product.sku)+'</b></div>'+
-    '<button type="button" class="link small" data-kvmore style="margin:8px 0 2px;padding:0">+ '+(o.labels.filter(function(l){ return prKvOff(l[1]); }).length+1)+' weitere anzeigen (nicht gewählt, SKU)</button>'+prAdjBtns(o)+'</div>'+
+    '<button type="button" class="link small" data-kvmore style="margin:8px 0 2px;padding:0;justify-self:start">+ '+(o.labels.filter(function(l){ return prKvOff(l[1]); }).length+1)+' weitere anzeigen (nicht gewählt, SKU)</button>'+prAdjBtns(o)+'</div>'+
     (o.own?ownTile(o,j):'')+
     (o.brief?'<div class="pr-tile pro-brief"><div class="pro-ship" style="border-left:3px solid #e0a100"><small><b>Vorgaben des Kunden</b> (Datenaufbereitung gebucht – Datei aufbereiten, austauschen, zur Freigabe senden)</small><span style="white-space:pre-wrap">'+esc(o.brief)+'</span></div></div>':'')+
     '</div>'+
@@ -2101,7 +2105,7 @@ F.css('#drawer.prx{width:min(1500px,75vw);max-width:75vw;padding-top:0;gap:0}@me
   '.pro-more{position:relative}.pro-more>summary{list-style:none;cursor:pointer;display:grid;place-items:center;width:44px;padding:0!important}.pro-more>summary::-webkit-details-marker{display:none}'+
   '.pro-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:8;min-width:250px;display:grid;gap:2px;padding:6px;border-radius:14px;border:1px solid var(--line);background:var(--panel-solid,var(--panel));box-shadow:0 12px 32px rgba(16,24,40,.2)}'+
   '.pro-menu .btn{display:flex;justify-content:flex-start;width:100%;border:0;background:none;box-shadow:none;text-align:left;min-height:42px}.pro-menu .btn:hover{background:var(--sunk)}.pro-menu .btn.danger{color:var(--bad)}.pro-menu hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}'+
-  '.pro-pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}.pro-w .pr-tile{min-width:0}.pro-w .pr-tile .pr-kv{grid-template-columns:clamp(96px,30%,140px) minmax(0,1fr);gap:8px 12px}.pro-w .pr-tile h4 .pr-chip{margin-left:auto;text-transform:none;letter-spacing:0;font-size:12px;white-space:normal}'+
+  '.pro-pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;align-items:start}.pro-w .pr-tile{min-width:0}.pro-w .pr-tile .pr-kv{grid-template-columns:clamp(112px,30%,140px) minmax(0,1fr);gap:8px 12px}.pro-w .pr-tile h4 .pr-chip{margin-left:auto;text-transform:none;letter-spacing:0;font-size:12px;white-space:normal}'+
   '.pro-prod{display:grid;gap:4px}.pro-prod>b{font-size:18px;line-height:1.25}.pro-qty{display:flex;align-items:baseline;gap:8px}.pro-qty b{font-size:34px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.pro-qty span{font-size:15px;font-weight:600;color:var(--ink-2)}'+
   '.pro-ship{display:grid;gap:4px}.pro-ship span{font-size:13.5px;line-height:1.45}.pro-brief .pro-ship{padding:0 0 0 12px}'+
   '.pro-data .prd-facts{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}.pro-data .prd-f{align-content:start;min-width:0}.pro-data .prd-f em{overflow-wrap:anywhere}'+
@@ -2109,7 +2113,7 @@ F.css('#drawer.prx{width:min(1500px,75vw);max-width:75vw;padding-top:0;gap:0}@me
   /* Druckdaten: Vorschau + Prüfbericht nebeneinander nur, wenn der Hauptbereich breit genug ist */
   '@container prm (max-width:720px){.prd-grid{grid-template-columns:minmax(0,1fr)}}'+
   /* schmal (Auftragsansicht < ~940px): einspaltig, Seitenleiste direkt unter „Nächster Schritt“ */
-  '@container prw (max-width:940px){.pro-grid{display:flex;flex-direction:column;gap:16px}.pro-left{display:contents}.pro-next{order:1}'+
+  '@container prw (max-width:940px){.pro-grid{display:flex;flex-direction:column;align-items:stretch;gap:16px}.pro-left{display:contents}.pro-next{order:1}'+
     '.pro-side{order:2;position:static;max-height:none;overflow:visible;margin:0;padding:0;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start}.pro-sh{grid-column:1/-1}.pro-rest{order:3}.pro-hist .pr-hist{max-height:200px}}'+
   '@media(max-width:700px){.pro-tb{min-height:52px;padding-top:calc(6px + env(safe-area-inset-top,0px));padding-bottom:6px}.pro-ib,.pro-tr .pro-more>summary{width:44px;height:44px}'+
     '.pro-grid{padding-top:14px}.pro-next{padding:14px;gap:12px}.pro-next .pro-btns{flex:1 1 100%}.pro-next .pro-btns>.btn,.pro-next .pro-btns>label.btn{flex:1 1 auto;justify-content:center;min-height:48px}'+
