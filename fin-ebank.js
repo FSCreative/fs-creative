@@ -17,11 +17,13 @@ module.exports = function (D) {
     const now = Math.floor(Date.now() / 1000), h = b64({ typ: "JWT", alg: "RS256", kid: c.app }), p = b64({ iss: "enablebanking.com", aud: "api.enablebanking.com", iat: now, exp: now + 3600 });
     return h + "." + p + "." + crypto.createSign("RSA-SHA256").update(h + "." + p).sign(c.key).toString("base64url");
   }
+  // Genauer Grund der Bank (Feld „detail“, Text oder Objekt) an die Meldung hängen – „Error interacting with ASPSP“ allein sagt nichts (29.12.2026)
+  function why(j) { let d = j && j.detail; if (d == null || d === "") return ""; d = (typeof d === "string" ? d : JSON.stringify(d)).replace(/\s+/g, " ").trim().slice(0, 300); return d && d !== j.message ? " – " + d : ""; }
   // Zeitlimit je Anfrage: ein hängender Abruf ließ sonst running=true stehen und der tägliche Abruf lief nie wieder
   async function api(method, path, body, ms) {
     let r; try { r = await (D.fetch || fetch)(BASE + path, { method, headers: { Authorization: "Bearer " + jwt(), "Content-Type": "application/json", Accept: "application/json" }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(ms || 30000) }); }
     catch (e) { if (e && (e.name === "TimeoutError" || e.name === "AbortError")) throw Object.assign(new Error("Bank: keine Antwort (Zeitüberschreitung)"), { status: 504 }); throw e; }
-    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error("Bank " + r.status + ": " + (j.message || j.error || j.detail || "Fehler")); e.status = r.status; throw e; } return j;
+    const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error("Bank " + r.status + ": " + (j.message || j.error || "Fehler") + why(j)); e.status = r.status; e.code = String(j.error || ""); throw e; } return j;
   }
   async function meta() { if (!META) META = (await getMeta("ebank").catch(() => null)) || { sessions: [], pending: null }; return META; }
   async function saveMeta() { await setMeta("ebank", META); }
