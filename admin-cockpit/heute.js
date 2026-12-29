@@ -173,8 +173,10 @@ var QA=[["compose","mail","Neue Mail","glow"],["newevent:","cal","Termin","ok"],
 function quickHtml(mob){ return '<section class="hx-quick" aria-label="Schnellaktionen">'+QA.map(function(q){ return '<button type="button" class="hx-q" data-act="'+q[0]+'"><span class="hx-qi '+q[3]+'">'+F.mxIc(q[1])+'</span><span>'+q[2]+'</span></button>'; }).join("")+
   '<label class="hx-q" role="button" tabindex="0"><span class="hx-qi glow">'+F.mxIc("cam")+'</span><span>'+"Beleg"+'</span>'+scanIn(mob)+'</label></section>'; }
 F.listen("keydown","label.hx-q,label.ag-q,label.ag-qs",function(el,e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); var i=el.querySelector("input"); if(i) i.click(); } });
-/* Hinweis, wenn Verbindungen gestört sind (Daten aus /admin/api/cockpit → connections) – erster Eintrag in „Braucht dich“ */
+/* Sammelhinweis auf gestörte Verbindungen – nur als Reserve: zconn.js (und kal.js für iCloud) melden jede Störung schon einzeln in „Braucht dich“,
+   sonst stünde sie doppelt da und die Zahl oben passt nicht (29.12.2026) */
 function connNote(){ var c=F.D.connections; if(!c||!(+c.error>0)) return "";
+  if(F.actions.conn&&(c.problems||[]).filter(function(x){ return x&&x.state==="error"; }).length>=+c.error) return "";
   var p=(c.problems||[]).filter(function(x){ return x&&x.state==="error"; }).map(function(x){ return x.label; }).filter(Boolean), n=+c.error;
   return '<button type="button" class="hx-need hx-conn" data-act="'+(F.actions.conn?"conn":"settings")+'"><span class="hx-ni bad">'+F.svg("plug")+'</span><span class="hx-nb"><span class="t">'+n+(n===1?" Verbindung gestört":" Verbindungen gestört")+'</span><span class="d">'+esc(p.slice(0,3).join(", ")||"Details ansehen")+'</span></span>'+F.svg("chevR")+'</button>'; }
 

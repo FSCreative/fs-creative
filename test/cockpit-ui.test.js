@@ -158,6 +158,11 @@ const srv = http.createServer((q, r) => {
       await t("Dorf: Kirche, Häuser und Brücke ganz im Ausschnitt @" + w, async () => { const r = await ev("var a=document.querySelector('.ag-hero>.ag-alp').getBoundingClientRect(),s=document.querySelector('.ag-alp .do-sc').getBoundingClientRect(),f=document.querySelector('.hx-fc').getBoundingClientRect();return {o:(a.top-s.top)/s.height,u:(a.bottom-s.top)/s.height,frei:f.top>=a.bottom-1||f.left>=a.right-1,voll:[...document.querySelectorAll('.hx-fd')].every(x=>x.scrollHeight<=x.clientHeight+1)}"); await shot("ausschnitt-" + w);
         assert.ok(r.o <= .22 && r.u >= .8 && r.frei && r.voll, JSON.stringify(r)); }); }
     for (const w of [375, 1440]) { if (only.length && !only.includes("extra")) break; await size(w, 900); await load("heute"); const mob = w < 900;
+      await t("Gestörte Verbindung steht nur einmal in „Braucht dich“, Zahlen stimmen überein @" + w, async () => {
+        const r = await ev(`const old=FSC.D.connections; FSC.D.connections={ok:4,warn:0,error:1,off:0,pending:0,total:5,checkedAt:new Date().toISOString(),problems:[{key:"linkedin",label:"LinkedIn",state:"error",detail:"Bitte neu verbinden",since:"2026-12-20"}]};
+          FSC.UI.feedAll=true; FSC.render(); const n=document.querySelector(".view-heute .hx-needs"), out={mal:(n.textContent.match(/LinkedIn/g)||[]).length, zahl:+n.querySelector(".hx-badge").textContent, zeilen:n.querySelectorAll(".feed:not(.hx-sub)>li").length};
+          FSC.D.connections=old; FSC.UI.feedAll=false; FSC.render(); return out`);
+        assert.equal(r.mal, 1, JSON.stringify(r)); assert.equal(r.zahl, r.zeilen, JSON.stringify(r)); });
       await t("Braucht dich @" + w, async () => {
         const L = () => ev("return [...document.querySelectorAll('.hx-nl .feed>li')].map(l=>(l.querySelector('.t')||{}).textContent)");
         const a = await L(); assert.ok(a.some((x) => /4 Rechnungen überfällig/.test(x)), a.join(" / ")); assert.ok(!a.some((x) => /RE-9001/.test(x)), "Rechnungen einzeln statt zusammengefasst");
