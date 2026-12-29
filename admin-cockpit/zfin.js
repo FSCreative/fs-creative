@@ -571,6 +571,14 @@ function paypalBox(){
 F.action("fpaypal",function(){ F.toast("Rufe PayPal ab …"); F.api("/admin/api/fin/paypal",{body:{confirm:true}}).then(function(j){ if(!j||!j.ok){ F.toast((j&&j.error)||"PayPal-Abruf fehlgeschlagen",true); return; } PP=null; C.tx=null; var r=j.result||{}; F.toast((r.added||0)+" neue PayPal-Umsätze"+(r.fees?", "+r.fees+" mit Gebühr":"")); F.load(true); }); });
 /* George direkt (PSD2 über Enable Banking, nur Kontoinformation): verbinden, Freigabe-Laufzeit, Saldo-Kontrolle, manueller Abruf */
 var EB=null;
+/* Abruf gestört (29.12.2026): die Bank lehnt ab oder der letzte erfolgreiche Abruf ist über 36 Stunden her (auch nach einem Server-Neustart erkennbar) →
+   „Freigabe erneuern“ anbieten, nicht erst 14 Tage vor Ablauf. Die alte Freigabe bleibt gültig, bis die neue in George bestätigt ist. */
+function ebBad(x){ var ats=(x.accounts||[]).map(function(a){ return a.at; }).filter(Boolean).sort(), last=ats[0]||"";
+  var err=((EB&&EB.problems)||[]).some(function(p){ return p.bank===x.bank; }), old=!!last&&Date.now()-Date.parse(last)>36*36e5;
+  return err||old?{last:last}:null; }
+function ebDays(x){ return x.validUntil?Math.round((Date.parse(x.validUntil)-Date.now())/864e5):null; }
+function ebRenew(x){ var d=ebDays(x); return (d!=null&&d<14)||!!ebBad(x); }
+function ebNote(x){ var b=ebBad(x); return b?'<div class="notice" style="margin-top:8px"><b>Die Bank liefert gerade keine Umsätze.</b> '+(b.last?"Letzter erfolgreicher Abruf: "+new Date(b.last).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"})+". ":"")+'„Freigabe erneuern“ öffnet George – dort bestätigen. Klappt es danach nicht, den Kontoauszug importieren.</div>':""; }
 function ebankBox(){
   if(!EB||!EB.ok) return "";
   if(!EB.configured) return '<section class="fsd-card"><div class="fsd-ctitle">George direkt verbinden</div><p class="muted" style="font-size:13px;margin:6px 0 0">Bei <b>enablebanking.com</b> kostenlos registrieren, im Control Panel eine Anwendung (Production, „Restricted“ – nur eigene Konten) anlegen, als Redirect-URL <b>https://www.fs-creative.at/admin/api/fin/ebank/callback</b> eintragen und den Schlüssel erzeugen lassen. Danach in Railway <b>EB_APP_ID</b> (Application-ID) und <b>EB_PRIVATE_KEY</b> (Inhalt der .pem-Datei) setzen. Dann erscheint hier „George verbinden“.</p></section>';
@@ -578,7 +586,7 @@ function ebankBox(){
   if(!ss.length) return '<section class="fsd-card"><div class="row-between"><div><div class="fsd-ctitle" style="margin:0">George direkt verbinden</div><div class="muted small">Freigabe einmal in George bestätigen – danach kommen die Umsätze täglich automatisch (gilt 180 Tage).</div></div><button class="btn primary" data-act="febconnect">George verbinden</button></div></section>';
   return ss.map(function(x){ var days=x.validUntil?Math.round((Date.parse(x.validUntil)-Date.now())/864e5):null;
     return '<section class="fsd-card mo"><div class="row-between"><div class="fsd-ctitle" style="margin:0">'+esc(x.bank)+' <span class="muted" style="font-size:12px;font-weight:400">'+(days!=null?(days>0?"Freigabe noch "+days+" Tage":"Freigabe abgelaufen"):"")+(EB.at?" · zuletzt abgerufen "+de(EB.at.slice(0,10))+" "+EB.at.slice(11,16):" · täglich automatisch")+'</span></div>'+
-      ((days!=null&&days<14)?'<button class="btn primary" data-act="febconnect">Freigabe erneuern</button>':'')+'</div>'+
+      (ebRenew(x)?'<button class="btn primary" data-act="febconnect">Freigabe erneuern</button>':'')+'</div>'+ebNote(x)+
       x.accounts.map(function(a){ var d=a.diff; return '<div class="mo-acc"><span class="mo-an" title="'+esc(a.name)+'"><b>'+esc(a.name)+'</b><button type="button" class="link small fsd-ren" data-act="febren:'+esc(a.id)+'" title="Umbenennen" aria-label="Konto umbenennen">'+ic("edit")+'</button></span><span class="muted mo-iban">'+esc(a.iban||"")+'</span><b class="num">'+(a.balance!=null?eur(a.balance):"—")+'</b>'+(d==null?'<span class="fsd-pill grey">noch nicht abgerufen</span>':Math.abs(d)<0.02?'<span class="fsd-pill paid">Saldo stimmt</span>':'<span class="fsd-pill due">Abweichung '+eur(d)+'</span>')+'</div>'; }).join("")+
       (EB.error?'<div class="notice" style="margin-top:8px">'+esc(EB.error)+'</div>':'')+'</section>'; }).join("");
 }
@@ -741,10 +749,10 @@ function pageBank(mode){
   if(mode==="bank"&&!EB&&!C.busy.eb){ C.busy.eb=1; F.api("/admin/api/fin/ebank").then(function(j){ C.busy.eb=0; EB=j||{ok:false}; F.render(); }); }
   if(mode==="bank") moSum=ebankBox()+moSum+paypalBox();
   if(mode==="bank"){
-    var nDiff=0, nSw=0, freeWarn=false; ((EB&&EB.sessions)||[]).forEach(function(x){ (x.accounts||[]).forEach(function(y){ if(y.diff!=null&&Math.abs(y.diff)>=0.02) nSw++; }); var dd=x.validUntil?Math.round((Date.parse(x.validUntil)-Date.now())/864e5):null; if(dd!=null&&dd<14) freeWarn=true; });
+    var nDiff=0, nSw=0, freeWarn=false, ebErr=false; ((EB&&EB.sessions)||[]).forEach(function(x){ (x.accounts||[]).forEach(function(y){ if(y.diff!=null&&Math.abs(y.diff)>=0.02) nSw++; }); var dd=x.validUntil?Math.round((Date.parse(x.validUntil)-Date.now())/864e5):null; if(dd!=null&&dd<14) freeWarn=true; if(ebBad(x)) ebErr=true; });
     ((MO&&MO.summary)||[]).forEach(function(m){ if(m.diff!=null&&Math.abs(m.diff+(+m.pending||0))>=0.02) nDiff++; });
     var connBtns=(EB&&EB.sessions&&EB.sessions.length?'<button class="btn" data-act="febsync">'+ic("sync")+'George abrufen</button>':'')+(MO&&MO.configured?'<button class="btn" data-act="fmollie">'+ic("sync")+'Mollie abrufen</button>':'')+(PP&&PP.configured?'<button class="btn" data-act="fpaypal">'+ic("sync")+'PayPal abrufen</button>':'')+'<button class="btn" data-act="ftxreload">'+ic("sync")+'Umsätze neu laden</button>'+((EB&&EB.sessions)||[]).map(function(x){ return '<button class="btn" data-act="febdisc:'+esc(x.bank)+'" title="Verbindung zu '+esc(x.bank)+' trennen">'+esc(x.bank)+' trennen</button>'; }).join("");
-    var conn='<details class="k-conn"'+(UI.kConn||freeWarn?' open':'')+' data-kconn><summary><b>Abgleich &amp; Verbindungen</b><span class="muted">George, Mollie, PayPal · Saldo-Kontrolle, Freigabe, Mollie-Abgleich</span>'+(nDiff?'<span class="k-st bad">'+nDiff+(nDiff===1?" Abweichung":" Abweichungen")+'</span>':'')+(nSw?'<span class="k-st sw">'+nSw+' in Schwebe</span>':'')+(freeWarn?'<span class="k-st bad">Freigabe läuft ab</span>':'')+'</summary><div class="k-connb"><div class="fsd-btns" style="margin:0 0 12px;flex-wrap:wrap">'+connBtns+'</div>'+moBox+moSum+'</div></details>';
+    var conn='<details class="k-conn"'+(UI.kConn||((freeWarn||ebErr)&&UI.kConn!==false)?' open':'')+' data-kconn><summary><b>Abgleich &amp; Verbindungen</b><span class="muted">George, Mollie, PayPal · Saldo-Kontrolle, Freigabe, Mollie-Abgleich</span>'+(nDiff?'<span class="k-st bad">'+nDiff+(nDiff===1?" Abweichung":" Abweichungen")+'</span>':'')+(nSw?'<span class="k-st sw">'+nSw+' in Schwebe</span>':'')+(ebErr?'<span class="k-st bad">Bankabruf gestört</span>':freeWarn?'<span class="k-st bad">Freigabe läuft ab</span>':'')+'</summary><div class="k-connb"><div class="fsd-btns" style="margin:0 0 12px;flex-wrap:wrap">'+connBtns+'</div>'+moBox+moSum+'</div></details>';
     return head(title,MO&&MO.at?(duo()?"Mollie: ":"Mollie zuletzt abgerufen: ")+de(MO.at.slice(0,10))+" "+MO.at.slice(11,16):"",allSyncBtn()+'<button class="btn" data-act="bankrules">'+ic("rules")+'Regeln</button><button class="btn" data-act="sdbkimp">'+ic("up")+(duo()?'Kontoauszug':'Kontoauszug importieren')+'</button>')+
       kontenCards(accs,acc,"bank",false)+conn+txSpot(spotSrc,false)+
       '<section class="fsd-card flush fsd-tc"><div class="fsd-bar">'+search("tx","Name, Verwendungszweck, Betrag …")+transitBtn()+'</div>'+txFilterBar(false)+'<div class="kl">'+(rows||fzEmpty(mode==="open"?"Alles zugeordnet – nichts offen.":"Keine Umsätze.",mode==="open"?"checkCircle":"bank"))+'</div>'+pager(list.length,per)+'</section>';
@@ -1263,10 +1271,10 @@ function mSync(){
   if(!MO&&!C.busy.mo){ C.busy.mo=1; F.api("/admin/api/fin/mollie?year="+F.D.year).then(function(j){ C.busy.mo=0; MO=j||{ok:false}; F.render(); }); }
   if(!PP&&!C.busy.pp){ C.busy.pp=1; F.api("/admin/api/fin/paypal").then(function(j){ C.busy.pp=0; PP=j||{ok:false}; F.render(); }); }
   if(!EB&&!C.busy.eb){ C.busy.eb=1; F.api("/admin/api/fin/ebank").then(function(j){ C.busy.eb=0; EB=j||{ok:false}; F.render(); }); }
-  var ss=(EB&&EB.sessions)||[], b=[], info=[], accs="";
+  var ss=(EB&&EB.sessions)||[], b=[], info=[], accs="", note="";
   ss.forEach(function(x){ var d=x.validUntil?Math.round((Date.parse(x.validUntil)-Date.now())/864e5):null;
     info.push(x.bank+(d!=null?(d>0?" · Freigabe noch "+d+" Tage":" · Freigabe abgelaufen"):""));
-    if(d!=null&&d<14) b.unshift('<button type="button" class="btn primary" data-act="febconnect">'+ic("sync")+'Freigabe erneuern</button>');
+    note+=ebNote(x); if(ebRenew(x)) b.unshift('<button type="button" class="btn primary" data-act="febconnect">'+ic("sync")+'Freigabe erneuern</button>');
     accs+=x.accounts.map(function(a){ var df=a.diff; return '<div class="fsm-sacc"><span>'+esc(a.name)+'</span><b class="num">'+(a.balance!=null?eur(a.balance):"—")+'</b>'+
       (df==null?'<span class="fsd-pill grey">offen</span>':Math.abs(df)<0.02?'<span class="fsd-pill paid">stimmt</span>':'<span class="fsd-pill due">'+eur(df)+'</span>')+'</div>'; }).join(""); });
   if(EB&&EB.at) info.push("zuletzt "+de(EB.at.slice(0,10))+" "+EB.at.slice(11,16));
@@ -1277,7 +1285,7 @@ function mSync(){
   b.push('<button type="button" class="btn" data-act="sdbkimp">'+ic("up")+'Auszug importieren</button>');
   b.unshift(allSyncBtn());
   return '<section class="fsm-card fsm-sync"><div class="fsm-st"><b>Konten aktualisieren</b>'+(info.length?'<span class="muted">'+esc(info.join(" · "))+'</span>':'')+'</div>'+
-    (accs?'<div class="fsm-saccs">'+accs+'</div>':'')+'<div class="fsm-sb">'+b.join("")+'</div>'+(EB&&EB.error?'<div class="notice">'+esc(EB.error)+'</div>':'')+'</section>';
+    (accs?'<div class="fsm-saccs">'+accs+'</div>':'')+'<div class="fsm-sb">'+b.join("")+'</div>'+note+(EB&&EB.error?'<div class="notice">'+esc(EB.error)+'</div>':'')+'</section>';
 }
 function mBank(mode){
   if(!C.tx){ txLoad(); return '<p class="fsm-empty">Lade Bankumsätze …</p>'; }
