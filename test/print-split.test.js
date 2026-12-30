@@ -47,3 +47,10 @@ console.log("print-split: ok");
   A.throws(() => S1.validate([a], 60, x => x, 1), /zusammen 50/);
   A.strictEqual(S1.FEE, 19);
 }
+{ // Lieferadressen im Warenkorb-Link: gekürzt, fremde Felder weg, Stückzahlen je Position
+  const A = require("assert"), L = require("../print-split").linkRows;
+  A.strictEqual(L(null, 1), null); A.strictEqual(L([{ n: [1] }], 1), null);
+  const r = L([{ firstName: " Mia ", street: "x".repeat(300), n: [750, "5", -1], böse: 1 }, null], 3);
+  A.deepStrictEqual(r[0].n, [750, 5, 0]); A.strictEqual(r[0].firstName, "Mia"); A.strictEqual(r[0].street.length, 100); A.ok(!("böse" in r[0])); A.deepStrictEqual(r[1].n, [0, 0, 0]);
+  A.strictEqual(L(Array(15).fill({}), 1).length, 10);
+}

@@ -9853,7 +9853,7 @@ module.exports = function (D) {
           const op = u.searchParams.get("op");
           if (op === "keep" && !r.keep) { r.keep = nowIso(); await crSet(all); }
           if (op === "stop" && !r.stop) { r.stop = nowIso(); await crSet(all); }
-          return J(res, 200, { ok: true, items: r.items, link: !!r.link, email: r.email, keep: !!r.keep, until: r.keep ? new Date(crUntil(r)).toISOString().slice(0, 10) : "", stop: !!r.stop }); }
+          return J(res, 200, { ok: true, items: r.items, ship: r.link ? r.ship || undefined : undefined, link: !!r.link, email: r.email, keep: !!r.keep, until: r.keep ? new Date(crUntil(r)).toISOString().slice(0, 10) : "", stop: !!r.stop }); }
         if (req.method !== "POST") return J(res, 405, { ok: false, error: "method_not_allowed" });
         if (!sameOrigin(req)) return J(res, 403, { ok: false, error: "forbidden" });
         if (limited("cartremind", ip, 20, 3600e3)) return J(res, 429, { ok: false, error: "Zu viele Anfragen" });
@@ -10899,10 +10899,12 @@ module.exports = function (D) {
           if (repl.indexOf(r) < 0) repl.push(r);
         }
         const note = clip(b.note, 120);
-        repl.forEach(r => { r.items = items; r.at = nowIso(); r.keep = nowIso(); r.replaced = nowIso(); r.link = true; if (note) r.note = note; });   // link: beim Öffnen ersetzt er den Warenkorb im Browser (keine doppelten Positionen)
+        // ship: Lieferadressen mit Stückzahl je Position (Simon 30.12.2026) – beim Kunden schon ausgefüllt und änderbar; ohne ship fallen alte Adressen beim Überschreiben weg
+        const ship = require("./print-split").linkRows(b.ship, items.length) || undefined;
+        repl.forEach(r => { r.items = items; r.ship = ship; r.at = nowIso(); r.keep = nowIso(); r.replaced = nowIso(); r.link = true; if (note) r.note = note; });   // link: beim Öffnen ersetzt er den Warenkorb im Browser (keine doppelten Positionen)
         let id;
         if (repl.length) id = repl[0].id;
-        else { id = "c" + crypto.randomBytes(9).toString("hex"); all.push({ id, at: nowIso(), keep: nowIso(), email: "", firstName: "", items, link: true, note }); }
+        else { id = "c" + crypto.randomBytes(9).toString("hex"); all.push({ id, at: nowIso(), keep: nowIso(), email: "", firstName: "", items, link: true, note, ship }); }
         await crSet(all);
         const url = cfg().publicUrl + (SHOP_LANGS[b.lang] ? SHOP_LANGS[b.lang].base : "/print") + "?wk=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(sig("cartrem", id));   // lang "fr"/"cs": Link in den französischen bzw. tschechischen Shop
         return J(res, 200, { ok: true, id, url, short: await shortMake(url).catch(() => url), replaced: repl.map(r => r.id) });

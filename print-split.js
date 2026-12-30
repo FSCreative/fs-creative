@@ -47,7 +47,15 @@ function shipments(o, addrOf, fallbackAddr) {
   if (sum !== +o.copies) throw new Error((o.nr ? o.nr + ": " : "") + "Aufteilung (" + sum + ") passt nicht zur Menge (" + o.copies + ") – nicht gesendet");
   return o.shipSplit.map(x => ({ address: addrOf(x), copies: x.copies }));
 }
+// Lieferadressen im Warenkorb-Link (Simon 30.12.2026): [{ Adresse, n: [Stück je Position] }] – nur gekürzt, nicht geprüft, denn der Kunde kann ergänzen; geprüft wird beim Bestellen (validate)
+function linkRows(raw, count) {
+  if (!Array.isArray(raw) || raw.length < 2) return null;
+  return raw.slice(0, MAX).map(r => { r = r && typeof r === "object" ? r : {}; const a = {};
+    ["company", "firstName", "lastName", "street", "zip", "city", "phone"].forEach(k => { a[k] = String(r[k] == null ? "" : r[k]).trim().slice(0, 100); });
+    a.n = Array.from({ length: count }, (_, i) => { const v = Number((Array.isArray(r.n) ? r.n : [])[i]); return Number.isInteger(v) && v > 0 ? v : 0; });
+    return a; });
+}
 const setWish = (items, wish) => { if (wish) items.forEach(it => (it.shipments || []).forEach(s => Object.assign(s, wish))); };
 const clearWish = items => items.forEach(it => (it.shipments || []).forEach(s => { delete s.deliveryDate; delete s.method; }));
 
-module.exports = { MAX, FEE, active, validate, blocked, shipments, setWish, clearWish };
+module.exports = { MAX, FEE, active, validate, blocked, shipments, linkRows, setWish, clearWish };

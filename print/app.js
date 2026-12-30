@@ -436,13 +436,27 @@
   /* Auf mehrere Adressen aufteilen (Simon 29.12.2026): S.ship.multi + S.ship.rows = [{ Adresse, n: { Warenkorb-ID: Stück } }]; vorerst nur Österreich.
      SPLIT_NET = Aufpreis netto je zusätzlicher Adresse und Artikel, gleicher Wert wie FEE in print-split.js */
   var SPLIT_NET = 19, SPLIT_MAX = 10, SPLIT_F = ["company", "firstName", "lastName", "street", "zip", "city", "phone"];
-  function splitCan() { return !FRS && ((S.customer && S.customer.country) || "AT") === "AT"; }
-  function splitActive() { return !!(S.ship && S.ship.multi && splitCan()); }
+  /* Lieferadressen im Warenkorb-Link (Simon 30.12.2026): Zeilen wie S.ship.rows, Stückzahlen n als Liste in der Reihenfolge der Positionen. Im Browser-Tab gemerkt, damit sie beim Neuladen nicht verloren gehen */
+  var splitLoaded = false;
+  function splitStore() { try { if (S.ship && S.ship.multi && S.ship.rows) sessionStorage.setItem("fsSplit", JSON.stringify(S.ship.rows)); else sessionStorage.removeItem("fsSplit"); } catch (e) {} }
+  function splitLoad() { if (splitLoaded || !S.cart.length) return; splitLoaded = true; if (S.ship && S.ship.rows) return;
+    try { var rows = JSON.parse(sessionStorage.getItem("fsSplit") || "null");
+      if (Array.isArray(rows) && rows.length > 1 && rows.some(function (r) { return S.cart.some(function (x) { return r && r.n && r.n[x.id]; }); })) { S.ship = S.ship || { country: "AT" }; S.ship.on = false; S.ship.multi = true; S.ship.rows = rows; } } catch (e) {} }
+  function splitRestore(j) { splitLoaded = true; S.ship = S.ship || { on: false, country: "AT" }; S.ship.multi = false; S.ship.rows = null;
+    if (Array.isArray(j.ship) && j.ship.length > 1 && j.items.length === S.cart.length) { S.ship.on = false; S.ship.multi = true;
+      S.ship.rows = j.ship.map(function (r) { var a = { n: {} }; SPLIT_F.forEach(function (k) { a[k] = r[k] || ""; }); S.cart.forEach(function (x, i) { if (+(r.n || [])[i] > 0) a.n[x.id] = String(r.n[i]); }); return a; }); }
+    splitStore(); }
+  function splitLink() { if (!splitActive() || splitNo()) return undefined;
+    return (S.ship.rows || []).map(function (r) { var a = { n: S.cart.map(function (x) { return +(r.n || {})[x.id] || 0; }) }; SPLIT_F.forEach(function (k) { a[k] = r[k] || ""; }); return a; }); }
+  function splitLinkInfo() { return splitActive() && !splitNo() ? ' <b>Mit ' + S.ship.rows.length + ' Lieferadressen</b> – sie sind beim Kunden schon ausgefüllt. Wer den Link hat, sieht auch die Adressen.' : S.clLink && S.clShip ? ' <b>✓ Der Link enthält ' + S.clShip + ' Lieferadressen.</b>' : ' Lieferadressen kannst du mitgeben: unter „Lieferung“ auf mehrere Adressen aufteilen und danach hier den Link erstellen.'; }
+  function splitUl(co) { var l = splitLi(co); return l ? '<ul class="ps-mini">' + l + "</ul>" : ""; }
+  function splitCan() { splitLoad(); return !FRS && ((S.customer && S.customer.country) || "AT") === "AT"; }
+  function splitActive() { splitLoad(); return !!(S.ship && S.ship.multi && splitCan()); }
   function splitNo() { return S.cart.filter(function (x) { return (x.motifs && x.motifs.length > 1) || x.textile || x.envelope; })[0] || null; }
   function splitFor(x) { if (!splitActive()) return null;
     return (S.ship.rows || []).filter(function (r) { return +(r.n || {})[x.id] > 0; }).map(function (r) { var a = { copies: +r.n[x.id], country: "AT" }; SPLIT_F.forEach(function (k) { a[k] = r[k] || ""; }); return a; }); }
   function splitFee() { var f = { n: 0, net: 0, vat: 0, gross: 0 }; if (!splitActive()) return f;
-    S.cart.forEach(function (x) { var k = Math.max(0, splitFor(x).length - 1); if (!k) return; var net = k * SPLIT_NET, vat = Math.round(net * ((x.price && x.price.rate) || 0)) / 100; f.n += k; f.net += net; f.vat += vat; f.gross += net + vat; }); return f; }
+    S.cart.forEach(function (x) { var k = Math.max(0, (S.cart.length === 1 ? (S.ship.rows || []).length : splitFor(x).length) - 1); if (!k) return; var net = k * SPLIT_NET, vat = Math.round(net * ((x.price && x.price.rate) || 0)) / 100; f.n += k; f.net += net; f.vat += vat; f.gross += net + vat; }); return f; }
   function splitSum(x) { return (S.ship.rows || []).reduce(function (a, r) { return a + (+(r.n || {})[x.id] || 0); }, 0); }
   function splitState() { return S.cart.map(function (x) { var is = splitSum(x), all = +x.copies || 0, d = all - is, t = S.cart.length > 1 ? esc(x.title) + ": " : "";
     return '<div class="' + (d ? "bad" : "ok") + '">' + t + (d ? is.toLocaleString(NLOC) + " von " + all.toLocaleString(NLOC) + " Stück verteilt – " + (d > 0 ? "noch " + d.toLocaleString(NLOC) + " offen" : (-d).toLocaleString(NLOC) + " zu viel") : "✓ alle " + all.toLocaleString(NLOC) + " Stück verteilt") + "</div>"; }).join(""); }
@@ -468,7 +482,7 @@
         if (!S.ship.rows || S.ship.rows.length < 2) { var c = S.customer || {}, a = { n: {} }; SPLIT_F.forEach(function (q) { a[q] = q === "company" && S.ctype !== "company" ? "" : c[q] || ""; }); S.ship.rows = [a, { n: {} }]; } } }
     else if (k === "splitadd") { if (S.ship.rows.length < SPLIT_MAX) S.ship.rows.push({ n: {} }); }
     else if (/^splitdel-/.test(k)) S.ship.rows.splice(+k.slice(9), 1);
-    render(); }
+    splitStore(); render(); }
   function splitBox() { if (!splitCan()) return ""; var no = splitNo(), on = splitActive(), rows = (S.ship && S.ship.rows) || [], co = S.ctype === "company", one = S.cart.length === 1;
     if (no && !on) return "";
     return '<div class="ps-shipbox"><label class="ps-cb"><input type="checkbox" data-act="split"' + (on ? " checked" : "") + '><span><b>Auf mehrere Adressen aufteilen</b> – eine Bestellung, eine Rechnung, je Adresse ein eigenes Paket. Aufpreis je zusätzlicher Adresse' + (one ? "" : " und Artikel") + ": " + eur(co ? SPLIT_NET : SPLIT_NET * 1.2) + (co ? " netto" : "") + ".</span></label>" +
@@ -486,7 +500,8 @@
     return (S.ship.rows || []).map(function (r, i) { return '<div class="ps-co-card"><span class="ps-co-k">Lieferadresse ' + (i + 1) + "</span><b>" + [r.company, (r.firstName + " " + r.lastName).trim()].filter(Boolean).map(esc).join("<br>") + "</b><span>" + esc(r.street) + "<br>" + esc(r.zip + " " + r.city) + (r.phone ? "<br>Tel. " + esc(r.phone) : "") +
       S.cart.filter(function (x) { return +(r.n || {})[x.id] > 0; }).map(function (x) { return "<br><b>" + (+r.n[x.id]).toLocaleString(NLOC) + "\u00a0Stk.</b>" + (S.cart.length > 1 ? " " + esc(x.title) : ""); }).join("") + "</span></div>"; }).join(""); }
   function splitLi(co) { var f = splitFee(); return f.n ? "<li><span>" + f.n + (f.n > 1 ? " zusätzliche Lieferadressen" : " zusätzliche Lieferadresse") + "</span><b>" + eur(co ? f.net : f.gross) + "</b></li>" : ""; }
-  document.addEventListener("input", function (e) { var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute("data-split") || !t.form) return; splitSave(t.form); var b = document.getElementById("psSplitSum"); if (b) b.innerHTML = splitState(); });
+  document.addEventListener("input", function (e) { var t = e.target; if (!t || !t.form || !/^m\d+_/.test(t.name || t.id || "")) return; var n0 = splitFee().n; splitSave(t.form); splitStore(); var b = document.getElementById("psSplitSum"); if (b) b.innerHTML = splitState();
+    var pr = document.getElementById("psPrice"); if (pr && S.step === 5 && splitFee().n !== n0) pr.outerHTML = cartAside(); });
   function cartTotals(noFee) { var t = cartTotals0(noFee), f = noFee ? null : splitFee(); if (f && f.n) { t.net += f.net; t.vat += f.vat; t.gross += f.gross; t.split = f; } return t; }
   function cartTotals0(noFee) { var t = { net: 0, vat: 0, gross: 0, rate: null, missing: false }; S.cart.forEach(function (x) { if (!x.price) { t.missing = true; return; } t.net += +x.price.net || 0; t.vat += +x.price.vat || 0; t.gross += +x.price.gross || 0; if (x.designFee) { t.net += +x.designFee.net || 0; t.vat += +x.designFee.vat || 0; t.gross += +x.designFee.gross || 0; } if (t.rate == null) t.rate = x.price.rate; });
     var cf = checkFee(); if (!noFee && cf && S.cart.length) { var fn = cf / (1 + (t.rate || 0) / 100); t.gross += cf; t.net += fn; t.vat += cf - fn; t.fee = cf;
@@ -515,7 +530,7 @@
       var add = cartFix(viaUs(j.items)).filter(function (x) { return x && x.product && (x.fileId || x.noFile || x.needFile) && (j.link || !have[(x.fileId || "nofile:" + JSON.stringify(x.sel)) + "|" + x.product + "|" + x.copies]) && prodByKey(x.product); });
       if (j.link && dazu) add = add.filter(function (x) { return !have[(x.fileId || "nofile:" + JSON.stringify(x.sel)) + "|" + x.product + "|" + x.copies]; });
       if (j.link && !dazu && S.cart.length) toast("Dein Warenkorb wurde durch das Angebot ersetzt");
-      S.cart = j.link && !dazu ? add : S.cart.concat(add); cartSave(); if (j.email && !S.customer.email) S.customer.email = j.email;
+      S.cart = j.link && !dazu ? add : S.cart.concat(add); cartSave(); if (j.link && !dazu) splitRestore(j); if (j.email && !S.customer.email) S.customer.email = j.email;
       toast(add.length ? "Dein Warenkorb ist wieder da – Preise werden aktualisiert" : "Dein Warenkorb ist schon da"); go(4, true); requoteCart();
     }).catch(function () { go(4, true); });
   }
@@ -577,10 +592,10 @@
     });
     adminProbe();
     h += svcRows(co) + "</ul>" + '<div class="ps-nav"><button type="button" class="ps-btn" data-act="shop">Weiter einkaufen</button><button type="button" class="ps-btn primary" data-go="5">Weiter zur Lieferung</button></div>' +
-      (S.isAdmin ? '<div class="ps-adm-cl"><b>Nur für dich: Warenkorb als Link</b><p>Alle Positionen kommen in einen Link für den Kunden. Wo „Druckdatei folgt“ steht, lädt der Kunde die Datei selbst hoch. Ein alter Link kann überschrieben werden, dann zeigt er den neuen Stand.</p>' +
+      (S.isAdmin ? '<div class="ps-adm-cl"><b>Nur für dich: Warenkorb als Link</b><p>Alle Positionen kommen in einen Link für den Kunden. Wo „Druckdatei folgt“ steht, lädt der Kunde die Datei selbst hoch. Ein alter Link kann überschrieben werden, dann zeigt er den neuen Stand.' + splitLinkInfo() + '</p>' +
         '<input type="text" data-cl-repl placeholder="Alter Warenkorb-Link (optional – wird überschrieben)" value="' + esc(S.clRepl || "") + '"><button type="button" class="ps-btn primary" data-act="cartlinkmk"' + (S.clBusy ? " disabled" : "") + '>' + (S.clBusy ? "Wird erstellt …" : "Warenkorb-Link erstellen") + "</button>" +
         (S.clLink ? '<div class="ps-adm-out"><a href="' + esc(S.clLink) + '" target="_blank" rel="noopener">' + esc(S.clLink) + '</a> <button type="button" class="ps-link" data-act="cartlinkcp">Kopieren</button></div>' : "") + "</div>" : "") + "</div>" +
-      '<aside class="ps-price"><h3>Summe</h3>' + cartSumList(co) + '<div class="sum">' + (t.missing && !(co ? t.net : t.gross) ? "–" : eur(co ? t.net : t.gross)) + "<small>" + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" + (co && t.gross && !FRS ? '<div class="sum2">' + eur(t.gross) + "<small>inkl. USt</small></div>" : "") +
+      '<aside class="ps-price"><h3>Summe</h3>' + cartSumList(co) + splitUl(co) + '<div class="sum">' + (t.missing && !(co ? t.net : t.gross) ? "–" : eur(co ? t.net : t.gross)) + "<small>" + (co ? "exkl. USt" : "inkl. USt") + "</small></div>" + (co && t.gross && !FRS ? '<div class="sum2">' + eur(t.gross) + "<small>inkl. USt</small></div>" : "") +
       '<p class="note">inkl. Versand innerhalb Österreichs · ' + (t.nGra ? "inkl. Grafikaufbereitung" + (t.nPro ? " und Profi-Datencheck" : "") : t.nPro ? "inkl. Profi-Datencheck" : "Datencheck kostenlos") + '. Der endgültige Preis wird an der Kasse mit deiner Adresse bestätigt.</p><button type="button" class="ps-btn primary ps-pcta" data-go="5">Weiter zur Lieferung →</button></aside></div>';
     return h;
   }
@@ -4512,9 +4527,9 @@
     if (k === "cartlinkcp") { copyText(S.clLink).then(function () { toast("Link kopiert ✓"); }, function () { window.prompt("Link kopieren:", S.clLink); }); return; }
     if (k === "cartlinkmk") { var ri = root.querySelector("[data-cl-repl]"); S.clRepl = ri ? ri.value.trim() : ""; S.clBusy = true; render();
       var its = S.cart.map(function (x) { var y = JSON.parse(JSON.stringify(x)); delete y.preview; delete y.price; if (y.motifs) y.motifs.forEach(function (m) { delete m.preview; }); return y; });
-      fetch("/admin/api/print/cartlink", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: LANG || undefined, items: its, replace: S.clRepl ? [S.clRepl] : undefined }) }).then(function (r) { return r.json(); }).then(function (j) {
+      fetch("/admin/api/print/cartlink", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ lang: LANG || undefined, items: its, ship: splitLink(), replace: S.clRepl ? [S.clRepl] : undefined }) }).then(function (r) { return r.json(); }).then(function (j) {
         S.clBusy = false; if (!j.ok) { toast(j.error || "Link konnte nicht erstellt werden", true); render(); return; }
-        S.clLink = j.short || j.url; render(); copyText(S.clLink).then(function () { toast(j.replaced && j.replaced.length ? "Alter Link überschrieben – Link kopiert ✓" : "Warenkorb-Link erstellt und kopiert ✓"); }, function () { toast("Warenkorb-Link erstellt ✓"); });
+        S.clLink = j.short || j.url; S.clShip = 0; if (splitLink()) { S.clShip = S.ship.rows.length; S.ship.multi = false; S.ship.rows = null; splitStore(); } render(); copyText(S.clLink).then(function () { toast(j.replaced && j.replaced.length ? "Alter Link überschrieben – Link kopiert ✓" : "Warenkorb-Link erstellt und kopiert ✓"); }, function () { toast("Warenkorb-Link erstellt ✓"); });
       }).catch(function () { S.clBusy = false; toast("Keine Verbindung zum Cockpit – bist du angemeldet?", true); render(); }); return; }
     if (k === "cartdel") { S.cart = S.cart.filter(function (x) { return x.id !== v; }); cartSave(); render(); return; }
     if (k === "am") { S.acct.mode = v; S.acct.err = ""; S.acct.msg = ""; render(); return; }
