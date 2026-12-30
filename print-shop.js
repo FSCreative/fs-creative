@@ -3727,7 +3727,7 @@ module.exports = function (D) {
   }
   const ACCT_HINT = "Mit einem Kundenkonto hast du alle Bestellungen, Rechnungen und Druckdaten an einem Ort und bestellst mit einem Klick nach – einfach Passwort festlegen.";
   const orderRows = o => [["Bestellnummer", o.nr], ["Produkt", o.product.title + " · " + o.copies + " Stk."]].concat(o.labels.filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).map(l => [l[0], l[1]]), [["Lieferzeit", (URGENCY_DE[o.urgency] || o.urgency) + (o.price.deliveryDate ? " · voraussichtlich " + deDate(o.price.deliveryDate) + " (ggf. auch am darauffolgenden Werktag)" : "")],
-    ["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(o.customer)]] : []), ...(o.team && o.team.bulk ? [["Sammelbestellung", "durch " + o.team.name + " – Personen: " + bulkLine(o.team)]] : []),
+    ...shipRows(o), ...(o.shipTo ? [["Rechnungsadresse", addrLine(o.customer)]] : []), ...(o.team && o.team.bulk ? [["Sammelbestellung", "durch " + o.team.name + " – Personen: " + bulkLine(o.team)]] : []),
     [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : totLabel0(o), eur(o.price.gross) + (o.price.rate ? " (netto " + eur(o.price.net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]], o.price.credit ? [["Probedruck angerechnet", "− " + eur(o.price.rate ? o.price.credit.gross : o.price.credit.net) + " (im Gesamtpreis schon abgezogen)"]] : [], probeRows(o));
   // Summe ohne USt: Dreiecksgeschäft (CZ/FR, Steuerschuld beim Empfänger) bzw. steuerfrei
   const totLabel0 = o => o.price && o.price.taxCase === "eu3" ? "Gesamt netto (Dreiecksgeschäft – Steuerschuld beim Empfänger)" : "Gesamt (steuerfrei)";
@@ -4011,6 +4011,20 @@ module.exports = function (D) {
     return same ? null : x;   // gleich wie Rechnungsadresse → keine eigene Lieferadresse
   }
   const shipOf = o => o.shipTo || o.customer;
+  // Lieferung auf mehrere Adressen (Simon 29.12.2026): je Position o.shipSplit = [{ Adresse, copies }], Aufpreis als eigene Rechnungszeile (price.splitFee)
+  const SPLIT = require("./print-split");
+  const shipRows = o => SPLIT.active(o) ? o.shipSplit.map((a, i) => ["Lieferadresse " + (i + 1), a.copies + " Stk. an " + addrLine(a)]) : [["Lieferadresse", addrLine(shipOf(o))]];
+  function splitOn(o, raw) {
+    const list = SPLIT.validate(raw, o.copies, a => validShipTo(a, null), 1); if (!list) return;
+    if (list.some(a => a.country !== "AT")) throw Object.assign(new Error("Mehrere Lieferadressen sind derzeit nur innerhalb Österreichs möglich"), { status: 400, fields: ["Aufteilung"] });
+    if (list.length === 1) { const { copies, ...a } = list[0]; o.shipTo = a; return; }   // dieser Artikel geht ganz an eine Adresse – kein Aufpreis
+    const no = SPLIT.blocked(o); if (no) throw Object.assign(new Error(o.product.title + ": " + no), { status: 400, fields: ["Aufteilung"] });
+    const { copies, ...first } = list[0], net = r2(SPLIT.FEE * (list.length - 1)), vat = r2(net * (o.price.rate || 0) / 100), gross = r2(net + vat);
+    o.shipSplit = list; o.shipTo = first;
+    // Marge bleibt unverändert: der Aufpreis deckt den zusätzlichen Versand
+    o.price.splitFee = { net, vat, gross, n: list.length }; o.price.net = r2(o.price.net + net); o.price.vat = r2(o.price.vat + vat); o.price.gross = r2(o.price.gross + gross);
+    hist(o, "Lieferung an " + list.length + " Adressen: " + list.map(a => a.copies + " Stk. an " + addrLine(a)).join(" | ") + " – wird nicht automatisch bestellt, bitte im Cockpit freigeben");
+  }
   /* Print.com nimmt in „fullstreet“ höchstens 30 Zeichen (Fehler 21.11.2026 bei langer Adresse): längere Straße in Straße + „houseNumber“ (erste Hausnummer)
      + „extraAddressLine“ (Rest, z. B. Stiege/Top oder zweite Adresszeile) aufteilen – kurze Adressen gehen unverändert wie bisher. */
   /* Print.com: Telefon max. 15 Zeichen (Fehler 21.11.2026 bei „+43“ + falsch eingegebener Nummer) – nur + und Ziffern; ungültig/zu lang → unsere Nummer,
@@ -4058,6 +4072,7 @@ module.exports = function (D) {
       const it = Object.assign({}, items[i] || {}, { __disc: input.__disc || [], __check: (items[i] && items[i].check) || input.check || "" }), x = await prepItem(it, s, cust, method, uidRes, i, items.length);
       if (x.priceChanged) return { priceChanged: true, price: x.price, index: i };
       if (shipTo && x.o) x.o.shipTo = shipTo;
+      if (x.o && items[i] && items[i].split && !input[TEAM_ORDER]) splitOn(x.o, items[i].split);
       if (items[i] && Array.isArray(items[i][TEAM_PEOPLE])) x.people = items[i][TEAM_PEOPLE];
       if (x.o && input.neutral === true && cust.type === "company" && cust.company) x.o.neutral = true;   // Neutralversand: Firma des Kunden als Absender (Simon 03.12.2026)
       prepared.push(x);
@@ -4079,7 +4094,7 @@ module.exports = function (D) {
       o0.price.checkFee = { gross: fee, net, vat, kind: ck }; o0.price.gross = r2(o0.price.gross + fee); o0.price.net = r2(o0.price.net + net); o0.price.vat = r2(o0.price.vat + vat); o0.price.margin = r2(o0.price.margin + net); });
     // Sorglos-Schutz: nur Firmen, einmal je Bestellung (Warenkorb) auf der ersten Position, eigene Rechnungszeile; alle Positionen gelten als geschützt
     if (input.protect === true && cust.type === "company" && prepared.length) {
-      const base = prepared.reduce((a, x) => a + (+x.o.price.net || 0) - (x.o.price.checkFee ? +x.o.price.checkFee.net || 0 : 0), 0), o0 = prepared[0].o, rate = o0.price.rate || 0;
+      const base = prepared.reduce((a, x) => a + (+x.o.price.net || 0) - (x.o.price.checkFee ? +x.o.price.checkFee.net || 0 : 0) - (x.o.price.splitFee ? x.o.price.splitFee.net : 0), 0), o0 = prepared[0].o, rate = o0.price.rate || 0;
       const net = protectNet(base), vat = r2(net * rate / 100), gross = r2(net + vat);
       o0.price.protectFee = { net, vat, gross, pct: PROTECT.pct }; o0.price.gross = r2(o0.price.gross + gross); o0.price.net = r2(o0.price.net + net); o0.price.vat = r2(o0.price.vat + vat); o0.price.margin = r2(o0.price.margin + net);
       prepared.forEach(x => { x.o.protect = { at: nowIso(), feeOn: o0.nr }; hist(x.o, "Sorglos-Schutz gebucht (" + eur(gross) + (prepared.length > 1 ? " für den ganzen Warenkorb, verrechnet bei " + o0.nr : "") + ")"); });
@@ -4237,7 +4252,7 @@ module.exports = function (D) {
     const c = o.customer, mot = Array.isArray(o.motifs) && o.motifs.length > 1 ? o.motifs : null;
     const posName = (withNr ? o.nr + " · " : "") + o.product.title + " – " + o.copies + " Stück" + (mot ? " (" + mot.length + " Motive)" : "");
     const posText = (mot ? ["Motive: " + mot.map(m => "Motiv " + m.motif + " × " + m.copies + " Stk.").join(", ")] : []).concat(o.labels.map(l => l[0] + ": " + l[1])).concat(["Lieferzeit: " + (URGENCY_DE[o.urgency] || o.urgency), "inkl. Versand nach " + COUNTRIES[c.country]]).concat(o.team && o.team.bulk ? ["Sammelbestellung durch " + o.team.name + " · Lieferung an Standort " + o.team.site, "Personen: " + bulkLine(o.team)] : o.team ? ["Bestellt von: " + o.team.name + " · Standort: " + o.team.site] : []).join("\n");
-    return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross + (o.price.credit ? o.price.credit.gross : 0) - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []).concat(PROBE.invLine(o.price, withNr ? o.nr + " · " : ""));
+    return [{ name: posName, text: posText, qty: 1, priceGross: r2(o.price.gross + (o.price.credit ? o.price.credit.gross : 0) - (o.price.checkFee ? o.price.checkFee.gross : 0) - (o.price.protectFee ? o.price.protectFee.gross : 0) - (o.price.splitFee ? o.price.splitFee.gross : 0) - (o.price.designFee ? o.price.designFee.gross : 0) - (o.extras || []).reduce((a, x) => a + x.gross, 0)), taxRate: o.price.rate }].concat((o.extras || []).filter(x => x.inMain).map(x => ({ name: (withNr ? o.nr + " · " : "") + x.label, text: "Geänderte Lieferzeit: " + (URGENCY_DE[x.u] || x.u) + ", Lieferung voraussichtlich " + deDate(x.d), qty: 1, priceGross: x.gross, taxRate: x.rate }))).concat(o.price.designFee ? [{ name: o.price.designFee.label || "Grafikbearbeitung", text: o.price.designFee.label ? "Aufbereitung der Druckdaten durch FS Creative" : "Gestaltung der Druckdaten durch FS Creative", qty: 1, priceNet: o.price.designFee.net, priceGross: o.price.designFee.gross, taxRate: o.price.rate }] : []).concat(o.price.checkFee ? [{ name: o.price.checkFee.kind === "graphic" ? "Datencheck mit Grafikaufbereitung" : "Profi-Datencheck", text: o.price.checkFee.kind === "graphic" ? "Druckfertige Aufbereitung der Grafik durch FS Creative inkl. Freigabe vor dem Druck" : "Persönliche Prüfung der Druckdaten vor Produktionsstart", qty: 1, priceGross: o.price.checkFee.gross, taxRate: o.price.rate }] : []).concat(o.price.splitFee ? [{ name: (withNr ? o.nr + " · " : "") + "Lieferung an " + o.price.splitFee.n + " Adressen", text: "Aufpreis für " + (o.price.splitFee.n - 1) + (o.price.splitFee.n > 2 ? " zusätzliche Lieferadressen" : " zusätzliche Lieferadresse"), qty: 1, priceNet: o.price.splitFee.net, priceGross: o.price.splitFee.gross, taxRate: o.price.rate }] : []).concat(o.price.protectFee ? [{ name: (withNr ? o.nr + " · " : "") + "Sorglos-Schutz (Transportschäden)", text: PROTECT_TERMS, qty: 1, priceNet: o.price.protectFee.net, priceGross: o.price.protectFee.gross, taxRate: o.price.rate }] : []).concat(PROBE.invLine(o.price, withNr ? o.nr + " · " : ""));
   }
   const paidOnline = o => o.payment.method === "mollie" && o.payment.status === "paid" && !!o.payment.mollieId;   // „Zahlung nachgewiesen“ (transfer_ok) = Überweisung, noch nicht bezahlt
   // Rechnungsmail in der Sprache des Auftrags (Text zeilenweise über das Wörterbuch)
@@ -4355,7 +4370,7 @@ module.exports = function (D) {
         const c = o.customer, sum = r2(sib.reduce((a, x) => a + (+x.price.gross || 0), 0)), net = r2(sib.reduce((a, x) => a + (+x.price.net || 0), 0));
         const rows = [].concat.apply([], sib.map((x, k) => [["Position " + (k + 1) + " · " + x.nr, x.product.title + " · " + x.copies.toLocaleString(NUM_LOC) + " Stk. · " + eur(x.price.gross)],
           ["Ausführung", (x.labels || []).filter(l => l && l[1] && !/^(ohne|nein|keine?\b.*|none|unbedruckt)$/i.test(String(l[1]).trim()) && !/druckverfahren/i.test(l[0])).slice(0, 5).map(l => l[1]).join(" · ")]].concat(x.team && x.team.bulk ? [["Personen", bulkLine(x.team)]] : [], x.price.credit ? [["Probedruck angerechnet", "− " + eur(x.price.rate ? x.price.credit.gross : x.price.credit.net)]] : [], probeRows(x))))
-          .concat([["Lieferadresse", addrLine(shipOf(o))], ...(o.shipTo ? [["Rechnungsadresse", addrLine(c)]] : []),
+          .concat([...shipRows(o), ...(o.shipTo ? [["Rechnungsadresse", addrLine(c)]] : []),
             [o.price.rate ? "Gesamt inkl. " + o.price.rate + " % USt" : totLabel0(o), eur(sum) + (o.price.rate ? " (netto " + eur(net) + ")" : "")], ["Zahlung", o.payment.method === "invoice" ? "Rechnung (14 Tage)" : "Online bezahlt (Mollie)"]]);
         const ok = await mailL(langOf(o), c.email, "Bestellbestätigung " + sib[0].nr + " (+" + (sib.length - 1) + ") · FS Creative Druck", "Danke für deine Bestellung!",
           ["Hallo " + c.firstName + ",", "wir haben deine Bestellung mit " + sib.length + " Positionen erhalten" + (o.payment.method === "mollie" ? " und die Zahlung ist eingegangen." : o.payment.switchedAt ? ". Wie gewünscht auf Rechnung – die Rechnung über alle Positionen schicken wir dir gleich mit einer eigenen Mail." : ". Die Rechnung über alle Positionen bekommst du, sobald die Aufträge in Produktion gehen.") +
@@ -4409,7 +4424,7 @@ module.exports = function (D) {
     // eigene Produkte (o.own) gehen nie an Print.com – Simon bestellt sie selbst beim Lieferanten
     // Simon 11.12.2026 (D-261211-48XN): Textil mit mehreren Druckpositionen nie automatisch – Print.com ordnet die Seiten der Logo-PDF anders zu → immer zur Prüfung
     const multiPos = x => (x.fileKind === "logos" && Array.isArray(x.pageMap) && x.pageMap.filter(p => p && p.pos).length > 1) || (x.textile && Array.isArray(x.textile.positions) && x.textile.positions.length > 1) || (x.sel && Array.isArray(x.sel.positionen) && x.sel.positionen.length > 1);
-    const autoOk = x => !multiPos(x) && ((s.autoSend && x.check !== "pro" && x.check !== "graphic" && !x.cover) || (directOf(x) && !x.cover) || (isIntern(x) && !x.cover && x.check !== "pro" && x.check !== "graphic")) && x.status === "paid" && !x.own;
+    const autoOk = x => !multiPos(x) && !SPLIT.active(x) && ((s.autoSend && x.check !== "pro" && x.check !== "graphic" && !x.cover) || (directOf(x) && !x.cover) || (isIntern(x) && !x.cover && x.check !== "pro" && x.check !== "graphic")) && x.status === "paid" && !x.own;
     // Warenkorb (Simon 13.11.2026): nur gemeinsam – erst wenn alle Positionen bezahlt und automatisch freigebbar sind; sonst gibt Simon den ganzen Warenkorb im Cockpit frei
     // (eigene Produkte im Warenkorb zählen dabei nicht – sie werden nie an Print.com gesendet)
     let go = autoOk(o);
@@ -4614,7 +4629,7 @@ module.exports = function (D) {
     const fbase = big ? "https://" + (process.env.PRINT_FILES_HOST || process.env.RAILWAY_PUBLIC_DOMAIN || "fs-creative-production.up.railway.app") : base;   // RAILWAY_PUBLIC_DOMAIN ist live nicht gesetzt (13.11.2026)
     // Ausland (CZ, Simon 16.12.2026): UID des Empfängers in der Lieferadresse (vatNr) – Print.com liefert dann steuerfrei; PLZ ohne Leerzeichen
     const sh = shipOf(o), rUid = ABROAD[sh.country] && c.uidValid && c.uid ? String(c.uid).replace(/\s+/g, "") : "";
-    const addr = Object.assign({ companyName: sh.company || c.company || undefined, firstName: sh.firstName, lastName: sh.lastName, ...pcStreet(sh.street), postcode: sh.country === "CZ" ? String(sh.zip || "").replace(/\s+/g, "") : sh.zip, city: sh.city, country: sh.country, telephone: pcPhone(sh.phone || c.phone), email: c.email }, rUid ? { vatNr: rUid } : {});   // nur die Lieferadresse geht an Print.com
+    const addrOf = sh => Object.assign({ companyName: sh.company || (sh.copies ? undefined : c.company) || undefined, firstName: sh.firstName, lastName: sh.lastName, ...pcStreet(sh.street), postcode: sh.country === "CZ" ? String(sh.zip || "").replace(/\s+/g, "") : sh.zip, city: sh.city, country: sh.country, telephone: pcPhone(sh.phone || c.phone), email: c.email }, rUid ? { vatNr: rUid } : {}), addr = addrOf(sh);   // nur die Lieferadresse geht an Print.com
     const sender = o.neutral ? neutralSender(o) : Object.assign({}, billingFs(), { vatNr: undefined, stickySlipImageUrl: senderLogo(base) });
     const mx = Array.isArray(o.motifs) && o.motifs.length > 1 && !motifSplit(o) ? await maxDesignsOf(o.product.sku).catch(() => null) : null;
     if (mx && o.motifs.length > mx) {
@@ -4633,11 +4648,11 @@ module.exports = function (D) {
         fileOptions: { isProduction: true }, approveDesign: true, senderAddress: sender, shipments: [{ address: addr, copies: m.copies }] })) : [Object.assign({ sku: o.product.sku, customerReference: itemRef(o), options: o.pcOptions },
         // Mehrere Motive: laut Print.com-Doku „designs“ – je Motiv eigene PDF + Stückzahl (schließt fileUrl aus); Textil: Größen-Mix als variants + eine Logo-PDF
         motifDesigns(o, fbase) ? { designs: motifDesigns(o, fbase) } : Object.assign(Array.isArray(o.variants) && o.variants.length && !(o.motifs && o.motifs.length > 1) ? { variants: o.variants } : {}, fm ? { fileUrl: pcFileUrl(fbase, fm.id) } : {}), fm ? { fileOptions: { isProduction: true }, approveDesign: true } : {}, {
-        senderAddress: sender, shipments: [{ address: addr, copies: o.copies }] })];
+        senderAddress: sender, shipments: SPLIT.shipments(o, addrOf, addr) })];
     // Wunsch-Liefertag aus der Datumsleiste: Termin + Versandart mitgeben (Print.com prüft gegen die Produktionszeit).
     // Auch ohne angeklickten Tag den bezahlten Termin/Versand mitgeben (23.11.2026: Express 25.11. per UPS bezahlt, ohne Angabe nahm Print.com den billigsten Standardversand)
     const pw = o.price && pcWishDate(o), pm = o.price && o.price.purchase && o.price.purchase.method, wish = pw && pm && pw > today() ? { deliveryDate: pw, method: pm } : null;
-    if (wish) items.forEach(it => Object.assign(it.shipments[0], wish));
+    SPLIT.setWish(items, wish);
     if (o.printCoupon && items[0]) items[0].printCoupon = o.printCoupon;   // Print.com-Gutschein (Simon 03.12.2026) – laut API je Position, nur an der ersten
     const envIt = envItem(o, sender, addr); if (envIt) items.push(envIt);   // Umschläge: eigener Posten ohne Datei, Standardversand (Wunschtermin gilt für die Karten)
     return { o, fm, items, wish };
@@ -4683,7 +4698,7 @@ module.exports = function (D) {
       let j;
       try { j = await pcApi("POST", "/orders", body, { timeout: 60000 }); }
       catch (e) { if (!anyWish || e.status !== 400) { await fail(e); throw e; }
-        body.items.forEach(it => { delete it.shipments[0].deliveryDate; delete it.shipments[0].method; });
+        SPLIT.clearWish(body.items);
         parts.filter(x => x.wish).forEach(x => hist(x.o, "Wunsch-Liefertag " + x.wish.deliveryDate + " nicht mehr möglich (" + clip(e.message, 120) + ") – ohne Wunschtermin bestellt")); j = null; }
       try { if (!j) j = await pcApi("POST", "/orders", body, { timeout: 60000 }); }
       catch (e) { await fail(e); throw e; }
@@ -11815,7 +11830,7 @@ module.exports = function (D) {
           // prices: { "<Bestellnr>": { gross, urgency? } } – tatsächlich bestellter Preis (z. B. Standard statt Express); Marge um den Netto-Unterschied angepasst
           const pr = b.prices && typeof b.prices === "object" ? b.prices : {};
           for (const x of grp) { const q = pr[x.nr]; if (!q || !(+q.gross > 0)) continue;
-            const fee = (x.price.checkFee ? x.price.checkFee.gross : 0) + (x.price.designFee ? x.price.designFee.gross : 0) + (x.price.protectFee ? x.price.protectFee.gross : 0) - (x.price.credit ? x.price.credit.gross : 0), rate = x.price.rate || 0, oldNet = x.price.net;
+            const fee = (x.price.checkFee ? x.price.checkFee.gross : 0) + (x.price.designFee ? x.price.designFee.gross : 0) + (x.price.protectFee ? x.price.protectFee.gross : 0) + (x.price.splitFee ? x.price.splitFee.gross : 0) - (x.price.credit ? x.price.credit.gross : 0), rate = x.price.rate || 0, oldNet = x.price.net;
             const gross = r2(+q.gross + fee), net = r2(gross / (1 + rate / 100)); x.price.gross = gross; x.price.net = net; x.price.vat = r2(gross - net); x.price.margin = r2((x.price.margin || 0) + net - oldNet);
             if (q.urgency) x.urgency = String(q.urgency); hist(x, "Preis im Cockpit auf den tatsächlich bestellten Stand gesetzt: " + eur(+q.gross) + (q.urgency ? " (" + (URGENCY_DE[q.urgency] || q.urgency) + ")" : "")); }
           // purchaseTotal: tatsächlicher Einkauf laut Print.com für den ganzen Auftrag (netto) – anteilig nach bisherigem Einkauf verteilt, Marge angepasst
@@ -12005,7 +12020,7 @@ module.exports = function (D) {
           if (n.excluded || (slug && String(n.sel.size) !== slug)) throw new Error("Diese Kombination bietet Print.com nicht an");
           const q = await quote(prod, n, sh.country, sh.zip, cust);
           const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0;
-          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0) - (o.price.credit ? o.price.credit.gross : 0), paidProd = r2((o.price.gross || 0) - fees);   // bezahlter Produktpreis ohne Datencheck/Grafik
+          const fees = ["checkFee", "designFee", "linkAdd", "protectFee", "splitFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0) - (o.price.credit ? o.price.credit.gross : 0), paidProd = r2((o.price.gross || 0) - fees);   // bezahlter Produktpreis ohne Datencheck/Grafik
           const curName = ((pr && pr.options.find(x => x.slug === cur)) || {}).name || cur, newName = ((pr && pr.options.find(x => x.slug === slug)) || {}).name || slug;
           const summary = { pages, per, motifs: N, copies, size: slug, sizeName: newName, curSize: cur, curSizeName: curName, suggested: sugg ? sugg.slug : null, sizes: sizeOpts.map(x => ({ slug: x.slug, name: x.name })),
             media: info.media || null, buy: total, oldBuy: oldTotal, shopNet: q.net, shopGross: q.gross, paidGross: o.price.gross, paidProduct: paidProd, fees: r2(fees), diff: r2(q.gross - paidProd), src: srcId !== o.fileId };
@@ -12077,7 +12092,7 @@ module.exports = function (D) {
           const changeTxt = KEYS.map(k => nameOf(k) + " " + optName(k, curOf(k)) + " → " + optName(k, CH[k])).join(", ");
           const pu = o.price.purchase || {}, oldTotal = +pu.total || 0, total = +(q.purchase && q.purchase.total) || 0;
           // Preisvergleich zum bezahlten Produktpreis (ohne Datencheck/Grafik und ohne schon verrechnete Aufpreise für die Ausführung): teurer → Aufpreis per Zahlungslink, günstiger → Kundenpreis bleibt (Simon 16.12.2026)
-          const fees = ["checkFee", "designFee", "linkAdd", "protectFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0) - (o.price.credit ? o.price.credit.gross : 0);
+          const fees = ["checkFee", "designFee", "linkAdd", "protectFee", "splitFee"].reduce((a, k) => a + (o.price[k] ? +o.price[k].gross || 0 : 0), 0) - (o.price.credit ? o.price.credit.gross : 0);
           /* verbuchte Aufpreise stecken schon in o.price.gross – hier nur offene Zahlungslinks */
           const before = (o.extrasPending || []).filter(x => x && x.kind === "format").reduce((a, x) => a + (+x.gross || 0), 0);
           const paidProd = r2((o.price.gross || 0) - fees + before), extra = r2(Math.max(0, q.gross - paidProd));
