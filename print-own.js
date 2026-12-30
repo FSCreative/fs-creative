@@ -196,19 +196,21 @@ function cost(key, q, c, sides, sel, cc) {
   if (M.family === "bic") return bicCost(key, q, sel, cc);
   if (M.family === "cap") { q = Math.max(1, +q || 1); const dtf = isDtf(key, sel), nx = capExtras(key, sel).length, unit = dtf ? M.dtf.unit : M.unit + (sel && sel.stick === "3d" ? CAPX.puff : 0) + nx * CAPX.extra, goods = unit * q, DIGI = dtf ? 0 : CAP_DIGI, ship = CAP_SHIP.first + CAP_SHIP.add * (q - 1);
     return { tier: q, unit: r2(unit), goods: r2(goods), print: 0, setup: DIGI, ship: r2(ship), product: r2(goods + DIGI), shipping: r2(ship), total: r2(goods + DIGI + ship), raw: goods + DIGI + ship }; }
-  const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1;
+  const P = PURCHASE[M.calc]; q = +q; c = Math.max(1, Math.min(4, Math.round(+c) || 1)); sides = sides === 2 ? 2 : 1; const c2 = backColors(sel, c);
   if (viaBic(M.calc)) { const B = BIC[M.calc]; let j = 0; BIC_T.forEach((b, k) => { if (q >= b) j = k; });
-    const goods = B.u[j] * q * BIC_WEB, print = (c * sides - 1) * BIC_EX[j] * q * BIC_WEB, ship = bicShip(goods + print, cc);
+    const goods = B.u[j] * q * BIC_WEB, print = (c + (sides === 2 ? c2 : 0) - 1) * BIC_EX[j] * q * BIC_WEB, ship = bicShip(goods + print, cc);
     // Simon 16.12.2026: Kundenpreis netto = bisheriger Einkaufspreis bei Gaschnitz (gleiche Kundenpreise wie bisher, Marge = Differenz zum BIC-Einkauf)
     return { tier: BIC_T[j], unit: B.u[j], goods: r2(goods), print: r2(print), setup: 0, ship: r2(ship), product: r2(goods + print), shipping: r2(ship), total: r2(goods + print + ship), raw: goods + print + ship,
-      priceBase: gasCost(P, q, c, sides) + (abroadCc(cc) ? BIC_ABROAD : 0) }; }   // Ausland: Auslandszuschlag auch im festen Kundenpreis (Prüfbefund 18.12.2026)
-  return Object.assign({}, gasCalc(P, q, c, sides));
+      priceBase: gasCost(P, q, c, sides, c2) + (abroadCc(cc) ? BIC_ABROAD : 0) }; }   // Ausland: Auslandszuschlag auch im festen Kundenpreis (Prüfbefund 18.12.2026)
+  return Object.assign({}, gasCalc(P, q, c, sides, c2));
 }
-const gasCost = (P, q, c, sides) => gasCalc(P, q, c, sides).raw;
-function gasCalc(P, q, c, sides) {   // Einkauf beim Großhändler (Preisrechner Gaschnitz vom 04.12.2026)
+const gasCost = (P, q, c, sides, c2) => gasCalc(P, q, c, sides, c2).raw;
+// Druckfarben der Rückseite (Simon 30.12.2026: vorne z. B. 1, hinten 2) – ohne eigene Auswahl („gleich“, alte Warenkörbe) wie vorne
+const backColors = (sel, c) => { const n = Math.round(+(sel && sel.farben2)); return n >= 1 && n <= 4 ? n : c; };
+function gasCalc(P, q, c, sides, c2) {   // Einkauf beim Großhändler (Preisrechner Gaschnitz vom 04.12.2026)
   let i = 0; P.br.forEach((b, k) => { if (q >= b) i = k; });
-  const goods = P.u[i] * q * ONLINE, printPer = P.pc[i][c - 1] * q, setup = SETUP * c, print = sides * (printPer + setup), ship = 15 + q * P.w / 1000 * 0.6;
-  return { tier: P.br[i], unit: P.u[i], goods: r2(goods), print: r2(sides * printPer), setup: r2(sides * setup), ship: r2(ship),
+  const goods = P.u[i] * q * ONLINE, back = sides === 2 ? c2 || c : 0, printAll = (P.pc[i][c - 1] + (back ? P.pc[i][back - 1] : 0)) * q, setup = SETUP * (c + back), print = printAll + setup, ship = 15 + q * P.w / 1000 * 0.6;
+  return { tier: P.br[i], unit: P.u[i], goods: r2(goods), print: r2(printAll), setup: r2(setup), ship: r2(ship),
     product: r2(goods + print), shipping: r2(ship), total: r2(goods + print + ship), raw: goods + print + ship };
 }
 
@@ -261,23 +263,25 @@ function product(key, group) {
 }
 function product0(key, group) {
   const M = MODELS[key];
-  const sides ="Logo auf einer Seite – Druckfläche " + mmTxt(M.area), both = "Logo auf beiden Seiten (je " + mmTxt(M.area) + ") – gleiches oder anderes Logo";
+  const sides ="Logo auf einer Seite – Druckfläche " + mmTxt(M.area), both = "Logo auf beiden Seiten (je " + mmTxt(M.area) + ") – gleiches oder anderes Logo. Soll die Rückseite mehr oder weniger Druckfarben haben, stell das unter „Weitere Optionen“ ein.";
   const props = [
     { slug: "color", title: "Gehäusefarbe", options: M.colors.map(s => ({ slug: s, name: colorName(key, s), w: null, h: null, color: colorHex(key, s) })) },
     { slug: "druck", title: "Druck", options: [{ slug: "vorne", name: "Vorderseite", w: null, h: null, desc: sides }, { slug: "beidseitig", name: "Vorder- und Rückseite", w: null, h: null, desc: both }] },
     { slug: "farben", title: "Druckfarben", options: [1, 2, 3, 4].map(c => ({ slug: String(c), name: c + "-farbig", w: null, h: null,
-      desc: c === 1 ? "Eine Druckfarbe je Seite, z. B. Weiß, Schwarz oder deine Firmenfarbe als Sonderfarbe (Pantone)." : c + " Druckfarben je Seite als Sonderfarben (Pantone) – jede Farbe deines Logos zählt (ohne Farbverläufe/Fotos)." })) },
+      desc: c === 1 ? "Eine Druckfarbe, z. B. Weiß, Schwarz oder deine Firmenfarbe als Sonderfarbe (Pantone)." : c + " Druckfarben als Sonderfarben (Pantone) – jede Farbe deines Logos zählt (ohne Farbverläufe/Fotos)." })) },
+    { slug: "farben2", title: "Andere Farbanzahl hinten", options: [{ slug: "gleich", name: "Nein", w: null, h: null, desc: "Bei Druck auf Vorder- und Rückseite haben beide Seiten gleich viele Druckfarben." }].concat([1, 2, 3, 4].map(c => ({ slug: String(c), name: "Rückseite " + c + "-farbig", w: null, h: null,
+      desc: "Rückseite mit " + c + (c === 1 ? " Druckfarbe" : " Druckfarben") + ", unabhängig von der Vorderseite (nur bei Druck auf Vorder- und Rückseite)." }))) },
   ];
   const specs = [["Maße (B × H × T)", M.dims.join(" × ") + " mm", "dims"], ["Druckfläche", mmTxt(M.area) + " je Seite", "area"]].concat(M.feats.map(f => [f[0], f[1], "feat"]))
-    .concat([["Logodruck", "1- bis 4-farbig in Sonderfarben (Pantone)", "print"], ["Mindestmenge", de(M.qty[0]) + " Stück, dann in " + M.qty[2] + "er-Schritten", "qty"], ["Lieferzeit", "voraussichtlich ca. " + M.days + " Werktage ab Bestellung", "lead"]]);
+    .concat([["Logodruck", "1- bis 4-farbig in Sonderfarben (Pantone), Vorder- und Rückseite auch verschieden", "print"], ["Mindestmenge", de(M.qty[0]) + " Stück, dann in " + M.qty[2] + "er-Schritten", "qty"], ["Lieferzeit", "voraussichtlich ca. " + M.days + " Werktage ab Bestellung", "lead"]]);
   const sib = KEYS.filter(k => k !== key && MODELS[k].brand === M.brand).map(k => MODELS[k])[0];
   const cmp = sib ? "\n- Größenvergleich: " + M.short + " " + M.dims[1] + " × " + M.dims[0] + " × " + M.dims[2] + " mm, " + sib.short + " " + sib.dims[1] + " × " + sib.dims[0] + " × " + sib.dims[2] + " mm (Länge × Breite × Tiefe) – " + (M.dims[1] > sib.dims[1] ? "das größere Modell" : "das kleinere Modell") : "";
   const about = M.about + "\n- Größe " + M.dims[1] + " × " + M.dims[0] + " × " + M.dims[2] + " mm (Länge × Breite × Tiefe) – " + (M.dims[1] >= 80 ? "fast so lang" : M.dims[1] >= 70 ? "etwas kürzer, als" : "rund zwei Drittel so lang, wie") + (M.dims[1] >= 80 ? ", wie" : "") + " eine Bankomatkarte breit ist (85,6 mm)" + cmp + "\n- Maße " + M.dims.join(" × ") + " mm (B × H × T)\n- Druckfläche " + mmTxt(M.area) + " je Seite – Vorderseite oder Vorder- und Rückseite\n- Logodruck 1- bis 4-farbig in Sonderfarben (Pantone)\n- " + M.colors.length + " Gehäusefarben\n- ab " + de(M.qty[0]) + " Stück, in " + M.qty[2] + "er-Schritten bis " + de(M.qty[1]) + " Stück\n- Lieferung voraussichtlich ca. " + M.days + " Werktage nach der Bestellung\n\nDie Abbildungen und die 3D-Ansicht dienen nur zur Visualisierung – Form, Details und Farben können vom Original abweichen.";
   return { key, title: M.title, icon: "🔥", desc: M.desc, group, kind: "promo", generic: false, designer: false, safe: 0, sku: "fs-" + key, own: true, ownMarkup: M.markup, ownDays: M.days,
-    bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: [],
+    bleed: 0, dpi: 300, specs, props, tiers: M.tiers.slice(), qty: [{ pm: null, summary: M.tiers.slice(), ranges: [{ min: M.qty[0], max: M.qty[1], step: M.qty[2] }] }], urgency: [], fixed: {}, auto: {}, omitAlt: {}, excludes: [[{ property: "druck", options: ["vorne"] }, { property: "farben2", options: ["1", "2", "3", "4"] }]],
     dims: null, dimsArea: false, sizeLabel: M.dims.join(" × ") + " mm", custom: null, sizes: null, positions: null, methods: null, maxCopies: M.qty[1], maxDesigns: null, areaProp: null, areas: {}, printArea: M.area.slice(),
-    defaults: { color: M.def, druck: "vorne", farben: "1" }, white: null, cat: { main: group, sub: "" },
-    start: { copies: M.qty[0], sel: { color: M.def, druck: "vorne", farben: "1" } },   // Prüfbefund 18.12.2026: Start = Mindestmenge (J26/J23 300 statt 600 aus der allgemeinen Startregel)
+    defaults: { color: M.def, druck: "vorne", farben: "1", farben2: "gleich" }, white: null, cat: { main: group, sub: "" },
+    start: { copies: M.qty[0], sel: { color: M.def, druck: "vorne", farben: "1", farben2: "gleich" } },   // Prüfbefund 18.12.2026: Start = Mindestmenge (J26/J23 300 statt 600 aus der allgemeinen Startregel)
     img: imgUrl(key, "multi"), images: [imgUrl(key, M.def), imgUrl(key, "multi"), imgUrl(key, "mass")], about, summary: M.desc, mock: mockOf(key), glb: glb(key) ? "/print/eigen/" + key + ".glb?v=1" : null };
 }
 
@@ -390,8 +394,8 @@ function orderInfo(key, n, q) {
   const M = MODELS[key], sides = n.positions && n.positions.length === 2 ? 2 : 1, colors = Math.max(1, Math.min(4, +(n.sel && n.sel.farben) || 1));
   const A = BICAPI[key], ac = A && (A.colors.find(x => x.slug === (n.sel && n.sel.color)) || A.colors.find(x => x.slug === M.def) || A.colors[0]);
   const col = ac ? { name: ac.name, supplier: ac.name } : colorOf(n.sel && n.sel.color) || colorOf(M.def);
-  const c = cost(key, n.copies, colors, sides);
-  return Object.assign({ key, supplier: supplierOf(key), model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, area: M.area.slice(), lead: M.lead, days: M.days,
+  const c = cost(key, n.copies, colors, sides, n.sel);
+  return Object.assign({ key, supplier: supplierOf(key), model: M.short, art: M.art, color: col.name, colorSupplier: col.supplier, sides, colors, colorsBack: sides === 2 ? backColors(n.sel, colors) : 0, area: M.area.slice(), lead: M.lead, days: M.days,
     cost: { goods: c.goods, print: c.print, setup: c.setup, ship: c.ship, total: c.total, tier: c.tier, unit: c.unit }, markupPct: q ? q.markupPct : M.markup }, A ? { bic: bicLines(key, n.sel, ac) } : {});
 }
 // Bestelltext für den Lieferanten (zum Kopieren im Cockpit)
@@ -408,7 +412,7 @@ function orderText(o, logoUrl) {
     "Gehäusefarbe: " + (w.colorSupplier || w.color || ""),
     "Menge: " + de(o.copies) + " Stück",
     "Druck: " + (w.sides === 2 ? "Vorder- und Rückseite (2 Druckpositionen)" : "Vorderseite (1 Druckposition)"),
-    "Druckfarben: " + (w.colors || 1) + "-farbig je Druckposition (Sonderfarben/Pantone laut Logo)",
+    "Druckfarben: " + (w.sides === 2 && w.colorsBack && w.colorsBack !== w.colors ? "Vorderseite " + (w.colors || 1) + "-farbig, Rückseite " + w.colorsBack + "-farbig" : (w.colors || 1) + "-farbig je Druckposition") + " (Sonderfarben/Pantone laut Logo)",
     "Druckfläche: " + area + " mm",
     "Logo: Druck-PDF" + (w.sides === 2 ? " (Seite 1 = Vorderseite, Seite 2 = Rückseite)" : "") + (logoUrl ? " – " + logoUrl : " – liegt bei"), "",
     "Lieferadresse:"].concat([a.company, ((a.firstName || "") + " " + (a.lastName || "")).trim(), a.street, ((a.zip || "") + " " + (a.city || "")).trim(), a.country === "AT" || !a.country ? "Österreich" : a.country,
@@ -584,7 +588,7 @@ function bicPick(key, sel) {
   const it = BICAPI[key]; if (!it) return []; sel = sel || {};
   if (!isBic(key)) {   // J26/J23: Druck vorne/beidseitig + Druckfarben → Seite A (+ Seite C), Siebdruck n Farben
     const c = Math.max(1, Math.min(4, +sel.farben || 1)), front = it.pos.find(p => /seite a\b|vorderseite/i.test(p.name)) || it.pos[0], back = it.pos.find(p => p !== front && /seite c\b|r(ü|u)ckseite/i.test(p.name));
-    const tf = p => p && p.tech.find(x => x.slug === "s" + c);
+    const tf = p => p && p.tech.find(x => x.slug === "s" + (p === back ? backColors(sel, c) : c));
     return [front].concat(sel.druck === "beidseitig" && back ? [back] : []).map(p => ({ p, t: tf(p) })).filter(x => x.t);
   }
   return it.pos.map(p => ({ p, t: p.tech.find(x => x.slug === String(sel[p.slug] || "")) })).filter(x => x.t);

@@ -87,6 +87,17 @@ const RESVG = (() => { try { require("@resvg/resvg-js").Resvg; return true; } ca
     if (RESVG) assert.deepStrictEqual(jp.map(p => p.mk.v), ["r0", "r1"], "J26 liegend aus dem Foto");
     const jo = OWN.orderInfo("feuerzeug-bic-j26", { sel: { color: "apfelgruen", druck: "beidseitig", farben: "3" }, copies: 1000, positions: jp });
     assert.strictEqual(jo.color, "Apfelgrün"); assert.deepStrictEqual(jo.bic.lines.map(l => [l.posId, l.techId, l.colours]), [["posTESTa01", "techTESTa013", 3], ["posTESTc01", "techTESTc013", 3]]);
+    // vorne und hinten verschieden viele Druckfarben (30.12.2026)
+    const sv = { color: "apfelgruen", druck: "beidseitig", farben: "1", farben2: "2" }, jv = OWN.orderInfo("feuerzeug-bic-j26", { sel: sv, copies: 1000, positions: jp });
+    assert.deepStrictEqual(jv.bic.lines.map(l => [l.posId, l.techId, l.colours]), [["posTESTa01", "techTESTa011", 1], ["posTESTc01", "techTESTc012", 2]]); assert.deepStrictEqual([jv.colors, jv.colorsBack], [1, 2]);
+    ["feuerzeug-bic-j26", "feuerzeug-bic-j23", "feuerzeug-cricket", "feuerzeug-cricket-mini"].forEach(k => [600, 1000, 5000].forEach(q => {
+      const C = (a, s, b) => OWN.cost(k, q, a, s, b == null ? undefined : { druck: s === 2 ? "beidseitig" : "vorne", farben2: b });
+      assert.deepStrictEqual(C(2, 2, "gleich"), C(2, 2)); assert.deepStrictEqual(C(2, 2, "2"), C(2, 2)); assert.deepStrictEqual(C(1, 1, "4"), C(1, 1), "einseitig: Rückseite zählt nie");
+      const x = C(1, 2, "2"), y = C(2, 2, "1"), lo = C(1, 2), hi = C(2, 2); assert.ok(lo.raw < x.raw && x.raw < hi.raw, k + " " + q); assert.ok(Math.abs(x.raw - y.raw) < 1e-6);
+      assert.ok(Math.abs((x.print + x.setup) - (lo.print + lo.setup + hi.print + hi.setup) / 2) < 0.011, "genau die Mitte zwischen 1+1 und 2+2"); }));
+    const cv = OWN.orderInfo("feuerzeug-cricket", { sel: { color: "rot", druck: "beidseitig", farben: "1", farben2: "2" }, copies: 500, positions: [{}, {}] });
+    assert.ok(/Vorderseite 1-farbig, Rückseite 2-farbig/.test(OWN.orderText({ nr: "D-261230-TEST", copies: 500, own: cv, customer: {} })));
+    assert.ok(/2-farbig je Druckposition/.test(OWN.orderText({ nr: "D-261230-TEST", copies: 500, own: { sides: 2, colors: 2 }, customer: {} })), "alte Bestellungen unverändert");
     const txt = OWN.orderText({ nr: "D-261217-TEST", copies: 1000, own: oi, customer: { company: "Testfirma GmbH", firstName: "Erika", lastName: "Beispiel", street: "Teststraße 1", zip: "6020", city: "Innsbruck", country: "AT", phone: "+43 1 234" } });
     assert.ok(/Media Clic/.test(txt) && /Clip – Siebdruck 1 Farbe/.test(txt) && /Korrekturabzug/.test(txt), txt);
   });
